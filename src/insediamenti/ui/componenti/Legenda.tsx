@@ -1,5 +1,6 @@
 // Legenda degli edifici con numeri, sblocchi e − / + (28/11/2026, tolta da PlannerInsediamento.tsx)
 import { type BuildingType, buildingColorStyle } from "../../griglia";
+import { ORE_RACCOLTA } from "../../disposizione";
 import type { ConfigInsediamento } from "../../registro";
 import { type UiLang, t } from "../../../data/ui-strings";
 import { cx } from "../comuni";
@@ -77,7 +78,9 @@ export default function Legenda({ buildingCategories, buildings, cambiaSblocco, 
                         totalArea + building.width * building.height <= maxArea;
                       const prod = building.currency?.prod;
                       const costo = costiValuta[building.id] ?? building.currency?.cost;
-                      const ultima = prod && prod.length ? prod[prod.length - 1]! : null;
+                      // (28/11/2026, utente) di più produzioni si mostra quella da 5 ore, la più usata (la
+                      // stessa che contano gli ottimizzatori); con una sola, quella
+                      const ultima = prod?.find(([, s]) => s === ORE_RACCOLTA * 3600) ?? (prod && prod.length ? prod[prod.length - 1]! : null);
                       // sblocchi: casella per gli edifici che si sbloccano; bloccato = riga in grigio
                       // (si può aggiungere lo stesso, per pianificare; l'ottimizzatore no)
                       const id = building.cityentityId;

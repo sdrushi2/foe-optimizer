@@ -318,7 +318,7 @@ const PlannerInsediamento = forwardRef<PlannerInsediamentoHandle, PlannerInsedia
   // categorie dell'insediamento (insediamenti/registro.ts)
   // (28/11/2026) icone del gioco al posto delle emoji nei titoli delle sezioni
   const ICONE_SEZIONI = { residenziali: iconaResidenziali, beni: iconaBeniCulturali, diplomazia: iconaDiplomazia };
-  const buildingCategories = cfg.categorie.map((c) => ({ title: t(c.titolo, uiLang), ids: c.ids, icona: ICONE_SEZIONI[c.icona] }));
+  const buildingCategories = cfg.categorie.map((c) => ({ title: t(c.titolo, uiLang, c.valuta ? t(c.valuta, uiLang) : ""), ids: c.ids, icona: ICONE_SEZIONI[c.icona] }));
 
   return (
     <div className="h-full min-h-0 flex flex-col font-sans">

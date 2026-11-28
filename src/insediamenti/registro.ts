@@ -54,8 +54,10 @@ export interface ConfigInsediamento {
   municipio: BuildingType;
   municipioIniziale: Placement;
   edifici: BuildingType[];
-  /** `icona` (28/11/2026): icona del gioco accanto al titolo della sezione nella legenda. */
-  categorie: Array<{ titolo: UiKey; ids: string[]; icona: "residenziali" | "beni" | "diplomazia" }>;
+  /** Sezioni della legenda, uguali in ogni insediamento (28/11/2026, utente): residenziali, beni,
+   *  "Diplomazia e <valuta>" (producono anche la valuta), "Solo Diplomazia"; dal catalogo, vedi
+   *  configInsediamento. `valuta` = etichetta della valuta per il titolo; `icona` = icona del gioco. */
+  categorie: Array<{ titolo: UiKey; valuta?: UiKey; ids: string[]; icona: "residenziali" | "beni" | "diplomazia" }>;
   /** Blocchi aperti all'inizio ("riga:colonna") e tutti quelli possibili. */
   baseBlocchi: string[];
   blocchiPermessi: string[];
@@ -101,7 +103,7 @@ export interface ConfigInsediamento {
 interface Aspetto { id: string; entita: string; corto: UiKey; fill: string; stroke: string; icon: string }
 
 /** Configurazione scritta a mano; configInsediamento() ci aggiunge i dati del gioco. */
-interface DefInsediamento extends Omit<ConfigInsediamento, "municipio" | "municipioIniziale" | "edifici" | "importa" | "valuta" | "sblocchi"> {
+interface DefInsediamento extends Omit<ConfigInsediamento, "municipio" | "municipioIniziale" | "edifici" | "categorie" | "importa" | "valuta" | "sblocchi"> {
   municipio: Aspetto;
   municipioIniziale: { row: number; col: number };
   edifici: Aspetto[];
@@ -143,15 +145,6 @@ const PIRATI: DefInsediamento = {
   // posizione di default prima di un import (nel gioco il Palazzo si può spostare: l'import la legge)
   municipioIniziale: { row: 0, col: 4 },
   edifici: EDIFICI_PIRATI,
-  categorie: [
-    { titolo: "piratiCategoryResidential", ids: ["amaca", "capanno", "baracca"], icona: "residenziali" },
-    { titolo: "piratiCategoryGoods", ids: ["pescatore", "spezie", "rum", "cannoni"], icona: "beni" },
-    // Ex unico gruppo "Diplomazia", separato in due (agosto 2026, su richiesta
-    // esplicita): le tre imbarcazioni producono anche Dobloni oltre a Diplomazia
-    // (pop negativo più alto), i quattro moli danno solo Diplomazia pura.
-    { titolo: "piratiCategoryDiplomacyDoubloons", ids: ["imbarcazione", "brigantino", "galeone"], icona: "diplomazia" },
-    { titolo: "piratiCategoryDiplomacyOnly", ids: ["molo", "molo_lungo", "molo_largo", "grande_molo"], icona: "diplomazia" },
-  ],
   baseBlocchi: BASE_UNLOCKED_BLOCK_KEYS,
   blocchiPermessi: ALLOWED_BLOCK_KEYS,
   baseRighe: BASE_BLOCK_ROWS,
@@ -211,13 +204,6 @@ const MUGHAL: DefInsediamento = {
   // seconda riga di blocchi (4 celle sotto l'angolo in alto a sinistra)
   municipioIniziale: { row: 4, col: 0 },
   edifici: EDIFICI_MUGHAL,
-  categorie: [
-    { titolo: "mughalCategoryResidential", ids: ["bhavan", "shanti", "haveli"], icona: "residenziali" },
-    { titolo: "mughalCategoryGoods", ids: ["risaia", "sari", "spezie", "loto"], icona: "beni" },
-    { titolo: "mughalCategoryDiplomacyPop", ids: ["chhatri", "baldacchino", "charbagh"], icona: "diplomazia" },
-    { titolo: "mughalCategoryDiplomacyFree", ids: ["canale", "vialetto"], icona: "diplomazia" },
-    // (28/11/2026, utente) niente riga Strade: quante metterne lo dice l'ottimizzatore
-  ],
   baseBlocchi: BASE_MUGHAL,
   blocchiPermessi: PERMESSI_MUGHAL,
   baseRighe: 4,
@@ -305,11 +291,22 @@ export function configInsediamento(id: IdInsediamento): ConfigInsediamento {
   const ostacoli = cat.edifici.filter((e) => e.tipo === "impediment");
   const verticale = ostacoli.find((e) => e.w === 1 && e.h === 2);
   if (!verticale) throw new Error(`insediamenti.json: ${contenuto} senza ostacolo 1×2`);
+  const edifici = aspetti.map((a) => edificio(a, perId.get(a.entita), cat.valuta, false));
+  // sezioni della legenda dal tipo del gioco, nell'ordine delle definizioni (la strada non ha sezione)
+  const di = (tipo: string, prod?: boolean) => edifici.filter((b, i) => perId.get(aspetti[i]!.entita)?.tipo === tipo
+    && (prod === undefined || !!b.currency?.prod?.length === prod)).map((b) => b.id);
+  const categorie: ConfigInsediamento["categorie"] = [
+    { titolo: "insCatResidenziali", ids: di("residential"), icona: "residenziali" },
+    { titolo: "insCatBeni", ids: di("cultural_goods_production"), icona: "beni" },
+    { titolo: "insCatDiplValuta", ...(v ? { valuta: v.etichetta } : {}), ids: di("diplomacy", true), icona: "diplomazia" },
+    { titolo: "insCatSoloDipl", ids: di("diplomacy", false), icona: "diplomazia" },
+  ];
   const cfg: ConfigInsediamento = {
     ...resto,
     municipio,
     municipioIniziale: { buildingId: ID_MUNICIPIO, row: posMun.row, col: posMun.col, w: municipio.width, h: municipio.height },
-    edifici: aspetti.map((a) => edificio(a, perId.get(a.entita), cat.valuta, false)),
+    edifici,
+    categorie: categorie.filter((c) => c.ids.length),
     importa: {
       ...importa,
       municipio: mun.id,

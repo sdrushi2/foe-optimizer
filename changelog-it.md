@@ -6,6 +6,7 @@
 - Insediamenti › Mughal, Ottimizza diplomazia: scegli il livello da sbloccare nella barra dell'Ambasciata, come nel gioco, e il tool trova il modo più rapido per arrivarci. Toglie meno edifici grandi possibile, fa meno lavori possibile e costruisce solo Canali d'acqua e Vialetti, contando anche i bonus delle catene. La soluzione migliore è segnata con una stella
 
 ### Aggiornamenti
+- Insediamenti: nella legenda le stesse sezioni per tutti (Edifici residenziali, Edifici per i beni, Diplomazia e Rupie/Dobloni, Solo Diplomazia) e, per gli edifici della diplomazia che producono anche la valuta, la produzione da 5 ore (la più usata) invece di quella da 20 ore
 - Insediamenti: senza un insediamento importato (configurazione vuota di partenza) Blocca l'Ambasciata è spento e non cliccabile: gli ottimizzatori spostano l'Ambasciata liberamente. La tua scelta torna valida dopo l'import
 - Insediamenti › Mughal, Ottimizza (ora Ottimizza rupie): funziona come nel Planner (Ottimizza rupie, Pausa, riprende da dove era) e mostra tutte le soluzioni trovate. Non propone mai più strade di quante ne puoi comprare né soluzioni che non producono più di adesso
 - Insediamenti › Mughal: ottimizzatori più veloci (Ottimizza rupie circa 3 volte) e soluzioni della diplomazia con meno lavori, perché strade ed edifici restano al loro posto quando possono
