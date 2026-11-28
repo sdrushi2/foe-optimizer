@@ -77,6 +77,9 @@ export interface PacchettoPonte {
   leggero: Record<string, unknown> | null;
   /** improntaDati del pacchetto, calcolata una volta all'arrivo ("" se illeggibile). */
   impronta: string;
+  /** (28/11/2026, estensione 0.10.1) Copia conservata dall'estensione (gioco chiuso), non dal
+   *  gioco aperto: per le proprie, solo per creare una città che il tool non ha ancora. */
+  salvato?: boolean;
 }
 
 /** Pausa del ponte (24/11/2026): resta anche ricaricando il tool, finché non la si toglie. */
@@ -87,7 +90,7 @@ const INIZIALE: StatoPonte = { presente: false, versione: null, schede: -1, ulti
 
 /** Messaggio dell'estensione (protocollo in inglese). */
 interface MessaggioPonte {
-  type?: unknown; event?: unknown; version?: unknown; gameTabs?: unknown; n?: unknown; kind?: unknown;
+  type?: unknown; event?: unknown; version?: unknown; gameTabs?: unknown; n?: unknown; kind?: unknown; reason?: unknown;
   player?: unknown; server?: unknown; ts?: unknown; json?: unknown; signature?: unknown;
   part?: unknown; parts?: unknown; text?: unknown;
 }
@@ -135,11 +138,14 @@ function ascolta(e: MessageEvent) {
     let leggero: Record<string, unknown> | null = null, impronta = "";
     try { leggero = { ...(JSON.parse(m.json) as Record<string, unknown>), CityEntities: {} }; impronta = improntaDati(leggero); } catch { /* illeggibile: App lo salta */ }
     const tipo = m.kind === "visited" ? "visitata" : "mia";
-    const p: PacchettoPonte = { tipo, json: m.json, server: m.server, giocatore: m.player, entitaFirma: typeof m.signature === "string" ? m.signature : "", ts, leggero, impronta };
-    pacchetti.set(chiavePacchetto(p), p);
-    // una città arrivata vuol dire che almeno una scheda del gioco è aperta; l'indicatore
-    // racconta solo la città propria
-    aggiorna({ ...stato, presente: true, versione, schede: Math.max(1, stato.schede), ...(tipo === "mia" ? { ultima: { giocatore: m.player, server: m.server, ts } } : {}), arrivi: stato.arrivi + 1 });
+    const salvato = m.reason === "stored";
+    const p: PacchettoPonte = { tipo, json: m.json, server: m.server, giocatore: m.player, entitaFirma: typeof m.signature === "string" ? m.signature : "", ts, leggero, impronta, ...(salvato ? { salvato } : {}) };
+    // una copia conservata non sostituisce quella del gioco aperto, se c'è già
+    const prima = pacchetti.get(chiavePacchetto(p));
+    if (!(salvato && prima && !prima.salvato)) pacchetti.set(chiavePacchetto(p), p);
+    // una città arrivata dal gioco vuol dire che almeno una sua scheda è aperta (non una copia
+    // conservata dall'estensione); l'indicatore racconta solo la città propria
+    aggiorna({ ...stato, presente: true, versione, ...(salvato ? {} : { schede: Math.max(1, stato.schede) }), ...(tipo === "mia" && !salvato ? { ultima: { giocatore: m.player, server: m.server, ts } } : {}), arrivi: stato.arrivi + 1 });
   } else if (m.event === "definitions" && typeof m.signature === "string" && typeof m.part === "number" && typeof m.parts === "number" && typeof m.text === "string") {
     if (!pezzi || pezzi.firma !== m.signature || pezzi.parti.length !== m.parts) pezzi = { firma: m.signature, parti: new Array<string | null>(m.parts).fill(null), arrivate: 0 };
     if (pezzi.parti[m.part] == null) { pezzi.parti[m.part] = m.text; pezzi.arrivate++; }

@@ -22,6 +22,12 @@ Forge Hammer read) and turns it into the wand's package of a visited city (map, 
 name and avatar; no inventory or allies). The extension remembers the last 10 visited cities
 of each world; only those you switch on in the menu go to FoE Optimizer.
 
+**Your cities with the game closed too** (from 0.10.1): the extension keeps the last copy of
+each of your cities (at most every 5 seconds while you play). Opening FoE Optimizer with the
+game closed, that copy arrives, like the visited cities switched on; the tool uses it only to
+create a city it does not have yet (one it has waits for the game to be open). With the game
+open the fresh city always arrives. The ✕ of the world in the menu removes the copy too.
+
 ## Browsers
 
 Chrome and the other Chromium-based browsers: **Edge, Opera, Brave, Vivaldi** (`-chrome`

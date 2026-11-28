@@ -21,6 +21,12 @@ leggono FoE Helper e Forge Hammer) e ne fa il pacchetto della bacchetta in visit
 espansioni, nome e avatar; niente inventario né alleati). L'estensione ricorda le ultime
 10 città visitate di ogni mondo; in FoE Optimizer vanno solo quelle che accendi nel menu.
 
+**Le tue città anche a gioco chiuso** (dalla 0.10.1): l'estensione conserva l'ultima copia
+di ogni tua città (al massimo ogni 5 secondi mentre giochi). Aprendo FoE Optimizer con il
+gioco chiuso arriva quella copia, come le città visitate accese; il tool la usa solo per
+creare una città che non ha ancora (una che ha già aspetta il gioco aperto). Con il gioco
+aperto arriva sempre la città fresca. La ✕ del mondo nel menu toglie anche la copia.
+
 ## Browser
 
 Chrome e gli altri browser basati su Chromium: **Edge, Opera, Brave, Vivaldi** (zip

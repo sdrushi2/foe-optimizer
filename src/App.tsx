@@ -4396,6 +4396,8 @@ export default function App() {
       setProfiles(aggiornate);
       writeStoredJson(PROFILES_KEY, aggiornate);
       bumpStorage();
+      // (28/11/2026) tool senza città selezionata: si apre questa (prima arrivano le proprie)
+      if (!activeProfileId || !prima.some(x => x.id === activeProfileId)) switchProfile(id);
       if (!esistente) setAvvisoCitta(t("r2CityAddedVisited", uiLang, name));
       return true;
     } catch (err) {
@@ -4471,7 +4473,13 @@ export default function App() {
       if (validateBookmarkletData(dati)) return;
       // città visitata non selezionata (nuova o no): di nascosto, la città mostrata non cambia
       if (nascosto) { if (!(await importaVisitataNascosta(dati as BookmarkletData))) return; }
-      else await importaPayload(dati as BookmarkletData, false, { daPonte: true });
+      else {
+        const prec = activeProfileId;
+        await importaPayload(dati as BookmarkletData, false, { daPonte: true });
+        // (28/11/2026) una tua città nuova dalla copia dell'estensione (gioco chiuso) non toglie
+        // la città già selezionata: si seleziona solo la prima che arriva in un tool vuoto
+        if (p.salvato && prec && profiles.some(x => x.id === prec)) switchProfile(prec);
+      }
       try { localStorage.setItem(chiave, impronta); } catch { /* storage pieno: si reimporterà */ }
       // (solo dopo un import riuscito: uno che fallisce non si ripete in giro)
       setPonteFatti(n => n + 1);
@@ -4514,6 +4522,10 @@ export default function App() {
       if (!trovata && p.tipo === "visitata" && info.mondo && info.playerId !== null && visitataTolta(info.mondo, String(info.playerId), p.ts)) continue;
       const chiave = chiavePonteUltimo(info.mondo ?? "", String(info.playerId ?? info.nome ?? ""));
       if (trovata && localStorage.getItem(chiave) === p.impronta) continue;
+      // (28/11/2026) copia della tua città conservata dall'estensione (gioco chiuso): solo per
+      // creare una città che il tool non ha; una che c'è già aspetta il gioco aperto (la copia
+      // potrebbe essere più vecchia di un import fatto dopo, per esempio con la bacchetta)
+      if (p.salvato && p.tipo === "mia" && trovata) continue;
       if (p.tipo === "visitata" && (!trovata || trovata.id !== activeProfileId)) { nascosta ??= { p, chiave, nuova: !trovata }; continue; }
       if (trovata && trovata.id !== activeProfileId) continue; // tua città non selezionata: quando la si seleziona
       if (trovata) { scelta = { p, chiave, nuova: false }; break; }

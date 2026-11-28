@@ -1,5 +1,11 @@
 # FoE Optimizer Changelog
 
+## Version 2.032 (29/11/2026)
+### New
+- FoE Optimizer Bridge extension 0.10.1: your cities arrive with the game closed too (the extension keeps their last copy), so opening the empty tool you find them at once. The empty tool opens by itself the first city that arrives, yours first
+
+---
+
 ## Version 2.031 (28/11/2026)
 ### New
 - Settlements: the tool opens by itself the active settlement of the selected city (one city per world, one settlement per city) and marks it with a green dot on its badge in the ribbon. The other types can still be opened to plan by hand

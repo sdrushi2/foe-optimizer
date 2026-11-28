@@ -310,7 +310,7 @@ chrome.runtime.onConnect.addListener((port) => {
       send(port, { type: "game-tabs", n });
       sendTabs();
       // the visited cities switched on are not in the games: they come from the store
-      if (st.kind !== "monitor" && st.noDefinitions) sendVisits([port]);
+      if (st.kind !== "monitor" && st.noDefinitions) { sendOwn([port]); sendVisits([port]); }
     } else if (m.type === "ping") {
       send(port, { type: "pong", gameTabs: (await gameTabs()).length });
     } else if (m.type === "stored") {
@@ -350,6 +350,22 @@ function rememberWorld(m, tab) {
 const MAX_VISITED = 10;
 const cityKey = (m) => String(m.playerId ?? m.player ?? "");
 const pkgKey = (server, id) => "visit:" + server + ":" + id;
+/** (0.10.1) Last package of an own city: FoE Optimizer gets it also with the game closed. */
+const ownKey = (server, id) => "own:" + server + ":" + id;
+/** Own packages wait a little before being stored (the game sends one at every change while
+ *  playing): the last one of every few seconds goes to the store. */
+const ownPending = new Map();
+function storeOwn(m, id) {
+  const k = ownKey(m.server, id);
+  const pkg = { ...m }; delete pkg.tab; delete pkg.from; delete pkg.toTool;
+  const was = ownPending.get(k);
+  if (was) clearTimeout(was.timer);
+  const timer = setTimeout(() => {
+    ownPending.delete(k);
+    chrome.storage.local.set({ [k]: pkg }).catch((e) => log("own city not stored: " + (e && e.message)));
+  }, 5000);
+  ownPending.set(k, { timer });
+}
 let syncQueue = Promise.resolve();
 /** Changes "sync" in a queue (one change at a time). `f(sync)` returns [result, changed]. */
 function syncEdit(f) {
@@ -396,8 +412,30 @@ function noteCity(m) {
       if (k !== id && o.name === m.player && !/^\d+$/.test(k)) { prev ||= o; delete w.own[k]; changed = true; }
     }
     w.own[id] = { name: m.player || (prev && prev.name) || "?", avatar: m.avatar || (prev && prev.avatar) || null, on: prev ? !!prev.on : true, ts: prev && !changed ? prev.ts : (m.ts || Date.now()) };
+    storeOwn(m, id);
     return [!w.paused && w.own[id].on, changed];
   });
+}
+
+/** (0.10.1) Stored own cities switched on (worlds not paused, game of that world NOT open: an open
+ *  game sends a fresh one anyway) → FoE Optimizer pages (`targets`: those pages; null = all). */
+async function sendOwn(targets, server = null) {
+  try {
+    const { sync = {} } = await chrome.storage.local.get("sync");
+    const open = new Set((await gameTabs()).map(t => { try { return new URL(t.url).hostname.split(".")[0]; } catch { return ""; } }));
+    const keys = [];
+    for (const [s, w] of Object.entries(sync)) {
+      if (w.paused || (server && s !== server) || open.has(s)) continue;
+      for (const [id, o] of Object.entries(w.own || {})) if (o.on) keys.push(ownKey(s, id));
+    }
+    if (!keys.length) return;
+    const got = await chrome.storage.local.get(keys);
+    const pages = targets || [...ports].filter(([, st]) => st.kind !== "monitor").map(([p]) => p);
+    for (const k of keys) {
+      const pkg = got[k];
+      if (pkg && typeof pkg.json === "string" && pages.length) await deliver({ ...pkg, reason: "stored" }, { only: pages });
+    }
+  } catch (e) { log("could not send the stored own cities: " + (e && e.message)); }
 }
 
 /** Stored visited cities switched on (worlds not paused) → FoE Optimizer pages (`targets`:
@@ -456,8 +494,8 @@ async function setSwitch(m) {
   if (what === "forget") await chrome.storage.local.remove(pkgKey(m.server, m.id));
   if (Array.isArray(what) && what.length) await chrome.storage.local.remove(what);
   // back on: the own city is asked to the game, the visited ones come from the store
-  if (what === "resume") { requestSnapshot(); sendVisits(null, m.server); }
-  if (what === "own") requestSnapshot();
+  if (what === "resume") { requestSnapshot(); sendOwn(null, m.server); sendVisits(null, m.server); }
+  if (what === "own") { requestSnapshot(); sendOwn(null, m.server); }
   if (what === "visit") sendVisits(null, m.server, m.id);
 }
 
@@ -489,7 +527,9 @@ function forgetWorld(server) {
     const { worlds = {} } = await chrome.storage.local.get("worlds");
     delete worlds[server];
     await chrome.storage.local.set({ worlds });
-    // its own city (and the pause); the visited cities stay
+    // its own city (and the pause), with its stored package; the visited cities stay
+    const mine = Object.keys(await chrome.storage.local.get(null)).filter(k => k.startsWith("own:" + server + ":"));
+    if (mine.length) await chrome.storage.local.remove(mine);
     await syncEdit((sync) => {
       const w = sync[server];
       if (!w) return [null, false];

@@ -1,5 +1,11 @@
 # Novità di FoE Optimizer
 
+## Versione 2.032 (29/11/2026)
+### Novità
+- Estensione FoE Optimizer Bridge 0.10.1: le tue città arrivano anche a gioco chiuso (l'estensione ne conserva l'ultima copia), così aprendo il tool vuoto le ritrovi subito. Il tool vuoto apre da solo la prima città che arriva, prima le tue
+
+---
+
 ## Versione 2.031 (28/11/2026)
 ### Novità
 - Insediamenti: il tool apre da solo l'insediamento attivo della città selezionata (una città per mondo, un insediamento per città) e lo segna con un puntino verde sul suo badge nel nastro. Gli altri tipi restano apribili per pianificare a mano
