@@ -4553,18 +4553,23 @@ export default function App() {
   // Serve al nastro (segno sul badge) e a scegliere da solo il tipo del planner.
   const [nelGioco, setNelGioco] = useState<{ mondo: string; fazione: string | null } | null>(null);
   useEffect(() => {
-    const mondo = profiles.find(x => x.id === activeProfileId && x.tipo !== "visitata")?.mondo;
-    if (!mondo) { setNelGioco(null); return; }
-    const chiave = chiaveInsediamentoMondo(mondo);
-    const pac = ponte.presente ? pacchettiPonte().find(p => p.tipo === "mia" && p.server === mondo && p.leggero) : undefined;
-    if (pac) {
+    // il ricordo di OGNI mondo arrivato, non solo di quello selezionato: l'insediamento si cattura
+    // anche mentre è selezionata un'altra città, e il pacchetto dopo una ricarica del gioco non
+    // l'ha più (prima la beta selezionata → la live passava senza lasciare ricordo)
+    const proprie = ponte.presente ? pacchettiPonte().filter(p => p.tipo === "mia" && p.leggero && p.server) : [];
+    for (const pac of proprie) {
       const ins = improntaInsediamento(pac.leggero);
       const warn = (pac.leggero as { warn?: unknown }).warn;
       try {
-        if (ins) localStorage.setItem(chiave, ins.fazione);
-        else if (!(Array.isArray(warn) && warn.includes("outpost"))) localStorage.removeItem(chiave);   // il gioco dice che non c'è
+        if (ins) localStorage.setItem(chiaveInsediamentoMondo(pac.server), ins.fazione);
+        else if (!(Array.isArray(warn) && warn.includes("outpost"))) localStorage.removeItem(chiaveInsediamentoMondo(pac.server));   // il gioco dice che non c'è
       } catch { /* storage pieno: vale per questa volta */ }
     }
+    const profilo = profiles.find(x => x.id === activeProfileId && x.tipo !== "visitata");
+    // mondo della città: quello salvato o, per una città salvata senza mondo, quello del suo pacchetto
+    const mondo = profilo?.mondo ?? proprie.find(p => trovaCitta(profiles, infoImport(p.leggero as unknown as BookmarkletData))?.id === activeProfileId)?.server;
+    if (!mondo) { setNelGioco(null); return; }
+    const chiave = chiaveInsediamentoMondo(mondo);
     let fazione: string | null = null;
     try { fazione = localStorage.getItem(chiave); } catch { /* niente */ }
     setNelGioco(prec => (prec && prec.mondo === mondo && prec.fazione === fazione ? prec : { mondo, fazione }));
