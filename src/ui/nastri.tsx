@@ -12,7 +12,8 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { BookOpen, Calculator, Building, Building2, ChevronsUp, Clock4, Coins, Download, Eye, FileUp, Funnel, Info, Landmark, Map as MapIcon, Moon, Package, Scale, Search, Sigma, Smile, Sun, Upload, Users, UsersRound, Wand2, ZapOff, Route, Factory, Swords, TrendingUp, Atom, LifeBuoy, Archive, Bug, PackagePlus, ArrowBigUpDash, ChartColumn, Compass, EyeOff, PencilRuler, Lightbulb, Anchor, FlaskConical, UserCheck, Puzzle, SlidersHorizontal, UserRound, Eraser, Megaphone, type LucideIcon } from "lucide-react";
-import { allies_100, badge_mughals, badge_pirates, iconBuildings, allies_military, allies_science, allies_slot_full, allies_token, allies_train, iconAiuto, iconAutoAge, iconFel, iconFragment, iconFragmentFrom, iconGE, iconImm, iconInventario, iconIQ, iconIQProd, iconLimitati, iconNoRush, iconPop, iconProduzioni, iconRoad, iconSpedizioni, iconBeniOro, iconSword } from "../assets/icons";
+import { allies_100, iconBuildings, allies_military, allies_science, allies_slot_full, allies_token, allies_train, iconAiuto, iconAutoAge, iconFel, iconFragment, iconFragmentFrom, iconGE, iconImm, iconInventario, iconIQ, iconIQProd, iconLimitati, iconNoRush, iconPop, iconProduzioni, iconRoad, iconSpedizioni, iconBeniOro, iconSword } from "../assets/icons";
+import { iconaInsediamento } from "../insediamenti/ui/icone";
 import { BloccoFiltri, type StatoFiltri } from "./FiltriEdifici";
 import { BloccoRarita, type StatoAlleati } from "./FiltriAlleati";
 import { BloccoGiocatore, type DatiGiocatore } from "./InfoGiocatore";
@@ -110,6 +111,14 @@ interface Interruttore { attivo: boolean; cambia: () => void }
 /** Nastro della scheda: i gruppi della scheda e, nelle schede della città
  *  (Città, Inventario, Alleati, Planner sulla città selezionata), in testa il
  *  gruppo "Giocatore" (ui/InfoGiocatore.tsx). */
+/** Insediamenti del gioco nell'ordine del gioco: [contenuto (insediamenti.json e cartella delle
+ *  icone), id del planner (null = non ancora gestito), etichetta]. */
+const INSEDIAMENTI_NASTRO: Array<[string, "pirati" | "mughal" | null, Parameters<typeof t>[0]]> = [
+  ["vikings", null, "r2Vikings"], ["japanese", null, "r2Japanese"], ["egyptians", null, "r2Egyptians"],
+  ["aztecs", null, "r2Aztecs"], ["mughals", "mughal", "r2Mughals"], ["polynesia", null, "r2Polynesia"],
+  ["pirates", "pirati", "r2Pirates"],
+];
+
 export function costruisciNastri(scheda: Scheda, c: ContestoNastri): RibbonGroup[] {
   const gruppi = gruppiScheda(scheda, c);
   // Planner: giocatore della città selezionata o (2.0) del file JSON (App sceglie quale)
@@ -360,11 +369,14 @@ function gruppiScheda(scheda: Scheda, c: ContestoNastri): RibbonGroup[] {
     case "insediamenti":
       // Tipo di insediamento: Pirati e Mughal (25/11/2026: stesso planner, configurazione
       // diversa). I gruppi del nastro sono quelli del planner dell'insediamento scelto.
+      // (28/11/2026, utente) tutti gli insediamenti del gioco, nell'ordine del gioco; quelli non
+      // ancora gestiti grigi e non cliccabili (badge in icons/insediamenti/<contenuto>/badge.png)
       return [{ id: "insediamento", label: L("r2GrpSettlement"), icon: Anchor, priority: 1, rows: [[
-        { kind: "button", id: "pirati", icon: Anchor, img: badge_pirates, imgReale: true, label: L("r2Pirates"),
-          active: c.insediamenti.scelto === "pirati", onClick: () => c.insediamenti.scegli("pirati") },
-        { kind: "button", id: "mughal", icon: Anchor, img: badge_mughals, imgReale: true, label: L("r2Mughals"),
-          active: c.insediamenti.scelto === "mughal", onClick: () => c.insediamenti.scegli("mughal") },
+        ...INSEDIAMENTI_NASTRO.map(([contenuto, id, etichetta]): RibbonItem => (id
+          ? { kind: "button", id, icon: Anchor, img: iconaInsediamento(contenuto, "badge"), imgReale: true, label: L(etichetta),
+              active: c.insediamenti.scelto === id, onClick: () => c.insediamenti.scegli(id) }
+          : { kind: "button", id: contenuto, icon: Anchor, img: iconaInsediamento(contenuto, "badge"), imgReale: true, label: L(etichetta),
+              disabled: true, title: `${L(etichetta)} · ${L("r2SettlementSoon")}` })),
       ]] }, ...c.insediamenti.gruppi];
     case "planner": {
       const p = c.planner;

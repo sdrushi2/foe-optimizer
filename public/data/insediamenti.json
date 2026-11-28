@@ -1,0 +1,3592 @@
+{
+ "versione": 1,
+ "cattura": "2026-11-25",
+ "insediamenti": {
+  "aztecs": {
+   "valuta": "cocoa_beans",
+   "edifici": [
+    {
+     "id": "H_Aztecs_Townhall",
+     "tipo": "main_building",
+     "nome": {
+      "it": "Ambasciata",
+      "en": "Embassy"
+     },
+     "w": 5,
+     "h": 5,
+     "strada": 1,
+     "prod": [
+      {
+       "t": 72000,
+       "out": {
+        "cocoa_beans": 600
+       }
+      }
+     ]
+    },
+    {
+     "id": "B_Aztecs_CulturalGoodsProduction1",
+     "tipo": "cultural_goods_production",
+     "nome": {
+      "it": "Giardino di ortaggi",
+      "en": "Vegetable Garden"
+     },
+     "w": 3,
+     "h": 4,
+     "strada": 1,
+     "pop": -36,
+     "prod": [
+      {
+       "t": 18000,
+       "out": {
+        "vegetables": 5
+       },
+       "in": {
+        "cocoa_beans": 1000
+       }
+      },
+      {
+       "t": 36000,
+       "out": {
+        "vegetables": 10
+       },
+       "in": {
+        "cocoa_beans": 2000
+       }
+      },
+      {
+       "t": 72000,
+       "out": {
+        "vegetables": 20
+       },
+       "in": {
+        "cocoa_beans": 4000
+       }
+      }
+     ]
+    },
+    {
+     "id": "B_Aztecs_CulturalGoodsProduction2",
+     "tipo": "cultural_goods_production",
+     "nome": {
+      "it": "Voliera di quetzal",
+      "en": "Quetzal Aviary"
+     },
+     "w": 3,
+     "h": 3,
+     "strada": 1,
+     "tech": "quetzal_aviary",
+     "pop": -45,
+     "prod": [
+      {
+       "t": 18000,
+       "out": {
+        "headdress": 5
+       },
+       "in": {
+        "cocoa_beans": 1000
+       }
+      },
+      {
+       "t": 36000,
+       "out": {
+        "headdress": 10
+       },
+       "in": {
+        "cocoa_beans": 2000
+       }
+      },
+      {
+       "t": 72000,
+       "out": {
+        "headdress": 20
+       },
+       "in": {
+        "cocoa_beans": 4000
+       }
+      }
+     ]
+    },
+    {
+     "id": "B_Aztecs_CulturalGoodsProduction3",
+     "tipo": "cultural_goods_production",
+     "nome": {
+      "it": "Coltivazione di mais",
+      "en": "Maize Farm"
+     },
+     "w": 5,
+     "h": 3,
+     "strada": 1,
+     "tech": "maize_farm",
+     "pop": -27,
+     "prod": [
+      {
+       "t": 18000,
+       "out": {
+        "maize": 5
+       },
+       "in": {
+        "cocoa_beans": 1000
+       }
+      },
+      {
+       "t": 36000,
+       "out": {
+        "maize": 10
+       },
+       "in": {
+        "cocoa_beans": 2000
+       }
+      },
+      {
+       "t": 72000,
+       "out": {
+        "maize": 20
+       },
+       "in": {
+        "cocoa_beans": 4000
+       }
+      }
+     ]
+    },
+    {
+     "id": "B_Aztecs_CulturalGoodsProduction4",
+     "tipo": "cultural_goods_production",
+     "nome": {
+      "it": "Intagliatore di pietre",
+      "en": "Stone Carver"
+     },
+     "w": 4,
+     "h": 4,
+     "strada": 1,
+     "tech": "stone_carver",
+     "pop": -24,
+     "prod": [
+      {
+       "t": 18000,
+       "out": {
+        "stone_figures": 5
+       },
+       "in": {
+        "cocoa_beans": 1000
+       }
+      },
+      {
+       "t": 36000,
+       "out": {
+        "stone_figures": 10
+       },
+       "in": {
+        "cocoa_beans": 2000
+       }
+      },
+      {
+       "t": 72000,
+       "out": {
+        "stone_figures": 20
+       },
+       "in": {
+        "cocoa_beans": 4000
+       }
+      }
+     ]
+    },
+    {
+     "id": "I_Aztecs_Impediment1",
+     "tipo": "impediment",
+     "nome": {
+      "it": "Ostacolo 1",
+      "en": "Impediment1"
+     },
+     "w": 1,
+     "h": 2
+    },
+    {
+     "id": "I_Aztecs_Impediment2",
+     "tipo": "impediment",
+     "nome": {
+      "it": "Ostacolo 2",
+      "en": "Impediment2"
+     },
+     "w": 2,
+     "h": 1
+    },
+    {
+     "id": "J_Aztecs_Diplomacy1",
+     "tipo": "diplomacy",
+     "nome": {
+      "it": "Scultura celebrativa",
+      "en": "Honoring Sculpture"
+     },
+     "w": 1,
+     "h": 1,
+     "dipl": 5
+    },
+    {
+     "id": "J_Aztecs_Diplomacy2",
+     "tipo": "diplomacy",
+     "nome": {
+      "it": "Statua decorativa",
+      "en": "Decorative Statue"
+     },
+     "w": 3,
+     "h": 1,
+     "tech": "decorative_statue",
+     "dipl": 30
+    },
+    {
+     "id": "J_Aztecs_Diplomacy3",
+     "tipo": "diplomacy",
+     "nome": {
+      "it": "Statua ornamentale",
+      "en": "Ornamental Statue"
+     },
+     "w": 1,
+     "h": 3,
+     "tech": "decorative_statue",
+     "dipl": 30
+    },
+    {
+     "id": "J_Aztecs_Diplomacy4",
+     "tipo": "diplomacy",
+     "nome": {
+      "it": "Pietra del sole",
+      "en": "Sun Stone"
+     },
+     "w": 3,
+     "h": 3,
+     "tech": "sun_stone",
+     "dipl": 126
+    },
+    {
+     "id": "J_Aztecs_Diplomacy5",
+     "tipo": "diplomacy",
+     "nome": {
+      "it": "Santuario semplice",
+      "en": "Simple Shrine"
+     },
+     "w": 2,
+     "h": 2,
+     "strada": 1,
+     "tech": "simple_shrine",
+     "pop": -17,
+     "dipl": 20,
+     "prod": [
+      {
+       "t": 300,
+       "out": {
+        "cocoa_beans": 15
+       }
+      },
+      {
+       "t": 900,
+       "out": {
+        "cocoa_beans": 36
+       }
+      },
+      {
+       "t": 3600,
+       "out": {
+        "cocoa_beans": 106
+       }
+      },
+      {
+       "t": 18000,
+       "out": {
+        "cocoa_beans": 283
+       }
+      },
+      {
+       "t": 36000,
+       "out": {
+        "cocoa_beans": 424
+       }
+      },
+      {
+       "t": 72000,
+       "out": {
+        "cocoa_beans": 848
+       }
+      }
+     ]
+    },
+    {
+     "id": "J_Aztecs_Diplomacy6",
+     "tipo": "diplomacy",
+     "nome": {
+      "it": "Texcotzingo",
+      "en": "Texcotzingo"
+     },
+     "w": 3,
+     "h": 4,
+     "strada": 1,
+     "tech": "texcotzingo",
+     "pop": -51,
+     "dipl": 120,
+     "prod": [
+      {
+       "t": 300,
+       "out": {
+        "cocoa_beans": 60
+       }
+      },
+      {
+       "t": 900,
+       "out": {
+        "cocoa_beans": 142
+       }
+      },
+      {
+       "t": 3600,
+       "out": {
+        "cocoa_beans": 426
+       }
+      },
+      {
+       "t": 18000,
+       "out": {
+        "cocoa_beans": 1136
+       }
+      },
+      {
+       "t": 36000,
+       "out": {
+        "cocoa_beans": 1703
+       }
+      },
+      {
+       "t": 72000,
+       "out": {
+        "cocoa_beans": 3406
+       }
+      }
+     ]
+    },
+    {
+     "id": "J_Aztecs_Diplomacy7",
+     "tipo": "diplomacy",
+     "nome": {
+      "it": "Tempio maggiore",
+      "en": "Great Temple"
+     },
+     "w": 5,
+     "h": 3,
+     "strada": 1,
+     "tech": "great_temple",
+     "pop": -63,
+     "dipl": 210,
+     "prod": [
+      {
+       "t": 300,
+       "out": {
+        "cocoa_beans": 85
+       }
+      },
+      {
+       "t": 900,
+       "out": {
+        "cocoa_beans": 204
+       }
+      },
+      {
+       "t": 3600,
+       "out": {
+        "cocoa_beans": 612
+       }
+      },
+      {
+       "t": 18000,
+       "out": {
+        "cocoa_beans": 1632
+       }
+      },
+      {
+       "t": 36000,
+       "out": {
+        "cocoa_beans": 2447
+       }
+      },
+      {
+       "t": 72000,
+       "out": {
+        "cocoa_beans": 4894
+       }
+      }
+     ]
+    },
+    {
+     "id": "R_Aztecs_Residential1",
+     "tipo": "residential",
+     "nome": {
+      "it": "Capanna macehualtin",
+      "en": "Macehualtin Hut"
+     },
+     "w": 2,
+     "h": 2,
+     "strada": 1,
+     "pop": 16,
+     "prod": [
+      {
+       "t": 18000,
+       "out": {
+        "cocoa_beans": 102
+       }
+      }
+     ]
+    },
+    {
+     "id": "R_Aztecs_Residential2",
+     "tipo": "residential",
+     "nome": {
+      "it": "Residenza Yaoteguihua",
+      "en": "Yaoteguihua Residence"
+     },
+     "w": 3,
+     "h": 3,
+     "strada": 1,
+     "tech": "yaoteguihua_residence",
+     "pop": 59,
+     "prod": [
+      {
+       "t": 36000,
+       "out": {
+        "cocoa_beans": 424
+       }
+      }
+     ]
+    },
+    {
+     "id": "R_Aztecs_Residential3",
+     "tipo": "residential",
+     "nome": {
+      "it": "Palazzo Pipiltin",
+      "en": "Pipiltin Palace"
+     },
+     "w": 3,
+     "h": 5,
+     "strada": 1,
+     "tech": "pipiltin_palace",
+     "pop": 153,
+     "prod": [
+      {
+       "t": 72000,
+       "out": {
+        "cocoa_beans": 1656
+       }
+      }
+     ]
+    },
+    {
+     "id": "S_Aztecs_Street1",
+     "tipo": "street",
+     "nome": {
+      "it": "Percorso semplice",
+      "en": "Simple Path"
+     },
+     "w": 1,
+     "h": 1,
+     "strada": 1,
+     "costo": {
+      "cocoa_beans": 200
+     }
+    },
+    {
+     "id": "V_Aztecs_Courtyard",
+     "tipo": "off_grid",
+     "nome": {
+      "it": "Mercato del cortile",
+      "en": "Courtyard Market"
+     },
+     "w": 6,
+     "h": 8
+    }
+   ]
+  },
+  "egyptians": {
+   "valuta": "deben",
+   "edifici": [
+    {
+     "id": "H_Egyptians_Townhall",
+     "tipo": "main_building",
+     "nome": {
+      "it": "Ambasciata",
+      "en": "Embassy"
+     },
+     "w": 8,
+     "h": 6,
+     "strada": 1,
+     "prod": [
+      {
+       "t": 86400,
+       "out": {
+        "deben": 600
+       }
+      }
+     ]
+    },
+    {
+     "id": "B_Egyptians_CulturalGoodsProduction1",
+     "tipo": "cultural_goods_production",
+     "nome": {
+      "it": "Fattoria di grano",
+      "en": "Grain Farm"
+     },
+     "w": 4,
+     "h": 3,
+     "strada": 1,
+     "pop": -48,
+     "prod": [
+      {
+       "t": 18000,
+       "out": {
+        "barley": 5
+       },
+       "in": {
+        "egyptians_loot": 50
+       }
+      },
+      {
+       "t": 36000,
+       "out": {
+        "barley": 10
+       },
+       "in": {
+        "egyptians_loot": 100
+       }
+      },
+      {
+       "t": 72000,
+       "out": {
+        "barley": 20
+       },
+       "in": {
+        "egyptians_loot": 200
+       }
+      }
+     ]
+    },
+    {
+     "id": "B_Egyptians_CulturalGoodsProduction2",
+     "tipo": "cultural_goods_production",
+     "nome": {
+      "it": "Laboratorio di Ceramiche",
+      "en": "Pottery"
+     },
+     "w": 3,
+     "h": 4,
+     "strada": 1,
+     "tech": "egyptians_pottery",
+     "pop": -48,
+     "prod": [
+      {
+       "t": 18000,
+       "out": {
+        "pottery": 5
+       },
+       "in": {
+        "egyptians_loot": 50
+       }
+      },
+      {
+       "t": 36000,
+       "out": {
+        "pottery": 10
+       },
+       "in": {
+        "egyptians_loot": 100
+       }
+      },
+      {
+       "t": 72000,
+       "out": {
+        "pottery": 20
+       },
+       "in": {
+        "egyptians_loot": 200
+       }
+      }
+     ]
+    },
+    {
+     "id": "B_Egyptians_CulturalGoodsProduction3",
+     "tipo": "cultural_goods_production",
+     "nome": {
+      "it": "Vivaio di fiori",
+      "en": "Flower Farm"
+     },
+     "w": 5,
+     "h": 3,
+     "strada": 1,
+     "tech": "flower_farm",
+     "pop": -36,
+     "prod": [
+      {
+       "t": 18000,
+       "out": {
+        "flowers": 5
+       },
+       "in": {
+        "egyptians_loot": 50
+       }
+      },
+      {
+       "t": 36000,
+       "out": {
+        "flowers": 10
+       },
+       "in": {
+        "egyptians_loot": 100
+       }
+      },
+      {
+       "t": 72000,
+       "out": {
+        "flowers": 20
+       },
+       "in": {
+        "egyptians_loot": 200
+       }
+      }
+     ]
+    },
+    {
+     "id": "B_Egyptians_CulturalGoodsProduction4",
+     "tipo": "cultural_goods_production",
+     "nome": {
+      "it": "Luogo di preghiera",
+      "en": "Place of Prayer"
+     },
+     "w": 5,
+     "h": 3,
+     "strada": 1,
+     "tech": "place_of_prayer",
+     "pop": -36,
+     "prod": [
+      {
+       "t": 18000,
+       "out": {
+        "sacrificial_offerings": 5
+       },
+       "in": {
+        "egyptians_loot": 50
+       }
+      },
+      {
+       "t": 36000,
+       "out": {
+        "sacrificial_offerings": 10
+       },
+       "in": {
+        "egyptians_loot": 100
+       }
+      },
+      {
+       "t": 72000,
+       "out": {
+        "sacrificial_offerings": 20
+       },
+       "in": {
+        "egyptians_loot": 200
+       }
+      }
+     ]
+    },
+    {
+     "id": "I_Egyptians_Impediment1",
+     "tipo": "impediment",
+     "nome": {
+      "it": "Ostacolo",
+      "en": "Impediment"
+     },
+     "w": 1,
+     "h": 2
+    },
+    {
+     "id": "I_Egyptians_Impediment2",
+     "tipo": "impediment",
+     "nome": {
+      "it": "Ostacolo",
+      "en": "Impediment"
+     },
+     "w": 2,
+     "h": 1
+    },
+    {
+     "id": "J_Egyptians_Diplomacy1",
+     "tipo": "diplomacy",
+     "nome": {
+      "it": "Pianta in vaso",
+      "en": "Potted Plant"
+     },
+     "w": 1,
+     "h": 1,
+     "dipl": 7
+    },
+    {
+     "id": "J_Egyptians_Diplomacy10",
+     "tipo": "diplomacy",
+     "nome": {
+      "it": "Piramide",
+      "en": "Pyramid"
+     },
+     "w": 6,
+     "h": 6,
+     "strada": 1,
+     "tech": "pyramid",
+     "pop": -242,
+     "dipl": 890,
+     "prod": [
+      {
+       "t": 300,
+       "out": {
+        "deben": 143
+       }
+      },
+      {
+       "t": 900,
+       "out": {
+        "deben": 343
+       }
+      },
+      {
+       "t": 3600,
+       "out": {
+        "deben": 1029
+       }
+      },
+      {
+       "t": 18000,
+       "out": {
+        "deben": 2742
+       }
+      },
+      {
+       "t": 36000,
+       "out": {
+        "deben": 4113
+       }
+      },
+      {
+       "t": 72000,
+       "out": {
+        "deben": 8225
+       }
+      }
+     ]
+    },
+    {
+     "id": "J_Egyptians_Diplomacy2",
+     "tipo": "diplomacy",
+     "nome": {
+      "it": "Palme coltivate (nord)",
+      "en": "Cultivated Palms (North)"
+     },
+     "w": 2,
+     "h": 1,
+     "tech": "cutivated_palms",
+     "dipl": 26
+    },
+    {
+     "id": "J_Egyptians_Diplomacy3",
+     "tipo": "diplomacy",
+     "nome": {
+      "it": "Palme coltivate (est)",
+      "en": "Cultivated Palms (East)"
+     },
+     "w": 1,
+     "h": 2,
+     "tech": "cutivated_palms",
+     "dipl": 26
+    },
+    {
+     "id": "J_Egyptians_Diplomacy4",
+     "tipo": "diplomacy",
+     "nome": {
+      "it": "Giardino di palme decorato (nord)",
+      "en": "Decorated Palm Garden (North)"
+     },
+     "w": 3,
+     "h": 1,
+     "tech": "decorated_palm_garden",
+     "dipl": 55
+    },
+    {
+     "id": "J_Egyptians_Diplomacy5",
+     "tipo": "diplomacy",
+     "nome": {
+      "it": "Giardino di palme decorato (est)",
+      "en": "Decorated Palm Garden (East)"
+     },
+     "w": 1,
+     "h": 3,
+     "tech": "decorated_palm_garden",
+     "dipl": 55
+    },
+    {
+     "id": "J_Egyptians_Diplomacy6",
+     "tipo": "diplomacy",
+     "nome": {
+      "it": "Oasi",
+      "en": "Oasis"
+     },
+     "w": 3,
+     "h": 3,
+     "tech": "luxury_oasis",
+     "dipl": 223
+    },
+    {
+     "id": "J_Egyptians_Diplomacy7",
+     "tipo": "diplomacy",
+     "nome": {
+      "it": "Statua divina",
+      "en": "Divine Statue"
+     },
+     "w": 2,
+     "h": 3,
+     "strada": 1,
+     "tech": "divine_statue",
+     "pop": -41,
+     "dipl": 39,
+     "prod": [
+      {
+       "t": 300,
+       "out": {
+        "deben": 8
+       }
+      },
+      {
+       "t": 900,
+       "out": {
+        "deben": 18
+       }
+      },
+      {
+       "t": 3600,
+       "out": {
+        "deben": 54
+       }
+      },
+      {
+       "t": 18000,
+       "out": {
+        "deben": 143
+       }
+      },
+      {
+       "t": 36000,
+       "out": {
+        "deben": 214
+       }
+      },
+      {
+       "t": 72000,
+       "out": {
+        "deben": 428
+       }
+      }
+     ]
+    },
+    {
+     "id": "J_Egyptians_Diplomacy8",
+     "tipo": "diplomacy",
+     "nome": {
+      "it": "Giardino acquatico",
+      "en": "Water Garden"
+     },
+     "w": 3,
+     "h": 3,
+     "strada": 1,
+     "tech": "water_garden",
+     "pop": -61,
+     "dipl": 117,
+     "prod": [
+      {
+       "t": 300,
+       "out": {
+        "deben": 13
+       }
+      },
+      {
+       "t": 900,
+       "out": {
+        "deben": 31
+       }
+      },
+      {
+       "t": 3600,
+       "out": {
+        "deben": 91
+       }
+      },
+      {
+       "t": 18000,
+       "out": {
+        "deben": 242
+       }
+      },
+      {
+       "t": 36000,
+       "out": {
+        "deben": 363
+       }
+      },
+      {
+       "t": 72000,
+       "out": {
+        "deben": 726
+       }
+      }
+     ]
+    },
+    {
+     "id": "J_Egyptians_Diplomacy9",
+     "tipo": "diplomacy",
+     "nome": {
+      "it": "Processione",
+      "en": "Procession"
+     },
+     "w": 4,
+     "h": 6,
+     "strada": 1,
+     "tech": "procession",
+     "pop": -162,
+     "dipl": 437,
+     "prod": [
+      {
+       "t": 300,
+       "out": {
+        "deben": 65
+       }
+      },
+      {
+       "t": 900,
+       "out": {
+        "deben": 155
+       }
+      },
+      {
+       "t": 3600,
+       "out": {
+        "deben": 465
+       }
+      },
+      {
+       "t": 18000,
+       "out": {
+        "deben": 1240
+       }
+      },
+      {
+       "t": 36000,
+       "out": {
+        "deben": 1859
+       }
+      },
+      {
+       "t": 72000,
+       "out": {
+        "deben": 3718
+       }
+      }
+     ]
+    },
+    {
+     "id": "M_Egyptians_Military1",
+     "tipo": "military",
+     "nome": {
+      "it": "Campo di addestramento",
+      "en": "Training Camp"
+     },
+     "w": 3,
+     "h": 3,
+     "strada": 1,
+     "pop": -47
+    },
+    {
+     "id": "M_Egyptians_Military2",
+     "tipo": "military",
+     "nome": {
+      "it": "Stalla degli elefanti",
+      "en": "Elephant Stable"
+     },
+     "w": 3,
+     "h": 3,
+     "strada": 1,
+     "tech": "elephant_stable",
+     "pop": -47
+    },
+    {
+     "id": "M_Egyptians_Military3",
+     "tipo": "military",
+     "nome": {
+      "it": "Area di tiro con l'arco nubiana",
+      "en": "Nubian Archery Range"
+     },
+     "w": 5,
+     "h": 2,
+     "strada": 1,
+     "pop": -43
+    },
+    {
+     "id": "M_Egyptians_Military4",
+     "tipo": "military",
+     "nome": {
+      "it": "Fabbrica di carri",
+      "en": "Chariot Workshop"
+     },
+     "w": 4,
+     "h": 3,
+     "strada": 1,
+     "tech": "chariot_multistory",
+     "pop": -35
+    },
+    {
+     "id": "M_Egyptians_Military5",
+     "tipo": "military",
+     "nome": {
+      "it": "Stalla di cammelli",
+      "en": "Camel Barn"
+     },
+     "w": 3,
+     "h": 4,
+     "strada": 1,
+     "pop": -35
+    },
+    {
+     "id": "R_Egyptians_Residential1",
+     "tipo": "residential",
+     "nome": {
+      "it": "Capanna d'argilla semplice",
+      "en": "Simple Clay Hut"
+     },
+     "w": 2,
+     "h": 2,
+     "strada": 1,
+     "pop": 24,
+     "prod": [
+      {
+       "t": 18000,
+       "out": {
+        "deben": 34
+       }
+      }
+     ]
+    },
+    {
+     "id": "R_Egyptians_Residential2",
+     "tipo": "residential",
+     "nome": {
+      "it": "Casa d'argilla a più piani",
+      "en": "Multi-Story Clay House"
+     },
+     "w": 2,
+     "h": 3,
+     "strada": 1,
+     "tech": "chariot_multistory",
+     "pop": 51,
+     "prod": [
+      {
+       "t": 36000,
+       "out": {
+        "deben": 87
+       }
+      }
+     ]
+    },
+    {
+     "id": "R_Egyptians_Residential3",
+     "tipo": "residential",
+     "nome": {
+      "it": "Quartiere residenziale",
+      "en": "Residential Block"
+     },
+     "w": 5,
+     "h": 3,
+     "strada": 1,
+     "tech": "residential_block",
+     "pop": 202,
+     "prod": [
+      {
+       "t": 72000,
+       "out": {
+        "deben": 542
+       }
+      }
+     ]
+    },
+    {
+     "id": "R_Egyptians_Residential4",
+     "tipo": "residential",
+     "nome": {
+      "it": "Tenuta lussuosa",
+      "en": "Luxury Estate"
+     },
+     "w": 4,
+     "h": 4,
+     "strada": 1,
+     "tech": "luxury_oasis",
+     "pop": 246,
+     "prod": [
+      {
+       "t": 36000,
+       "out": {
+        "deben": 297
+       }
+      }
+     ]
+    },
+    {
+     "id": "S_Egyptians_Street1",
+     "tipo": "street",
+     "nome": {
+      "it": "Sentiero nella sabbia",
+      "en": "Path in the Sand"
+     },
+     "w": 1,
+     "h": 1,
+     "strada": 1,
+     "costo": {
+      "deben": 200
+     }
+    },
+    {
+     "id": "V_Egyptians_SiegeCampClosed",
+     "tipo": "off_grid",
+     "nome": {
+      "it": "Campo d'assedio (chiuso)",
+      "en": "Siege Camp (closed)"
+     },
+     "w": 9,
+     "h": 4
+    },
+    {
+     "id": "V_Egyptians_SiegeCampOpen",
+     "tipo": "off_grid",
+     "nome": {
+      "it": "Campo d'assedio (aperto)",
+      "en": "Siege Camp (open)"
+     },
+     "w": 9,
+     "h": 4
+    }
+   ]
+  },
+  "japanese": {
+   "valuta": "koban_coins",
+   "edifici": [
+    {
+     "id": "H_Japanese_Townhall",
+     "tipo": "main_building",
+     "nome": {
+      "it": "Ambasciata",
+      "en": "Embassy"
+     },
+     "w": 4,
+     "h": 3,
+     "strada": 1,
+     "prod": [
+      {
+       "t": 72000,
+       "out": {
+        "koban_coins": 600
+       }
+      }
+     ]
+    },
+    {
+     "id": "B_Japanese_CulturalGoodsProduction1",
+     "tipo": "cultural_goods_production",
+     "nome": {
+      "it": "Piantagione di soia",
+      "en": "Soy Bean Field"
+     },
+     "w": 3,
+     "h": 4,
+     "strada": 1,
+     "pop": -36,
+     "prod": [
+      {
+       "t": 18000,
+       "out": {
+        "soy": 5
+       },
+       "in": {
+        "koban_coins": 1000
+       }
+      },
+      {
+       "t": 36000,
+       "out": {
+        "soy": 10
+       },
+       "in": {
+        "koban_coins": 2000
+       }
+      },
+      {
+       "t": 72000,
+       "out": {
+        "soy": 20
+       },
+       "in": {
+        "koban_coins": 4000
+       }
+      }
+     ]
+    },
+    {
+     "id": "B_Japanese_CulturalGoodsProduction2",
+     "tipo": "cultural_goods_production",
+     "nome": {
+      "it": "Galleria",
+      "en": "Gallery"
+     },
+     "w": 3,
+     "h": 3,
+     "strada": 1,
+     "tech": "gallery",
+     "pop": -45,
+     "prod": [
+      {
+       "t": 18000,
+       "out": {
+        "paintings": 5
+       },
+       "in": {
+        "koban_coins": 1000
+       }
+      },
+      {
+       "t": 36000,
+       "out": {
+        "paintings": 10
+       },
+       "in": {
+        "koban_coins": 2000
+       }
+      },
+      {
+       "t": 72000,
+       "out": {
+        "paintings": 20
+       },
+       "in": {
+        "koban_coins": 4000
+       }
+      }
+     ]
+    },
+    {
+     "id": "B_Japanese_CulturalGoodsProduction3",
+     "tipo": "cultural_goods_production",
+     "nome": {
+      "it": "Armiere",
+      "en": "Armorer"
+     },
+     "w": 4,
+     "h": 4,
+     "strada": 1,
+     "tech": "armorer",
+     "pop": -24,
+     "prod": [
+      {
+       "t": 18000,
+       "out": {
+        "armor": 5
+       },
+       "in": {
+        "koban_coins": 1000
+       }
+      },
+      {
+       "t": 36000,
+       "out": {
+        "armor": 10
+       },
+       "in": {
+        "koban_coins": 2000
+       }
+      },
+      {
+       "t": 72000,
+       "out": {
+        "armor": 20
+       },
+       "in": {
+        "koban_coins": 4000
+       }
+      }
+     ]
+    },
+    {
+     "id": "B_Japanese_CulturalGoodsProduction4",
+     "tipo": "cultural_goods_production",
+     "nome": {
+      "it": "Laboratorio di strumenti",
+      "en": "Instrument Workshop"
+     },
+     "w": 4,
+     "h": 3,
+     "strada": 1,
+     "tech": "instrument_workshop",
+     "pop": -36,
+     "prod": [
+      {
+       "t": 18000,
+       "out": {
+        "instruments": 5
+       },
+       "in": {
+        "koban_coins": 1000
+       }
+      },
+      {
+       "t": 36000,
+       "out": {
+        "instruments": 10
+       },
+       "in": {
+        "koban_coins": 2000
+       }
+      },
+      {
+       "t": 72000,
+       "out": {
+        "instruments": 20
+       },
+       "in": {
+        "koban_coins": 4000
+       }
+      }
+     ]
+    },
+    {
+     "id": "I_Japanese_Impediment1",
+     "tipo": "impediment",
+     "nome": {
+      "it": "Ostacolo",
+      "en": "Impediment"
+     },
+     "w": 1,
+     "h": 1
+    },
+    {
+     "id": "I_Japanese_Impediment2",
+     "tipo": "impediment",
+     "nome": {
+      "it": "Ostacolo",
+      "en": "Impediment"
+     },
+     "w": 1,
+     "h": 2
+    },
+    {
+     "id": "I_Japanese_Impediment3",
+     "tipo": "impediment",
+     "nome": {
+      "it": "Ostacolo",
+      "en": "Impediment"
+     },
+     "w": 2,
+     "h": 1
+    },
+    {
+     "id": "J_Japanese_Diplomacy1",
+     "tipo": "diplomacy",
+     "nome": {
+      "it": "Lanterna tōrō",
+      "en": "Tōrō"
+     },
+     "w": 1,
+     "h": 1,
+     "dipl": 6
+    },
+    {
+     "id": "J_Japanese_Diplomacy2",
+     "tipo": "diplomacy",
+     "nome": {
+      "it": "Portale torii decorato",
+      "en": "Decorated Torii Gate"
+     },
+     "w": 1,
+     "h": 3,
+     "tech": "torii",
+     "dipl": 36
+    },
+    {
+     "id": "J_Japanese_Diplomacy3",
+     "tipo": "diplomacy",
+     "nome": {
+      "it": "Portale torii sacro",
+      "en": "Sacred Torii Gate"
+     },
+     "w": 3,
+     "h": 1,
+     "tech": "torii",
+     "dipl": 36
+    },
+    {
+     "id": "J_Japanese_Diplomacy4",
+     "tipo": "diplomacy",
+     "nome": {
+      "it": "Giardino Zen",
+      "en": "Zen Garden"
+     },
+     "w": 2,
+     "h": 3,
+     "tech": "zen_garden",
+     "dipl": 108
+    },
+    {
+     "id": "J_Japanese_Diplomacy5",
+     "tipo": "diplomacy",
+     "nome": {
+      "it": "Santuario Shintoista",
+      "en": "Shinto Shrine"
+     },
+     "w": 3,
+     "h": 2,
+     "strada": 1,
+     "tech": "shinto_shrine",
+     "pop": -26,
+     "dipl": 36,
+     "prod": [
+      {
+       "t": 300,
+       "out": {
+        "koban_coins": 38
+       }
+      },
+      {
+       "t": 900,
+       "out": {
+        "koban_coins": 89
+       }
+      },
+      {
+       "t": 3600,
+       "out": {
+        "koban_coins": 267
+       }
+      },
+      {
+       "t": 18000,
+       "out": {
+        "koban_coins": 712
+       }
+      },
+      {
+       "t": 36000,
+       "out": {
+        "koban_coins": 1068
+       }
+      },
+      {
+       "t": 72000,
+       "out": {
+        "koban_coins": 2136
+       }
+      }
+     ]
+    },
+    {
+     "id": "J_Japanese_Diplomacy6",
+     "tipo": "diplomacy",
+     "nome": {
+      "it": "Sala da tè",
+      "en": "Tea House"
+     },
+     "w": 4,
+     "h": 3,
+     "strada": 1,
+     "tech": "tea_house",
+     "pop": -51,
+     "dipl": 144,
+     "prod": [
+      {
+       "t": 300,
+       "out": {
+        "koban_coins": 97
+       }
+      },
+      {
+       "t": 900,
+       "out": {
+        "koban_coins": 232
+       }
+      },
+      {
+       "t": 3600,
+       "out": {
+        "koban_coins": 696
+       }
+      },
+      {
+       "t": 18000,
+       "out": {
+        "koban_coins": 1856
+       }
+      },
+      {
+       "t": 36000,
+       "out": {
+        "koban_coins": 2784
+       }
+      },
+      {
+       "t": 72000,
+       "out": {
+        "koban_coins": 5568
+       }
+      }
+     ]
+    },
+    {
+     "id": "J_Japanese_Diplomacy7",
+     "tipo": "diplomacy",
+     "nome": {
+      "it": "Dojo",
+      "en": "Dojo"
+     },
+     "w": 3,
+     "h": 5,
+     "strada": 1,
+     "tech": "dojo",
+     "pop": -63,
+     "dipl": 270,
+     "prod": [
+      {
+       "t": 300,
+       "out": {
+        "koban_coins": 139
+       }
+      },
+      {
+       "t": 900,
+       "out": {
+        "koban_coins": 334
+       }
+      },
+      {
+       "t": 3600,
+       "out": {
+        "koban_coins": 1001
+       }
+      },
+      {
+       "t": 18000,
+       "out": {
+        "koban_coins": 2668
+       }
+      },
+      {
+       "t": 36000,
+       "out": {
+        "koban_coins": 4002
+       }
+      },
+      {
+       "t": 72000,
+       "out": {
+        "koban_coins": 8003
+       }
+      }
+     ]
+    },
+    {
+     "id": "R_Japanese_Residential1",
+     "tipo": "residential",
+     "nome": {
+      "it": "Casa Minka",
+      "en": "Gasshō-zukuri Hut"
+     },
+     "w": 2,
+     "h": 2,
+     "strada": 1,
+     "pop": 20,
+     "prod": [
+      {
+       "t": 18000,
+       "out": {
+        "koban_coins": 167
+       }
+      }
+     ]
+    },
+    {
+     "id": "R_Japanese_Residential2",
+     "tipo": "residential",
+     "nome": {
+      "it": "Casa Shoin-zukuri",
+      "en": "Shoin-zukuri House"
+     },
+     "w": 4,
+     "h": 2,
+     "strada": 1,
+     "tech": "shoin_zuruki_house",
+     "pop": 68,
+     "prod": [
+      {
+       "t": 36000,
+       "out": {
+        "koban_coins": 602
+       }
+      }
+     ]
+    },
+    {
+     "id": "R_Japanese_Residential3",
+     "tipo": "residential",
+     "nome": {
+      "it": "Tenuta Shinden-zukuri",
+      "en": "Shinden-Zukuri Manor"
+     },
+     "w": 4,
+     "h": 4,
+     "strada": 1,
+     "tech": "shinden_zuruki_manor",
+     "pop": 230,
+     "prod": [
+      {
+       "t": 36000,
+       "out": {
+        "koban_coins": 1484
+       }
+      }
+     ]
+    },
+    {
+     "id": "S_Japanese_Street1",
+     "tipo": "street",
+     "nome": {
+      "it": "Sentiero decorato",
+      "en": "Decorated Path"
+     },
+     "w": 1,
+     "h": 1,
+     "strada": 1,
+     "costo": {
+      "koban_coins": 200
+     }
+    },
+    {
+     "id": "V_Japanese_Merchant",
+     "tipo": "off_grid",
+     "nome": {
+      "it": "Mercante",
+      "en": "Merchant"
+     },
+     "w": 3,
+     "h": 3
+    }
+   ]
+  },
+  "mughals": {
+   "valuta": "rupees",
+   "edifici": [
+    {
+     "id": "H_Mughals_Townhall",
+     "tipo": "main_building",
+     "nome": {
+      "it": "Ambasciata",
+      "en": "Embassy"
+     },
+     "w": 6,
+     "h": 9,
+     "strada": 1,
+     "prod": [
+      {
+       "t": 72000,
+       "out": {
+        "rupees": 800
+       }
+      }
+     ]
+    },
+    {
+     "id": "B_Mughals_CulturalGoodsProduction1",
+     "tipo": "cultural_goods_production",
+     "nome": {
+      "it": "Risaia",
+      "en": "Rice Paddy"
+     },
+     "w": 3,
+     "h": 4,
+     "strada": 1,
+     "pop": -36,
+     "prod": [
+      {
+       "t": 18000,
+       "out": {
+        "basmati": 5
+       },
+       "in": {
+        "rupees": 1000
+       }
+      },
+      {
+       "t": 36000,
+       "out": {
+        "basmati": 10
+       },
+       "in": {
+        "rupees": 2000
+       }
+      },
+      {
+       "t": 72000,
+       "out": {
+        "basmati": 20
+       },
+       "in": {
+        "rupees": 4000
+       }
+      }
+     ]
+    },
+    {
+     "id": "B_Mughals_CulturalGoodsProduction2",
+     "tipo": "cultural_goods_production",
+     "nome": {
+      "it": "Manifattura di sari",
+      "en": "Saree Weaver"
+     },
+     "w": 3,
+     "h": 3,
+     "strada": 1,
+     "tech": "saree_weaver",
+     "pop": -45,
+     "prod": [
+      {
+       "t": 18000,
+       "out": {
+        "saree": 5
+       },
+       "in": {
+        "rupees": 1000
+       }
+      },
+      {
+       "t": 36000,
+       "out": {
+        "saree": 10
+       },
+       "in": {
+        "rupees": 2000
+       }
+      },
+      {
+       "t": 72000,
+       "out": {
+        "saree": 20
+       },
+       "in": {
+        "rupees": 4000
+       }
+      }
+     ]
+    },
+    {
+     "id": "B_Mughals_CulturalGoodsProduction3",
+     "tipo": "cultural_goods_production",
+     "nome": {
+      "it": "Commerciante di spezie",
+      "en": "Spice Trader"
+     },
+     "w": 3,
+     "h": 4,
+     "strada": 1,
+     "tech": "spice_trader",
+     "pop": -36,
+     "prod": [
+      {
+       "t": 18000,
+       "out": {
+        "spices": 5
+       },
+       "in": {
+        "rupees": 1000
+       }
+      },
+      {
+       "t": 36000,
+       "out": {
+        "spices": 10
+       },
+       "in": {
+        "rupees": 2000
+       }
+      },
+      {
+       "t": 72000,
+       "out": {
+        "spices": 20
+       },
+       "in": {
+        "rupees": 4000
+       }
+      }
+     ]
+    },
+    {
+     "id": "B_Mughals_CulturalGoodsProduction4",
+     "tipo": "cultural_goods_production",
+     "nome": {
+      "it": "Coltivazione di fiori di loto",
+      "en": "Lotus Flowers Farm"
+     },
+     "w": 5,
+     "h": 3,
+     "strada": 1,
+     "tech": "lotus_flowers_farm",
+     "pop": -27,
+     "prod": [
+      {
+       "t": 18000,
+       "out": {
+        "lotus": 5
+       },
+       "in": {
+        "rupees": 1000
+       }
+      },
+      {
+       "t": 36000,
+       "out": {
+        "lotus": 10
+       },
+       "in": {
+        "rupees": 2000
+       }
+      },
+      {
+       "t": 72000,
+       "out": {
+        "lotus": 20
+       },
+       "in": {
+        "rupees": 4000
+       }
+      }
+     ]
+    },
+    {
+     "id": "I_Mughals_Impediment1",
+     "tipo": "impediment",
+     "nome": {
+      "it": "Ostacolo 1",
+      "en": "Impediment1"
+     },
+     "w": 1,
+     "h": 2
+    },
+    {
+     "id": "I_Mughals_Impediment2",
+     "tipo": "impediment",
+     "nome": {
+      "it": "Ostacolo 2",
+      "en": "Impediment2"
+     },
+     "w": 2,
+     "h": 1
+    },
+    {
+     "id": "J_Mughals_Diplomacy1",
+     "tipo": "diplomacy",
+     "nome": {
+      "it": "Canale d'acqua",
+      "en": "Water Canal"
+     },
+     "w": 3,
+     "h": 2,
+     "tech": "alley",
+     "dipl": 24
+    },
+    {
+     "id": "J_Mughals_Diplomacy2",
+     "tipo": "diplomacy",
+     "nome": {
+      "it": "Vialetto",
+      "en": "Alley"
+     },
+     "w": 2,
+     "h": 3,
+     "dipl": 24
+    },
+    {
+     "id": "J_Mughals_Diplomacy3",
+     "tipo": "diplomacy",
+     "nome": {
+      "it": "Chhatri",
+      "en": "Chhatri"
+     },
+     "w": 2,
+     "h": 2,
+     "strada": 1,
+     "tech": "chhatri",
+     "pop": -23,
+     "dipl": 16,
+     "prod": [
+      {
+       "t": 300,
+       "out": {
+        "rupees": 10
+       }
+      },
+      {
+       "t": 900,
+       "out": {
+        "rupees": 23
+       }
+      },
+      {
+       "t": 3600,
+       "out": {
+        "rupees": 68
+       }
+      },
+      {
+       "t": 18000,
+       "out": {
+        "rupees": 182
+       }
+      },
+      {
+       "t": 36000,
+       "out": {
+        "rupees": 272
+       }
+      },
+      {
+       "t": 72000,
+       "out": {
+        "rupees": 544
+       }
+      }
+     ]
+    },
+    {
+     "id": "J_Mughals_Diplomacy4",
+     "tipo": "diplomacy",
+     "nome": {
+      "it": "Baldacchino",
+      "en": "Baldachin"
+     },
+     "w": 3,
+     "h": 3,
+     "strada": 1,
+     "tech": "baldachin",
+     "pop": -51,
+     "dipl": 63,
+     "prod": [
+      {
+       "t": 300,
+       "out": {
+        "rupees": 25
+       }
+      },
+      {
+       "t": 900,
+       "out": {
+        "rupees": 60
+       }
+      },
+      {
+       "t": 3600,
+       "out": {
+        "rupees": 178
+       }
+      },
+      {
+       "t": 18000,
+       "out": {
+        "rupees": 475
+       }
+      },
+      {
+       "t": 36000,
+       "out": {
+        "rupees": 712
+       }
+      },
+      {
+       "t": 72000,
+       "out": {
+        "rupees": 1423
+       }
+      }
+     ]
+    },
+    {
+     "id": "J_Mughals_Diplomacy5",
+     "tipo": "diplomacy",
+     "nome": {
+      "it": "Chahar bagh",
+      "en": "Charbagh"
+     },
+     "w": 3,
+     "h": 5,
+     "strada": 1,
+     "tech": "charbagh",
+     "pop": -84,
+     "dipl": 150,
+     "prod": [
+      {
+       "t": 300,
+       "out": {
+        "rupees": 55
+       }
+      },
+      {
+       "t": 900,
+       "out": {
+        "rupees": 131
+       }
+      },
+      {
+       "t": 3600,
+       "out": {
+        "rupees": 393
+       }
+      },
+      {
+       "t": 18000,
+       "out": {
+        "rupees": 1046
+       }
+      },
+      {
+       "t": 36000,
+       "out": {
+        "rupees": 1569
+       }
+      },
+      {
+       "t": 72000,
+       "out": {
+        "rupees": 3138
+       }
+      }
+     ]
+    },
+    {
+     "id": "R_Mughals_Residential1",
+     "tipo": "residential",
+     "nome": {
+      "it": "Bhavan",
+      "en": "Bhavan"
+     },
+     "w": 2,
+     "h": 2,
+     "strada": 1,
+     "pop": 16,
+     "prod": [
+      {
+       "t": 18000,
+       "out": {
+        "rupees": 66
+       }
+      }
+     ]
+    },
+    {
+     "id": "R_Mughals_Residential2",
+     "tipo": "residential",
+     "nome": {
+      "it": "Shanti Ghar",
+      "en": "Shanti Ghar"
+     },
+     "w": 3,
+     "h": 3,
+     "strada": 1,
+     "tech": "shanti_ghar",
+     "pop": 59,
+     "prod": [
+      {
+       "t": 36000,
+       "out": {
+        "rupees": 272
+       }
+      }
+     ]
+    },
+    {
+     "id": "R_Mughals_Residential3",
+     "tipo": "residential",
+     "nome": {
+      "it": "Haveli",
+      "en": "Haveli"
+     },
+     "w": 3,
+     "h": 4,
+     "strada": 1,
+     "tech": "haveli",
+     "pop": 113,
+     "prod": [
+      {
+       "t": 72000,
+       "out": {
+        "rupees": 744
+       }
+      }
+     ]
+    },
+    {
+     "id": "S_Mughals_Street1",
+     "tipo": "street",
+     "nome": {
+      "it": "Sentiero curato",
+      "en": "Groomed Path"
+     },
+     "w": 1,
+     "h": 1,
+     "strada": 1,
+     "costo": {
+      "rupees": 200
+     }
+    }
+   ]
+  },
+  "pirates": {
+   "valuta": "doubloons",
+   "edifici": [
+    {
+     "id": "H_Pirates_Townhall",
+     "tipo": "main_building",
+     "nome": {
+      "it": "Palazzo dei Pirati",
+      "en": "Pirate Palace"
+     },
+     "w": 4,
+     "h": 6,
+     "strada": 1,
+     "prod": [
+      {
+       "t": 72000,
+       "out": {
+        "doubloons": 400
+       }
+      }
+     ]
+    },
+    {
+     "id": "B_Pirates_CulturalGoodsProduction1",
+     "tipo": "cultural_goods_production",
+     "nome": {
+      "it": "Pescatore",
+      "en": "Fisher"
+     },
+     "w": 3,
+     "h": 4,
+     "pop": -36,
+     "prod": [
+      {
+       "t": 18000,
+       "out": {
+        "pirate_fish": 5
+       },
+       "in": {
+        "doubloons": 1000
+       }
+      },
+      {
+       "t": 36000,
+       "out": {
+        "pirate_fish": 10
+       },
+       "in": {
+        "doubloons": 2000
+       }
+      },
+      {
+       "t": 72000,
+       "out": {
+        "pirate_fish": 20
+       },
+       "in": {
+        "doubloons": 4000
+       }
+      }
+     ]
+    },
+    {
+     "id": "B_Pirates_CulturalGoodsProduction2",
+     "tipo": "cultural_goods_production",
+     "nome": {
+      "it": "Mercato delle spezie",
+      "en": "Spice Market"
+     },
+     "w": 3,
+     "h": 3,
+     "tech": "spice_market",
+     "pop": -45,
+     "prod": [
+      {
+       "t": 18000,
+       "out": {
+        "pirate_spice": 5
+       },
+       "in": {
+        "doubloons": 1000
+       }
+      },
+      {
+       "t": 36000,
+       "out": {
+        "pirate_spice": 10
+       },
+       "in": {
+        "doubloons": 2000
+       }
+      },
+      {
+       "t": 72000,
+       "out": {
+        "pirate_spice": 20
+       },
+       "in": {
+        "doubloons": 4000
+       }
+      }
+     ]
+    },
+    {
+     "id": "B_Pirates_CulturalGoodsProduction3",
+     "tipo": "cultural_goods_production",
+     "nome": {
+      "it": "Distilleria di Rum",
+      "en": "Rum Distillery"
+     },
+     "w": 5,
+     "h": 3,
+     "tech": "rum_destillery",
+     "pop": -27,
+     "prod": [
+      {
+       "t": 18000,
+       "out": {
+        "pirate_rum": 5
+       },
+       "in": {
+        "doubloons": 1000
+       }
+      },
+      {
+       "t": 36000,
+       "out": {
+        "pirate_rum": 10
+       },
+       "in": {
+        "doubloons": 2000
+       }
+      },
+      {
+       "t": 72000,
+       "out": {
+        "pirate_rum": 20
+       },
+       "in": {
+        "doubloons": 4000
+       }
+      }
+     ]
+    },
+    {
+     "id": "B_Pirates_CulturalGoodsProduction4",
+     "tipo": "cultural_goods_production",
+     "nome": {
+      "it": "Costruttore di Cannoni",
+      "en": "Cannon Builder"
+     },
+     "w": 4,
+     "h": 4,
+     "tech": "cannon_builder",
+     "pop": -24,
+     "prod": [
+      {
+       "t": 18000,
+       "out": {
+        "pirate_cannons": 5
+       },
+       "in": {
+        "doubloons": 1000
+       }
+      },
+      {
+       "t": 36000,
+       "out": {
+        "pirate_cannons": 10
+       },
+       "in": {
+        "doubloons": 2000
+       }
+      },
+      {
+       "t": 72000,
+       "out": {
+        "pirate_cannons": 20
+       },
+       "in": {
+        "doubloons": 4000
+       }
+      }
+     ]
+    },
+    {
+     "id": "I_Pirates_Impediment1",
+     "tipo": "impediment",
+     "nome": {
+      "it": "Ostacolo 1",
+      "en": "Impediment1"
+     },
+     "w": 1,
+     "h": 2
+    },
+    {
+     "id": "I_Pirates_Impediment2",
+     "tipo": "impediment",
+     "nome": {
+      "it": "Ostacolo 2",
+      "en": "Impediment2"
+     },
+     "w": 2,
+     "h": 1
+    },
+    {
+     "id": "J_Pirates_Diplomacy1",
+     "tipo": "diplomacy",
+     "nome": {
+      "it": "Molo piccolo",
+      "en": "Small Pier"
+     },
+     "w": 1,
+     "h": 1,
+     "dipl": 8
+    },
+    {
+     "id": "J_Pirates_Diplomacy2",
+     "tipo": "diplomacy",
+     "nome": {
+      "it": "Molo Lungo",
+      "en": "Long Pier"
+     },
+     "w": 3,
+     "h": 1,
+     "tech": "piers",
+     "dipl": 48
+    },
+    {
+     "id": "J_Pirates_Diplomacy3",
+     "tipo": "diplomacy",
+     "nome": {
+      "it": "Molo Largo",
+      "en": "Wide Pier"
+     },
+     "w": 1,
+     "h": 3,
+     "tech": "piers",
+     "dipl": 48
+    },
+    {
+     "id": "J_Pirates_Diplomacy4",
+     "tipo": "diplomacy",
+     "nome": {
+      "it": "Grande molo",
+      "en": "Big Pier"
+     },
+     "w": 3,
+     "h": 3,
+     "tech": "big_pier",
+     "dipl": 216
+    },
+    {
+     "id": "J_Pirates_Diplomacy5",
+     "tipo": "diplomacy",
+     "nome": {
+      "it": "Piccola Imbarcazione",
+      "en": "Small Cutter"
+     },
+     "w": 2,
+     "h": 2,
+     "tech": "small_cutter",
+     "pop": -17,
+     "dipl": 32,
+     "prod": [
+      {
+       "t": 300,
+       "out": {
+        "doubloons": 21
+       }
+      },
+      {
+       "t": 900,
+       "out": {
+        "doubloons": 50
+       }
+      },
+      {
+       "t": 3600,
+       "out": {
+        "doubloons": 150
+       }
+      },
+      {
+       "t": 18000,
+       "out": {
+        "doubloons": 399
+       }
+      },
+      {
+       "t": 36000,
+       "out": {
+        "doubloons": 598
+       }
+      },
+      {
+       "t": 72000,
+       "out": {
+        "doubloons": 1195
+       }
+      }
+     ]
+    },
+    {
+     "id": "J_Pirates_Diplomacy6",
+     "tipo": "diplomacy",
+     "nome": {
+      "it": "Brigantino",
+      "en": "Red-Sailed Brig"
+     },
+     "w": 3,
+     "h": 4,
+     "tech": "red_sailed_brig",
+     "pop": -51,
+     "dipl": 192,
+     "prod": [
+      {
+       "t": 300,
+       "out": {
+        "doubloons": 84
+       }
+      },
+      {
+       "t": 900,
+       "out": {
+        "doubloons": 201
+       }
+      },
+      {
+       "t": 3600,
+       "out": {
+        "doubloons": 601
+       }
+      },
+      {
+       "t": 18000,
+       "out": {
+        "doubloons": 1601
+       }
+      },
+      {
+       "t": 36000,
+       "out": {
+        "doubloons": 2401
+       }
+      },
+      {
+       "t": 72000,
+       "out": {
+        "doubloons": 4802
+       }
+      }
+     ]
+    },
+    {
+     "id": "J_Pirates_Diplomacy7",
+     "tipo": "diplomacy",
+     "nome": {
+      "it": "Galeone Blackwater",
+      "en": "Blackwater Galleon"
+     },
+     "w": 3,
+     "h": 5,
+     "tech": "blackwater_galleon",
+     "pop": -63,
+     "dipl": 360,
+     "prod": [
+      {
+       "t": 300,
+       "out": {
+        "doubloons": 120
+       }
+      },
+      {
+       "t": 900,
+       "out": {
+        "doubloons": 288
+       }
+      },
+      {
+       "t": 3600,
+       "out": {
+        "doubloons": 863
+       }
+      },
+      {
+       "t": 18000,
+       "out": {
+        "doubloons": 2301
+       }
+      },
+      {
+       "t": 36000,
+       "out": {
+        "doubloons": 3451
+       }
+      },
+      {
+       "t": 72000,
+       "out": {
+        "doubloons": 6901
+       }
+      }
+     ]
+    },
+    {
+     "id": "R_Pirates_Residential1",
+     "tipo": "residential",
+     "nome": {
+      "it": "Posto dell'amaca",
+      "en": "Hammock Place"
+     },
+     "w": 2,
+     "h": 2,
+     "pop": 18,
+     "prod": [
+      {
+       "t": 18000,
+       "out": {
+        "doubloons": 129
+       }
+      }
+     ]
+    },
+    {
+     "id": "R_Pirates_Residential2",
+     "tipo": "residential",
+     "nome": {
+      "it": "Piccolo capanno",
+      "en": "Small Shed"
+     },
+     "w": 3,
+     "h": 3,
+     "tech": "small_shed",
+     "pop": 62,
+     "prod": [
+      {
+       "t": 36000,
+       "out": {
+        "doubloons": 543
+       }
+      }
+     ]
+    },
+    {
+     "id": "R_Pirates_Residential3",
+     "tipo": "residential",
+     "nome": {
+      "it": "Baracca",
+      "en": "Barrack"
+     },
+     "w": 4,
+     "h": 4,
+     "tech": "barrack",
+     "pop": 174,
+     "prod": [
+      {
+       "t": 72000,
+       "out": {
+        "doubloons": 2165
+       }
+      }
+     ]
+    },
+    {
+     "id": "V_Pirates_Blackmarket",
+     "tipo": "off_grid",
+     "nome": {
+      "it": "Mercato nero",
+      "en": "Blackmarket"
+     },
+     "w": 5,
+     "h": 5
+    }
+   ]
+  },
+  "polynesia": {
+   "valuta": "shells",
+   "edifici": [
+    {
+     "id": "H_Polynesia_Townhall",
+     "tipo": "main_building",
+     "nome": {
+      "it": "Ambasciata",
+      "en": "Embassy"
+     },
+     "w": 4,
+     "h": 3,
+     "strada": 1,
+     "prod": [
+      {
+       "t": 72000,
+       "out": {
+        "shells": 400
+       }
+      }
+     ]
+    },
+    {
+     "id": "B_Polynesia_CulturalGoodsProduction1",
+     "tipo": "cultural_goods_production",
+     "nome": {
+      "it": "Pescatore Rahui",
+      "en": "Rahui Fisher"
+     },
+     "w": 3,
+     "h": 3,
+     "costo": {
+      "polynesians": 51
+     },
+     "prod": [
+      {
+       "t": 18000,
+       "out": {
+        "fresh_fish": 5
+       },
+       "in": {
+        "shells": 1000
+       }
+      },
+      {
+       "t": 36000,
+       "out": {
+        "fresh_fish": 10
+       },
+       "in": {
+        "shells": 2000
+       }
+      },
+      {
+       "t": 72000,
+       "out": {
+        "fresh_fish": 20
+       },
+       "in": {
+        "shells": 4000
+       }
+      }
+     ]
+    },
+    {
+     "id": "B_Polynesia_CulturalGoodsProduction2",
+     "tipo": "cultural_goods_production",
+     "nome": {
+      "it": "Giardino della Palma",
+      "en": "Palm Garden"
+     },
+     "w": 3,
+     "h": 4,
+     "tech": "palm_garden",
+     "costo": {
+      "polynesians": 41
+     },
+     "prod": [
+      {
+       "t": 18000,
+       "out": {
+        "coconuts": 5
+       },
+       "in": {
+        "shells": 1000
+       }
+      },
+      {
+       "t": 36000,
+       "out": {
+        "coconuts": 10
+       },
+       "in": {
+        "shells": 2000
+       }
+      },
+      {
+       "t": 72000,
+       "out": {
+        "coconuts": 20
+       },
+       "in": {
+        "shells": 4000
+       }
+      }
+     ]
+    },
+    {
+     "id": "B_Polynesia_CulturalGoodsProduction3",
+     "tipo": "cultural_goods_production",
+     "nome": {
+      "it": "Fattoria della Kava",
+      "en": "Kava Farm"
+     },
+     "w": 4,
+     "h": 3,
+     "tech": "kava_farm",
+     "costo": {
+      "polynesians": 41
+     },
+     "prod": [
+      {
+       "t": 18000,
+       "out": {
+        "kava": 5
+       },
+       "in": {
+        "shells": 1000
+       }
+      },
+      {
+       "t": 36000,
+       "out": {
+        "kava": 10
+       },
+       "in": {
+        "shells": 2000
+       }
+      },
+      {
+       "t": 72000,
+       "out": {
+        "kava": 20
+       },
+       "in": {
+        "shells": 4000
+       }
+      }
+     ]
+    },
+    {
+     "id": "B_Polynesia_CulturalGoodsProduction4",
+     "tipo": "cultural_goods_production",
+     "nome": {
+      "it": "Costruttore di catamarani",
+      "en": "Catamaran Builder"
+     },
+     "w": 4,
+     "h": 4,
+     "tech": "catamaran_builder",
+     "costo": {
+      "polynesians": 28
+     },
+     "prod": [
+      {
+       "t": 18000,
+       "out": {
+        "catamarans": 5
+       },
+       "in": {
+        "shells": 1000
+       }
+      },
+      {
+       "t": 36000,
+       "out": {
+        "catamarans": 10
+       },
+       "in": {
+        "shells": 2000
+       }
+      },
+      {
+       "t": 72000,
+       "out": {
+        "catamarans": 20
+       },
+       "in": {
+        "shells": 4000
+       }
+      }
+     ]
+    },
+    {
+     "id": "I_Polynesia_Impediment1",
+     "tipo": "impediment",
+     "nome": {
+      "it": "Ostacolo 1",
+      "en": "Impediment1"
+     },
+     "w": 1,
+     "h": 2
+    },
+    {
+     "id": "I_Polynesia_Impediment2",
+     "tipo": "impediment",
+     "nome": {
+      "it": "Ostacolo 2",
+      "en": "Impediment2"
+     },
+     "w": 2,
+     "h": 1
+    },
+    {
+     "id": "J_Polynesia_Diplomacy1",
+     "tipo": "diplomacy",
+     "nome": {
+      "it": "Totem mascherato",
+      "en": "Masked Totem"
+     },
+     "w": 1,
+     "h": 1,
+     "dipl": 6
+    },
+    {
+     "id": "J_Polynesia_Diplomacy2",
+     "tipo": "diplomacy",
+     "nome": {
+      "it": "Statua Melodica",
+      "en": "Melodic Statue"
+     },
+     "w": 1,
+     "h": 3,
+     "tech": "music_statue",
+     "dipl": 33
+    },
+    {
+     "id": "J_Polynesia_Diplomacy3",
+     "tipo": "diplomacy",
+     "nome": {
+      "it": "Statua della Musica",
+      "en": "Statue of Music"
+     },
+     "w": 3,
+     "h": 1,
+     "tech": "music_statue",
+     "dipl": 33
+    },
+    {
+     "id": "J_Polynesia_Diplomacy4",
+     "tipo": "diplomacy",
+     "nome": {
+      "it": "Totem della natura",
+      "en": "Nature Totem"
+     },
+     "w": 3,
+     "h": 2,
+     "tech": "nature_totem",
+     "dipl": 98
+    },
+    {
+     "id": "J_Polynesia_Diplomacy5",
+     "tipo": "diplomacy",
+     "nome": {
+      "it": "Palcoscenico della danza",
+      "en": "Dance Stage"
+     },
+     "w": 3,
+     "h": 2,
+     "tech": "dance_stage",
+     "dipl": 33,
+     "costo": {
+      "polynesians": 34
+     },
+     "prod": [
+      {
+       "t": 300,
+       "out": {
+        "shells": 30
+       }
+      },
+      {
+       "t": 900,
+       "out": {
+        "shells": 72
+       }
+      },
+      {
+       "t": 3600,
+       "out": {
+        "shells": 216
+       }
+      },
+      {
+       "t": 18000,
+       "out": {
+        "shells": 576
+       }
+      },
+      {
+       "t": 36000,
+       "out": {
+        "shells": 863
+       }
+      },
+      {
+       "t": 72000,
+       "out": {
+        "shells": 1726
+       }
+      }
+     ]
+    },
+    {
+     "id": "J_Polynesia_Diplomacy6",
+     "tipo": "diplomacy",
+     "nome": {
+      "it": "Area di cottura comune",
+      "en": "Communal Cooking Area"
+     },
+     "w": 4,
+     "h": 3,
+     "tech": "communal_coocking_area",
+     "dipl": 130,
+     "costo": {
+      "polynesians": 68
+     },
+     "prod": [
+      {
+       "t": 300,
+       "out": {
+        "shells": 79
+       }
+      },
+      {
+       "t": 900,
+       "out": {
+        "shells": 188
+       }
+      },
+      {
+       "t": 3600,
+       "out": {
+        "shells": 563
+       }
+      },
+      {
+       "t": 18000,
+       "out": {
+        "shells": 1500
+       }
+      },
+      {
+       "t": 36000,
+       "out": {
+        "shells": 2249
+       }
+      },
+      {
+       "t": 72000,
+       "out": {
+        "shells": 4498
+       }
+      }
+     ]
+    },
+    {
+     "id": "J_Polynesia_Diplomacy7",
+     "tipo": "diplomacy",
+     "nome": {
+      "it": "Capanna del Magazzino Reale",
+      "en": "Hut of the Royal Storage"
+     },
+     "w": 5,
+     "h": 3,
+     "tech": "hut_of_the_royal_storage",
+     "dipl": 243,
+     "costo": {
+      "polynesians": 84
+     },
+     "prod": [
+      {
+       "t": 300,
+       "out": {
+        "shells": 113
+       }
+      },
+      {
+       "t": 900,
+       "out": {
+        "shells": 270
+       }
+      },
+      {
+       "t": 3600,
+       "out": {
+        "shells": 808
+       }
+      },
+      {
+       "t": 18000,
+       "out": {
+        "shells": 2155
+       }
+      },
+      {
+       "t": 36000,
+       "out": {
+        "shells": 3232
+       }
+      },
+      {
+       "t": 72000,
+       "out": {
+        "shells": 6464
+       }
+      }
+     ]
+    },
+    {
+     "id": "R_Polynesia_Residential1",
+     "tipo": "residential",
+     "nome": {
+      "it": "Piccola capanna",
+      "en": "Small Hut"
+     },
+     "w": 2,
+     "h": 2,
+     "prod": [
+      {
+       "t": 18000,
+       "out": {
+        "shells": 121
+       }
+      }
+     ]
+    },
+    {
+     "id": "R_Polynesia_Residential2",
+     "tipo": "residential",
+     "nome": {
+      "it": "Palafitta",
+      "en": "Pile Dwelling"
+     },
+     "w": 3,
+     "h": 3,
+     "tech": "pile_dwelling",
+     "prod": [
+      {
+       "t": 36000,
+       "out": {
+        "shells": 508
+       }
+      }
+     ]
+    },
+    {
+     "id": "R_Polynesia_Residential3",
+     "tipo": "residential",
+     "nome": {
+      "it": "Capanna della famiglia",
+      "en": "Family Hut"
+     },
+     "w": 4,
+     "h": 4,
+     "tech": "family_hut",
+     "prod": [
+      {
+       "t": 72000,
+       "out": {
+        "shells": 2028
+       }
+      }
+     ]
+    }
+   ]
+  },
+  "vikings": {
+   "valuta": "copper_coins",
+   "edifici": [
+    {
+     "id": "H_Vikings_Townhall",
+     "tipo": "main_building",
+     "nome": {
+      "it": "Ambasciata",
+      "en": "Embassy"
+     },
+     "w": 3,
+     "h": 4,
+     "strada": 1,
+     "prod": [
+      {
+       "t": 72000,
+       "out": {
+        "copper_coins": 600
+       }
+      }
+     ]
+    },
+    {
+     "id": "B_Vikings_CulturalGoodsProduction1",
+     "tipo": "cultural_goods_production",
+     "nome": {
+      "it": "Forgiatore di Asce",
+      "en": "Axe Smith"
+     },
+     "w": 3,
+     "h": 3,
+     "strada": 1,
+     "pop": -45,
+     "prod": [
+      {
+       "t": 18000,
+       "out": {
+        "axes": 5
+       },
+       "in": {
+        "copper_coins": 1000
+       }
+      },
+      {
+       "t": 36000,
+       "out": {
+        "axes": 10
+       },
+       "in": {
+        "copper_coins": 2000
+       }
+      },
+      {
+       "t": 72000,
+       "out": {
+        "axes": 20
+       },
+       "in": {
+        "copper_coins": 4000
+       }
+      }
+     ]
+    },
+    {
+     "id": "B_Vikings_CulturalGoodsProduction2",
+     "tipo": "cultural_goods_production",
+     "nome": {
+      "it": "Birrificio di idromele",
+      "en": "Mead Brewery"
+     },
+     "w": 4,
+     "h": 3,
+     "strada": 1,
+     "tech": "mead_brewery",
+     "pop": -36,
+     "prod": [
+      {
+       "t": 18000,
+       "out": {
+        "mead": 5
+       },
+       "in": {
+        "copper_coins": 1000
+       }
+      },
+      {
+       "t": 36000,
+       "out": {
+        "mead": 10
+       },
+       "in": {
+        "copper_coins": 2000
+       }
+      },
+      {
+       "t": 72000,
+       "out": {
+        "mead": 20
+       },
+       "in": {
+        "copper_coins": 4000
+       }
+      }
+     ]
+    },
+    {
+     "id": "B_Vikings_CulturalGoodsProduction3",
+     "tipo": "cultural_goods_production",
+     "nome": {
+      "it": "Cacciatore di bestie",
+      "en": "Beast Hunter"
+     },
+     "w": 3,
+     "h": 3,
+     "strada": 1,
+     "tech": "beast_hunter",
+     "pop": -45,
+     "prod": [
+      {
+       "t": 18000,
+       "out": {
+        "horns": 5
+       },
+       "in": {
+        "copper_coins": 1000
+       }
+      },
+      {
+       "t": 36000,
+       "out": {
+        "horns": 10
+       },
+       "in": {
+        "copper_coins": 2000
+       }
+      },
+      {
+       "t": 72000,
+       "out": {
+        "horns": 20
+       },
+       "in": {
+        "copper_coins": 4000
+       }
+      }
+     ]
+    },
+    {
+     "id": "B_Vikings_CulturalGoodsProduction4",
+     "tipo": "cultural_goods_production",
+     "nome": {
+      "it": "Fattoria di Lana",
+      "en": "Wool Farm"
+     },
+     "w": 3,
+     "h": 5,
+     "strada": 1,
+     "tech": "wool_farm",
+     "pop": -27,
+     "prod": [
+      {
+       "t": 18000,
+       "out": {
+        "wool": 5
+       },
+       "in": {
+        "copper_coins": 1000
+       }
+      },
+      {
+       "t": 36000,
+       "out": {
+        "wool": 10
+       },
+       "in": {
+        "copper_coins": 2000
+       }
+      },
+      {
+       "t": 72000,
+       "out": {
+        "wool": 20
+       },
+       "in": {
+        "copper_coins": 4000
+       }
+      }
+     ]
+    },
+    {
+     "id": "I_Vikings_Impediment1",
+     "tipo": "impediment",
+     "nome": {
+      "it": "Ostacolo",
+      "en": "Impediment"
+     },
+     "w": 1,
+     "h": 1
+    },
+    {
+     "id": "I_Vikings_Impediment2",
+     "tipo": "impediment",
+     "nome": {
+      "it": "Ostacolo",
+      "en": "Impediment"
+     },
+     "w": 2,
+     "h": 1
+    },
+    {
+     "id": "I_Vikings_Impediment3",
+     "tipo": "impediment",
+     "nome": {
+      "it": "Ostacolo",
+      "en": "Impediment"
+     },
+     "w": 1,
+     "h": 2
+    },
+    {
+     "id": "J_Vikings_Diplomacy1",
+     "tipo": "diplomacy",
+     "nome": {
+      "it": "Pietra runica",
+      "en": "Runestone"
+     },
+     "w": 1,
+     "h": 1,
+     "dipl": 6
+    },
+    {
+     "id": "J_Vikings_Diplomacy2",
+     "tipo": "diplomacy",
+     "nome": {
+      "it": "Totem del clan",
+      "en": "Clan Totem"
+     },
+     "w": 2,
+     "h": 1,
+     "tech": "clan_totem",
+     "dipl": 24
+    },
+    {
+     "id": "J_Vikings_Diplomacy3",
+     "tipo": "diplomacy",
+     "nome": {
+      "it": "Vecchio salice",
+      "en": "Old Willow"
+     },
+     "w": 2,
+     "h": 3,
+     "tech": "old_willow",
+     "dipl": 108
+    },
+    {
+     "id": "J_Vikings_Diplomacy4",
+     "tipo": "diplomacy",
+     "nome": {
+      "it": "Santuario",
+      "en": "Shrine"
+     },
+     "w": 2,
+     "h": 2,
+     "strada": 1,
+     "tech": "shrine",
+     "pop": -17,
+     "dipl": 24,
+     "prod": [
+      {
+       "t": 300,
+       "out": {
+        "copper_coins": 16
+       }
+      },
+      {
+       "t": 900,
+       "out": {
+        "copper_coins": 38
+       }
+      },
+      {
+       "t": 3600,
+       "out": {
+        "copper_coins": 113
+       }
+      },
+      {
+       "t": 18000,
+       "out": {
+        "copper_coins": 300
+       }
+      },
+      {
+       "t": 36000,
+       "out": {
+        "copper_coins": 449
+       }
+      },
+      {
+       "t": 72000,
+       "out": {
+        "copper_coins": 898
+       }
+      }
+     ]
+    },
+    {
+     "id": "J_Vikings_Diplomacy5",
+     "tipo": "diplomacy",
+     "nome": {
+      "it": "Mercato",
+      "en": "Market"
+     },
+     "w": 3,
+     "h": 3,
+     "strada": 1,
+     "tech": "market",
+     "pop": -38,
+     "dipl": 108,
+     "prod": [
+      {
+       "t": 300,
+       "out": {
+        "copper_coins": 41
+       }
+      },
+      {
+       "t": 900,
+       "out": {
+        "copper_coins": 98
+       }
+      },
+      {
+       "t": 3600,
+       "out": {
+        "copper_coins": 294
+       }
+      },
+      {
+       "t": 18000,
+       "out": {
+        "copper_coins": 784
+       }
+      },
+      {
+       "t": 36000,
+       "out": {
+        "copper_coins": 1175
+       }
+      },
+      {
+       "t": 72000,
+       "out": {
+        "copper_coins": 2350
+       }
+      }
+     ]
+    },
+    {
+     "id": "J_Vikings_Diplomacy6",
+     "tipo": "diplomacy",
+     "nome": {
+      "it": "Sala dell'idromele",
+      "en": "Mead Hall"
+     },
+     "w": 3,
+     "h": 5,
+     "strada": 1,
+     "tech": "mead_hall",
+     "pop": -63,
+     "dipl": 270,
+     "prod": [
+      {
+       "t": 300,
+       "out": {
+        "copper_coins": 91
+       }
+      },
+      {
+       "t": 900,
+       "out": {
+        "copper_coins": 217
+       }
+      },
+      {
+       "t": 3600,
+       "out": {
+        "copper_coins": 649
+       }
+      },
+      {
+       "t": 18000,
+       "out": {
+        "copper_coins": 1729
+       }
+      },
+      {
+       "t": 36000,
+       "out": {
+        "copper_coins": 2593
+       }
+      },
+      {
+       "t": 72000,
+       "out": {
+        "copper_coins": 5186
+       }
+      }
+     ]
+    },
+    {
+     "id": "R_Vikings_Residential1",
+     "tipo": "residential",
+     "nome": {
+      "it": "Baracca",
+      "en": "Shack"
+     },
+     "w": 2,
+     "h": 2,
+     "strada": 1,
+     "pop": 16,
+     "prod": [
+      {
+       "t": 18000,
+       "out": {
+        "copper_coins": 108
+       }
+      }
+     ]
+    },
+    {
+     "id": "R_Vikings_Residential2",
+     "tipo": "residential",
+     "nome": {
+      "it": "Capanna",
+      "en": "Hut"
+     },
+     "w": 3,
+     "h": 3,
+     "strada": 1,
+     "tech": "hut",
+     "pop": 59,
+     "prod": [
+      {
+       "t": 36000,
+       "out": {
+        "copper_coins": 449
+       }
+      }
+     ]
+    },
+    {
+     "id": "R_Vikings_Residential3",
+     "tipo": "residential",
+     "nome": {
+      "it": "Casa del clan",
+      "en": "Clan House"
+     },
+     "w": 5,
+     "h": 3,
+     "strada": 1,
+     "tech": "clan_house",
+     "pop": 172,
+     "prod": [
+      {
+       "t": 72000,
+       "out": {
+        "copper_coins": 1666
+       }
+      }
+     ]
+    },
+    {
+     "id": "S_Vikings_Street1",
+     "tipo": "street",
+     "nome": {
+      "it": "Sentiero innevato",
+      "en": "Snow Trail"
+     },
+     "w": 1,
+     "h": 1,
+     "strada": 1,
+     "costo": {
+      "copper_coins": 200
+     }
+    }
+   ]
+  }
+ }
+}

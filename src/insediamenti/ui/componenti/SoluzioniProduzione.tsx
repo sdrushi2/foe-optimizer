@@ -1,0 +1,124 @@
+// Riquadro Soluzioni di Ottimizza rupie (28/11/2026, tolto da PlannerInsediamento.tsx)
+import type { Baseline, BuildingType } from "../../griglia";
+import { Sparkles } from "lucide-react";
+import type { Tentativo } from "../../motori/produzione";
+import { type UiLang, t } from "../../../data/ui-strings";
+import { cx } from "../comuni";
+import type { ConfigInsediamento } from "../../registro";
+import { formatInt } from "../../../utils/format";
+
+export interface PropsSoluzioniProduzione {
+  applicaTentativo: (tt: Tentativo) => void;
+  baseline: Baseline;
+  buildings: BuildingType[];
+  cfg: ConfigInsediamento;
+  costiValuta: Record<string, number>;
+  modoOtt: "produzione" | "diplomazia";
+  ottimizzando: boolean;
+  partenzaOtt: { strade: number; collegate: number; valutaOra: number; perTipo: Record<string, number>; } | null;
+  puoContinuare: boolean;
+  saldoValuta: number | null;
+  secondiOtt: number;
+  tentativi: Tentativo[];
+  tentativoScelto: number | null;
+  uiLang: UiLang;
+}
+
+export default function SoluzioniProduzione({ applicaTentativo, baseline, buildings, cfg, costiValuta, modoOtt, ottimizzando, partenzaOtt, puoContinuare, saldoValuta, secondiOtt, tentativi, tentativoScelto, uiLang }: PropsSoluzioniProduzione) {
+  return (
+    <>
+      {cfg.ottimizzatore && modoOtt === "produzione" && (ottimizzando || tentativi.length > 0) && (() => {
+        const opt = cfg.ottimizzatore;
+        const saldo = saldoValuta ?? cfg.valuta?.iniziale ?? null;
+        const giaFatte = baseline.buildings.find((b) => b.id === opt.strada)?.count ?? 0;
+        const costo = costiValuta[opt.strada] ?? buildings.find((b) => b.id === opt.strada)?.currency?.cost ?? 0;
+        const nomi = new Map(buildings.map((b) => [b.id, b.nome[uiLang]]));
+        // soluzioni dalla produzione più alta; mai quelle che costano più rupie di quante ce ne sono
+        // (il motore non le cerca nemmeno: maxStrade) né (28/11/2026, utente) quelle che non
+        // producono più di adesso
+        const prod5 = (valutaOra: number) => Math.round(valutaOra * 5);
+        const visibili = tentativi
+          .filter((tt) => (saldo === null || saldo - Math.max(0, tt.strade - giaFatte) * costo >= 0)
+            // (28/11/2026, utente) solo quelle che producono DI PIÙ: a parità di produzione
+            // una strada in più (o spostare tutto) non serve
+            && (!partenzaOtt || prod5(tt.valutaOra) > prod5(partenzaOtt.valutaOra)))
+          .sort((x, y) => y.valutaOra - x.valutaOra || x.strade - y.strade);
+        // (28/11/2026, utente) tutte, non più le 10 migliori: con Continua sparivano quelle con
+        // poche strade (spesso le più comode); il riquadro Soluzioni ha la sua barra di scorrimento
+        const ordineTipi = [...opt.residenze, ...opt.produttori];
+        // edifici per tipo di ogni soluzione, collegati e staccati (come le Variazioni)
+        const perTipo = new Map(visibili.map((tt) => {
+          const m: Record<string, number> = {};
+          for (const e of tt.edifici) m[e.id] = (m[e.id] ?? 0) + 1;
+          return [tt, m] as const;
+        }));
+        const totali = (tt: Tentativo) => perTipo.get(tt) ?? {};
+        // (28/11/2026, utente) una colonna per tipo di edificio (residenze e produttori che
+        // compaiono nelle soluzioni o nella partenza, nell'ordine della legenda), con la sola
+        // differenza rispetto alla partenza
+        const tipi = ordineTipi.filter((id) => visibili.some((tt) => totali(tt)[id]) || !!partenzaOtt?.perTipo[id]);
+        const corti = new Map(buildings.map((b) => [b.id, t(b.shortNameKey, uiLang) as string]));
+        return (
+          <section className="mb-2 flex shrink-0 flex-col rounded border border-violet-400/40 bg-violet-500/10 p-2 text-xs sm:max-h-[50%] sm:min-h-0">
+            <div className="mb-1 flex items-center gap-2">
+              <Sparkles size={14} className="text-violet-300" aria-hidden="true" />
+              <span className="font-bold uppercase tracking-wide text-violet-200">{t("mughalTentativiTitolo", uiLang)}</span>
+              <span className="ml-auto text-[11px] text-slate-400">
+                {ottimizzando ? t("mughalInCorso", uiLang, secondiOtt)
+                  : t(visibili.length === 0 ? "mughalInPausaNiente" : puoContinuare ? "mughalInPausa" : "mughalTentativiClicca", uiLang)}
+              </span>
+            </div>
+            {visibili.length === 0 ? (
+              <div className="py-1 text-slate-400">{ottimizzando ? t("mughalTentativiAttesa", uiLang)
+                : tentativi.length > 0 ? t("mughalTentativiNessunoMeglio", uiLang) : t("mughalTentativiNessuno", uiLang)}</div>
+            ) : (
+              <div className="min-h-0 overflow-y-auto"><table className="w-full border-collapse font-mono text-[11px]">
+                <thead>
+                  <tr className="sticky top-0 bg-slate-900 text-[10.5px] text-slate-400">
+                    <th className="px-1 py-0.5 text-right font-medium">{t("mughalColStrade", uiLang)}</th>
+                    <th className="px-1 py-0.5 text-right font-medium" title={t("mughalColRimasteTitle", uiLang)}>{t("mughalColRimaste", uiLang)}</th>
+                    {tipi.map((id) => <th key={id} className="px-1 py-0.5 text-right font-medium" title={t("mughalColTipoTitle", uiLang, nomi.get(id) ?? id)}>{corti.get(id) ?? id}</th>)}
+                    <th className="px-1 py-0.5 text-right font-medium" title={t("mughalColProduzioneTitle", uiLang)}>{t("mughalColProduzione", uiLang)}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {visibili.map((tt) => {
+                    // (28/11/2026, utente) costo delle strade nuove al posto delle rupie che restano
+                    const nuove = Math.max(0, tt.strade - giaFatte);
+                    const spesa = nuove * costo;
+                    const scelto = tentativoScelto === tt.strade;
+                    // differenza con lo scenario di partenza (la mappa quando hai premuto Ottimizza)
+                    const diff = (n: number, buonoSePiu: boolean) => {
+                      if (!partenzaOtt || n === 0) return null;
+                      const buono = (n > 0) === buonoSePiu;
+                      return <span className={cx("ml-0.5", buono ? "text-green-400/80" : "text-red-400/80")}>({n > 0 ? "+" : "−"}{formatInt(Math.abs(n))})</span>;
+                    };
+                    return (
+                      <tr key={tt.strade} onClick={() => applicaTentativo(tt)}
+                        className={cx("cursor-pointer border-t border-slate-700/50", scelto ? "bg-violet-500/30" : "hover:bg-violet-500/15")}
+                        title={[Object.entries(totali(tt)).filter(([id]) => ordineTipi.includes(id))
+                          .map(([id, n]) => t("mughalTipoCollegati", uiLang, nomi.get(id) ?? id, n, tt.collegate[id] ?? 0) as string).join(" · "),
+                          tt.parcheggiate.length ? (t("mughalParcheggiate", uiLang, tt.parcheggiate.length) as string) : ""].filter(Boolean).join("\n")}>
+                        <td className="px-1 py-0.5 text-right text-slate-200">{tt.strade}{partenzaOtt && diff(tt.strade - partenzaOtt.strade, false)}</td>
+                        <td className={cx("px-1 py-0.5 text-right", spesa === 0 ? "text-slate-500" : "text-amber-300")}
+                          title={t("mughalCostoStrade", uiLang, nuove, formatInt(costo), saldo === null ? null : formatInt(saldo - spesa)) as string}>{formatInt(spesa)}</td>
+                        {tipi.map((id) => {
+                          // solo la differenza con la partenza (senza partenza: il numero)
+                          const n = totali(tt)[id] ?? 0;
+                          if (!partenzaOtt) return <td key={id} className="px-1 py-0.5 text-right text-slate-200">{n}</td>;
+                          const d = n - (partenzaOtt.perTipo[id] ?? 0);
+                          return <td key={id} className={cx("px-1 py-0.5 text-right", d === 0 ? "text-slate-500" : "text-slate-200")}>{d > 0 ? "+" + d : d < 0 ? "−" + -d : "0"}</td>;
+                        })}
+                        <td className="px-1 py-0.5 text-right text-amber-300">{formatInt(Math.round(tt.valutaOra * 5))}{partenzaOtt && diff(Math.round(tt.valutaOra * 5) - Math.round(partenzaOtt.valutaOra * 5), true)}</td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table></div>
+            )}
+          </section>
+        );
+      })()}
+    </>
+  );
+}

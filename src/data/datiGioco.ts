@@ -147,6 +147,20 @@ export function caricaCastello(): Promise<LivelloCastello[] | null> {
   return fileCastello;
 }
 
+let fileInsediamenti: Promise<unknown> | null = null;
+/** insediamenti.json (28/11/2026, RECUPERO DATI/insediamenti.py): edifici di tutti gli
+ *  insediamenti culturali dai CityEntities del gioco. Scaricato SOLO quando si apre il
+ *  planner degli insediamenti, una volta sola; lancia se manca (il planner non parte). */
+export function caricaInsediamenti(): Promise<unknown> {
+  if (!fileInsediamenti) {
+    const f = "insediamenti.json", h = manifestAvvio.file?.[f];
+    fileInsediamenti = scarica(h ? `/data/${f}?v=${h}` : `/data/${f}`)
+      .then(r => r.json() as Promise<unknown>)
+      .catch((e: unknown) => { fileInsediamenti = null; throw e; });
+  }
+  return fileInsediamenti;
+}
+
 /** Dati caricati. Lancia un errore se chiamata prima di `caricaDatiGioco()`. */
 export function datiGioco(): DatiGioco {
   if (!dati) throw new Error("datiGioco(): dati non ancora caricati (vedi main.tsx)");

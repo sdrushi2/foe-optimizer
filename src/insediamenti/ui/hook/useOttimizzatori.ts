@@ -1,0 +1,351 @@
+// Ottimizzatori dell'insediamento (rupie e diplomazia): stato, worker, pausa e ripresa, soluzioni (28/11/2026, tolto da PlannerInsediamento.tsx)
+import LavoratoreDiplomazia from "../../motori/lavoratoreDiplomazia?worker&inline";
+import { type Baseline, type EditMode, type BuildingType, type Placement, cellKey, layoutStatus, storageCell } from "../../griglia";
+import { type SolvedSnapshot, ID_MUNICIPIO, valutaOraDi } from "../../disposizione";
+import LavoratoreProduzione from "../../motori/lavoratoreProduzione?worker&inline";
+import type { ConfigInsediamento } from "../../registro";
+import { type Dispatch, type RefObject, type SetStateAction, useCallback, useEffect, useRef, useState } from "react";
+import { type RichiestaDiplomazia, type TentativoDipl, type TipoDipl, posizioniAmbasciataDipl, totaleLavori, unisciDiplomazia } from "../../motori/diplomazia";
+import { type RichiestaOttimizzatore, type Tentativo, type TipoOttimizzatore, posizioniAmbasciata, unisciTentativi } from "../../motori/produzione";
+
+/** (28/11/2026) Interruttore "Blocca l'Ambasciata" degli ottimizzatori, salvato al contrario:
+ *  "1" = si può spostare (sbloccata). Di base bloccata. */
+const CHIAVE_SPOSTA_AMBASCIATA = "foe2_mughal_sposta_ambasciata";
+
+export interface DipendenzeOttimizzatori {
+  cfg: ConfigInsediamento;
+  sbloccato: (cityentityId: string | undefined) => boolean;
+  buildings: BuildingType[];
+  gridRows: number;
+  gridCols: number;
+  gridMask: boolean[][];
+  obstacles: Set<string>;
+  MUNICIPIO: BuildingType;
+  baseline: Baseline;
+  placements: Placement[];
+  saldoValuta: number | null;
+  costiValuta: Record<string, number>;
+  isSolving: boolean;
+  editMode: EditMode;
+  scollegati: Set<Placement>;
+  setBuildings: Dispatch<SetStateAction<BuildingType[]>>;
+  setPlacements: Dispatch<SetStateAction<Placement[]>>;
+  setStatus: Dispatch<SetStateAction<"idle" | "solving" | "success" | "interrupted">>;
+  lastSolvedRef: RefObject<SolvedSnapshot>;
+  totalDiplomazia: number;
+}
+
+export function useOttimizzatori({ cfg, sbloccato, buildings, gridRows, gridCols, gridMask, obstacles, MUNICIPIO, baseline, placements, saldoValuta, costiValuta, isSolving, editMode, scollegati, setBuildings, setPlacements, setStatus, lastSolvedRef, totalDiplomazia }: DipendenzeOttimizzatori) {
+  // (25/11/2026) ottimizzatore della disposizione (solo se cfg.ottimizzatore): tentativi, uno
+  // per numero di strade; quello mostrato sulla mappa; ricerca in corso e secondi passati
+  const [tentativi, setTentativi] = useState<Tentativo[]>([]);
+  const [tentativoScelto, setTentativoScelto] = useState<number | null>(null);
+  const [ottimizzando, setOttimizzando] = useState(false);
+  const [secondiOtt, setSecondiOtt] = useState(0);
+  const [partenzaOtt, setPartenzaOtt] = useState<{ strade: number; collegate: number; valutaOra: number; perTipo: Record<string, number> } | null>(null);
+  // ultima ricerca lanciata (richiesta e firma): in pausa Ottimizza rupie la riprende se la firma
+  // della richiesta di adesso è la stessa
+  const ultimaRichiestaRef = useRef<{ req: RichiestaOttimizzatore; firma: string } | null>(null);
+  const lavoratoriRef = useRef<Worker[]>([]);
+  // (28/11/2026) Ottimizzatore della diplomazia (Mughal): soglia scelta a mano (null = quella del
+  // prossimo livello da sbloccare, vedi sogliaDipl), quale dei due ottimizzatori sta girando o ha
+  // riempito il riquadro Soluzioni, le sue soluzioni e la partenza (la mappa quando si è premuto
+  // il pulsante)
+  const [sogliaScelta, setSogliaScelta] = useState<number | null>(null);
+  const [modoOtt, setModoOtt] = useState<"produzione" | "diplomazia">("produzione");
+  // (28/11/2026, utente) spostare l'Ambasciata nel gioco è lungo e complesso: di base gli
+  // ottimizzatori la lasciano dov'è; acceso, la possono spostare (salvato)
+  const [spostaAmbasciata, setSpostaAmbasciata] = useState<boolean>(() => {
+    try { return localStorage.getItem(CHIAVE_SPOSTA_AMBASCIATA) === "1"; } catch { return false; }
+  });
+  const cambiaSpostaAmbasciata = () => setSpostaAmbasciata((v) => {
+    try { localStorage.setItem(CHIAVE_SPOSTA_AMBASCIATA, v ? "0" : "1"); } catch { /* storage pieno o bloccato */ }
+    return !v;
+  });
+  const [tentativiDipl, setTentativiDipl] = useState<TentativoDipl[]>([]);
+  const [sceltoDipl, setSceltoDipl] = useState<string | null>(null);
+  const [partenzaDipl, setPartenzaDipl] = useState<{ perTipo: Record<string, number>; diplomazia: number; soglia: number } | null>(null);
+  const ultimaDiplRef = useRef<{ req: RichiestaDiplomazia; firma: string } | null>(null);
+
+  // livelli dell'incursione già raggiunti nel gioco: dagli edifici che sbloccano (utente); un
+  // livello sbloccato vuol dire che lo sono anche tutti quelli prima
+  const livelliDipl = cfg.ottimizzatore?.diplomazia.livelli ?? [];
+  const soglieDipl = cfg.ottimizzatore?.diplomazia.soglie ?? [];
+  const ultimoLivello = livelliDipl.reduce((u, id, i) => (sbloccato(buildings.find((b) => b.id === id)?.cityentityId) ? i : u), -1);
+  const livelliSbloccati = livelliDipl.map((_, i) => i <= ultimoLivello);
+  // (28/11/2026, utente) di base la soglia del prossimo livello da sbloccare (l'ultima se sono
+  // tutti sbloccati); una scelta a mano vale finché non si reimporta o si fa Reset
+  const sogliaDipl = sogliaScelta ?? soglieDipl[Math.min(ultimoLivello + 1, soglieDipl.length - 1)] ?? 0;
+
+  // ── Ottimizzatore della disposizione (25/11/2026, Mughal) ─────────────────
+  // Le manifatture le sceglie l'utente (numero nella legenda); il motore riempie con le
+  // residenze sbloccate cercando più rupie e meno strade, e propone un tentativo per ogni
+  // numero di strade. Gira in più worker, ognuno con una parte delle posizioni dell'Ambasciata,
+  // finché non si preme Pausa (28/11/2026: prima 20 s, poi Continua).
+  const fermaOttimizzatore = useCallback(() => {
+    for (const w of lavoratoriRef.current) w.terminate();
+    lavoratoriRef.current = [];
+    setOttimizzando(false);
+  }, []);
+  useEffect(() => () => { for (const w of lavoratoriRef.current) w.terminate(); }, []);
+  useEffect(() => {
+    if (!ottimizzando) return;
+    const t0 = Date.now();
+    setSecondiOtt(0);
+    const id = setInterval(() => setSecondiOtt(Math.round((Date.now() - t0) / 1000)), 1000);
+    return () => clearInterval(id);
+  }, [ottimizzando]);
+  const richiestaOttimizzatore = (): RichiestaOttimizzatore | null => {
+    const opt = cfg.ottimizzatore;
+    if (!opt) return null;
+    const libere = new Uint8Array(gridRows * gridCols);
+    for (let r = 0; r < gridRows; r++) for (let c = 0; c < gridCols; c++) {
+      libere[r * gridCols + c] = gridMask[r]?.[c] && !obstacles.has(cellKey(storageCell(r, c))) ? 1 : 0;
+    }
+    const tipo = (b: BuildingType): TipoOttimizzatore => ({ id: b.id, w: b.width, h: b.height, pop: b.pop, valutaOra: valutaOraDi(b) });
+    const req: RichiestaOttimizzatore = {
+      righe: gridRows, colonne: gridCols, libere, ambasciata: { w: MUNICIPIO.width, h: MUNICIPIO.height },
+      fisse: buildings
+        .filter((b) => b.count > 0 && !opt.residenze.includes(b.id) && b.id !== opt.strada && !opt.soloDiplomazia.includes(b.id))
+        .map((b) => ({ tipo: tipo(b), quante: b.count, senzaStrada: opt.senzaStrada.includes(b.id) })),
+      residenze: buildings.filter((b) => opt.residenze.includes(b.id) && sbloccato(b.cityentityId)).map(tipo),
+      // (27/11/2026) Chhatri & co.: quanti metterne lo sceglie l'ottimizzatore
+      produttori: buildings.filter((b) => opt.produttori.includes(b.id) && sbloccato(b.cityentityId) && valutaOraDi(b) > 0).map(tipo),
+      tempoMs: 1e12,
+      // strade già costruite nel gioco (import): non si eliminano, al massimo si parcheggiano,
+      // prima dove sono adesso
+      stradeEsistenti: baseline.buildings.find((b) => b.id === opt.strada)?.count ?? 0,
+      stradeOra: placements.filter((p) => p.buildingId === opt.strada).map((p) => ({ row: p.row, col: p.col })),
+    };
+    const amb = placements.find((p) => p.buildingId === ID_MUNICIPIO);
+    if (!spostaAmbasciata && amb) req.ambasciataFissa = { row: amb.row, col: amb.col };
+    // (28/11/2026, utente) le rupie fanno da tetto: al massimo le strade già costruite più quelle
+    // che si possono comprare con il saldo (tentativi che costano di più non servono)
+    const saldo = saldoValuta ?? cfg.valuta?.iniziale ?? null;
+    const costo = costiValuta[opt.strada] ?? buildings.find((b) => b.id === opt.strada)?.currency?.cost ?? 0;
+    if (saldo !== null && costo > 0) req.maxStrade = (req.stradeEsistenti ?? 0) + Math.max(0, Math.floor(saldo / costo));
+    return req;
+  };
+  const firmaRichiesta = (req: RichiestaOttimizzatore) =>
+    [req.righe, req.colonne, Array.from(req.libere).join(""), JSON.stringify(req.fisse), req.residenze.map((r) => r.id).join(","), (req.produttori ?? []).map((r) => r.id).join(","), req.stradeEsistenti, req.maxStrade ?? "", JSON.stringify(req.ambasciataFissa ?? null)].join("|");
+  /** Lancia i worker, che girano finché non si preme Pausa (28/11/2026, come il Planner).
+   *  `base` = soluzioni da cui ripartire quando si riprende (`ripresa`: semi nuovi). */
+  const lanciaOttimizzatore = (req: RichiestaOttimizzatore, base: Tentativo[], ripresa: boolean) => {
+    // Ambasciata ferma: tutti i worker sulla stessa posizione, con semi diversi
+    const fissa = req.ambasciataFissa;
+    const posizioni = fissa ? [fissa] : posizioniAmbasciata(req);
+    const quanti = Math.max(1, Math.min(4, (navigator.hardwareConcurrency || 4) - 1, fissa ? 4 : posizioni.length));
+    const liste: Tentativo[][] = Array.from({ length: quanti }, () => []);
+    let finiti = 0;
+    const seme0 = ripresa ? (Date.now() % 100000) * 10 : 1;
+    const partenze = base.map((tt) => ({ ambasciata: tt.ambasciata, strade: tt.celleStrada }));
+    setOttimizzando(true);
+    lavoratoriRef.current = Array.from({ length: quanti }, (_, i) => {
+      const w = new LavoratoreProduzione();
+      w.onmessage = (e: MessageEvent<{ tipo: "progresso" | "fine"; tentativi: Tentativo[] }>) => {
+        liste[i] = e.data.tentativi;
+        setTentativi(unisciTentativi([base, ...liste]));
+        if (e.data.tipo === "fine" && ++finiti === quanti) fermaOttimizzatore();
+      };
+      w.onerror = () => { if (++finiti === quanti) fermaOttimizzatore(); };
+      w.postMessage({ ...req, tempoMs: 1e12, partenze, posizioni: fissa ? posizioni : posizioni.filter((_, j) => j % quanti === i), seme: seme0 + i + 1 });
+      return w;
+    });
+  };
+  /** Ottimizza: in pausa con la stessa richiesta riprende dalle soluzioni trovate, altrimenti
+   *  parte da capo dalla mappa di adesso. */
+  const avviaOttimizzatore = () => {
+    const opt = cfg.ottimizzatore;
+    if (!opt || ottimizzando || isSolving || editMode !== "obstacle") return;
+    if (puoContinuare && ultimaRichiestaRef.current) { lanciaOttimizzatore(ultimaRichiestaRef.current.req, tentativi, true); return; }
+    const req = richiestaOttimizzatore();
+    if (!req) return;
+    // scenario di partenza (la mappa di adesso), per le differenze nella tabella
+    // (28/11/2026, utente) perTipo conta TUTTI gli edifici del tipo, anche staccati dalla strada:
+    // prima contava solo i collegati e due Bhavan nuove staccate risultavano "0" in tabella
+    // mentre le Variazioni dicevano "+2"
+    let valutaOraPartenza = 0, collegatePartenza = 0;
+    const perTipo: Record<string, number> = {};
+    for (const p of placements) {
+      if (!(opt.residenze.includes(p.buildingId) || opt.produttori.includes(p.buildingId))) continue;
+      perTipo[p.buildingId] = (perTipo[p.buildingId] ?? 0) + 1;
+      if (scollegati.has(p)) continue;
+      collegatePartenza++;
+      valutaOraPartenza += valutaOraDi(buildings.find((b) => b.id === p.buildingId));
+    }
+    setPartenzaOtt({ strade: placements.filter((p) => p.buildingId === opt.strada).length, collegate: collegatePartenza, valutaOra: valutaOraPartenza, perTipo });
+    ultimaRichiestaRef.current = { req, firma: firmaRichiesta(req) };
+    setModoOtt("produzione");
+    setTentativi([]);
+    setTentativoScelto(null);
+    lanciaOttimizzatore(req, [], false);
+  };
+  // In pausa: si riprende solo se la richiesta (area, manifatture, residenze, rupie, Ambasciata
+  // bloccata) è la stessa dell'ultima ricerca; altrimenti Ottimizza riparte da capo
+  const reqAttuale = cfg.ottimizzatore && tentativi.length > 0 && !ottimizzando ? richiestaOttimizzatore() : null;
+  const puoContinuare = modoOtt === "produzione" && !!reqAttuale && !!ultimaRichiestaRef.current && firmaRichiesta(reqAttuale) === ultimaRichiestaRef.current.firma;
+  /** Mostra un tentativo sulla mappa (come un Risolvi: Annulla torna all'import). */
+  const applicaTentativo = (tt: Tentativo) => {
+    const opt = cfg.ottimizzatore;
+    if (!opt || isSolving) return;
+    const pl: Placement[] = [{ buildingId: ID_MUNICIPIO, row: tt.ambasciata.row, col: tt.ambasciata.col, w: MUNICIPIO.width, h: MUNICIPIO.height }];
+    for (const s of [...tt.celleStrada, ...tt.parcheggiate]) pl.push({ buildingId: opt.strada, row: s.row, col: s.col, w: 1, h: 1 });
+    for (const e of tt.edifici) pl.push({ buildingId: e.id, row: e.row, col: e.col, w: e.w, h: e.h });
+    const conti = new Map<string, number>();
+    for (const p of pl) if (p.buildingId !== ID_MUNICIPIO) conti.set(p.buildingId, (conti.get(p.buildingId) ?? 0) + 1);
+    const nb = buildings.map((b) => ({ ...b, count: conti.get(b.id) ?? 0 }));
+    setBuildings(nb);
+    setPlacements(pl);
+    setStatus(layoutStatus(nb, pl));
+    lastSolvedRef.current = { buildings: nb.map((b) => ({ ...b })), placements: pl.map((p) => ({ ...p })) };
+    setTentativoScelto(tt.strade);
+  };
+
+  // ── Ottimizzatore della diplomazia (28/11/2026, Mughal) ───────────────────
+  // Arrivare alla soglia scelta togliendo meno edifici grandi possibile (Haveli, poi Shanti):
+  // manifatture e Bhavan si tolgono senza problemi, nessuna residenza nuova, le strade restano
+  // tutte (si rimettono dove capita), tutto si può spostare. Parte dalla mappa di adesso.
+  const richiestaDiplomazia = (): RichiestaDiplomazia | null => {
+    const opt = cfg.ottimizzatore;
+    if (!opt) return null;
+    const libere = new Uint8Array(gridRows * gridCols);
+    for (let r = 0; r < gridRows; r++) for (let c = 0; c < gridCols; c++) {
+      libere[r * gridCols + c] = gridMask[r]?.[c] && !obstacles.has(cellKey(storageCell(r, c))) ? 1 : 0;
+    }
+    const posizioniDi = (id: string) => placements.filter((p) => p.buildingId === id).map((p) => ({ row: p.row, col: p.col }));
+    const tipo = (b: BuildingType): TipoDipl => ({ id: b.id, w: b.width, h: b.height, pop: b.pop, dipl: b.diplomacy ?? 0 });
+    const presente = (id: string) => placements.some((p) => p.buildingId === id);
+    const usabile = (b: BuildingType) => presente(b.id) || sbloccato(b.cityentityId);
+    const dc = opt.diplomazia;
+    const peso = (id: string): 0 | 1 | 2 => dc.pesi[id] ?? 0;
+    const amb = placements.find((p) => p.buildingId === ID_MUNICIPIO);
+    const req: RichiestaDiplomazia = {
+      righe: gridRows, colonne: gridCols, libere, ambasciata: { w: MUNICIPIO.width, h: MUNICIPIO.height },
+      soglia: sogliaDipl,
+      // le strade non si demoliscono mai: tutte quelle sulla mappa (almeno quelle del gioco)
+      strade: Math.max(placements.filter((p) => p.buildingId === opt.strada).length, baseline.buildings.find((b) => b.id === opt.strada)?.count ?? 0),
+      residenze: buildings.filter((b) => opt.residenze.includes(b.id) && presente(b.id)).map((b) => ({ tipo: tipo(b), peso: peso(b.id), posizioni: posizioniDi(b.id) })),
+      // (28/11/2026, utente) diplomatici mai nuovi (almeno un'ora per costruirli): solo quelli che ci sono
+      diplomatici: buildings.filter((b) => opt.produttori.includes(b.id) && (b.diplomacy ?? 0) > 0 && presente(b.id)).map((b) => ({ tipo: tipo(b), posizioni: posizioniDi(b.id) })),
+      // (28/11/2026) dalla configurazione: cosa si può costruire (se sbloccato) e le catene
+      costruibili: dc.costruibili.map((id) => buildings.find((b) => b.id === id)).filter((b): b is BuildingType => !!b && usabile(b)).map(tipo),
+      catene: dc.catene,
+      ...(amb ? { ambasciataOra: { row: amb.row, col: amb.col } } : {}),
+      ...(!spostaAmbasciata && amb ? { ambasciataFissa: true } : {}),
+      tempoMs: 1e12,
+      // la mappa di adesso: per contare i lavori e per la ricerca a intervento minimo
+      ora: placements.filter((p) => p.buildingId !== ID_MUNICIPIO).map((p) => {
+        const b = buildings.find((x) => x.id === p.buildingId);
+        return { id: p.buildingId, row: p.row, col: p.col, w: p.w, h: p.h, pop: b?.pop ?? 0, dipl: b?.diplomacy ?? 0 };
+      }),
+      idStrada: opt.strada,
+    };
+    return req;
+  };
+  /** Firma per riprendere dalla pausa: area, soglia, Ambasciata bloccata, Canale e Vialetto
+   *  sbloccati. Non la disposizione: cliccare una soluzione in pausa non impedisce di riprendere. */
+  const firmaDiplomazia = (r: RichiestaDiplomazia) =>
+    [Array.from(r.libere).join(""), r.soglia, !!r.ambasciataFissa, r.costruibili.map((t) => t.id).join(",")].join("|");
+  /** Ottimizza diplomazia: in pausa con la stessa richiesta riprende, altrimenti parte da capo. */
+  const avviaDiplomazia = () => {
+    const opt = cfg.ottimizzatore;
+    if (!opt || ottimizzando || isSolving || editMode !== "obstacle") return;
+    if (puoRiprendereDipl && ultimaDiplRef.current) { lanciaDiplomazia(ultimaDiplRef.current.req, tentativiDipl, true); return; }
+    const req = richiestaDiplomazia();
+    if (!req) return;
+    const perTipo: Record<string, number> = {};
+    for (const p of placements) if (p.buildingId !== ID_MUNICIPIO && p.buildingId !== opt.strada) perTipo[p.buildingId] = (perTipo[p.buildingId] ?? 0) + 1;
+    setPartenzaDipl({ perTipo, diplomazia: totalDiplomazia, soglia: sogliaDipl });
+    setModoOtt("diplomazia");
+    setTentativiDipl([]);
+    setSceltoDipl(null);
+    ultimaDiplRef.current = { req, firma: firmaDiplomazia(req) };
+    lanciaDiplomazia(req, [], false);
+  };
+  /** Worker della diplomazia, fino a Pausa. `ripresa`: si riparte dalle soluzioni `base` con semi
+   *  nuovi e solo le ripartenze casuali (le passate deterministiche sono già state fatte). */
+  const lanciaDiplomazia = (req: RichiestaDiplomazia, base: TentativoDipl[], ripresa: boolean) => {
+    const fissa = req.ambasciataFissa && req.ambasciataOra;
+    const posizioni = fissa ? [req.ambasciataOra!] : posizioniAmbasciataDipl(req);
+    const quanti = Math.max(1, Math.min(4, (navigator.hardwareConcurrency || 4) - 1, fissa ? 4 : posizioni.length));
+    const liste: TentativoDipl[][] = Array.from({ length: quanti }, () => []);
+    let finiti = 0;
+    setOttimizzando(true);
+    lavoratoriRef.current = Array.from({ length: quanti }, (_, i) => {
+      const w = new LavoratoreDiplomazia();
+      w.onmessage = (e: MessageEvent<{ tipo: "progresso" | "fine"; tentativi: TentativoDipl[] }>) => {
+        liste[i] = e.data.tentativi;
+        setTentativiDipl(unisciDiplomazia([base, ...liste]));
+        if (e.data.tipo === "fine" && ++finiti === quanti) fermaOttimizzatore();
+      };
+      w.onerror = () => { if (++finiti === quanti) fermaOttimizzatore(); };
+      // la posizione di adesso dell'Ambasciata la prova per prima il worker che la riceve
+      const mie = fissa ? posizioni : posizioni.filter((_, j) => j % quanti === i);
+      w.postMessage({ ...req, posizioni: mie, seme: ripresa ? (Date.now() % 100000) * 10 + i + 1 : i + 1, ...(ripresa ? { ripresa: true } : {}) });
+      return w;
+    });
+  };
+  const reqDiplAttuale = cfg.ottimizzatore && modoOtt === "diplomazia" && !ottimizzando && tentativiDipl.length > 0 && ultimaDiplRef.current ? richiestaDiplomazia() : null;
+  const puoRiprendereDipl = !!reqDiplAttuale && firmaDiplomazia(reqDiplAttuale) === ultimaDiplRef.current?.firma;
+  /** Reset degli ottimizzatori (Reset globale e ogni import): ferma la ricerca, via soluzioni,
+   *  partenze e ricerche da riprendere. */
+  const azzeraOttimizzatori = () => {
+    fermaOttimizzatore();
+    setTentativi([]);
+    setTentativiDipl([]);
+    setPartenzaOtt(null);
+    setPartenzaDipl(null);
+    setModoOtt("produzione");
+    setTentativoScelto(null);
+    setSceltoDipl(null);
+    setSogliaScelta(null);
+    ultimaRichiestaRef.current = null;
+    ultimaDiplRef.current = null;
+  };
+  /** Mostra un tentativo della diplomazia sulla mappa (come applicaTentativo). */
+  const applicaDiplomazia = (tt: TentativoDipl) => {
+    const opt = cfg.ottimizzatore;
+    if (!opt || isSolving) return;
+    const pl: Placement[] = [{ buildingId: ID_MUNICIPIO, row: tt.ambasciata.row, col: tt.ambasciata.col, w: MUNICIPIO.width, h: MUNICIPIO.height }];
+    for (const s of tt.strade) pl.push({ buildingId: opt.strada, row: s.row, col: s.col, w: 1, h: 1 });
+    for (const e of tt.edifici) pl.push({ buildingId: e.id, row: e.row, col: e.col, w: e.w, h: e.h });
+    const conti = new Map<string, number>();
+    for (const p of pl) if (p.buildingId !== ID_MUNICIPIO) conti.set(p.buildingId, (conti.get(p.buildingId) ?? 0) + 1);
+    const nb = buildings.map((b) => ({ ...b, count: conti.get(b.id) ?? 0 }));
+    setBuildings(nb);
+    setPlacements(pl);
+    setStatus(layoutStatus(nb, pl));
+    lastSolvedRef.current = { buildings: nb.map((b) => ({ ...b })), placements: pl.map((p) => ({ ...p })) };
+    setSceltoDipl(tt.pesantiTolti + ":" + tt.mediTolti + ":" + totaleLavori(tt.lavori));
+  };
+  const cambiaSogliaDipl = (n: number) => {
+    setSogliaScelta(n);
+  };
+
+  return {
+    tentativi,
+    tentativoScelto,
+    ottimizzando,
+    secondiOtt,
+    partenzaOtt,
+    modoOtt,
+    spostaAmbasciata,
+    cambiaSpostaAmbasciata,
+    tentativiDipl,
+    sceltoDipl,
+    partenzaDipl,
+    livelliDipl,
+    soglieDipl,
+    livelliSbloccati,
+    sogliaDipl,
+    fermaOttimizzatore,
+    avviaOttimizzatore,
+    puoContinuare,
+    applicaTentativo,
+    avviaDiplomazia,
+    puoRiprendereDipl,
+    azzeraOttimizzatori,
+    applicaDiplomazia,
+    cambiaSogliaDipl,
+  };
+}

@@ -9,14 +9,13 @@
 //  insediamenti/ui/PlannerInsediamento.tsx.
 // ─────────────────────────────────────────────────────────────────────────────
 
-import type { UiKey } from "../data/ui-strings";
+import type { UiKey, UiLang } from "../data/ui-strings";
 
 export type BuildingType = {
   id: string;
-  /** Chiave i18n (UI_STRINGS) per il nome completo, mostrato nel pannello
-   *  contatori. Risolta con t(nameKey, uiLang) dal chiamante — questo modulo
-   *  resta senza dipendenza da React/uiLang, solo dal TIPO UiKey. */
-  nameKey: UiKey;
+  /** (28/11/2026) Nome completo nelle due lingue, dal gioco (insediamenti.json, vedi
+   *  catalogo.ts): mostrato nella legenda e nelle tabelle. */
+  nome: Record<UiLang, string>;
   /** Chiave i18n per l'etichetta breve mostrata dentro la cella della
    *  griglia (spazio minimo): scelta a mano per lingua, non derivata
    *  automaticamente dal nome completo (name.split(" ")[0] in inglese
@@ -129,55 +128,8 @@ export const BIG_THRESHOLD = 6;
 // Oltre il limite la ricerca si ferma da sola, con messaggio dedicato (timedOutRef).
 export const SOLVE_TIME_LIMIT_MS = 150_000; // 2.5 minuti
 
-export const MUNICIPIO: BuildingType = {
-  id: "municipio",
-  nameKey: "piratiBuildingMunicipioName",
-  shortNameKey: "piratiBuildingMunicipioShort",
-  width: 4,
-  height: 6,
-  fill: "#ffc107",
-  stroke: "#e0a800",
-  icon: "🏛️",
-  count: 1,
-  pop: 0,
-  cityentityId: "H_Pirates_Townhall",
-};
-
-// Posizione di default quando non c'è ancora nessun import (il Municipio può essere
-// spostato dal giocatore in game, quindi la sua vera posizione non è fissa: viene
-// letta dal payload ad ogni import — vedi importCulturalOutpostPayload/runImport).
-export const MUNICIPIO_INITIAL_PLACEMENT: Placement = {
-  buildingId: MUNICIPIO.id,
-  row: 0,
-  col: 4,
-  w: MUNICIPIO.width,
-  h: MUNICIPIO.height,
-};
-
-// cityentityId collega ogni tipo di edificio al suo id reale in game (CityEntities),
-// usato dall'import del bookmarklet per riconoscere automaticamente cosa è piazzato.
-export const INITIAL_BUILDINGS: BuildingType[] = [
-  { id: "pescatore", nameKey: "piratiBuildingPescatoreName", shortNameKey: "piratiBuildingPescatoreShort", width: 3, height: 4, fill: "#ff69b4", stroke: "#e05ea0", icon: "🐟", count: 0, pop: -36, cityentityId: "B_Pirates_CulturalGoodsProduction1" },
-  { id: "spezie", nameKey: "piratiBuildingSpezieName", shortNameKey: "piratiBuildingSpezieShort", width: 3, height: 3, fill: "#ff69b4", stroke: "#e05ea0", icon: "🧂", count: 0, pop: -45, cityentityId: "B_Pirates_CulturalGoodsProduction2" },
-  { id: "rum", nameKey: "piratiBuildingRumName", shortNameKey: "piratiBuildingRumShort", width: 5, height: 3, fill: "#ff69b4", stroke: "#e05ea0", icon: "🥃", count: 0, pop: -27, cityentityId: "B_Pirates_CulturalGoodsProduction3" },
-  { id: "cannoni", nameKey: "piratiBuildingCannoniName", shortNameKey: "piratiBuildingCannoniShort", width: 4, height: 4, fill: "#ff69b4", stroke: "#e05ea0", icon: "💣", count: 0, pop: -24, cityentityId: "B_Pirates_CulturalGoodsProduction4" },
-  // Tre verdi leggermente diversi per i tre edifici residenziali (agosto 2026,
-  // su richiesta esplicita): Amaca e Capanno si sono scambiati il verde che
-  // avevano prima; Baracca usa un verde più scuro di quello di Capanno.
-  { id: "amaca", nameKey: "piratiBuildingAmacaName", shortNameKey: "piratiBuildingAmacaShort", width: 2, height: 2, fill: "#58d68d", stroke: "#28b463", icon: "🏚️", count: 0, pop: 18, cityentityId: "R_Pirates_Residential1" },
-  { id: "capanno", nameKey: "piratiBuildingCapannoName", shortNameKey: "piratiBuildingCapannoShort", width: 3, height: 3, fill: "#2ecc71", stroke: "#27ae60", icon: "🏚️", count: 0, pop: 62, cityentityId: "R_Pirates_Residential2" },
-  { id: "baracca", nameKey: "piratiBuildingBaraccaName", shortNameKey: "piratiBuildingBaraccaShort", width: 4, height: 4, fill: "#239b56", stroke: "#1d8348", icon: "🏚️", count: 0, pop: 174, cityentityId: "R_Pirates_Residential3" },
-  // Tutti e quattro i moli (gruppo "Solo Diplomazia") usano lo stesso blu
-  // chiaro (agosto 2026, su richiesta esplicita, sostituisce la precedente
-  // variazione di tonalità per singolo edificio).
-  { id: "molo", nameKey: "piratiBuildingMoloName", shortNameKey: "piratiBuildingMoloShort", width: 1, height: 1, fill: "#5dade2", stroke: "#3498db", icon: "⛵", count: 0, pop: 0, cityentityId: "J_Pirates_Diplomacy1" },
-  { id: "molo_lungo", nameKey: "piratiBuildingMoloLungoName", shortNameKey: "piratiBuildingMoloLungoShort", width: 3, height: 1, fill: "#5dade2", stroke: "#3498db", icon: "⛵", count: 0, pop: 0, cityentityId: "J_Pirates_Diplomacy2" },
-  { id: "molo_largo", nameKey: "piratiBuildingMoloLargoName", shortNameKey: "piratiBuildingMoloLargoShort", width: 1, height: 3, fill: "#5dade2", stroke: "#3498db", icon: "⛵", count: 0, pop: 0, cityentityId: "J_Pirates_Diplomacy3" },
-  { id: "grande_molo", nameKey: "piratiBuildingGrandeMoloName", shortNameKey: "piratiBuildingGrandeMoloShort", width: 3, height: 3, fill: "#5dade2", stroke: "#3498db", icon: "⛵", count: 0, pop: 0, cityentityId: "J_Pirates_Diplomacy4" },
-  { id: "imbarcazione", nameKey: "piratiBuildingImbarcazioneName", shortNameKey: "piratiBuildingImbarcazioneShort", width: 2, height: 2, fill: "#3498db", stroke: "#2980b9", icon: "⛵", count: 0, pop: -17, cityentityId: "J_Pirates_Diplomacy5" },
-  { id: "brigantino", nameKey: "piratiBuildingBrigantinoName", shortNameKey: "piratiBuildingBrigantinoShort", width: 3, height: 4, fill: "#3498db", stroke: "#2980b9", icon: "⛵", count: 0, pop: -51, cityentityId: "J_Pirates_Diplomacy6" },
-  { id: "galeone", nameKey: "piratiBuildingGaleoneName", shortNameKey: "piratiBuildingGaleoneShort", width: 3, height: 5, fill: "#3498db", stroke: "#2980b9", icon: "⛵", count: 0, pop: -63, cityentityId: "J_Pirates_Diplomacy7" },
-];
+/** Id del municipio fra i piazzamenti (in ogni insediamento: Palazzo dei Pirati, Ambasciata...). */
+export const ID_MUNICIPIO = "municipio";
 
 
 export function blockKey(row: number, col: number) {
@@ -249,7 +201,7 @@ export function storageToDisplayCell(
 export function layoutStatus(buildings: BuildingType[], placements: Placement[]): "success" | "idle" {
   const placed = new Map<string, number>();
   for (const placement of placements) {
-    if (placement.buildingId === MUNICIPIO.id) continue;
+    if (placement.buildingId === ID_MUNICIPIO) continue;
     placed.set(placement.buildingId, (placed.get(placement.buildingId) ?? 0) + 1);
   }
 

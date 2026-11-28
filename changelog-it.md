@@ -9,6 +9,7 @@
 - Insediamenti › Mughal: ottimizzatori più veloci (Ottimizza rupie circa 3 volte) e soluzioni della diplomazia con meno lavori, perché strade ed edifici restano al loro posto quando possono
 - Insediamenti › Mughal: gli edifici sulla mappa non si spostano più a mano, lo fanno gli ottimizzatori. A mano restano ostacoli, espansioni e il numero delle manifatture
 - Insediamenti › Mughal: nuova opzione Blocca l'Ambasciata, accesa di base, per non farla spostare dagli ottimizzatori
+- Insediamenti: nella legenda gli edifici hanno il nome completo del gioco (per esempio Risaia invece di Riso, Galeone Blackwater invece di Galeone); passando sul nome si legge anche quando è troppo lungo
 - Insediamenti: Reset riporta l'insediamento a com'è nel gioco (dall'estensione o dall'ultimo import) invece che allo scenario vuoto
 - Estensione FoE Optimizer Bridge: le città visitate accese nell'estensione arrivano in qualunque scheda del tool, senza cambiare la città selezionata
 

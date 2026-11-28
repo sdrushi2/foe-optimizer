@@ -113,7 +113,14 @@ const PannelloPergamene = lazy(() => import("./components/PannelloPergamene"));
  *  passa il `ref`, che serve alla bacchetta (importFromClipboardText). */
 const PlannerInsediamento = forwardRef<PlannerInsediamentoHandle, { uiLang: UiLang; onNastro: (g: RibbonGroup[]) => void; insediamento?: "pirati" | "mughal" }>(function PlannerInsediamentoPigro(props, ref) {
   const [C, setC] = useState<typeof PlannerInsediamentoModulo | null>(null);
-  useEffect(() => { void import("./insediamenti/ui/PlannerInsediamento").then(m => setC(() => m.default)); }, []);
+  const [errore, setErrore] = useState(false);
+  // (28/11/2026) prima del montaggio il catalogo degli edifici (insediamenti.json)
+  useEffect(() => {
+    void import("./insediamenti/ui/PlannerInsediamento")
+      .then(async m => { await m.prepara(); setC(() => m.default); })
+      .catch(() => setErrore(true));
+  }, []);
+  if (errore) return <div className="p-4 text-sm text-red-300">{t("insediamentiDatiMancanti", props.uiLang)}</div>;
   return C ? <C ref={ref} {...props} /> : null;
 });
 
@@ -6805,7 +6812,8 @@ export default function App() {
           // Dettaglio per edificio (clic su una riga; restano aperte tutte quelle cliccate: righeProdAperte):
           // nome di gioco, ×copie, quantità al giorno (già con i bonus), dal più produttivo.
           // (spento: copie scollegate dalla strada, v = quanto darebbero; in fondo, in rosso, a 0)
-          // (nonEdificio: Castello e alleati scienza, in un altro colore: non sono edifici)
+          // (nonEdificio: Castello e alleati scienza, in un altro colore: non sono edifici)
+
           type VoceDett = { nome: string; copie: number; v: number; spento?: boolean; nonEdificio?: boolean };
           const ordina = (l: VoceDett[]) => [
             ...l.filter(x => !x.spento && x.v > 0).sort((x, y) => y.v - x.v || x.nome.localeCompare(y.nome)),

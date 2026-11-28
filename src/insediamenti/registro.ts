@@ -3,23 +3,28 @@
 //  data/insediamenti.ts fino al 28/11/2026)
 //
 //  Il planner degli insediamenti (insediamenti/ui/PlannerInsediamento.tsx, nato per i Pirati)
-//  serve a tutti gli insediamenti: cambia solo questa configurazione (edifici, municipio, forma
-//  della mappa, id del gioco per l'import, testi). Il gioco tiene UN insediamento
-//  attivo in CityMap.cultural_outpost e la bacchetta lo copia in `pirateOutpost`
+//  serve a tutti gli insediamenti: cambia solo questa configurazione. Il gioco tiene UN
+//  insediamento attivo in CityMap.cultural_outpost e la bacchetta lo copia in `pirateOutpost`
 //  qualunque sia la civiltà.
 //
-//  Mughal (dati dal JSON reale RECUPERO DATI/mughal.txt, nomi inglesi dal
-//  MainParser della beta; mappa delle espansioni dallo screenshot del gioco con il
-//  perimetro massimo, verificata sull'import: 43 blocchi, ogni blocco chiuso ha un
-//  ostacolo). Differenza importante dai Pirati: quasi tutti gli edifici chiedono la
-//  strada (S_Mughals_Street1, qui "Sentiero" 1×1) e gli edifici della diplomazia
-//  fanno catena con l'Ambasciata: il Risolvi dei Pirati non ne tiene conto, quindi
-//  per i Mughal è spento (solver: false) finché non avrà le sue regole.
+//  (28/11/2026, passo 4) Qui sta SOLO quello che il gioco non dice: aspetto degli edifici
+//  (colori, icone, nomi brevi), categorie della legenda, forma della mappa, ottimizzatori,
+//  testi. Misure, popolazione, diplomazia, valuta, nomi completi, ostacoli, municipio ed
+//  edifici di partenza vengono dal catalogo del gioco (catalogo.ts, public/data/insediamenti.json
+//  scritto dalla pipeline) e si uniscono in configInsediamento(). Un insediamento nuovo =
+//  una DefInsediamento qui + i suoi testi in ui-strings.
+//
+//  Mughal: mappa delle espansioni dallo screenshot del gioco con il perimetro massimo,
+//  verificata sull'import (43 blocchi, ogni blocco chiuso ha un ostacolo). Differenza
+//  importante dai Pirati: quasi tutti gli edifici chiedono la strada (S_Mughals_Street1, qui
+//  "Sentiero" 1×1) e gli edifici della diplomazia fanno catena con l'Ambasciata: il Risolvi
+//  dei Pirati non ne tiene conto, quindi per i Mughal è spento (solver: false).
 // ─────────────────────────────────────────────────────────────────────────────
 
 import type { UiKey } from "../data/ui-strings";
-import { type BuildingType, type Placement, INITIAL_BUILDINGS, MUNICIPIO, MUNICIPIO_INITIAL_PLACEMENT, BASE_UNLOCKED_BLOCK_KEYS,
-  ALLOWED_BLOCK_KEYS, BASE_BLOCK_ROWS, BASE_BLOCK_COLS } from "./griglia";
+import { type BuildingType, type Placement, ID_MUNICIPIO, BASE_UNLOCKED_BLOCK_KEYS, ALLOWED_BLOCK_KEYS, BASE_BLOCK_ROWS,
+  BASE_BLOCK_COLS } from "./griglia";
+import { type EdificioCatalogo, insediamentoCatalogo } from "./catalogo";
 import type { ImportaConfig } from "./importa/importaInsediamento";
 import type { CatenaDipl } from "./motori/diplomazia";
 
@@ -41,8 +46,11 @@ interface ConfigDiplomazia {
   catene: CatenaDipl[];
 }
 
-interface ConfigInsediamento {
+export interface ConfigInsediamento {
   id: IdInsediamento;
+  /** "content" dell'insediamento nel gioco (allowedPlacements): chiave in insediamenti.json e
+   *  cartella delle sue icone (assets/icons/insediamenti/<contenuto>/, vedi ui/icone.ts). */
+  contenuto: string;
   municipio: BuildingType;
   municipioIniziale: Placement;
   edifici: BuildingType[];
@@ -86,24 +94,55 @@ interface ConfigInsediamento {
   testi: { comeImportare: UiKey; visitaPrima: UiKey; helperNonSupportato: UiKey; nessunMunicipio: UiKey };
 }
 
-// Diplomazia e dobloni dei Pirati (25/11/2026, dalle CityEntities del gioco): per la legenda.
-// Produzioni [quantità, secondi]: residenziali una sola, le imbarcazioni da 5 minuti a 20 ore.
-const PROD_6 = (q: number[]): Array<[number, number]> => q.map((v, i) => [v, [300, 900, 3600, 18000, 36000, 72000][i]!]);
-const EXTRA_PIRATI: Record<string, Pick<BuildingType, "diplomacy" | "currency">> = {
-  amaca: { currency: { prod: [[129, 18000]] } },
-  capanno: { currency: { prod: [[543, 36000]] } },
-  baracca: { currency: { prod: [[2165, 72000]] } },
-  molo: { diplomacy: 8 }, molo_lungo: { diplomacy: 48 }, molo_largo: { diplomacy: 48 }, grande_molo: { diplomacy: 216 },
-  imbarcazione: { diplomacy: 32, currency: { prod: PROD_6([21, 50, 150, 399, 598, 1195]) } },
-  brigantino: { diplomacy: 192, currency: { prod: PROD_6([84, 201, 601, 1601, 2401, 4802]) } },
-  galeone: { diplomacy: 360, currency: { prod: PROD_6([120, 288, 863, 2301, 3451, 6901]) } },
-};
+// ── Definizioni (solo ciò che il gioco non dice) ────────────────────────────
 
-const PIRATI: ConfigInsediamento = {
+/** Aspetto di un edificio: `id` del planner, `entita` = cityentity_id del gioco (il resto
+ *  dal catalogo), nome breve per le caselle della mappa (scelto a mano per lingua). */
+interface Aspetto { id: string; entita: string; corto: UiKey; fill: string; stroke: string; icon: string }
+
+/** Configurazione scritta a mano; configInsediamento() ci aggiunge i dati del gioco. */
+interface DefInsediamento extends Omit<ConfigInsediamento, "municipio" | "municipioIniziale" | "edifici" | "importa" | "valuta" | "sblocchi"> {
+  municipio: Aspetto;
+  municipioIniziale: { row: number; col: number };
+  edifici: Aspetto[];
+  /** Municipio, ostacoli ed entità fuori griglia vengono dal catalogo; qui le altre (la nave). */
+  importa: Omit<ImportaConfig, "municipio" | "ostacoli" | "ostacoloVerticale">;
+  /** La risorsa è quella prodotta dal municipio (catalogo). */
+  valuta?: Omit<NonNullable<ConfigInsediamento["valuta"]>, "risorsa">;
+  /** Gli edifici di partenza sono quelli senza tech_id (catalogo). */
+  sblocchi?: Omit<NonNullable<ConfigInsediamento["sblocchi"]>, "partenza">;
+}
+
+// ── Pirati ──────────────────────────────────────────────────────────────────
+const EDIFICI_PIRATI: Aspetto[] = [
+  { id: "pescatore", entita: "B_Pirates_CulturalGoodsProduction1", corto: "piratiBuildingPescatoreShort", fill: "#ff69b4", stroke: "#e05ea0", icon: "🐟" },
+  { id: "spezie", entita: "B_Pirates_CulturalGoodsProduction2", corto: "piratiBuildingSpezieShort", fill: "#ff69b4", stroke: "#e05ea0", icon: "🧂" },
+  { id: "rum", entita: "B_Pirates_CulturalGoodsProduction3", corto: "piratiBuildingRumShort", fill: "#ff69b4", stroke: "#e05ea0", icon: "🥃" },
+  { id: "cannoni", entita: "B_Pirates_CulturalGoodsProduction4", corto: "piratiBuildingCannoniShort", fill: "#ff69b4", stroke: "#e05ea0", icon: "💣" },
+  // Tre verdi leggermente diversi per i tre edifici residenziali (agosto 2026, su richiesta
+  // esplicita): Amaca e Capanno si sono scambiati il verde che avevano prima; Baracca usa un
+  // verde più scuro di quello di Capanno.
+  { id: "amaca", entita: "R_Pirates_Residential1", corto: "piratiBuildingAmacaShort", fill: "#58d68d", stroke: "#28b463", icon: "🏚️" },
+  { id: "capanno", entita: "R_Pirates_Residential2", corto: "piratiBuildingCapannoShort", fill: "#2ecc71", stroke: "#27ae60", icon: "🏚️" },
+  { id: "baracca", entita: "R_Pirates_Residential3", corto: "piratiBuildingBaraccaShort", fill: "#239b56", stroke: "#1d8348", icon: "🏚️" },
+  // Tutti e quattro i moli (gruppo "Solo Diplomazia") usano lo stesso blu chiaro (agosto 2026,
+  // su richiesta esplicita).
+  { id: "molo", entita: "J_Pirates_Diplomacy1", corto: "piratiBuildingMoloShort", fill: "#5dade2", stroke: "#3498db", icon: "⛵" },
+  { id: "molo_lungo", entita: "J_Pirates_Diplomacy2", corto: "piratiBuildingMoloLungoShort", fill: "#5dade2", stroke: "#3498db", icon: "⛵" },
+  { id: "molo_largo", entita: "J_Pirates_Diplomacy3", corto: "piratiBuildingMoloLargoShort", fill: "#5dade2", stroke: "#3498db", icon: "⛵" },
+  { id: "grande_molo", entita: "J_Pirates_Diplomacy4", corto: "piratiBuildingGrandeMoloShort", fill: "#5dade2", stroke: "#3498db", icon: "⛵" },
+  { id: "imbarcazione", entita: "J_Pirates_Diplomacy5", corto: "piratiBuildingImbarcazioneShort", fill: "#3498db", stroke: "#2980b9", icon: "⛵" },
+  { id: "brigantino", entita: "J_Pirates_Diplomacy6", corto: "piratiBuildingBrigantinoShort", fill: "#3498db", stroke: "#2980b9", icon: "⛵" },
+  { id: "galeone", entita: "J_Pirates_Diplomacy7", corto: "piratiBuildingGaleoneShort", fill: "#3498db", stroke: "#2980b9", icon: "⛵" },
+];
+
+const PIRATI: DefInsediamento = {
   id: "pirati",
-  municipio: MUNICIPIO,
-  municipioIniziale: MUNICIPIO_INITIAL_PLACEMENT,
-  edifici: INITIAL_BUILDINGS.map((b) => ({ ...b, ...EXTRA_PIRATI[b.id] })),
+  contenuto: "pirates",
+  municipio: { id: ID_MUNICIPIO, entita: "H_Pirates_Townhall", corto: "piratiBuildingMunicipioShort", fill: "#ffc107", stroke: "#e0a800", icon: "🏛️" },
+  // posizione di default prima di un import (nel gioco il Palazzo si può spostare: l'import la legge)
+  municipioIniziale: { row: 0, col: 4 },
+  edifici: EDIFICI_PIRATI,
   categorie: [
     { titolo: "piratiCategoryResidential", ids: ["amaca", "capanno", "baracca"], icona: "residenziali" },
     { titolo: "piratiCategoryGoods", ids: ["pescatore", "spezie", "rum", "cannoni"], icona: "beni" },
@@ -118,15 +157,12 @@ const PIRATI: ConfigInsediamento = {
   baseRighe: BASE_BLOCK_ROWS,
   baseColonne: BASE_BLOCK_COLS,
   importa: {
-    municipio: "H_Pirates_Townhall",
-    ostacoli: ["I_Pirates_Impediment1", "I_Pirates_Impediment2"],
-    ostacoloVerticale: "I_Pirates_Impediment1",
-    ignorati: ["V_Pirates_Blackmarket", "Y_Pirates_Ship1"],
+    ignorati: ["Y_Pirates_Ship1"],
     baseBlocchi: BASE_UNLOCKED_BLOCK_KEYS,
     ancora: "pirati",
   },
   solver: true,
-  valuta: { risorsa: "doubloons", etichetta: "piratiDoubloonsLabel", titolo: "piratiDoubloonsTitle" },
+  valuta: { etichetta: "piratiDoubloonsLabel", titolo: "piratiDoubloonsTitle" },
   testi: {
     comeImportare: "piratiImportHowToHintPrefix",
     visitaPrima: "piratiImportVisitOutpostFirst",
@@ -146,38 +182,34 @@ const RIGHE_MUGHAL: Array<[riga: number, da: number, a: number]> = [
 const BASE_MUGHAL = [1, 2, 3, 4].flatMap(r => [1, 2, 3].map(c => `${r}:${c}`)).filter(k => k !== "1:3");
 const PERMESSI_MUGHAL = RIGHE_MUGHAL.flatMap(([r, da, a]) => Array.from({ length: a - da + 1 }, (_, i) => `${r}:${da + i}`));
 
-const MUNICIPIO_MUGHAL: BuildingType = {
-  id: "municipio", nameKey: "mughalBuildingEmbassyName", shortNameKey: "mughalBuildingEmbassyShort",
-  width: 6, height: 9, fill: "#ffc107", stroke: "#e0a800", icon: "🏛️", count: 1, pop: 0, cityentityId: "H_Mughals_Townhall",
-};
+const VERDE = { fill: "#2ecc71", stroke: "#27ae60" };
+const ROSA = { fill: "#ff69b4", stroke: "#e05ea0" };
+const BLU = { fill: "#3498db", stroke: "#2980b9" };
+const AZZURRO = { fill: "#5dade2", stroke: "#3498db" };
 
-const VERDE: Pick<BuildingType, "fill" | "stroke"> = { fill: "#2ecc71", stroke: "#27ae60" };
-const ROSA: Pick<BuildingType, "fill" | "stroke"> = { fill: "#ff69b4", stroke: "#e05ea0" };
-const BLU: Pick<BuildingType, "fill" | "stroke"> = { fill: "#3498db", stroke: "#2980b9" };
-const AZZURRO: Pick<BuildingType, "fill" | "stroke"> = { fill: "#5dade2", stroke: "#3498db" };
-
-const EDIFICI_MUGHAL: BuildingType[] = [
-  { id: "bhavan", nameKey: "mughalBuildingBhavanName", shortNameKey: "mughalBuildingBhavanShort", width: 2, height: 2, fill: "#58d68d", stroke: "#28b463", icon: "🏠", count: 0, pop: 16, cityentityId: "R_Mughals_Residential1", currency: { prod: [[66, 18000]] } },
-  { id: "shanti", nameKey: "mughalBuildingShantiName", shortNameKey: "mughalBuildingShantiShort", width: 3, height: 3, ...VERDE, icon: "🏠", count: 0, pop: 59, cityentityId: "R_Mughals_Residential2", currency: { prod: [[272, 36000]] } },
-  { id: "haveli", nameKey: "mughalBuildingHaveliName", shortNameKey: "mughalBuildingHaveliShort", width: 3, height: 4, fill: "#239b56", stroke: "#1d8348", icon: "🏠", count: 0, pop: 113, cityentityId: "R_Mughals_Residential3", currency: { prod: [[744, 72000]] } },
-  { id: "risaia", nameKey: "mughalBuildingRiceName", shortNameKey: "mughalBuildingRiceShort", width: 3, height: 4, ...ROSA, icon: "🌾", count: 0, pop: -36, cityentityId: "B_Mughals_CulturalGoodsProduction1" },
-  { id: "sari", nameKey: "mughalBuildingSareeName", shortNameKey: "mughalBuildingSareeShort", width: 3, height: 3, ...ROSA, icon: "🧵", count: 0, pop: -45, cityentityId: "B_Mughals_CulturalGoodsProduction2" },
-  { id: "spezie", nameKey: "mughalBuildingSpiceName", shortNameKey: "mughalBuildingSpiceShort", width: 3, height: 4, ...ROSA, icon: "🌶️", count: 0, pop: -36, cityentityId: "B_Mughals_CulturalGoodsProduction3" },
-  { id: "loto", nameKey: "mughalBuildingLotusName", shortNameKey: "mughalBuildingLotusShort", width: 5, height: 3, ...ROSA, icon: "🪷", count: 0, pop: -27, cityentityId: "B_Mughals_CulturalGoodsProduction4" },
-  { id: "canale", nameKey: "mughalBuildingCanalName", shortNameKey: "mughalBuildingCanalShort", width: 3, height: 2, ...AZZURRO, icon: "💧", count: 0, pop: 0, cityentityId: "J_Mughals_Diplomacy1", diplomacy: 24 },
-  { id: "vialetto", nameKey: "mughalBuildingAlleyName", shortNameKey: "mughalBuildingAlleyShort", width: 2, height: 3, ...AZZURRO, icon: "🌳", count: 0, pop: 0, cityentityId: "J_Mughals_Diplomacy2", diplomacy: 24 },
-  { id: "chhatri", nameKey: "mughalBuildingChhatriName", shortNameKey: "mughalBuildingChhatriShort", width: 2, height: 2, ...BLU, icon: "🛕", count: 0, pop: -23, cityentityId: "J_Mughals_Diplomacy3", diplomacy: 16, currency: { prod: PROD_6([10, 23, 68, 182, 272, 544]) } },
-  { id: "baldacchino", nameKey: "mughalBuildingBaldachinName", shortNameKey: "mughalBuildingBaldachinShort", width: 3, height: 3, ...BLU, icon: "🛕", count: 0, pop: -51, cityentityId: "J_Mughals_Diplomacy4", diplomacy: 63, currency: { prod: PROD_6([25, 60, 178, 475, 712, 1423]) } },
-  { id: "charbagh", nameKey: "mughalBuildingCharbaghName", shortNameKey: "mughalBuildingCharbaghShort", width: 3, height: 5, ...BLU, icon: "🌺", count: 0, pop: -84, cityentityId: "J_Mughals_Diplomacy5", diplomacy: 150, currency: { prod: PROD_6([55, 131, 393, 1046, 1569, 3138]) } },
-  { id: "sentiero", nameKey: "mughalBuildingPathName", shortNameKey: "mughalBuildingPathShort", width: 1, height: 1, fill: "#a8a29e", stroke: "#78716c", icon: "", count: 0, pop: 0, cityentityId: "S_Mughals_Street1", currency: { cost: 200 } },
+const EDIFICI_MUGHAL: Aspetto[] = [
+  { id: "bhavan", entita: "R_Mughals_Residential1", corto: "mughalBuildingBhavanShort", fill: "#58d68d", stroke: "#28b463", icon: "🏠" },
+  { id: "shanti", entita: "R_Mughals_Residential2", corto: "mughalBuildingShantiShort", ...VERDE, icon: "🏠" },
+  { id: "haveli", entita: "R_Mughals_Residential3", corto: "mughalBuildingHaveliShort", fill: "#239b56", stroke: "#1d8348", icon: "🏠" },
+  { id: "risaia", entita: "B_Mughals_CulturalGoodsProduction1", corto: "mughalBuildingRiceShort", ...ROSA, icon: "🌾" },
+  { id: "sari", entita: "B_Mughals_CulturalGoodsProduction2", corto: "mughalBuildingSareeShort", ...ROSA, icon: "🧵" },
+  { id: "spezie", entita: "B_Mughals_CulturalGoodsProduction3", corto: "mughalBuildingSpiceShort", ...ROSA, icon: "🌶️" },
+  { id: "loto", entita: "B_Mughals_CulturalGoodsProduction4", corto: "mughalBuildingLotusShort", ...ROSA, icon: "🪷" },
+  { id: "canale", entita: "J_Mughals_Diplomacy1", corto: "mughalBuildingCanalShort", ...AZZURRO, icon: "💧" },
+  { id: "vialetto", entita: "J_Mughals_Diplomacy2", corto: "mughalBuildingAlleyShort", ...AZZURRO, icon: "🌳" },
+  { id: "chhatri", entita: "J_Mughals_Diplomacy3", corto: "mughalBuildingChhatriShort", ...BLU, icon: "🛕" },
+  { id: "baldacchino", entita: "J_Mughals_Diplomacy4", corto: "mughalBuildingBaldachinShort", ...BLU, icon: "🛕" },
+  { id: "charbagh", entita: "J_Mughals_Diplomacy5", corto: "mughalBuildingCharbaghShort", ...BLU, icon: "🌺" },
+  { id: "sentiero", entita: "S_Mughals_Street1", corto: "mughalBuildingPathShort", fill: "#a8a29e", stroke: "#78716c", icon: "" },
 ];
 
-const MUGHAL: ConfigInsediamento = {
+const MUGHAL: DefInsediamento = {
   id: "mughal",
-  municipio: MUNICIPIO_MUGHAL,
+  contenuto: "mughals",
+  municipio: { id: ID_MUNICIPIO, entita: "H_Mughals_Townhall", corto: "mughalBuildingEmbassyShort", fill: "#ffc107", stroke: "#e0a800", icon: "🏛️" },
   // posizione di partenza nel gioco (screenshot dell'utente): bordo sinistro della base, dalla
   // seconda riga di blocchi (4 celle sotto l'angolo in alto a sinistra)
-  municipioIniziale: { buildingId: "municipio", row: 4, col: 0, w: 6, h: 9 },
+  municipioIniziale: { row: 4, col: 0 },
   edifici: EDIFICI_MUGHAL,
   categorie: [
     { titolo: "mughalCategoryResidential", ids: ["bhavan", "shanti", "haveli"], icona: "residenziali" },
@@ -191,17 +223,12 @@ const MUGHAL: ConfigInsediamento = {
   baseRighe: 4,
   baseColonne: 3,
   importa: {
-    municipio: "H_Mughals_Townhall",
-    ostacoli: ["I_Mughals_Impediment1", "I_Mughals_Impediment2"],
-    ostacoloVerticale: "I_Mughals_Impediment1",
     ignorati: ["Y_Mughals_Ship1"],
     baseBlocchi: BASE_MUGHAL,
     blocchiPermessi: PERMESSI_MUGHAL,
     ancora: "generica",
   },
   solver: false,
-  // (25/11/2026) di partenza: Bhavan, Risaia, Vialetto (J_Mughals_Diplomacy2) e il Sentiero;
-  // gli altri 9 si sbloccano con gli advancements (verificato su un insediamento nuovo del beta)
   // soloDiplomazia: esclusi dalla disposizione di produzione (hanno la loro ottimizzazione); nella
   // legenda niente − / + né casella (25/11/2026, utente)
   // (27/11/2026) Chhatri, Baldacchino e Chahar bagh producono rupie: li dispone l'ottimizzatore
@@ -227,12 +254,11 @@ const MUGHAL: ConfigInsediamento = {
   },
   sblocchi: {
     prefisso: "_Mughals_",
-    partenza: ["R_Mughals_Residential1", "B_Mughals_CulturalGoodsProduction1", "J_Mughals_Diplomacy2", "S_Mughals_Street1"],
     senzaCasella: ["S_Mughals_Street1"],
   },
   // Rupie: nel gioco solo le strade le costano (200 l'una); il resto si paga in monete e merci
   // senza import si parte dalle rupie con cui comincia l'insediamento (6.200, dato dell'utente)
-  valuta: { risorsa: "rupees", etichetta: "mughalRupeesLabel", titolo: "mughalRupeesTitle", iniziale: 6200, titoloIniziale: "mughalRupeesStartTitle" },
+  valuta: { etichetta: "mughalRupeesLabel", titolo: "mughalRupeesTitle", iniziale: 6200, titoloIniziale: "mughalRupeesStartTitle" },
   testi: {
     comeImportare: "mughalImportHowToHintPrefix",
     visitaPrima: "mughalImportVisitOutpostFirst",
@@ -241,4 +267,59 @@ const MUGHAL: ConfigInsediamento = {
   },
 };
 
-export const INSEDIAMENTI: Record<IdInsediamento, ConfigInsediamento> = { pirati: PIRATI, mughal: MUGHAL };
+const DEFINIZIONI: Record<IdInsediamento, DefInsediamento> = { pirati: PIRATI, mughal: MUGHAL };
+
+// ── Unione con il catalogo del gioco ────────────────────────────────────────
+
+/** Edificio del planner: aspetto della definizione + dati del gioco. Il municipio non ha
+ *  popolazione né valuta (la sua produzione non dipende dalla disposizione). */
+function edificio(a: Aspetto, e: EdificioCatalogo | undefined, valuta: string | null, municipio: boolean): BuildingType {
+  if (!e) throw new Error(`insediamenti.json: manca ${a.entita}`);
+  const b: BuildingType = {
+    id: a.id, nome: e.nome, shortNameKey: a.corto, width: e.w, height: e.h, fill: a.fill, stroke: a.stroke, icon: a.icon,
+    count: municipio ? 1 : 0, pop: municipio ? 0 : e.pop ?? 0, cityentityId: a.entita,
+  };
+  if (municipio) return b;
+  if (e.dipl) b.diplomacy = e.dipl;
+  const costo = valuta ? e.costo?.[valuta] : undefined;
+  // produzioni di valuta senza costo (residenze, diplomazia che produce); i beni costano valuta
+  const prod = valuta ? (e.prod ?? []).flatMap((q): Array<[number, number]> => (!q.in && q.out[valuta] ? [[q.out[valuta], q.t]] : [])) : [];
+  if (costo || prod.length) b.currency = { ...(costo ? { cost: costo } : {}), ...(prod.length ? { prod } : {}) };
+  return b;
+}
+
+const configurazioni = new Map<IdInsediamento, ConfigInsediamento>();
+
+/** Configurazione completa di un insediamento (stesso oggetto a ogni chiamata). Il catalogo
+ *  dev'essere già caricato (catalogo.caricaCatalogo, fatto da prepara() del planner). */
+export function configInsediamento(id: IdInsediamento): ConfigInsediamento {
+  const pronta = configurazioni.get(id);
+  if (pronta) return pronta;
+  const { municipio: aMun, municipioIniziale: posMun, edifici: aspetti, importa, valuta: v, sblocchi: s, ...resto } = DEFINIZIONI[id];
+  const { contenuto } = resto;
+  const cat = insediamentoCatalogo(contenuto);
+  const perId = new Map(cat.edifici.map((e) => [e.id, e]));
+  const mun = cat.edifici.find((e) => e.tipo === "main_building");
+  if (!mun || mun.id !== aMun.entita) throw new Error(`insediamenti.json: municipio di ${contenuto} diverso da ${aMun.entita}`);
+  const municipio = edificio(aMun, mun, cat.valuta, true);
+  const ostacoli = cat.edifici.filter((e) => e.tipo === "impediment");
+  const verticale = ostacoli.find((e) => e.w === 1 && e.h === 2);
+  if (!verticale) throw new Error(`insediamenti.json: ${contenuto} senza ostacolo 1×2`);
+  const cfg: ConfigInsediamento = {
+    ...resto,
+    municipio,
+    municipioIniziale: { buildingId: ID_MUNICIPIO, row: posMun.row, col: posMun.col, w: municipio.width, h: municipio.height },
+    edifici: aspetti.map((a) => edificio(a, perId.get(a.entita), cat.valuta, false)),
+    importa: {
+      ...importa,
+      municipio: mun.id,
+      ostacoli: ostacoli.map((e) => e.id),
+      ostacoloVerticale: verticale.id,
+      ignorati: [...cat.edifici.filter((e) => e.tipo === "off_grid").map((e) => e.id), ...importa.ignorati],
+    },
+    ...(v && cat.valuta ? { valuta: { risorsa: cat.valuta, ...v } } : {}),
+    ...(s ? { sblocchi: { ...s, partenza: aspetti.filter((a) => !perId.get(a.entita)?.tech).map((a) => a.entita) } } : {}),
+  };
+  configurazioni.set(id, cfg);
+  return cfg;
+}

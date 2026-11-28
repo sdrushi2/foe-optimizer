@@ -9,6 +9,7 @@
 - Settlements › Mughals: faster optimizers (Optimize rupees about 3 times) and diplomacy solutions with less work, because roads and buildings stay where they are whenever they can
 - Settlements › Mughals: buildings on the map are no longer moved by hand, the optimizers do it. Obstacles, expansions and the number of factories stay manual
 - Settlements › Mughals: new Lock the Embassy option, on by default, so the optimizers don't move it
+- Settlements: buildings in the legend have their full in-game name (for example Rice Paddy instead of Rice, Blackwater Galleon instead of Galleon); hover the name to read it when it is too long
 - Settlements: Reset brings the settlement back to how it is in the game (from the extension or the last import) instead of the empty scenario
 - FoE Optimizer Bridge extension: the visited cities switched on in the extension arrive in any tab of the tool, without changing the selected city
 

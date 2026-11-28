@@ -10,7 +10,7 @@ import { useEffect, useRef, useState } from "react";
 import { ChevronDown } from "lucide-react";
 import { t, type UiLang } from "../../data/ui-strings";
 import { formatInt } from "../../utils/format";
-import { iconDiplomazia, mughalBollaAttiva, mughalBollaInattiva } from "../../assets/icons";
+import { bollaAttiva, bollaInattiva, iconaDiplomazia } from "./icone";
 
 interface Props {
   soglie: number[];
@@ -32,7 +32,7 @@ function Bolla({ n, attiva, scelta, px }: { n: number; attiva: boolean; scelta: 
   return (
     <span className="relative inline-flex shrink-0 items-center justify-center bg-contain bg-center bg-no-repeat font-bold leading-none"
       style={{
-        width: px, height: px, fontSize: px >= 36 ? 12 : 11, backgroundImage: `url(${attiva ? mughalBollaAttiva : mughalBollaInattiva})`,
+        width: px, height: px, fontSize: px >= 36 ? 12 : 11, backgroundImage: `url(${attiva ? bollaAttiva : bollaInattiva})`,
         color: attiva ? "#fff" : "#f87171", textShadow: "0 1px 2px #000, 0 0 3px #000",
       }}>
       {formatInt(n)}
@@ -106,7 +106,7 @@ export default function SelettoreSoglia({ soglie, scelta, diplomazia, sbloccati,
             <div className="absolute inset-y-0 left-0 rounded-md bg-[#5b9a17]" style={{ width: `${riempito}%` }} />
             <div className="absolute -top-[30px] flex -translate-x-1/2 items-center gap-1 whitespace-nowrap text-[12px] font-bold text-white"
               style={{ left: `${riempito}%`, textShadow: "0 1px 2px #000" }}>
-              <img src={iconDiplomazia} alt="" width={18} height={18} />{formatInt(diplomazia)}
+              <img src={iconaDiplomazia} alt="" width={18} height={18} />{formatInt(diplomazia)}
             </div>
             {/* (28/11/2026, utente) il menu resta aperto dopo la scelta (si chiude cliccando fuori);
                 i livelli già sbloccati non si scelgono (aria-disabled e non disabled: così il

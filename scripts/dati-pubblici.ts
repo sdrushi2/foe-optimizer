@@ -24,6 +24,8 @@ const FILE = [...FILE_AVVIO,
   "buildings_extra.csv", "ge.json",
   // livelli del Castello (RECUPERO DATI/castello.py), scaricati solo con un livello importato
   "castello.json",
+  // (28/11/2026) edifici degli insediamenti (RECUPERO DATI/insediamenti.py), scaricati col planner degli insediamenti
+  "insediamenti.json",
   // (23/11/2026) nomi brevi dei GE per il testo del Calcolatore GE: file statico, aggiornato a mano
   "ge_abbreviazioni.csv"] as const;
 
@@ -68,6 +70,27 @@ function controllaSblocchi(dir: string, errori: string[]): void {
     }
   } catch (e) {
     errori.push(`${f}: JSON non valido (${(e as Error).message})`);
+  }
+}
+
+/** insediamenti.json: ogni insediamento ha esattamente un municipio e ogni edificio id, tipo,
+ *  nomi it/en e misure; le produzioni hanno tempi in secondi (quelli rovinati del MainParser
+ *  sono 1/3/7: insediamenti.py li rifiuta, qui si ricontrolla). */
+function controllaInsediamenti(testo: string | null, errori: string[]): void {
+  if (testo === null) return;
+  let o: { insediamenti?: Record<string, { edifici?: unknown }> };
+  try { o = JSON.parse(testo) as typeof o; } catch { return; /* lo segnala json() */ }
+  for (const [c, ins] of Object.entries(o.insediamenti ?? {})) {
+    const ed = Array.isArray(ins.edifici) ? ins.edifici as Array<Record<string, unknown>> : null;
+    if (!ed) { errori.push(`insediamenti.json: ${c} senza "edifici"`); continue; }
+    if (ed.filter(e => e.tipo === "main_building").length !== 1) errori.push(`insediamenti.json: ${c} deve avere un municipio`);
+    for (const e of ed) {
+      const nome = e.nome as Record<string, unknown> | undefined;
+      if (typeof e.id !== "string" || typeof e.tipo !== "string" || typeof e.w !== "number" || typeof e.h !== "number"
+        || typeof nome?.it !== "string" || typeof nome.en !== "string") { errori.push(`insediamenti.json: ${c}, edificio non valido ${JSON.stringify(e).slice(0, 80)}`); continue; }
+      for (const q of (Array.isArray(e.prod) ? e.prod : []) as Array<{ t?: unknown }>)
+        if (typeof q.t !== "number" || q.t < 60) errori.push(`insediamenti.json: ${e.id} con tempo di produzione ${String(q.t)}`);
+    }
   }
 }
 
@@ -212,6 +235,8 @@ export function verificaDati(dir: string): string[] {
   json("catene.json", ["edifici"]);
   json("ge.json", ["versione", "edifici"]);   // Grandi Edifici (ge.py, Prestige)
   json("castello.json", ["versione", "livelli"]);   // livelli del Castello (castello.py)
+  json("insediamenti.json", ["versione", "insediamenti"]);   // edifici degli insediamenti (insediamenti.py)
+  controllaInsediamenti(leggi("insediamenti.json"), errori);
   // valori livello per livello dei GE (wiki_ge.py): colonne e righe coerenti
   for (const f of fileGeLivelli(dir)) {
     if (f === FILE_SBLOCCHI_GE) { controllaSblocchi(dir, errori); continue; }

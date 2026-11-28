@@ -150,7 +150,8 @@ function Pulsante({ it, modo }: { it: Extract<RibbonItem, { kind: "button" }>; m
       {it.img
         // grandezza originale (24×24) nel pulsante grande; 16 nei compatti, alti 22 px
         ? grande && it.imgReale
-          ? <img src={it.img} alt="" className="shrink-0" aria-hidden="true" />
+          // (28/11/2026) spento = in bianco e nero (insediamenti non ancora gestiti)
+          ? <img src={it.img} alt="" className={`shrink-0${it.disabled ? " grayscale" : ""}`} aria-hidden="true" />
           : <img src={it.img} alt="" width={grande ? 24 : 16} height={grande ? 24 : 16} className="shrink-0" aria-hidden="true" />
         : <Icon size={grande ? 20 : 14} strokeWidth={1.75} className={it.danger ? "text-red-400" : it.success ? "text-emerald-400" : "text-sky-300"} aria-hidden="true" />}
       {modo !== "S" && <span>{it.label}{it.badge && <> (<span className="font-bold text-amber-300">{it.badge}</span>)</>}</span>}
