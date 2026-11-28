@@ -1,7 +1,8 @@
 // ─────────────────────────────────────────────────────────────────────────────
-//  data/insediamenti.ts — Configurazione degli insediamenti culturali (25/11/2026)
+//  insediamenti/registro.ts — Configurazione degli insediamenti culturali (25/11/2026, era
+//  data/insediamenti.ts fino al 28/11/2026)
 //
-//  Il planner degli insediamenti (insediamenti/PlannerInsediamento.tsx, nato per i Pirati)
+//  Il planner degli insediamenti (insediamenti/ui/PlannerInsediamento.tsx, nato per i Pirati)
 //  serve a tutti gli insediamenti: cambia solo questa configurazione (edifici, municipio, forma
 //  della mappa, id del gioco per l'import, testi). Il gioco tiene UN insediamento
 //  attivo in CityMap.cultural_outpost e la bacchetta lo copia in `pirateOutpost`
@@ -16,12 +17,29 @@
 //  per i Mughal è spento (solver: false) finché non avrà le sue regole.
 // ─────────────────────────────────────────────────────────────────────────────
 
-import type { UiKey } from "./ui-strings";
+import type { UiKey } from "../data/ui-strings";
 import { type BuildingType, type Placement, INITIAL_BUILDINGS, MUNICIPIO, MUNICIPIO_INITIAL_PLACEMENT, BASE_UNLOCKED_BLOCK_KEYS,
-  ALLOWED_BLOCK_KEYS, BASE_BLOCK_ROWS, BASE_BLOCK_COLS } from "./piratiBuildings";
-import type { ImportaConfig } from "./importCulturalOutpost";
+  ALLOWED_BLOCK_KEYS, BASE_BLOCK_ROWS, BASE_BLOCK_COLS } from "./griglia";
+import type { ImportaConfig } from "./importa/importaInsediamento";
+import type { CatenaDipl } from "./motori/diplomazia";
 
 export type IdInsediamento = "pirati" | "mughal";
+
+/** (28/11/2026) Ottimizzatore della diplomazia di un insediamento. */
+interface ConfigDiplomazia {
+  /** Soglie dei livelli da sbloccare, in ordine. */
+  soglie: number[];
+  /** Edificio sbloccato da ogni livello (stesso ordine delle soglie): se è sbloccato, quel livello
+   *  nel gioco è già stato raggiunto. */
+  livelli: string[];
+  /** Edifici che l'ottimizzatore può costruire (veloci da costruire), in ordine di preferenza. */
+  costruibili: string[];
+  /** Quanto costa togliere una residenza: 1 = media, 2 = pesante (le altre 0, si tolgono
+   *  liberamente). Al massimo una residenza per peso: sono le colonne della tabella Soluzioni. */
+  pesi: Record<string, 1 | 2>;
+  /** Catene che partono dall'Ambasciata (definizioni del gioco). */
+  catene: CatenaDipl[];
+}
 
 interface ConfigInsediamento {
   id: IdInsediamento;
@@ -29,7 +47,7 @@ interface ConfigInsediamento {
   municipioIniziale: Placement;
   edifici: BuildingType[];
   /** `icona` (28/11/2026): icona del gioco accanto al titolo della sezione nella legenda. */
-  categorie: Array<{ titolo: UiKey; ids: string[]; icona: "residenziali" | "beni" | "diplomazia" | "strade" }>;
+  categorie: Array<{ titolo: UiKey; ids: string[]; icona: "residenziali" | "beni" | "diplomazia" }>;
   /** Blocchi aperti all'inizio ("riga:colonna") e tutti quelli possibili. */
   baseBlocchi: string[];
   blocchiPermessi: string[];
@@ -46,19 +64,25 @@ interface ConfigInsediamento {
    */
   valuta?: { risorsa: string; etichetta: UiKey; titolo: UiKey; iniziale?: number; titoloIniziale?: UiKey };
   /**
-   * Sblocchi degli edifici (src/insediamenti/sblocchi.ts): casella nella legenda per ogni
+   * Sblocchi degli edifici (src/insediamenti/importa/sblocchi.ts): casella nella legenda per ogni
    * edificio con un cityentityId, tranne `partenza` (sbloccati da subito, sempre spuntati) e
    * `senzaCasella` (la strada). `prefisso` riconosce gli advancements di questa civiltà.
    */
   sblocchi?: { prefisso: string; partenza: string[]; senzaCasella: string[] };
   /**
-   * Ottimizzatore della disposizione (src/insediamenti/mughal/ottimizzatore.ts): le residenze
-   * (collegamento facoltativo, rupie), gli edifici senza strada e la strada. Tutto il resto
-   * con un numero > 0 nella legenda è "fisso" e sempre collegato. `produttori` (27/11/2026):
-   * edifici che producono rupie consumando popolazione; se sbloccati l'ottimizzatore sceglie
-   * quanti metterne, insieme alle residenze.
+   * Ottimizzatori (src/insediamenti/motori/produzione.ts e diplomazia.ts, generici: tutto quello
+   * che è proprio di un insediamento sta qui). Produzione: le residenze (collegamento facoltativo,
+   * valuta), gli edifici senza strada e la strada. Tutto il resto con un numero > 0 nella legenda è
+   * "fisso" e sempre collegato, tranne `soloDiplomazia`. `produttori` (27/11/2026): edifici che
+   * producono valuta consumando popolazione; se sbloccati l'ottimizzatore sceglie quanti metterne,
+   * insieme alle residenze.
    */
-  ottimizzatore?: { residenze: string[]; produttori: string[]; senzaStrada: string[]; strada: string; diplomazia: string[] };
+  ottimizzatore?: {
+    residenze: string[]; produttori: string[]; senzaStrada: string[]; strada: string;
+    /** Esclusi dalla disposizione di produzione (contano solo per la diplomazia). */
+    soloDiplomazia: string[];
+    diplomazia: ConfigDiplomazia;
+  };
   testi: { comeImportare: UiKey; visitaPrima: UiKey; helperNonSupportato: UiKey; nessunMunicipio: UiKey };
 }
 
@@ -160,7 +184,7 @@ const MUGHAL: ConfigInsediamento = {
     { titolo: "mughalCategoryGoods", ids: ["risaia", "sari", "spezie", "loto"], icona: "beni" },
     { titolo: "mughalCategoryDiplomacyPop", ids: ["chhatri", "baldacchino", "charbagh"], icona: "diplomazia" },
     { titolo: "mughalCategoryDiplomacyFree", ids: ["canale", "vialetto"], icona: "diplomazia" },
-    { titolo: "mughalCategoryRoads", ids: ["sentiero"], icona: "strade" },
+    // (28/11/2026, utente) niente riga Strade: quante metterne lo dice l'ottimizzatore
   ],
   baseBlocchi: BASE_MUGHAL,
   blocchiPermessi: PERMESSI_MUGHAL,
@@ -178,10 +202,29 @@ const MUGHAL: ConfigInsediamento = {
   solver: false,
   // (25/11/2026) di partenza: Bhavan, Risaia, Vialetto (J_Mughals_Diplomacy2) e il Sentiero;
   // gli altri 9 si sbloccano con gli advancements (verificato su un insediamento nuovo del beta)
-  // diplomazia: esclusa dalla disposizione di produzione (serve solo per gli sblocchi, avrà la
-  // sua ottimizzazione); nella legenda niente − / + né casella (25/11/2026, utente)
+  // soloDiplomazia: esclusi dalla disposizione di produzione (hanno la loro ottimizzazione); nella
+  // legenda niente − / + né casella (25/11/2026, utente)
   // (27/11/2026) Chhatri, Baldacchino e Chahar bagh producono rupie: li dispone l'ottimizzatore
-  ottimizzatore: { residenze: ["bhavan", "shanti", "haveli"], produttori: ["chhatri", "baldacchino", "charbagh"], senzaStrada: ["canale", "vialetto"], strada: "sentiero", diplomazia: ["chhatri", "baldacchino", "charbagh", "canale", "vialetto"] },
+  ottimizzatore: {
+    residenze: ["bhavan", "shanti", "haveli"], produttori: ["chhatri", "baldacchino", "charbagh"], senzaStrada: ["canale", "vialetto"], strada: "sentiero",
+    soloDiplomazia: ["chhatri", "baldacchino", "charbagh", "canale", "vialetto"],
+    diplomazia: {
+      // soglie e livelli dall'utente (28/11/2026)
+      soglie: [102, 214, 307, 400, 540, 700, 870, 1050, 1260],
+      livelli: ["canale", "sari", "shanti", "chhatri", "spezie", "baldacchino", "loto", "charbagh", "haveli"],
+      // (28/11/2026, utente) mai diplomatici nuovi: costruirli richiede almeno un'ora
+      costruibili: ["canale", "vialetto"],
+      pesi: { shanti: 1, haveli: 2 },
+      // ChainStartAbility / ChainLinkAbility "chain_mughals": Canali (3×2) sopra e sotto le colonne
+      // 2–4 dell'Ambasciata (6×9), impilati in verticale; Vialetti (2×3) a destra, accanto alle
+      // righe 4–6, in fila verso destra
+      catene: [
+        { id: "canale", r: -2, c: 1, dr: -2, dc: 0, bonus: [10, 20, 30] },
+        { id: "canale", r: 9, c: 1, dr: 2, dc: 0, bonus: [10, 20, 30] },
+        { id: "vialetto", r: 3, c: 6, dr: 0, dc: 2, bonus: [5, 10, 15, 20, 25] },
+      ],
+    },
+  },
   sblocchi: {
     prefisso: "_Mughals_",
     partenza: ["R_Mughals_Residential1", "B_Mughals_CulturalGoodsProduction1", "J_Mughals_Diplomacy2", "S_Mughals_Street1"],

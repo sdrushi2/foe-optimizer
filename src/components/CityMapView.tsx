@@ -2,7 +2,7 @@ import { RotateCcw, Download, Pencil } from "lucide-react";
 import type { CityMapBuilding, CityMapBounds } from "../data/cityMap";
 import type { UnlockedArea } from "../data/bookmarklet";
 import { t, type UiLang } from "../data/ui-strings";
-import { parseNumberPair } from "../data/piratiBuildings";
+import { parseNumberPair } from "../insediamenti/griglia";
 import { localDateStamp, prefissoFile } from "../utils/format";
 import { esportaCittaJson, scaricaJson } from "../data/cityMapJson";
 import { coloreEdificioMappa, renderCityMapPng, MAP_COLOR_GREAT_BUILDING, MAP_COLOR_TOWN_HALL, MAP_COLOR_ROAD_REQUIRED, MAP_COLOR_ROAD2_REQUIRED, MAP_COLOR_NO_ROAD_REQUIRED, MAP_COLOR_STREET, MAP_COLOR_MILITARY, MAP_COLOR_MILITARY2, MAP_COLOR_INACTIVE, PNG_COLOR_FREE } from "./cityMapPng";

@@ -59,8 +59,8 @@ const NESSUNA_CELLA = new Set<string>();
 import type { Categoria, OpzioneProduzione } from "./ui/FiltriEdifici";
 import { useModalDismiss } from "./utils/useModalDismiss";
 import { dimensioniDaSize, senzaLivello, type CandidatiPlanner, type CandidatoPlanner, type FamigliaPlanner } from "./planner/modificheCitta";
-import type { FotoPlanner, PlannerInsediamentoHandle } from "./insediamenti/PlannerInsediamento";
-import type PlannerInsediamentoModulo from "./insediamenti/PlannerInsediamento";
+import type { FotoPlanner, PlannerInsediamentoHandle } from "./insediamenti/ui/PlannerInsediamento";
+import type PlannerInsediamentoModulo from "./insediamenti/ui/PlannerInsediamento";
 import { initKitData, computeAllFamilies, type FamilyResult, type KitDataRaw } from "./data/inventoryOptimizer";
 import { translateName, getItalianMap, initTranslations, hasTranslation, type Lang } from "./data/translations";
 import { t, boostTitle, type UiLang, type UiKey } from "./data/ui-strings";
@@ -113,7 +113,7 @@ const PannelloPergamene = lazy(() => import("./components/PannelloPergamene"));
  *  passa il `ref`, che serve alla bacchetta (importFromClipboardText). */
 const PlannerInsediamento = forwardRef<PlannerInsediamentoHandle, { uiLang: UiLang; onNastro: (g: RibbonGroup[]) => void; insediamento?: "pirati" | "mughal" }>(function PlannerInsediamentoPigro(props, ref) {
   const [C, setC] = useState<typeof PlannerInsediamentoModulo | null>(null);
-  useEffect(() => { void import("./insediamenti/PlannerInsediamento").then(m => setC(() => m.default)); }, []);
+  useEffect(() => { void import("./insediamenti/ui/PlannerInsediamento").then(m => setC(() => m.default)); }, []);
   return C ? <C ref={ref} {...props} /> : null;
 });
 
@@ -8485,7 +8485,7 @@ export default function App() {
               quindi non interferisce con le altre tab quando non è quella attiva.
               Tool Insediamento dei Pirati, portato dal progetto standalone
               "foe-pirati" (agosto 2026) e montato come modulo separato: vedi
-              data/piratiBuildings.ts, data/importCulturalOutpost.ts e il branch
+              insediamenti/griglia.ts, insediamenti/importa/importaInsediamento.ts e il branch
               'cultural_outpost' di data/bookmarklet.ts. Dentro <main><section>,
               come tutte le altre tab (non più fuori), con lo stesso padding verso
               l'header (pt-1 di main). h-full/min-h-0/flex-col: propaga il vincolo

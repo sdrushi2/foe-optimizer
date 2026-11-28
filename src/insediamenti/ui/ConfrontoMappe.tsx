@@ -7,14 +7,16 @@
  *   minimo × 4 + cella), perché le due disposizioni possono avere espansioni diverse e quindi
  *   ancore diverse. Gli spostamenti si accoppiano per tipo, il più vicino per primo.
  * - `MappaSolaLettura`: la mappa di sinistra, uguale nell'aspetto a quella del planner ma
- *   senza interazioni, con il bordo rosso sugli edifici da togliere e azzurro su quelli da spostare.
+ *   senza interazioni, con il bordo rosso sugli edifici da togliere (gli spostati senza bordo:
+ *   l'ottimizzatore sposta quasi tutto), gli staccati dalla strada sbiaditi e gli ostacoli tolti
+ *   in verde.
  * - `RiepilogoConfronto`: la freccia e l'elenco delle variazioni fra le due mappe.
  */
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowRight } from "lucide-react";
-import { buildingColorStyle, CELL_SIZE_PX, type BuildingType, type Placement } from "../data/piratiBuildings";
-import { t, type UiLang } from "../data/ui-strings";
-import { formatInt } from "../utils/format";
+import { buildingColorStyle, CELL_SIZE_PX, type BuildingType, type Placement } from "../griglia";
+import { t, type UiLang } from "../../data/ui-strings";
+import { formatInt } from "../../utils/format";
 
 export type StatoConfronto = "uguale" | "spostato" | "tolto" | "nuovo";
 
@@ -49,6 +51,28 @@ export function confrontaDisposizioni(prima: PiazzamentoAssoluto[], dopo: Piazza
   return { statoPrima, statoDopo };
 }
 
+/**
+ * (28/11/2026, utente) Gli ostacoli del gioco sono sempre 2×1 o 1×2, al massimo uno per blocco 4×4:
+ * si disegnano come un pezzo solo. Per ogni casella ostacolo: "destra" / "sotto" = prima casella
+ * di una coppia (orizzontale / verticale), "coda" = seconda casella (non si disegna), "sola" =
+ * senza compagna (ostacolo segnato a mano). Le coppie si cercano solo dentro lo stesso blocco.
+ */
+export function accoppiaOstacoli(righe: number, colonne: number, ostacolo: (r: number, c: number) => boolean, blocco = 4) {
+  const ruolo = new Map<string, "destra" | "sotto" | "coda" | "sola">();
+  const stessoBlocco = (r1: number, c1: number, r2: number, c2: number) =>
+    Math.floor(r1 / blocco) === Math.floor(r2 / blocco) && Math.floor(c1 / blocco) === Math.floor(c2 / blocco);
+  for (let r = 0; r < righe; r++) for (let c = 0; c < colonne; c++) {
+    const k = `${r},${c}`;
+    if (!ostacolo(r, c) || ruolo.has(k)) continue;
+    if (c + 1 < colonne && ostacolo(r, c + 1) && !ruolo.has(`${r},${c + 1}`) && stessoBlocco(r, c, r, c + 1)) {
+      ruolo.set(k, "destra"); ruolo.set(`${r},${c + 1}`, "coda");
+    } else if (r + 1 < righe && ostacolo(r + 1, c) && !ruolo.has(`${r + 1},${c}`) && stessoBlocco(r, c, r + 1, c)) {
+      ruolo.set(k, "sotto"); ruolo.set(`${r + 1},${c}`, "coda");
+    } else ruolo.set(k, "sola");
+  }
+  return ruolo;
+}
+
 interface PropsMappa {
   righe: number;
   colonne: number;
@@ -61,10 +85,15 @@ interface PropsMappa {
   stato: Map<Placement, StatoConfronto>;
   titolo: string;
   uiLang: UiLang;
+  /** (28/11/2026) Edifici non collegati alla strada, segnati come nella mappa del planner:
+   *  tratteggiati e spenti. */
+  staccati?: Set<Placement>;
+  /** (28/11/2026) Ostacoli che nella disposizione nuova sono tolti: in verde. */
+  ostacoliTolti?: Set<string>;
 }
 
-/** Mappa di sinistra: sola lettura, rosso = da togliere, azzurro = da spostare. */
-export function MappaSolaLettura({ righe, colonne, maschera, ostacoli, piazzamenti, edificio, stato, titolo, uiLang }: PropsMappa) {
+/** Mappa di sinistra: sola lettura, rosso = da togliere. */
+export function MappaSolaLettura({ righe, colonne, maschera, ostacoli, piazzamenti, edificio, stato, titolo, uiLang, staccati, ostacoliTolti }: PropsMappa) {
   const ref = useRef<HTMLDivElement | null>(null);
   const [dim, setDim] = useState<{ width: number; height: number } | null>(null);
   useEffect(() => {
@@ -77,6 +106,7 @@ export function MappaSolaLettura({ righe, colonne, maschera, ostacoli, piazzamen
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
+  const coppie = useMemo(() => accoppiaOstacoli(righe, colonne, (r, c) => !!maschera[r]?.[c] && ostacoli.has(`${r},${c}`)), [righe, colonne, maschera, ostacoli]);
   return (
     <div className="flex min-h-0 min-w-0 flex-1 flex-col">
       <div className="mb-1 text-center text-[11px] font-bold uppercase tracking-wide text-slate-400">{titolo}</div>
@@ -95,10 +125,17 @@ export function MappaSolaLettura({ righe, colonne, maschera, ostacoli, piazzamen
           {Array.from({ length: righe }, (_, r) => Array.from({ length: colonne }, (_, c) => {
             const valida = !!maschera[r]?.[c];
             const ostacolo = valida && ostacoli.has(`${r},${c}`);
+            const ruolo = ostacolo ? coppie.get(`${r},${c}`) : undefined;
+            if (ruolo === "coda") return null;
+            const tolto = ostacolo && !!ostacoliTolti?.has(`${r},${c}`);
             return (
-              <div key={`${r},${c}`} style={{ gridRow: r + 1, gridColumn: c + 1 }}
-                className={valida ? (ostacolo ? "rounded-sm border border-red-500/50 bg-red-950/50 text-[10px] flex items-center justify-center" : "rounded-sm border border-slate-700/40 bg-slate-900/50") : ""}>
-                {ostacolo && "❌"}
+              <div key={`${r},${c}`} style={{ gridRow: `${r + 1} / span ${ruolo === "sotto" ? 2 : 1}`, gridColumn: `${c + 1} / span ${ruolo === "destra" ? 2 : 1}` }}
+                className={valida ? (ostacolo
+                  ? tolto
+                    ? "rounded-sm border-2 border-emerald-400 bg-emerald-900/40 text-[10px] flex items-center justify-center"
+                    : "rounded-sm border border-red-500/50 bg-red-950/50 text-[10px] flex items-center justify-center"
+                  : "rounded-sm border border-slate-700/40 bg-slate-900/50") : ""}>
+                {ostacolo && <span className={tolto ? "opacity-40" : ""}>❌</span>}
               </div>
             );
           }))}
@@ -106,12 +143,14 @@ export function MappaSolaLettura({ righe, colonne, maschera, ostacoli, piazzamen
             const b = edificio(p.buildingId);
             if (!b) return null;
             const s = stato.get(p);
+            const staccato = !!staccati?.has(p);
             return (
               <div key={`${p.buildingId}-${p.row}-${p.col}`}
                 className={[
                   "relative z-10 flex flex-col items-center justify-center rounded border",
                   // (28/11/2026, utente) niente bordo sugli spostati: l'ottimizzatore sposta quasi tutto
                   s === "tolto" ? "outline outline-[3px] outline-red-500" : "",
+                  staccato ? "!border-dashed saturate-50 opacity-70" : "",
                 ].join(" ")}
                 style={{ gridRow: `${p.row + 1} / span ${p.h}`, gridColumn: `${p.col + 1} / span ${p.w}`, padding: "2px", ...buildingColorStyle(b) }}>
                 {b.icon && <span className="text-lg md:text-xl drop-shadow-md">{b.icon}</span>}
@@ -138,6 +177,8 @@ export interface DatiRiepilogo {
   /** edifici (non strade) da spostare, Ambasciata compresa */
   daSpostare: number;
   ambasciataSpostata: boolean;
+  /** ostacoli (pezzi 2×1 / 1×2) da togliere */
+  ostacoliTolti: number;
   rupiePrima: number;
   rupieDopo: number;
 }
@@ -174,7 +215,14 @@ export function RiepilogoConfronto({ d, uiLang }: { d: DatiRiepilogo; uiLang: Ui
           {d.daSpostare > 0 && (
             <li className="flex justify-between gap-2"><span>{L("confrontoDaSpostare")}</span><span className="font-mono font-bold text-amber-300">{d.daSpostare}</span></li>
           )}
-          {d.ambasciataSpostata && <li className="text-amber-300">{L("confrontoAmbasciata")}</li>}
+          {d.ostacoliTolti > 0 && (
+            <li className="flex justify-between gap-2"><span>{L("confrontoOstacoliTolti")}</span><span className="font-mono font-bold text-emerald-400">{d.ostacoliTolti}</span></li>
+          )}
+          {/* (28/11/2026, utente) sempre, con SÌ / NO */}
+          <li className="flex justify-between gap-2">
+            <span>{L("confrontoAmbasciata")}</span>
+            <span className={`font-mono font-bold ${d.ambasciataSpostata ? "text-amber-300" : "text-slate-400"}`}>{L(d.ambasciataSpostata ? "confrontoSi" : "confrontoNo")}</span>
+          </li>
         </ul>
         <div className="mt-1.5 border-t border-violet-400/30 pt-1.5">
           <div className="text-slate-400">{L("confrontoRupie")}</div>
@@ -186,6 +234,7 @@ export function RiepilogoConfronto({ d, uiLang }: { d: DatiRiepilogo; uiLang: Ui
         <div className="mt-1.5 flex flex-wrap gap-x-2 gap-y-0.5 border-t border-violet-400/30 pt-1.5 text-[10px] text-slate-400">
           <span><span className="mr-1 inline-block h-2 w-2 rounded-sm bg-red-500 align-middle" />{L("confrontoLegTolto")}</span>
           <span><span className="mr-1 inline-block h-2 w-2 rounded-sm bg-white align-middle" />{L("confrontoLegNuovo")}</span>
+          {d.ostacoliTolti > 0 && <span><span className="mr-1 inline-block h-2 w-2 rounded-sm bg-emerald-400 align-middle" />{L("confrontoLegOstacolo")}</span>}
         </div>
       </div>
   );

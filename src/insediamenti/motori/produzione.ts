@@ -1,5 +1,9 @@
 /**
- * Ottimizzatore della disposizione dei Mughal (25/11/2026, prima fase: disposizione iniziale).
+ * Ottimizzatore della disposizione degli insediamenti (25/11/2026, nato per i Mughal).
+ *
+ * (28/11/2026) Generico: niente nomi di edifici qui dentro, i tipi arrivano con la richiesta.
+ * `valutaOra` è la valuta dell'insediamento all'ora (Mughal: rupie). Gli esempi qui sotto sono
+ * quelli dei Mughal.
  *
  * Regole (dall'utente, come la città principale):
  * - le strade (Sentiero 1×1, 200 rupie l'una) partono dai bordi dell'Ambasciata e ogni pezzo
@@ -34,8 +38,8 @@ export interface TipoOttimizzatore {
   h: number;
   /** Popolazione data (>0) o richiesta (<0). */
   pop: number;
-  /** Rupie all'ora se collegato (residenze); 0 per gli altri. */
-  rupieOra: number;
+  /** Valuta dell'insediamento all'ora se collegato (Mughal: rupie); 0 per chi non ne produce. */
+  valutaOra: number;
 }
 
 export interface RichiestaOttimizzatore {
@@ -57,7 +61,7 @@ export interface RichiestaOttimizzatore {
   seme?: number;
   /** Solo queste posizioni dell'Ambasciata (per dividere il lavoro fra i worker). */
   posizioni?: Array<{ row: number; col: number }>;
-  /** (28/11/2026) "Sposta Ambasciata" spento: l'Ambasciata resta qui (spostarla nel gioco è
+  /** (28/11/2026) "Blocca l'Ambasciata" acceso: l'Ambasciata resta qui (spostarla nel gioco è
    *  un'operazione lunga e complessa). Senza `posizioni` si cerca solo da questa. */
   ambasciataFissa?: { row: number; col: number };
   /** Strade massime da provare. (28/11/2026) Il planner ci mette le strade già costruite più
@@ -66,7 +70,10 @@ export interface RichiestaOttimizzatore {
   /** Strade già costruite: non si eliminano mai, quindi in un tentativo che ne usa meno quelle
    *  in più vanno parcheggiate in caselle vuote (se non ci stanno, il tentativo non vale). */
   stradeEsistenti?: number;
-  /** "Continua" (26/11/2026): reti dei tentativi già trovati, da cui la ricerca riparte. */
+  /** (28/11/2026) Dove sono adesso le strade: quelle in più si parcheggiano prima lì (ferme, niente
+   *  lavoro), poi nelle altre caselle vuote. */
+  stradeOra?: Array<{ row: number; col: number }>;
+  /** Ripresa dalla pausa (26/11/2026): reti dei tentativi già trovati, da cui la ricerca riparte. */
   partenze?: Array<{ ambasciata: { row: number; col: number }; strade: Array<{ row: number; col: number }> }>;
 }
 
@@ -81,8 +88,8 @@ interface EdificioPiazzato {
 
 export interface Tentativo {
   strade: number;
-  /** Rupie all'ora delle residenze collegate. */
-  rupieOra: number;
+  /** Valuta all'ora delle residenze e dei produttori collegati. */
+  valutaOra: number;
   ambasciata: { row: number; col: number };
   celleStrada: Array<{ row: number; col: number }>;
   edifici: EdificioPiazzato[];
@@ -137,11 +144,9 @@ export function posizioniAmbasciata(req: Pick<RichiestaOttimizzatore, "righe" | 
 
 // ── valutazione di una rete di strade ──────────────────────────────────────
 
-interface Candidato { tipo: number; r: number; c: number; celle: number[]; }
-
 interface Valutazione {
   valido: boolean;
-  rupieOra: number;
+  valutaOra: number;
   /** Per orientare la ricerca quando non è ancora valida (manifatture non collegabili). */
   bordo: number;
   edifici?: EdificioPiazzato[];
@@ -150,12 +155,35 @@ interface Valutazione {
   produttori?: number;
 }
 
+/** Somme su rettangoli in O(1) (tabella delle somme cumulative, (R+1)×(C+1)). */
+class Somme {
+  readonly t: Int32Array; private C1: number;
+  constructor(R: number, C: number) { this.C1 = C + 1; this.t = new Int32Array((R + 1) * (C + 1)); }
+  /** Ricalcola da una griglia R×C. */
+  carica(g: Uint8Array, R: number, C: number) {
+    const t = this.t, C1 = this.C1;
+    for (let r = 0; r < R; r++) {
+      let riga = 0;
+      for (let c = 0; c < C; c++) { riga += g[r * C + c]!; t[(r + 1) * C1 + c + 1] = t[r * C1 + c + 1]! + riga; }
+    }
+  }
+  /** Somma nel rettangolo [r, r+h) × [c, c+w) (deve stare nella griglia). */
+  somma(r: number, c: number, w: number, h: number) {
+    const t = this.t, C1 = this.C1;
+    return t[(r + h) * C1 + c + w]! - t[r * C1 + c + w]! - t[(r + h) * C1 + c]! + t[r * C1 + c]!;
+  }
+}
+
 class Valutatore {
   readonly R: number; readonly C: number; readonly N: number;
   private base: Uint8Array;          // 1 = occupata (non utilizzabile o Ambasciata)
   private occ: Uint8Array;
   private adj: Uint8Array;
-  private segno: Int32Array; private giro = 1;
+  /** (28/11/2026) somme cumulative di occ e adj: libero/tocca/coperte in O(1) invece che per casella */
+  private sOcc: Somme; private sAdj: Somme;
+  /** Candidati del riempimento goloso: per tipo, indice del candidato con l'angolo in quella
+   *  casella (−1 se nessuno) e somme cumulative degli angoli, per contare le sovrapposizioni. */
+  private angolo: Int32Array[]; private angoli: Uint8Array; private sAngoli: Somme[];
   private req: RichiestaOttimizzatore; private amb: { row: number; col: number };
   /** Residenze poi produttori: i candidati collegati del riempimento goloso. */
   private tipi: TipoOttimizzatore[]; private nRes: number;
@@ -168,7 +196,10 @@ class Valutatore {
     for (let i = 0; i < req.ambasciata.h; i++) for (let j = 0; j < req.ambasciata.w; j++) this.base[(amb.row + i) * this.C + amb.col + j] = 1;
     this.occ = new Uint8Array(this.N);
     this.adj = new Uint8Array(this.N);
-    this.segno = new Int32Array(this.N * (this.tipi.length + 1));
+    this.sOcc = new Somme(this.R, this.C); this.sAdj = new Somme(this.R, this.C);
+    this.angolo = this.tipi.map(() => new Int32Array(this.N));
+    this.angoli = new Uint8Array(this.N);
+    this.sAngoli = this.tipi.map(() => new Somme(this.R, this.C));
   }
   libera(i: number) { return this.base[i] === 0; }
   /** Caselle rimaste vuote dopo l'ultima valutazione. */
@@ -183,10 +214,6 @@ class Valutatore {
     if (r < 0 || c < 0 || r + h > this.R || c + w > this.C) return false;
     for (let i = 0; i < h; i++) for (let j = 0; j < w; j++) if (this.occ[(r + i) * this.C + c + j]) return false;
     return true;
-  }
-  private tocca(r: number, c: number, w: number, h: number) {
-    for (let i = 0; i < h; i++) for (let j = 0; j < w; j++) if (this.adj[(r + i) * this.C + c + j]) return true;
-    return false;
   }
   private occupa(r: number, c: number, w: number, h: number) {
     for (let i = 0; i < h; i++) for (let j = 0; j < w; j++) this.occ[(r + i) * this.C + c + j] = 1;
@@ -212,18 +239,21 @@ class Valutatore {
   }
 
   private prova(strade: Int32Array | number[], completa: boolean, limite: number): Valutazione {
-    const { R, C, N } = this;
-    this.occ.set(this.base);
-    for (const s of strade) this.occ[s] = 1;
-    this.adj.fill(0);
+    const { R, C } = this;
+    const occ = this.occ, adj = this.adj, sOcc = this.sOcc, sAdj = this.sAdj;
+    occ.set(this.base);
+    for (const s of strade) occ[s] = 1;
+    adj.fill(0);
     let bordo = 0;
     for (const s of strade) {
       const r = Math.floor(s / C), c = s % C;
-      if (r > 0 && !this.occ[s - C] && !this.adj[s - C]) { this.adj[s - C] = 1; bordo++; }
-      if (r < R - 1 && !this.occ[s + C] && !this.adj[s + C]) { this.adj[s + C] = 1; bordo++; }
-      if (c > 0 && !this.occ[s - 1] && !this.adj[s - 1]) { this.adj[s - 1] = 1; bordo++; }
-      if (c < C - 1 && !this.occ[s + 1] && !this.adj[s + 1]) { this.adj[s + 1] = 1; bordo++; }
+      if (r > 0 && !occ[s - C] && !adj[s - C]) { adj[s - C] = 1; bordo++; }
+      if (r < R - 1 && !occ[s + C] && !adj[s + C]) { adj[s + C] = 1; bordo++; }
+      if (c > 0 && !occ[s - 1] && !adj[s - 1]) { adj[s - 1] = 1; bordo++; }
+      if (c < C - 1 && !occ[s + 1] && !adj[s + 1]) { adj[s + 1] = 1; bordo++; }
     }
+    sAdj.carica(adj, R, C);
+    sOcc.carica(occ, R, C);
     const edifici: EdificioPiazzato[] = [];
     let pop = 0;
     // 1. manifatture: la posizione che copre meno caselle di bordo strada (lascia il bordo
@@ -233,78 +263,102 @@ class Valutatore {
       for (let k = 0; k < quante; k++) {
         let best = -1, bestScore = Infinity;
         for (let r = 0; r + tipo.h <= R; r++) for (let c = 0; c + tipo.w <= C; c++) {
-          if (!this.libero(r, c, tipo.w, tipo.h) || !this.tocca(r, c, tipo.w, tipo.h)) continue;
-          let coperte = 0;
-          for (let i = 0; i < tipo.h; i++) for (let j = 0; j < tipo.w; j++) coperte += this.adj[(r + i) * C + c + j];
+          if (sOcc.somma(r, c, tipo.w, tipo.h)) continue;
+          const coperte = sAdj.somma(r, c, tipo.w, tipo.h);
+          if (!coperte) continue;   // non tocca la strada
           let contatto = 0;
           for (let i = 0; i < tipo.h; i++) {
-            if (c === 0 || this.occ[(r + i) * C + c - 1]) contatto++;
-            if (c + tipo.w === C || this.occ[(r + i) * C + c + tipo.w]) contatto++;
+            if (c === 0 || occ[(r + i) * C + c - 1]) contatto++;
+            if (c + tipo.w === C || occ[(r + i) * C + c + tipo.w]) contatto++;
           }
           for (let j = 0; j < tipo.w; j++) {
-            if (r === 0 || this.occ[(r - 1) * C + c + j]) contatto++;
-            if (r + tipo.h === R || this.occ[(r + tipo.h) * C + c + j]) contatto++;
+            if (r === 0 || occ[(r - 1) * C + c + j]) contatto++;
+            if (r + tipo.h === R || occ[(r + tipo.h) * C + c + j]) contatto++;
           }
           const score = coperte * 10 - contatto;
           if (score < bestScore) { bestScore = score; best = r * C + c; }
         }
-        if (best < 0) return { valido: false, rupieOra: 0, bordo };
+        if (best < 0) return { valido: false, valutaOra: 0, bordo };
         const r = Math.floor(best / C), c = best % C;
         this.occupa(r, c, tipo.w, tipo.h);
+        sOcc.carica(occ, R, C);
         pop += tipo.pop;
         if (completa) edifici.push({ id: tipo.id, row: r, col: c, w: tipo.w, h: tipo.h, collegato: true });
       }
     }
     // 2. residenze e produttori collegati: insieme indipendente pesato, scelta golosa
-    //    valore/(1+sovrapposizioni); al massimo `limite` produttori
-    const res = this.tipi;
+    //    valore/(1+sovrapposizioni); al massimo `limite` produttori.
+    //    (28/11/2026) Le sovrapposizioni si contano con le somme cumulative degli angoli dei
+    //    candidati di ogni tipo (due rettangoli si toccano se l'angolo dell'altro cade in una
+    //    finestra): stesso risultato del conteggio casella per casella, molto più veloce.
+    const res = this.tipi, T = res.length;
     let nProd = 0;
-    const cand: Candidato[] = [];
-    for (let t = 0; t < res.length; t++) {
-      const tp = res[t]!;
+    const cT: number[] = [], cR: number[] = [], cC: number[] = [];
+    for (let t = 0; t < T; t++) {
+      const tp = res[t]!, ang = this.angolo[t]!, angoli = this.angoli;
+      ang.fill(-1); angoli.fill(0);
       for (let r = 0; r + tp.h <= R; r++) for (let c = 0; c + tp.w <= C; c++) {
-        if (!this.libero(r, c, tp.w, tp.h) || !this.tocca(r, c, tp.w, tp.h)) continue;
-        const celle: number[] = [];
-        for (let i = 0; i < tp.h; i++) for (let j = 0; j < tp.w; j++) celle.push((r + i) * C + c + j);
-        cand.push({ tipo: t, r, c, celle });
+        if (sOcc.somma(r, c, tp.w, tp.h) || !sAdj.somma(r, c, tp.w, tp.h)) continue;
+        ang[r * C + c] = cT.length; angoli[r * C + c] = 1;
+        cT.push(t); cR.push(r); cC.push(c);
       }
+      this.sAngoli[t]!.carica(angoli, R, C);
     }
-    // candidati per casella → grado (candidati diversi che si sovrappongono)
-    const perCella: number[][] = [];
-    for (let i = 0; i < N; i++) perCella.push([]);
-    cand.forEach((k, idx) => { for (const x of k.celle) perCella[x]!.push(idx); });
-    const grado = new Int32Array(cand.length);
-    for (let a = 0; a < cand.length; a++) {
-      const g = ++this.giro;
-      let n = 0;
-      for (const x of cand[a]!.celle) for (const b of perCella[x]!) if (b !== a && this.segno[b] !== g) { this.segno[b] = g; n++; }
+    const nC = cT.length;
+    // un rettangolo di tipo t in (r, c) si sovrappone ai candidati di tipo u con l'angolo nella
+    // finestra [r − h_u + 1, r + h_t − 1] × [c − w_u + 1, c + w_t − 1] (dentro la mappa)
+    const grado = new Int32Array(nC);
+    for (let a = 0; a < nC; a++) {
+      const tp = res[cT[a]!]!, r = cR[a]!, c = cC[a]!;
+      let n = -1;   // sé stesso
+      for (let u = 0; u < T; u++) {
+        const tu = res[u]!;
+        const r0 = r - tu.h + 1 > 0 ? r - tu.h + 1 : 0, c0 = c - tu.w + 1 > 0 ? c - tu.w + 1 : 0;
+        const r1 = Math.min(R - tu.h, r + tp.h - 1), c1 = Math.min(C - tu.w, c + tp.w - 1);
+        if (r1 >= r0 && c1 >= c0) n += this.sAngoli[u]!.somma(r0, c0, c1 - c0 + 1, r1 - r0 + 1);
+      }
       grado[a] = n;
     }
-    // segno[] riusato per i candidati: serve una mappa per candidato, non per casella
-    const vivo = new Uint8Array(cand.length).fill(1);
+    const vivo = new Uint8Array(nC).fill(1);
+    const morti: number[] = [];
     let rupie = 0;
     for (;;) {
       let best = -1, bestS = -Infinity;
-      for (let a = 0; a < cand.length; a++) {
+      for (let a = 0; a < nC; a++) {
         if (!vivo[a]) continue;
-        if (nProd >= limite && cand[a]!.tipo >= this.nRes) continue;
-        const tp = res[cand[a]!.tipo]!;
-        const s = tp.rupieOra / (1 + grado[a]! * 0.5) - a * 1e-9;
+        if (nProd >= limite && cT[a]! >= this.nRes) continue;
+        const s = res[cT[a]!]!.valutaOra / (1 + grado[a]! * 0.5) - a * 1e-9;
         if (s > bestS) { bestS = s; best = a; }
       }
       if (best < 0) break;
-      const k = cand[best]!, tp = res[k.tipo]!;
-      this.occupa(k.r, k.c, tp.w, tp.h);
-      rupie += tp.rupieOra; pop += tp.pop;
-      if (k.tipo >= this.nRes) nProd++;
-      if (completa) edifici.push({ id: tp.id, row: k.r, col: k.c, w: tp.w, h: tp.h, collegato: true });
-      // togli i candidati sovrapposti e aggiorna i gradi dei loro vicini
-      const g = ++this.giro;
-      const morti: number[] = [];
-      for (const x of k.celle) for (const b of perCella[x]!) if (vivo[b] && this.segno[b] !== g) { this.segno[b] = g; vivo[b] = 0; morti.push(b); }
+      const tp = res[cT[best]!]!, kr = cR[best]!, kc = cC[best]!;
+      this.occupa(kr, kc, tp.w, tp.h);
+      rupie += tp.valutaOra; pop += tp.pop;
+      if (cT[best]! >= this.nRes) nProd++;
+      if (completa) edifici.push({ id: tp.id, row: kr, col: kc, w: tp.w, h: tp.h, collegato: true });
+      // togli i candidati sovrapposti (lui compreso) e aggiorna i gradi dei loro vicini (stesse
+      // finestre del grado; ogni coppia si visita una volta sola, come casella per casella)
+      morti.length = 0;
+      for (let u = 0; u < T; u++) {
+        const tu = res[u]!, ang = this.angolo[u]!;
+        const r0 = kr - tu.h + 1 > 0 ? kr - tu.h + 1 : 0, c0 = kc - tu.w + 1 > 0 ? kc - tu.w + 1 : 0;
+        const r1 = Math.min(R - tu.h, kr + tp.h - 1), c1 = Math.min(C - tu.w, kc + tp.w - 1);
+        for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) {
+          const b = ang[r * C + c]!;
+          if (b >= 0 && vivo[b]) { vivo[b] = 0; morti.push(b); }
+        }
+      }
       for (const m of morti) {
-        const g2 = ++this.giro;
-        for (const x of cand[m]!.celle) for (const b of perCella[x]!) if (vivo[b] && this.segno[b] !== g2) { this.segno[b] = g2; grado[b]!--; }
+        const tm = res[cT[m]!]!, mr = cR[m]!, mc = cC[m]!;
+        for (let u = 0; u < T; u++) {
+          const tu = res[u]!, ang = this.angolo[u]!;
+          const r0 = mr - tu.h + 1 > 0 ? mr - tu.h + 1 : 0, c0 = mc - tu.w + 1 > 0 ? mc - tu.w + 1 : 0;
+          const r1 = Math.min(R - tu.h, mr + tm.h - 1), c1 = Math.min(C - tu.w, mc + tm.w - 1);
+          for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) {
+            const b = ang[r * C + c]!;
+            if (b >= 0 && vivo[b]) grado[b]!--;
+          }
+        }
       }
     }
     // 3. edifici senza strada (Canale, Vialetto): nel primo posto libero lontano dalla strada
@@ -314,11 +368,10 @@ class Valutatore {
         let posto = -1, postoAdj = Infinity;
         for (let r = 0; r + tipo.h <= R && postoAdj > 0; r++) for (let c = 0; c + tipo.w <= C; c++) {
           if (!this.libero(r, c, tipo.w, tipo.h)) continue;
-          let a = 0;
-          for (let i = 0; i < tipo.h; i++) for (let j = 0; j < tipo.w; j++) a += this.adj[(r + i) * C + c + j];
+          const a = sAdj.somma(r, c, tipo.w, tipo.h);
           if (a < postoAdj) { postoAdj = a; posto = r * C + c; if (a === 0) break; }
         }
-        if (posto < 0) return { valido: false, rupieOra: 0, bordo, produttori: nProd };
+        if (posto < 0) return { valido: false, valutaOra: 0, bordo, produttori: nProd };
         const r = Math.floor(posto / C), c = posto % C;
         this.occupa(r, c, tipo.w, tipo.h);
         pop += tipo.pop;
@@ -330,8 +383,7 @@ class Valutatore {
     if (pop < 0) {
       const ordinate = [...this.req.residenze].sort((a, b) => b.pop / (b.w * b.h) - a.pop / (a.w * a.h));
       for (const tp of ordinate) {
-        for (let r = 0; r + tp.h <= R; r++) for (let c = 0; c + tp.w <= C; c++) {
-          if (pop >= 0) break;
+        for (let r = 0; r + tp.h <= R && pop < 0; r++) for (let c = 0; c + tp.w <= C && pop < 0; c++) {
           if (!this.libero(r, c, tp.w, tp.h)) continue;
           this.occupa(r, c, tp.w, tp.h);
           pop += tp.pop;
@@ -339,8 +391,8 @@ class Valutatore {
         }
       }
     }
-    if (pop < 0) return { valido: false, rupieOra: rupie, bordo, produttori: nProd };
-    return { valido: true, rupieOra: rupie, bordo, edifici: completa ? edifici : undefined, popolazione: pop, produttori: nProd };
+    if (pop < 0) return { valido: false, valutaOra: rupie, bordo, produttori: nProd };
+    return { valido: true, valutaOra: rupie, bordo, edifici: completa ? edifici : undefined, popolazione: pop, produttori: nProd };
   }
 }
 
@@ -351,56 +403,77 @@ class Rete {
   strade: number[] = [];
   isStrada: Uint8Array;
   private v: Valutatore;
-  constructor(v: Valutatore) { this.v = v; this.R = v.R; this.C = v.C; this.isStrada = new Uint8Array(v.N); }
+  /** (28/11/2026) vicini precalcolati (4 per casella, −1 fuori mappa), caselle attaccate
+   *  all'Ambasciata, strade vicine per casella e un segno a generazioni per la visita: niente
+   *  array creati a ogni mossa. */
+  private vic: Int32Array; private suAmb: Uint8Array; private nStrade: Uint8Array;
+  private visto: Int32Array; private gen = 0; private coda: Int32Array;
+  constructor(v: Valutatore) {
+    this.v = v; this.R = v.R; this.C = v.C;
+    const N = v.N, C = this.C;
+    this.isStrada = new Uint8Array(N);
+    this.vic = new Int32Array(N * 4).fill(-1);
+    this.suAmb = new Uint8Array(N);
+    this.nStrade = new Uint8Array(N);
+    this.visto = new Int32Array(N);
+    this.coda = new Int32Array(N);
+    for (let i = 0; i < N; i++) {
+      const r = Math.floor(i / C), c = i % C;
+      if (r > 0) this.vic[i * 4] = i - C;
+      if (r < this.R - 1) this.vic[i * 4 + 1] = i + C;
+      if (c > 0) this.vic[i * 4 + 2] = i - 1;
+      if (c < C - 1) this.vic[i * 4 + 3] = i + 1;
+      for (let d = 0; d < 4; d++) { const n = this.vic[i * 4 + d]!; if (n >= 0 && v.ambasciata(n)) this.suAmb[i] = 1; }
+    }
+  }
   clona(): number[] { return this.strade.slice(); }
-  imposta(s: number[]) { this.isStrada.fill(0); this.strade = s.slice(); for (const x of s) this.isStrada[x] = 1; }
-  private vicini(i: number): number[] {
-    const r = Math.floor(i / this.C), c = i % this.C, out: number[] = [];
-    if (r > 0) out.push(i - this.C);
-    if (r < this.R - 1) out.push(i + this.C);
-    if (c > 0) out.push(i - 1);
-    if (c < this.C - 1) out.push(i + 1);
-    return out;
+  imposta(s: number[]) {
+    for (const x of this.strade) this.segna(x, 0);
+    this.strade = s.slice();
+    for (const x of s) this.segna(x, 1);
+  }
+  private segna(i: number, si: 0 | 1) {
+    this.isStrada[i] = si;
+    for (let d = 0; d < 4; d++) { const n = this.vic[i * 4 + d]!; if (n >= 0) this.nStrade[n] += si ? 1 : -1; }
   }
   /** Caselle libere dove si può aggiungere una strada (attaccate a una strada o all'Ambasciata). */
   frontiera(): number[] {
     const out: number[] = [];
     for (let i = 0; i < this.v.N; i++) {
-      if (!this.v.libera(i) || this.isStrada[i]) continue;
-      if (this.vicini(i).some((n) => this.isStrada[n] || this.v.ambasciata(n))) out.push(i);
+      if (this.isStrada[i] || !this.v.libera(i)) continue;
+      if (this.nStrade[i] || this.suAmb[i]) out.push(i);
     }
     return out;
   }
   /** Tutte le strade restano collegate all'Ambasciata senza `tolta`? */
   collegataSenza(tolta: number): boolean {
-    const visto = new Uint8Array(this.v.N);
-    const coda: number[] = [];
-    for (const s of this.strade) {
-      if (s === tolta) continue;
-      if (this.vicini(s).some((n) => this.v.ambasciata(n))) { visto[s] = 1; coda.push(s); }
-    }
-    let n = coda.length;
-    while (coda.length) {
-      const x = coda.pop()!;
-      for (const y of this.vicini(x)) if (y !== tolta && this.isStrada[y] && !visto[y]) { visto[y] = 1; n++; coda.push(y); }
+    const g = ++this.gen, visto = this.visto, coda = this.coda;
+    let n = 0, fine = 0;
+    for (const s of this.strade) if (s !== tolta && this.suAmb[s]) { visto[s] = g; coda[fine++] = s; n++; }
+    while (fine) {
+      const x = coda[--fine]!;
+      for (let d = 0; d < 4; d++) {
+        const y = this.vic[x * 4 + d]!;
+        if (y >= 0 && y !== tolta && this.isStrada[y] && visto[y] !== g) { visto[y] = g; n++; coda[fine++] = y; }
+      }
     }
     return n === this.strade.length - 1;
   }
-  aggiungi(i: number) { this.strade.push(i); this.isStrada[i] = 1; }
-  togli(i: number) { this.strade.splice(this.strade.indexOf(i), 1); this.isStrada[i] = 0; }
+  aggiungi(i: number) { this.strade.push(i); this.segna(i, 1); }
+  togli(i: number) { this.strade.splice(this.strade.indexOf(i), 1); this.segna(i, 0); }
 }
 
-const punteggio = (v: Valutazione) => (v.valido ? v.rupieOra : -1e6 + v.bordo);
+const punteggio = (v: Valutazione) => (v.valido ? v.valutaOra : -1e6 + v.bordo);
 
 /** Migliore rete trovata per ogni numero di strade (solo le caselle: il resto si ricalcola). */
-type Archivio = Map<number, { rupieOra: number; amb: { row: number; col: number }; strade: number[] }>;
+type Archivio = Map<number, { valutaOra: number; amb: { row: number; col: number }; strade: number[] }>;
 
 function registra(archivi: Archivio[], amb: { row: number; col: number }, strade: number[], s: number) {
   if (s <= -1e5) return;
   const k = strade.length;
   for (const archivio of archivi) {
     const prec = archivio.get(k);
-    if (!prec || s > prec.rupieOra + 1e-9) archivio.set(k, { rupieOra: s, amb, strade: strade.slice() });
+    if (!prec || s > prec.valutaOra + 1e-9) archivio.set(k, { valutaOra: s, amb, strade: strade.slice() });
   }
 }
 
@@ -504,20 +577,24 @@ function tentativi(req: RichiestaOttimizzatore, archivio: Archivio): Tentativo[]
   const out: Tentativo[] = [];
   for (const [k, a] of ord) {
     if (req.maxStrade !== undefined && k > req.maxStrade) continue;   // troppe strade per le rupie
-    if (out.length && a.rupieOra <= out[out.length - 1]!.rupieOra + 1e-9) continue;
+    if (out.length && a.valutaOra <= out[out.length - 1]!.valutaOra + 1e-9) continue;
     const vt = new Valutatore(req, a.amb);
     const val = vt.valuta(a.strade, true);
     if (!val.valido) continue;
-    // strade già costruite in più: in caselle vuote, prima quelle lontane dalle strade utili
+    // strade già costruite in più: in caselle vuote, prima dove sono adesso (restano ferme)
     const daParcheggiare = Math.max(0, (req.stradeEsistenti ?? 0) - k);
     const vuote = vt.vuote();
     if (vuote.length < daParcheggiare) continue;
-    const parcheggiate = vuote.slice(0, daParcheggiare).map((s) => ({ row: Math.floor(s / req.colonne), col: s % req.colonne }));
+    const libera = new Set(vuote);
+    const ferme = (req.stradeOra ?? []).map((s) => s.row * req.colonne + s.col).filter((s) => libera.has(s));
+    const prese = new Set(ferme.slice(0, daParcheggiare));
+    const scelte = [...prese, ...vuote.filter((s) => !prese.has(s))].slice(0, daParcheggiare);
+    const parcheggiate = scelte.map((s) => ({ row: Math.floor(s / req.colonne), col: s % req.colonne }));
     const collegate: Record<string, number> = {};
     const conRupie = [...req.residenze, ...(req.produttori ?? [])];
     for (const e of val.edifici!) if (e.collegato && conRupie.some((r) => r.id === e.id)) collegate[e.id] = (collegate[e.id] ?? 0) + 1;
     out.push({
-      strade: k, rupieOra: val.rupieOra, ambasciata: a.amb,
+      strade: k, valutaOra: val.valutaOra, ambasciata: a.amb,
       celleStrada: a.strade.map((s) => ({ row: Math.floor(s / req.colonne), col: s % req.colonne })),
       edifici: val.edifici!, popolazione: val.popolazione!, collegate, parcheggiate,
     });
@@ -525,22 +602,35 @@ function tentativi(req: RichiestaOttimizzatore, archivio: Archivio): Tentativo[]
   return out;
 }
 
-/** Ricerca completa (banco di prova o un worker con le sue posizioni). */
-export function ottimizza(req: RichiestaOttimizzatore, progresso?: (t: Tentativo[], fatte: number, totali: number) => void): Tentativo[] {
+/** Ogni quanto (ms) al massimo si mandano i risultati parziali. */
+const AVVISO_MS = 400;
+
+/** Ricerca completa (banco di prova o un worker con le sue posizioni). `progresso` riceve i
+ *  tentativi man mano, al massimo ogni AVVISO_MS: (28/11/2026) si calcolano solo quando si
+ *  mandano davvero (prima a ogni posizione e a ogni giro, anche se il worker li scartava). */
+export function ottimizza(req: RichiestaOttimizzatore, progresso?: (t: Tentativo[]) => void): Tentativo[] {
   const rng = mulberry32(req.seme ?? 1);
   const pos = req.posizioni ?? (req.ambasciataFissa ? [req.ambasciataFissa] : posizioniAmbasciata(req));
   const archivio: Archivio = new Map();
   const scadenza = Date.now() + req.tempoMs;
+  let ultimoAvviso = 0;
+  const avvisa = () => {
+    if (!progresso) return;
+    const ora = Date.now();
+    if (ora - ultimoAvviso < AVVISO_MS) return;
+    ultimoAvviso = ora;
+    progresso(tentativi(req, archivio));
+  };
   // 1. tutte le posizioni, veloce: quali promettono
   const perPos = new Map<{ row: number; col: number }, Archivio>();
   const qualita = pos.map((p) => {
     perPos.set(p, new Map());
     const q = cresci(req, p, 120, rng, scadenza, [archivio, perPos.get(p)!]);
-    progresso?.(tentativi(req, archivio), 0, 0);
+    avvisa();
     return { p, q };
   });
   qualita.sort((a, b) => b.q - a.q);
-  // "Continua": le reti già trovate entrano nell'archivio della loro posizione e quelle
+  // ripresa: le reti già trovate entrano nell'archivio della loro posizione e quelle
   // posizioni passano davanti alle altre
   const daPartenze: Array<{ row: number; col: number }> = [];
   for (const pt of req.partenze ?? []) {
@@ -560,11 +650,11 @@ export function ottimizza(req: RichiestaOttimizzatore, progresso?: (t: Tentativo
     const lambda = lambdas[Math.floor(giro / migliori.length) % lambdas.length]!;
     // parte dalla migliore rete già trovata per questa posizione (o da una crescita veloce)
     let partenza: number[] | null = null, ps = -Infinity;
-    for (const a of perPos.get(p)!.values()) if (a.rupieOra - lambda * a.strade.length > ps) { ps = a.rupieOra - lambda * a.strade.length; partenza = a.strade; }
+    for (const a of perPos.get(p)!.values()) if (a.valutaOra - lambda * a.strade.length > ps) { ps = a.valutaOra - lambda * a.strade.length; partenza = a.strade; }
     if (!partenza) { giro++; continue; }
     ricuoci(req, p, partenza, lambda, 20000, rng, scadenza, [archivio, perPos.get(p)!]);
     giro++;
-    progresso?.(tentativi(req, archivio), giro, 0);
+    avvisa();
   }
   return tentativi(req, archivio);
 }
@@ -575,11 +665,11 @@ export function unisciTentativi(liste: Tentativo[][]): Tentativo[] {
   const perK = new Map<number, Tentativo>();
   for (const l of liste) for (const t of l) {
     const p = perK.get(t.strade);
-    if (!p || t.rupieOra > p.rupieOra + 1e-9) perK.set(t.strade, t);
+    if (!p || t.valutaOra > p.valutaOra + 1e-9) perK.set(t.strade, t);
   }
   const out: Tentativo[] = [];
   for (const t of [...perK.values()].sort((a, b) => a.strade - b.strade)) {
-    if (!out.length || t.rupieOra > out[out.length - 1]!.rupieOra + 1e-9) out.push(t);
+    if (!out.length || t.valutaOra > out[out.length - 1]!.valutaOra + 1e-9) out.push(t);
   }
   return out;
 }

@@ -146,7 +146,7 @@
  * 2. Il gioco OMETTE le coordinate uguali a 0 (verificato su dati reali: edifici
  *    e un Grande Edificio senza `y`). Ora lo script normalizza `x:…||0`,
  *    `y:…||0` per aree sbloccate, aree e entità dell'Insediamento; l'app
- *    tollera comunque i payload vecchi (vedi importCulturalOutpost.ts).
+ *    tollera comunque i payload vecchi (vedi insediamenti/importa/importaInsediamento.ts).
  * 3. Campi diagnostici nuovi, opzionali e non letti dalla logica di import:
  *    `helper: {n, v}` (nome e versione dell'helper in uso, per il supporto) e
  *    `warn: string[]` con i dati che lo script NON ha trovato (`allies`,
@@ -196,7 +196,7 @@
  * ({e: cityentity_id sbloccato, u: sbloccato, r: costo in risorse}), da `Outposts.Advancements`
  * di FoE Helper (solo in memoria, presente dopo aver aperto l'insediamento in questa sessione;
  * con Forge Hammer non ancora verificato). Facoltativo: assente → il tool usa le caselle salvate.
- * Vedi src/insediamenti/sblocchi.ts.
+ * Vedi src/insediamenti/importa/sblocchi.ts.
  */
 export const CURRENT_BOOKMARKLET_VERSION = 9;
 

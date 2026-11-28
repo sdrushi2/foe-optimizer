@@ -5,12 +5,7 @@
 import { ottimizzaDiplomazia, type RichiestaDiplomazia } from "./diplomazia";
 
 self.onmessage = (e: MessageEvent<RichiestaDiplomazia>) => {
-  let ultimo = 0;
-  const tentativi = ottimizzaDiplomazia(e.data, (t) => {
-    const ora = Date.now();
-    if (ora - ultimo < 400) return;
-    ultimo = ora;
-    self.postMessage({ tipo: "progresso", tentativi: t });
-  });
+  // i risultati parziali arrivano già diradati dal motore (AVVISO_MS)
+  const tentativi = ottimizzaDiplomazia(e.data, (t) => self.postMessage({ tipo: "progresso", tentativi: t }));
   self.postMessage({ tipo: "fine", tentativi });
 };

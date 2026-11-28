@@ -3,14 +3,17 @@
 //
 //  (28/11/2026) Era components/PiratiTool.tsx: rinominato e spostato qui perché serve a tutti
 //  gli insediamenti. Cosa cambia fra l'uno e l'altro lo dice la configurazione `cfg`
-//  (data/insediamenti.ts): cfg.solver (Pirati: Risolvi, Auto), cfg.ottimizzatore, cfg.valuta,
-//  cfg.sblocchi (Mughal); i motori dei Mughal stanno in insediamenti/mughal/.
+//  (insediamenti/registro.ts): cfg.solver (Pirati: Risolvi, Auto), cfg.ottimizzatore, cfg.valuta,
+//  cfg.sblocchi (Mughal); i motori degli ottimizzatori stanno in insediamenti/motori/.
+//  (28/11/2026) Cartella insediamenti/: registro.ts (configurazione), griglia.ts (tipi e
+//  coordinate comuni), importa/ (import dal gioco, sblocchi), motori/ (produzione, diplomazia e
+//  worker, generici), ui/ (questo planner, confronto, selettore della soglia).
 //
 //  Portato 1:1 (agosto 2026) dal tool standalone "foe-pirati" (D:\FOE\pirati),
 //  dove era già validato su dati reali, e montato come componente nella tab
 //  "Pirati" di FoE Optimizer. Il dominio (tipi/costanti/funzioni pure) vive in
-//  data/piratiBuildings.ts, l'import dei dati di gioco in
-//  data/importCulturalOutpost.ts, il bookmarklet condiviso con il resto
+//  insediamenti/griglia.ts (ex data/piratiBuildings.ts), l'import dei dati di gioco in
+//  insediamenti/importa/importaInsediamento.ts (ex data/importCulturalOutpost.ts), il bookmarklet condiviso con il resto
 //  dell'app in data/bookmarklet.ts (branch 'cultural_outpost').
 //
 //  Modulo volutamente autocontenuto (icone SVG/helper cx/formatTime propri,
@@ -24,24 +27,24 @@ import type { PointerEvent as ReactPointerEvent } from "react";
 // file): Wand2 è importata da lucide-react per riusare l'IDENTICA immagine della
 // bacchetta magica mostrata come CTA in App.tsx (tab Città/Inventario, "Nessuna città
 // importata...") nella guida rapida in fondo al planner — stesso font/stile, stessa icona.
-import { Wand2, Play, Square, Repeat, Undo2, Trash2, SquarePlus, SquareMinus, Construction, Sparkles, Pause, Handshake, Lock, LockOpen, X as IconaChiudi, type LucideIcon } from "lucide-react";
-import type { RibbonGroup, RibbonItem } from "../ui/ribbon/Ribbon";
-import { iconBeniCulturali, iconDiplomazia, iconResidenziali, iconRoad } from "../assets/icons";
-import { isLegacyBookmarkletPayload, readPayloadDiagnostics, validateBookmarkletPirateOutpostData } from "../data/bookmarklet";
-import { importCulturalOutpostPayload, ImportCulturalOutpostFailure } from "../data/importCulturalOutpost";
-import { t, type UiLang } from "../data/ui-strings";
-import { formatInt } from "../utils/format";
-import LavoratoreMughal from "./mughal/lavoratore?worker&inline";
-import LavoratoreDiplomazia from "./mughal/lavoratoreDiplomazia?worker&inline";
-import SelettoreSoglia from "./mughal/SelettoreSoglia";
-import { diplomaziaDisposizione, LIVELLI_DIPLOMAZIA, posizioniAmbasciataDipl, SOGLIE_DIPLOMAZIA, totaleLavori, unisciDiplomazia, type RichiestaDiplomazia, type TentativoDipl, type TipoDipl } from "./mughal/diplomazia";
-import { posizioniAmbasciata, unisciTentativi, type RichiestaOttimizzatore, type Tentativo, type TipoOttimizzatore } from "./mughal/ottimizzatore";
-import { confrontaDisposizioni, FrecciaConfronto, MappaSolaLettura, RiepilogoConfronto, type DatiRiepilogo } from "./ConfrontoMappe";
-import { caricaSblocchi, leggiSblocchi, salvaSblocchi, statoDopoImport, type StatoSblocchi } from "./sblocchi";
-import { INSEDIAMENTI, type IdInsediamento } from "../data/insediamenti";
-import { improntaInsediamento, pacchettiPonte } from "../data/ponte";
+import { Wand2, Play, Square, Repeat, Undo2, Trash2, SquarePlus, SquareMinus, Construction, Sparkles, Pause, Handshake, Lock, LockOpen, type LucideIcon } from "lucide-react";
+import type { RibbonGroup, RibbonItem } from "../../ui/ribbon/Ribbon";
+import { iconBeniCulturali, iconDiplomazia, iconResidenziali, iconRupie } from "../../assets/icons";
+import { isLegacyBookmarkletPayload, readPayloadDiagnostics, validateBookmarkletPirateOutpostData } from "../../data/bookmarklet";
+import { importCulturalOutpostPayload, ImportCulturalOutpostFailure } from "../importa/importaInsediamento";
+import { t, type UiLang } from "../../data/ui-strings";
+import { formatInt } from "../../utils/format";
+import LavoratoreProduzione from "../motori/lavoratoreProduzione?worker&inline";
+import LavoratoreDiplomazia from "../motori/lavoratoreDiplomazia?worker&inline";
+import SelettoreSoglia from "./SelettoreSoglia";
+import { diplomaziaDisposizione, posizioniAmbasciataDipl, totaleLavori, unisciDiplomazia, type RichiestaDiplomazia, type TentativoDipl, type TipoDipl } from "../motori/diplomazia";
+import { posizioniAmbasciata, unisciTentativi, type RichiestaOttimizzatore, type Tentativo, type TipoOttimizzatore } from "../motori/produzione";
+import { accoppiaOstacoli, confrontaDisposizioni, FrecciaConfronto, MappaSolaLettura, RiepilogoConfronto, type DatiRiepilogo } from "./ConfrontoMappe";
+import { caricaSblocchi, leggiSblocchi, salvaSblocchi, statoDopoImport, type StatoSblocchi } from "../importa/sblocchi";
+import { INSEDIAMENTI, type IdInsediamento } from "../registro";
+import { improntaInsediamento, pacchettiPonte } from "../../data/ponte";
 
-/** Id del municipio nei piazzamenti: uguale in ogni insediamento (vedi data/insediamenti.ts). */
+/** Id del municipio nei piazzamenti: uguale in ogni insediamento (vedi insediamenti/registro.ts). */
 const ID_MUNICIPIO = "municipio";
 import {
   type BuildingType,
@@ -66,7 +69,7 @@ import {
   layoutStatus,
   buildUnlockedBlockSet as buildUnlockedBlockSetDa,
   isRemovableExpansion as isRemovableExpansionDa,
-} from "../data/piratiBuildings";
+} from "../griglia";
 
 // Icone SVG inline (stroke, coerenti con lo stile FoE Optimizer: niente libreria
 // icone esterna, controllo diretto su stroke/fill invece del glifo con colore pieno).
@@ -353,53 +356,59 @@ export type FotoPlanner = {
 type PlannerInsediamentoProps = {
   uiLang: UiLang;
   /** (25/11/2026) Quale insediamento: stessa mappa e stessi comandi, cambia la
-   *  configurazione (data/insediamenti.ts). Predefinito: Pirati. */
+   *  configurazione (insediamenti/registro.ts). Predefinito: Pirati. */
   insediamento?: IdInsediamento;
   /** 2.0: i comandi (Calcolo, Espansioni) stanno nel nastro: PlannerInsediamento
    *  consegna qui i suoi gruppi a ogni cambio di stato. */
   onNastro?: (gruppi: RibbonGroup[]) => void;
 };
 
-/** Edifici che vorrebbero la strada e non toccano una strada collegata all'Ambasciata
- *  (strade collegate = raggiungibili da quelle attaccate all'Ambasciata). */
 /** (27/11/2026) Rupie all'ora di un edificio collegato. Le residenze hanno un solo tempo; i
  *  produttori della diplomazia ne hanno sei: si conta quello da 5 ore (`ORE_RACCOLTA`), lo stesso
  *  ritmo della colonna Produzione dei tentativi ("/5h"). */
 const ORE_RACCOLTA = 5;
-/** (28/11/2026) Soglia scelta per l'ottimizzatore della diplomazia (Mughal). */
 /** (28/11/2026) Interruttore "Blocca l'Ambasciata" degli ottimizzatori, salvato al contrario:
  *  "1" = si può spostare (sbloccata). Di base bloccata. */
 const CHIAVE_SPOSTA_AMBASCIATA = "foe2_mughal_sposta_ambasciata";
-function rupieOraDi(b: { currency?: { prod?: Array<[number, number]> } } | undefined): number {
+function valutaOraDi(b: { currency?: { prod?: Array<[number, number]> } } | undefined): number {
   const prod = b?.currency?.prod;
   if (!prod?.length) return 0;
   const p = prod.find(([, sec]) => sec === ORE_RACCOLTA * 3600) ?? prod[0]!;
   return p[0] / (p[1] / 3600);
 }
 
+/** Edifici che vorrebbero la strada e non toccano una strada collegata all'Ambasciata (strade
+ *  collegate = raggiungibili da quelle attaccate all'Ambasciata). (28/11/2026) Con le caselle in un
+ *  insieme di numeri: prima ogni edificio scorreva tutte le strade collegate, chiavi testuali
+ *  comprese. */
 function nonCollegati(placements: Placement[], opt: { strada: string; senzaStrada: string[] } | undefined): Set<Placement> {
   const out = new Set<Placement>();
   if (!opt) return out;
   const amb = placements.find((p) => p.buildingId === ID_MUNICIPIO);
   if (!amb) return out;
-  const strade = new Set(placements.filter((p) => p.buildingId === opt.strada).map((p) => p.row + ":" + p.col));
-  const tocca = (r: number, c: number, x: Placement) => r >= x.row - 1 && r <= x.row + x.h && c >= x.col - 1 && c <= x.col + x.w &&
-    !(r >= x.row && r < x.row + x.h && c >= x.col && c < x.col + x.w) && (r === x.row - 1 || r === x.row + x.h ? c >= x.col && c < x.col + x.w : r >= x.row && r < x.row + x.h);
-  const collegate = new Set<string>();
+  // chiave numerica di una casella (anche appena fuori dalla mappa: i bordi degli edifici)
+  const k = (r: number, c: number) => (r + 1024) * 4096 + c + 1024;
+  /** Caselle di lato a un rettangolo (gli angoli no). */
+  const bordo = (p: Placement) => {
+    const out: Array<[number, number]> = [];
+    for (let j = 0; j < p.w; j++) out.push([p.row - 1, p.col + j], [p.row + p.h, p.col + j]);
+    for (let i = 0; i < p.h; i++) out.push([p.row + i, p.col - 1], [p.row + i, p.col + p.w]);
+    return out;
+  };
+  const strade = new Set(placements.filter((p) => p.buildingId === opt.strada).map((p) => k(p.row, p.col)));
+  const collegate = new Set<number>();
   const coda: Array<[number, number]> = [];
-  for (const k of strade) { const [r, c] = k.split(":").map(Number) as [number, number]; if (tocca(r, c, amb)) { collegate.add(k); coda.push([r, c]); } }
+  for (const [r, c] of bordo(amb)) if (strade.has(k(r, c)) && !collegate.has(k(r, c))) { collegate.add(k(r, c)); coda.push([r, c]); }
   while (coda.length) {
     const [r, c] = coda.pop()!;
     for (const [dr, dc] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
-      const k = (r + dr) + ":" + (c + dc);
-      if (strade.has(k) && !collegate.has(k)) { collegate.add(k); coda.push([r + dr, c + dc]); }
+      const x = k(r + dr, c + dc);
+      if (strade.has(x) && !collegate.has(x)) { collegate.add(x); coda.push([r + dr, c + dc]); }
     }
   }
   for (const p of placements) {
     if (p.buildingId === ID_MUNICIPIO || p.buildingId === opt.strada || opt.senzaStrada.includes(p.buildingId)) continue;
-    let ok = false;
-    for (const k of collegate) { const [r, c] = k.split(":").map(Number) as [number, number]; if (tocca(r, c, p)) { ok = true; break; } }
-    if (!ok) out.add(p);
+    if (!bordo(p).some(([r, c]) => collegate.has(k(r, c)))) out.add(p);
   }
   return out;
 }
@@ -408,6 +417,9 @@ const PlannerInsediamento = forwardRef<PlannerInsediamentoHandle, PlannerInsedia
   // configurazione dell'insediamento: stessi nomi delle costanti dei Pirati di prima,
   // così il resto del componente non cambia
   const cfg = INSEDIAMENTI[insediamento];
+  // (28/11/2026, utente) Mughal: gli edifici non si spostano né si tolgono sulla mappa, lo fanno
+  // gli ottimizzatori; a mano restano ostacoli ed espansioni (e il numero delle manifatture)
+  const mappaFissa = !!cfg.ottimizzatore;
   const MUNICIPIO = cfg.municipio;
   const MUNICIPIO_INITIAL_PLACEMENT = cfg.municipioIniziale;
   const INITIAL_BUILDINGS = cfg.edifici;
@@ -500,16 +512,15 @@ const PlannerInsediamento = forwardRef<PlannerInsediamentoHandle, PlannerInsedia
   const [tentativoScelto, setTentativoScelto] = useState<number | null>(null);
   const [ottimizzando, setOttimizzando] = useState(false);
   const [secondiOtt, setSecondiOtt] = useState(0);
-  const [partenzaOtt, setPartenzaOtt] = useState<{ strade: number; collegate: number; rupieOra: number; perTipo: Record<string, number> } | null>(null);
-  // X del riquadro Tentativi (26/11/2026): lo nasconde (e ferma la ricerca); i tentativi restano
-  // per Continua, e il riquadro torna con Ottimizza o Continua
-  const [tentativiChiusi, setTentativiChiusi] = useState(false);
+  const [partenzaOtt, setPartenzaOtt] = useState<{ strade: number; collegate: number; valutaOra: number; perTipo: Record<string, number> } | null>(null);
+  // ultima ricerca lanciata (richiesta e firma): in pausa Ottimizza rupie la riprende se la firma
+  // della richiesta di adesso è la stessa
   const ultimaRichiestaRef = useRef<{ req: RichiestaOttimizzatore; firma: string } | null>(null);
   const lavoratoriRef = useRef<Worker[]>([]);
-  // (28/11/2026) Ottimizzatore della diplomazia (Mughal): soglia scelta (salvata), quale dei due
-  // ottimizzatori sta girando o ha riempito il riquadro, i suoi tentativi (uno per numero di
-  // Haveli e Shanti tolti) e la partenza (la mappa quando si è premuto il pulsante)
-  // soglia scelta a mano (null = quella del prossimo livello da sbloccare, vedi sogliaDipl)
+  // (28/11/2026) Ottimizzatore della diplomazia (Mughal): soglia scelta a mano (null = quella del
+  // prossimo livello da sbloccare, vedi sogliaDipl), quale dei due ottimizzatori sta girando o ha
+  // riempito il riquadro Soluzioni, le sue soluzioni e la partenza (la mappa quando si è premuto
+  // il pulsante)
   const [sogliaScelta, setSogliaScelta] = useState<number | null>(null);
   const [modoOtt, setModoOtt] = useState<"produzione" | "diplomazia">("produzione");
   // (28/11/2026, utente) spostare l'Ambasciata nel gioco è lungo e complesso: di base gli
@@ -701,6 +712,20 @@ const PlannerInsediamento = forwardRef<PlannerInsediamentoHandle, PlannerInsedia
       if (!previous.has(key)) return previous;
       const next = new Set(previous);
       next.delete(key);
+      return next;
+    });
+  };
+
+  // (28/11/2026) Rimette un ostacolo del gioco tolto (le sue caselle, se libere da edifici).
+  const rimettiOstacolo = (celle: Array<{ row: number; col: number }>) => {
+    if (!canEditGrid) return;
+    const chiavi = celle.map(({ row, col }) => storageCell(row, col));
+    const coperta = (s: { row: number; col: number }) => placements.some((p) =>
+      s.row >= p.row && s.row < p.row + p.h && s.col >= p.col && s.col < p.col + p.w);
+    if (chiavi.some(coperta)) return;
+    setObstacles((previous) => {
+      const next = new Set(previous);
+      for (const s of chiavi) next.add(cellKey(s));
       return next;
     });
   };
@@ -1096,9 +1121,7 @@ const PlannerInsediamento = forwardRef<PlannerInsediamentoHandle, PlannerInsedia
     // invece di lasciare lo stato "failed" senza alcun ripristino possibile.
     lastSolvedRef.current = { buildings: nextBuildings.map((b) => ({ ...b })), placements: nextPlacements };
     setHasImportedCity(true);
-    setTentativi([]);
     azzeraOttimizzatori();
-    setTentativoScelto(null);
     {
       const server = (payload as { server?: unknown }).server;
       const m = typeof server === "string" && /^[a-z]{2,4}[0-9]{1,3}$/.test(server) ? server : null;
@@ -1169,9 +1192,7 @@ const PlannerInsediamento = forwardRef<PlannerInsediamentoHandle, PlannerInsedia
       setStatus("success");
       setEditMode("obstacle");
       setImportMessage(null);
-      setTentativi([]);
       azzeraOttimizzatori();
-      setTentativoScelto(null);
     },
   }));
 
@@ -2028,7 +2049,7 @@ const PlannerInsediamento = forwardRef<PlannerInsediamentoHandle, PlannerInsedia
     // In modalità aggiungi/rimuovi espansione la griglia serve solo per quello: spostare,
     // scambiare o rimuovere edifici va disabilitato per evitare click accidentali mentre
     // si sta sbloccando o richiudendo un'area.
-    if (!canEditGrid) return;
+    if (!canEditGrid || mappaFissa) return;
 
     const cell = cellFromPointer(event.clientX, event.clientY);
     if (!cell) return;
@@ -2170,16 +2191,18 @@ const PlannerInsediamento = forwardRef<PlannerInsediamentoHandle, PlannerInsedia
     if (!cfg.ottimizzatore) return buildings.reduce((acc, b) => acc + (b.diplomacy ?? 0) * b.count, 0);
     const base = new Map(buildings.map((b) => [b.id, b.diplomacy ?? 0]));
     const amb = placements.find((p) => p.buildingId === ID_MUNICIPIO);
-    return diplomaziaDisposizione(placements.filter((p) => p.buildingId !== ID_MUNICIPIO).map((p) => ({ id: p.buildingId, row: p.row, col: p.col, w: p.w, h: p.h })), amb ? { row: amb.row, col: amb.col, h: amb.h } : null,
-      (id) => base.get(id) ?? 0, { canale: "canale", vialetto: "vialetto" });
+    return diplomaziaDisposizione(placements.filter((p) => p.buildingId !== ID_MUNICIPIO).map((p) => ({ id: p.buildingId, row: p.row, col: p.col, w: p.w, h: p.h })), amb ? { row: amb.row, col: amb.col } : null,
+      (id) => base.get(id) ?? 0, cfg.ottimizzatore.diplomazia.catene);
   }, [cfg, buildings, placements]);
   // livelli dell'incursione già raggiunti nel gioco: dagli edifici che sbloccano (utente); un
   // livello sbloccato vuol dire che lo sono anche tutti quelli prima
-  const ultimoLivello = LIVELLI_DIPLOMAZIA.reduce((u, id, i) => (sbloccato(buildings.find((b) => b.id === id)?.cityentityId) ? i : u), -1);
-  const livelliSbloccati = LIVELLI_DIPLOMAZIA.map((_, i) => i <= ultimoLivello);
+  const livelliDipl = cfg.ottimizzatore?.diplomazia.livelli ?? [];
+  const soglieDipl = cfg.ottimizzatore?.diplomazia.soglie ?? [];
+  const ultimoLivello = livelliDipl.reduce((u, id, i) => (sbloccato(buildings.find((b) => b.id === id)?.cityentityId) ? i : u), -1);
+  const livelliSbloccati = livelliDipl.map((_, i) => i <= ultimoLivello);
   // (28/11/2026, utente) di base la soglia del prossimo livello da sbloccare (l'ultima se sono
   // tutti sbloccati); una scelta a mano vale finché non si reimporta o si fa Reset
-  const sogliaDipl = sogliaScelta ?? SOGLIE_DIPLOMAZIA[Math.min(ultimoLivello + 1, SOGLIE_DIPLOMAZIA.length - 1)]!;
+  const sogliaDipl = sogliaScelta ?? soglieDipl[Math.min(ultimoLivello + 1, soglieDipl.length - 1)] ?? 0;
 
   // Undo deve attivarsi solo se lo stato corrente si è davvero discostato dalla
   // baseline (stato vuoto, o stato subito dopo l'ultimo import riuscito) — altrimenti
@@ -2208,6 +2231,12 @@ const PlannerInsediamento = forwardRef<PlannerInsediamentoHandle, PlannerInsedia
     if (normalizeSet(expansions) !== normalizeSet(baseline.expansions)) return true;
     return false;
   }, [buildings, placements, obstacles, expansions, baseline]);
+  // (28/11/2026, utente) le due mappe del confronto solo se cambia la disposizione degli
+  // edifici: togliere ostacoli non la sdoppia (gli ostacoli tolti si vedono tratteggiati)
+  const disposizioneCambiata = useMemo(() => {
+    const n = (list: Placement[]) => list.map((p) => `${p.buildingId}:${p.row}:${p.col}`).sort().join("|");
+    return n(placements) !== n(baseline.placements);
+  }, [placements, baseline]);
 
   // ── Undo / Reset (2.0: estratti dai pulsanti, chiamati dal nastro) ──────
   const annulla = () => {
@@ -2263,10 +2292,7 @@ const PlannerInsediamento = forwardRef<PlannerInsediamentoHandle, PlannerInsedia
   };
   const azzera = () => {
             if (isSolving) return;
-            setTentativi([]);
             azzeraOttimizzatori();
-            setTentativoScelto(null);
-            setPartenzaOtt(null);
             ultimoImportRef.current = null;
             // Reset "vero": a differenza di Undo (sopra), riporta SEMPRE allo stato
             // vuoto iniziale, anche se è già stato fatto un import — e azzera anche
@@ -2324,18 +2350,20 @@ const PlannerInsediamento = forwardRef<PlannerInsediamentoHandle, PlannerInsedia
     for (let r = 0; r < gridRows; r++) for (let c = 0; c < gridCols; c++) {
       libere[r * gridCols + c] = gridMask[r]?.[c] && !obstacles.has(cellKey(storageCell(r, c))) ? 1 : 0;
     }
-    const tipo = (b: BuildingType): TipoOttimizzatore => ({ id: b.id, w: b.width, h: b.height, pop: b.pop, rupieOra: rupieOraDi(b) });
+    const tipo = (b: BuildingType): TipoOttimizzatore => ({ id: b.id, w: b.width, h: b.height, pop: b.pop, valutaOra: valutaOraDi(b) });
     const req: RichiestaOttimizzatore = {
       righe: gridRows, colonne: gridCols, libere, ambasciata: { w: MUNICIPIO.width, h: MUNICIPIO.height },
       fisse: buildings
-        .filter((b) => b.count > 0 && !opt.residenze.includes(b.id) && b.id !== opt.strada && !opt.diplomazia.includes(b.id))
+        .filter((b) => b.count > 0 && !opt.residenze.includes(b.id) && b.id !== opt.strada && !opt.soloDiplomazia.includes(b.id))
         .map((b) => ({ tipo: tipo(b), quante: b.count, senzaStrada: opt.senzaStrada.includes(b.id) })),
       residenze: buildings.filter((b) => opt.residenze.includes(b.id) && sbloccato(b.cityentityId)).map(tipo),
       // (27/11/2026) Chhatri & co.: quanti metterne lo sceglie l'ottimizzatore
-      produttori: buildings.filter((b) => opt.produttori.includes(b.id) && sbloccato(b.cityentityId) && rupieOraDi(b) > 0).map(tipo),
+      produttori: buildings.filter((b) => opt.produttori.includes(b.id) && sbloccato(b.cityentityId) && valutaOraDi(b) > 0).map(tipo),
       tempoMs: 1e12,
-      // strade già costruite nel gioco (import): non si eliminano, al massimo si parcheggiano
+      // strade già costruite nel gioco (import): non si eliminano, al massimo si parcheggiano,
+      // prima dove sono adesso
       stradeEsistenti: baseline.buildings.find((b) => b.id === opt.strada)?.count ?? 0,
+      stradeOra: placements.filter((p) => p.buildingId === opt.strada).map((p) => ({ row: p.row, col: p.col })),
     };
     const amb = placements.find((p) => p.buildingId === ID_MUNICIPIO);
     if (!spostaAmbasciata && amb) req.ambasciataFissa = { row: amb.row, col: amb.col };
@@ -2359,10 +2387,9 @@ const PlannerInsediamento = forwardRef<PlannerInsediamentoHandle, PlannerInsedia
     let finiti = 0;
     const seme0 = ripresa ? (Date.now() % 100000) * 10 : 1;
     const partenze = base.map((tt) => ({ ambasciata: tt.ambasciata, strade: tt.celleStrada }));
-    setTentativiChiusi(false);
     setOttimizzando(true);
     lavoratoriRef.current = Array.from({ length: quanti }, (_, i) => {
-      const w = new LavoratoreMughal();
+      const w = new LavoratoreProduzione();
       w.onmessage = (e: MessageEvent<{ tipo: "progresso" | "fine"; tentativi: Tentativo[] }>) => {
         liste[i] = e.data.tentativi;
         setTentativi(unisciTentativi([base, ...liste]));
@@ -2382,15 +2409,19 @@ const PlannerInsediamento = forwardRef<PlannerInsediamentoHandle, PlannerInsedia
     const req = richiestaOttimizzatore();
     if (!req) return;
     // scenario di partenza (la mappa di adesso), per le differenze nella tabella
-    let rupieOraPartenza = 0, collegatePartenza = 0;
+    // (28/11/2026, utente) perTipo conta TUTTI gli edifici del tipo, anche staccati dalla strada:
+    // prima contava solo i collegati e due Bhavan nuove staccate risultavano "0" in tabella
+    // mentre le Variazioni dicevano "+2"
+    let valutaOraPartenza = 0, collegatePartenza = 0;
     const perTipo: Record<string, number> = {};
     for (const p of placements) {
-      if (!(opt.residenze.includes(p.buildingId) || opt.produttori.includes(p.buildingId)) || scollegati.has(p)) continue;
-      collegatePartenza++;
+      if (!(opt.residenze.includes(p.buildingId) || opt.produttori.includes(p.buildingId))) continue;
       perTipo[p.buildingId] = (perTipo[p.buildingId] ?? 0) + 1;
-      rupieOraPartenza += rupieOraDi(buildings.find((b) => b.id === p.buildingId));
+      if (scollegati.has(p)) continue;
+      collegatePartenza++;
+      valutaOraPartenza += valutaOraDi(buildings.find((b) => b.id === p.buildingId));
     }
-    setPartenzaOtt({ strade: placements.filter((p) => p.buildingId === opt.strada).length, collegate: collegatePartenza, rupieOra: rupieOraPartenza, perTipo });
+    setPartenzaOtt({ strade: placements.filter((p) => p.buildingId === opt.strada).length, collegate: collegatePartenza, valutaOra: valutaOraPartenza, perTipo });
     ultimaRichiestaRef.current = { req, firma: firmaRichiesta(req) };
     setModoOtt("produzione");
     setTentativi([]);
@@ -2433,9 +2464,8 @@ const PlannerInsediamento = forwardRef<PlannerInsediamentoHandle, PlannerInsedia
     const tipo = (b: BuildingType): TipoDipl => ({ id: b.id, w: b.width, h: b.height, pop: b.pop, dipl: b.diplomacy ?? 0 });
     const presente = (id: string) => placements.some((p) => p.buildingId === id);
     const usabile = (b: BuildingType) => presente(b.id) || sbloccato(b.cityentityId);
-    const peso = (id: string): 0 | 1 | 2 => (id === "haveli" ? 2 : id === "shanti" ? 1 : 0);
-    const canale = buildings.find((b) => b.id === "canale");
-    const vialetto = buildings.find((b) => b.id === "vialetto");
+    const dc = opt.diplomazia;
+    const peso = (id: string): 0 | 1 | 2 => dc.pesi[id] ?? 0;
     const amb = placements.find((p) => p.buildingId === ID_MUNICIPIO);
     const req: RichiestaDiplomazia = {
       righe: gridRows, colonne: gridCols, libere, ambasciata: { w: MUNICIPIO.width, h: MUNICIPIO.height },
@@ -2445,8 +2475,9 @@ const PlannerInsediamento = forwardRef<PlannerInsediamentoHandle, PlannerInsedia
       residenze: buildings.filter((b) => opt.residenze.includes(b.id) && presente(b.id)).map((b) => ({ tipo: tipo(b), peso: peso(b.id), posizioni: posizioniDi(b.id) })),
       // (28/11/2026, utente) diplomatici mai nuovi (almeno un'ora per costruirli): solo quelli che ci sono
       diplomatici: buildings.filter((b) => opt.produttori.includes(b.id) && (b.diplomacy ?? 0) > 0 && presente(b.id)).map((b) => ({ tipo: tipo(b), posizioni: posizioniDi(b.id) })),
-      ...(canale && usabile(canale) ? { canale: tipo(canale) } : {}),
-      ...(vialetto && usabile(vialetto) ? { vialetto: tipo(vialetto) } : {}),
+      // (28/11/2026) dalla configurazione: cosa si può costruire (se sbloccato) e le catene
+      costruibili: dc.costruibili.map((id) => buildings.find((b) => b.id === id)).filter((b): b is BuildingType => !!b && usabile(b)).map(tipo),
+      catene: dc.catene,
       ...(amb ? { ambasciataOra: { row: amb.row, col: amb.col } } : {}),
       ...(!spostaAmbasciata && amb ? { ambasciataFissa: true } : {}),
       tempoMs: 1e12,
@@ -2462,7 +2493,7 @@ const PlannerInsediamento = forwardRef<PlannerInsediamentoHandle, PlannerInsedia
   /** Firma per riprendere dalla pausa: area, soglia, Ambasciata bloccata, Canale e Vialetto
    *  sbloccati. Non la disposizione: cliccare una soluzione in pausa non impedisce di riprendere. */
   const firmaDiplomazia = (r: RichiestaDiplomazia) =>
-    [Array.from(r.libere).join(""), r.soglia, !!r.ambasciataFissa, r.canale?.id ?? "", r.vialetto?.id ?? ""].join("|");
+    [Array.from(r.libere).join(""), r.soglia, !!r.ambasciataFissa, r.costruibili.map((t) => t.id).join(",")].join("|");
   /** Ottimizza diplomazia: in pausa con la stessa richiesta riprende, altrimenti parte da capo. */
   const avviaDiplomazia = () => {
     const opt = cfg.ottimizzatore;
@@ -2487,7 +2518,6 @@ const PlannerInsediamento = forwardRef<PlannerInsediamentoHandle, PlannerInsedia
     const quanti = Math.max(1, Math.min(4, (navigator.hardwareConcurrency || 4) - 1, fissa ? 4 : posizioni.length));
     const liste: TentativoDipl[][] = Array.from({ length: quanti }, () => []);
     let finiti = 0;
-    setTentativiChiusi(false);
     setOttimizzando(true);
     lavoratoriRef.current = Array.from({ length: quanti }, (_, i) => {
       const w = new LavoratoreDiplomazia();
@@ -2516,7 +2546,6 @@ const PlannerInsediamento = forwardRef<PlannerInsediamentoHandle, PlannerInsedia
     setModoOtt("produzione");
     setTentativoScelto(null);
     setSceltoDipl(null);
-    setTentativiChiusi(false);
     setSogliaScelta(null);
     ultimaRichiestaRef.current = null;
     ultimaDiplRef.current = null;
@@ -2535,7 +2564,7 @@ const PlannerInsediamento = forwardRef<PlannerInsediamentoHandle, PlannerInsedia
     setPlacements(pl);
     setStatus(layoutStatus(nb, pl));
     lastSolvedRef.current = { buildings: nb.map((b) => ({ ...b })), placements: pl.map((p) => ({ ...p })) };
-    setSceltoDipl(tt.haveliTolti + ":" + tt.shantiTolti + ":" + totaleLavori(tt.lavori));
+    setSceltoDipl(tt.pesantiTolti + ":" + tt.mediTolti + ":" + totaleLavori(tt.lavori));
   };
   const cambiaSogliaDipl = (n: number) => {
     setSogliaScelta(n);
@@ -2552,7 +2581,7 @@ const PlannerInsediamento = forwardRef<PlannerInsediamentoHandle, PlannerInsedia
   // import, con modifiche e fuori dalle modalità espansione.
   const confronto = useMemo(() => {
     const opt = cfg.ottimizzatore;
-    if (!opt || !hasImportedCity || !hasChangesFromBaseline || editMode !== "obstacle") return null;
+    if (!opt || !hasImportedCity || !disposizioneCambiata || editMode !== "obstacle") return null;
     const bPos = Array.from(buildUnlockedBlockSet(baseline.expansions)).map(parseBlockKey);
     const bMinR = Math.min(...bPos.map((b) => b.row)), bMinC = Math.min(...bPos.map((b) => b.col));
     const bMaxR = Math.max(...bPos.map((b) => b.row)), bMaxC = Math.max(...bPos.map((b) => b.col));
@@ -2575,7 +2604,7 @@ const PlannerInsediamento = forwardRef<PlannerInsediamentoHandle, PlannerInsedia
       let tot = 0;
       for (const p of l) {
         if (!(opt.residenze.includes(p.buildingId) || opt.produttori.includes(p.buildingId)) || staccati.has(p)) continue;
-        tot += rupieOraDi(INITIAL_BUILDINGS.find((b) => b.id === p.buildingId)) * ORE_RACCOLTA;
+        tot += valutaOraDi(INITIAL_BUILDINGS.find((b) => b.id === p.buildingId)) * ORE_RACCOLTA;
       }
       return tot;
     };
@@ -2585,16 +2614,26 @@ const PlannerInsediamento = forwardRef<PlannerInsediamentoHandle, PlannerInsedia
       if (p.buildingId === opt.strada) stradeSpostate++;
       else { daSpostare++; if (p.buildingId === ID_MUNICIPIO) ambasciataSpostata = true; }
     }
+    // (28/11/2026, utente) ostacoli del gioco tolti nella disposizione nuova (chiavi nella mappa del
+    // gioco): in verde a sinistra e contati nelle Variazioni
+    const ostacoliTolti = new Set<string>();
+    for (const k of baseline.obstacles) {
+      const { row, col } = parseCellKey(k);
+      const ora = cellKey(storageCell(row + (bMinR - minUnlockedBlockRow) * BLOCK_SIZE, col + (bMinC - minUnlockedBlockCol) * BLOCK_SIZE));
+      if (!obstacles.has(ora)) ostacoliTolti.add(k);
+    }
+    const pezziTolti = [...accoppiaOstacoli(righe, colonne, (r, c) => ostacoliTolti.has(cellKey(storageCell(r, c)))).values()].filter((x) => x !== "coda").length;
     const riepilogo: DatiRiepilogo = {
-      numeri,
+      numeri, ostacoliTolti: pezziTolti,
       stradeNuove: Math.max(0, (cD.get(opt.strada) ?? 0) - (cP.get(opt.strada) ?? 0)),
       stradeSpostate, daSpostare, ambasciataSpostata,
       costoStrada: costiValuta[opt.strada] ?? INITIAL_BUILDINGS.find((b) => b.id === opt.strada)?.currency?.cost ?? 0,
       rupiePrima: rupie5h(baseline.placements), rupieDopo: rupie5h(placements),
     };
-    return { righe, colonne, maschera, statoPrima, statoDopo, riepilogo };
+    // (28/11/2026, utente) anche nella mappa del gioco gli edifici staccati dalla strada si vedono
+    return { righe, colonne, maschera, statoPrima, statoDopo, riepilogo, staccatiPrima: nonCollegati(baseline.placements, opt), ostacoliTolti };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [cfg, hasImportedCity, hasChangesFromBaseline, editMode, baseline, placements, minUnlockedBlockRow, minUnlockedBlockCol, uiLang, costiValuta]);
+  }, [cfg, hasImportedCity, disposizioneCambiata, editMode, baseline, placements, obstacles, minUnlockedBlockRow, minUnlockedBlockCol, uiLang, costiValuta]);
 
   // ── Nastro (2.0) ────────────────────────────────────────────────────────
   // Come il Planner: i gruppi si ricostruiscono quando cambia lo stato che
@@ -2624,29 +2663,28 @@ const PlannerInsediamento = forwardRef<PlannerInsediamentoHandle, PlannerInsedia
         ...(!cfg.ottimizzatore ? [] : [ottimizzando && modoOtt === "produzione"
           ? b("ottimizza", Pause, L("r2PlPause"), () => a().fermaOttimizzatore(), { active: true, title: L("r2PiPausaTitle") })
           : b("ottimizza", Sparkles, L("r2PiOttimizza"), () => a().avviaOttimizzatore(),
-            { disabled: ottimizzando || isSolving || editMode !== "obstacle", title: L(puoContinuare ? "r2PiRiprendiTitle" : "r2PiOttimizzaTitle") })]),
-        b("annulla", Undo2, L("r2PiUndo"), () => a().annulla(), { disabled: !hasChangesFromBaseline || isSolving || ottimizzando, title: L("piratiUndoTitle") }),
-        ...(cfg.ottimizzatore ? [] : [b("reset", Trash2, L("r2PiReset"), () => a().reset(), { disabled: (!hasImportedCity && !hasChangesFromBaseline) || isSolving, title: L("piratiResetTitle"), danger: true })]),
-      ]] },
-      // (28/11/2026) Mughal: ottimizzatore della diplomazia, con la soglia da raggiungere
-      ...(!cfg.ottimizzatore ? [] : [{ id: "pi-diplomazia", label: L("r2GrpDiplomazia"), icon: Handshake, priority: 2, rows: [[
-        ottimizzando && modoOtt === "diplomazia"
+            { img: iconRupie, disabled: ottimizzando || isSolving || editMode !== "obstacle", title: L(puoContinuare ? "r2PiRiprendiTitle" : "r2PiOttimizzaTitle") })]),
+        // (28/11/2026, utente) Mughal: niente Annulla (le mappe le cambiano solo gli ottimizzatori,
+        // Reset riporta alla disposizione del gioco) e l'ottimizzatore della diplomazia sta qui
+        ...(cfg.ottimizzatore ? [] : [b("annulla", Undo2, L("r2PiUndo"), () => a().annulla(), { disabled: !hasChangesFromBaseline || isSolving || ottimizzando, title: L("piratiUndoTitle") })]),
+        ...(!cfg.ottimizzatore ? [] : [ottimizzando && modoOtt === "diplomazia"
           ? b("ottimizza-dipl", Pause, L("r2PlPause"), () => a().fermaOttimizzatore(), { active: true, title: L("r2PiPausaTitle") })
           : b("ottimizza-dipl", Handshake, L("r2PiOttimizzaDipl"), () => a().avviaDiplomazia(),
             { img: iconDiplomazia, disabled: ottimizzando || isSolving || editMode !== "obstacle", title: L(puoRiprendereDipl ? "r2PiRiprendiTitle" : "r2PiOttimizzaDiplTitle") }),
         // (28/11/2026) selettore nello stile della barra dell'Ambasciata del gioco
         { kind: "custom", id: "soglia-dipl", render: (modo) => (
-          <SelettoreSoglia soglie={SOGLIE_DIPLOMAZIA} scelta={sogliaDipl} diplomazia={totalDiplomazia} sbloccati={livelliSbloccati}
-            nomi={LIVELLI_DIPLOMAZIA.map((id) => { const b = buildings.find((x) => x.id === id); return b ? t(b.nameKey, uiLang) as string : id; })}
+          <SelettoreSoglia soglie={soglieDipl} scelta={sogliaDipl} diplomazia={totalDiplomazia} sbloccati={livelliSbloccati}
+            nomi={livelliDipl.map((id) => { const b = buildings.find((x) => x.id === id); return b ? t(b.nameKey, uiLang) as string : id; })}
             disabled={ottimizzando} grande={modo === "L"} uiLang={uiLang} onScegli={(n) => a().cambiaSogliaDipl(n)} />
-        ) },
-      ]] } satisfies RibbonGroup]),
+        ) } satisfies RibbonItem]),
+        ...(cfg.ottimizzatore ? [] : [b("reset", Trash2, L("r2PiReset"), () => a().reset(), { disabled: (!hasImportedCity && !hasChangesFromBaseline) || isSolving, title: L("piratiResetTitle"), danger: true })]),
+      ]] },
       // (28/11/2026) Opzioni degli ottimizzatori: "Blocca l'Ambasciata" (acceso = ferma; "Sposta
       // Ambasciata" sembrava un comando per spostarla, utente)
       ...(!cfg.ottimizzatore ? [] : [{ id: "pi-opzioni", label: L("r2GrpOpzioniOtt"), icon: Lock, priority: 1, rows: [[
+        b("reset", Trash2, L("r2PiReset"), () => a().reset(), { disabled: (!hasImportedCity && !hasChangesFromBaseline && !tentativi.length && !tentativiDipl.length) || isSolving, title: L("piratiResetTitle"), danger: true }),
         b("blocca-ambasciata", spostaAmbasciata ? LockOpen : Lock, L("r2PiBloccaAmbasciata"), () => a().cambiaSpostaAmbasciata(),
           { active: !spostaAmbasciata, disabled: ottimizzando, title: L(spostaAmbasciata ? "r2PiBloccaAmbasciataNo" : "r2PiBloccaAmbasciataSi") }),
-        b("reset", Trash2, L("r2PiReset"), () => a().reset(), { disabled: (!hasImportedCity && !hasChangesFromBaseline && !tentativi.length && !tentativiDipl.length) || isSolving, title: L("piratiResetTitle"), danger: true }),
       ]] } satisfies RibbonGroup]),
       { id: "pi-espansioni", label: L("r2GrpExpansions"), icon: SquarePlus, priority: 2, rows: [[
         b("piu", SquarePlus, L("r2PiAddExp"), () => setEditMode(c => (c === "add-expansion" ? "obstacle" : "add-expansion")),
@@ -2661,9 +2699,18 @@ const PlannerInsediamento = forwardRef<PlannerInsediamentoHandle, PlannerInsedia
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [firmaNastro]);
 
-  // categorie dell'insediamento (data/insediamenti.ts)
+  // (28/11/2026) ostacoli disegnati a coppie (2×1 / 1×2, come nel gioco), in coordinate display
+  const chiaveOstacolo = (r: number, c: number) =>
+    cellKey(displayToStorageCell(displayCell(r, c), minDisplayBlockRow, minDisplayBlockCol, minUnlockedBlockRow, minUnlockedBlockCol));
+  const coppieOstacoli = accoppiaOstacoli(gridRows, gridCols, (r, c) => !!gridMask[r]?.[c] && obstacles.has(chiaveOstacolo(r, c)));
+  // ostacoli del gioco tolti (nel registro dell'import, non più fra gli ostacoli): tratteggiati,
+  // un clic li rimette
+  const coppieTolti = accoppiaOstacoli(gridRows, gridCols, (r, c) => !!gridMask[r]?.[c] &&
+    !obstacles.has(chiaveOstacolo(r, c)) && importedObstacleCells.has(chiaveOstacolo(r, c)));
+
+  // categorie dell'insediamento (insediamenti/registro.ts)
   // (28/11/2026) icone del gioco al posto delle emoji nei titoli delle sezioni
-  const ICONE_SEZIONI = { residenziali: iconResidenziali, beni: iconBeniCulturali, diplomazia: iconDiplomazia, strade: iconRoad };
+  const ICONE_SEZIONI = { residenziali: iconResidenziali, beni: iconBeniCulturali, diplomazia: iconDiplomazia };
   const buildingCategories = cfg.categorie.map((c) => ({ title: t(c.titolo, uiLang), ids: c.ids, icona: ICONE_SEZIONI[c.icona] }));
 
   return (
@@ -2860,6 +2907,7 @@ const PlannerInsediamento = forwardRef<PlannerInsediamentoHandle, PlannerInsedia
           {confronto && (
             <MappaSolaLettura righe={confronto.righe} colonne={confronto.colonne} maschera={confronto.maschera}
               ostacoli={baseline.obstacles} piazzamenti={baseline.placements} stato={confronto.statoPrima}
+              staccati={confronto.staccatiPrima} ostacoliTolti={confronto.ostacoliTolti}
               edificio={(id) => (id === ID_MUNICIPIO ? MUNICIPIO : INITIAL_BUILDINGS.find((b) => b.id === id))}
               titolo={t("confrontoAttuale", uiLang) as string} uiLang={uiLang} />
           )}
@@ -2956,29 +3004,55 @@ const PlannerInsediamento = forwardRef<PlannerInsediamentoHandle, PlannerInsedia
                   // click viene comunque ignorato — stessa coerenza già applicata a
                   // +/−/× (settembre 2026).
                   const canAddObstacleHere = isValid && !isObstacle && canEditGrid && !hasImportedCity;
+                  // ostacolo a coppie: la seconda casella non si disegna, la prima le copre tutte e due
+                  const ruoloOstacolo = isObstacle ? coppieOstacoli.get(`${row},${col}`) : undefined;
+                  if (ruoloOstacolo === "coda") return null;
+                  const compagna = ruoloOstacolo === "destra" ? { row, col: col + 1 } : ruoloOstacolo === "sotto" ? { row: row + 1, col } : null;
+                  // (28/11/2026, utente) con le due mappe affiancate gli ostacoli non si toccano:
+                  // si tolgono / rimettono solo sulla mappa singola
+                  const ostacoloModificabile = canEditGrid && !confronto;
+                  const ruoloTolto = coppieTolti.get(`${row},${col}`);
+                  if (ruoloTolto === "coda") return null;
+                  if (ruoloTolto) {
+                    const celle = [{ row, col }, ...(ruoloTolto === "destra" ? [{ row, col: col + 1 }] : ruoloTolto === "sotto" ? [{ row: row + 1, col }] : [])];
+                    return (
+                      <div key={`${row},${col}`}
+                        title={ostacoloModificabile ? t("piratiCellRestoreObstacleTitle", uiLang) : undefined}
+                        style={{ gridRow: `${row + 1} / span ${ruoloTolto === "sotto" ? 2 : 1}`, gridColumn: `${col + 1} / span ${ruoloTolto === "destra" ? 2 : 1}` }}
+                        onClick={() => { if (ostacoloModificabile && !suppressClickAfterDragRef.current) rimettiOstacolo(celle); }}
+                        className={cx("flex items-center justify-center rounded-sm border border-dashed border-red-500/50 bg-slate-900/50 text-red-400/40",
+                          ostacoloModificabile ? "cursor-pointer hover:bg-red-950/40 hover:text-red-300/70" : "pointer-events-none")}>
+                        ↺
+                      </div>
+                    );
+                  }
 
                   return (
                     <div
                       key={`${row},${col}`}
                       title={
-                        isObstacle && canEditGrid
+                        isObstacle && ostacoloModificabile
                           ? t("piratiCellRemoveObstacleTitle", uiLang)
                           : canAddObstacleHere
                             ? t("piratiCellAddObstacleTitle", uiLang)
                             : undefined
                       }
                       style={{
-                        gridRow: row + 1,
-                        gridColumn: col + 1,
+                        gridRow: `${row + 1} / span ${ruoloOstacolo === "sotto" ? 2 : 1}`,
+                        gridColumn: `${col + 1} / span ${ruoloOstacolo === "destra" ? 2 : 1}`,
                       }}
                       onClick={() => {
                         if (suppressClickAfterDragRef.current) return;
                         if (!isValid) return;
+                        if (isObstacle && !ostacoloModificabile) return;
                         // Prima di un import: toggle libero (aggiunge/rimuove). Dopo un
                         // import: solo rimozione (removeObstacle applica già il gating
                         // canEditGrid al suo interno e non fa nulla se non è un ostacolo).
-                        if (!hasImportedCity) toggleObstacle(row, col);
-                        else removeObstacle(row, col);
+                        // un ostacolo a coppie si toglie tutto insieme
+                        for (const cella of [{ row, col }, ...(compagna ? [compagna] : [])]) {
+                          if (!hasImportedCity) toggleObstacle(cella.row, cella.col);
+                          else removeObstacle(cella.row, cella.col);
+                        }
                       }}
                       className={cx(
                         // Niente transition-colors: la key di questa cella è
@@ -2999,9 +3073,10 @@ const PlannerInsediamento = forwardRef<PlannerInsediamentoHandle, PlannerInsedia
                             // (e fuori da una ricerca, vedi canEditGrid).
                             // Prima di un import restano cliccabili per lo stesso motivo
                             // (rimuovere il toggle appena aggiunto).
-                            ? canEditGrid
-                              ? "bg-red-950/50 border-red-500/50 cursor-pointer hover:bg-red-900/60 hover:brightness-110 hover:ring-2 hover:ring-white/40"
-                              : "bg-red-950/50 border-red-500/50 pointer-events-none"
+                            // (28/11/2026, utente) ❌ piccola come nella mappa del confronto
+                            ? ostacoloModificabile
+                              ? "text-[10px] bg-red-950/50 border-red-500/50 cursor-pointer hover:bg-red-900/60 hover:brightness-110 hover:ring-2 hover:ring-white/40"
+                              : "text-[10px] bg-red-950/50 border-red-500/50 pointer-events-none"
                             : canAddObstacleHere
                               ? "bg-slate-900/50 border-slate-700/40 cursor-pointer hover:bg-red-950/40 hover:border-red-500/40 hover:ring-2 hover:ring-white/40"
                               : "bg-slate-900/50 border-slate-700/40 pointer-events-none"
@@ -3047,16 +3122,11 @@ const PlannerInsediamento = forwardRef<PlannerInsediamentoHandle, PlannerInsedia
                 const canSwapHere = !!draggedPlacement && !isThisBeingDragged && canSwapPlacements(draggedPlacement, placement);
                 const uniqueKey = `${placement.buildingId}-${placement.row}-${placement.col}`;
                 const staccato = scollegati.has(placement);
-                const residenza = !!cfg.ottimizzatore?.residenze.includes(placement.buildingId);
                 return (
                   <div
                     key={uniqueKey}
                     onPointerDown={(event) => handlePlacementPointerDown(event, placement)}
-                    title={
-                      [staccato ? (t(residenza ? "mughalStaccataResidenza" : "mughalStaccatoEdificio", uiLang) as string) : null,
-                        !canEditGrid ? null : isMunicipio ? t("piratiMoveTownhallTitle", uiLang) : t("piratiMoveOrSwapTitle", uiLang)]
-                        .filter(Boolean).join("\n") || undefined
-                    }
+                    title={!canEditGrid || mappaFissa ? undefined : isMunicipio ? t("piratiMoveTownhallTitle", uiLang) : t("piratiMoveOrSwapTitle", uiLang)}
                     className={cx(
                       // 'group' abilita group-hover sulla X di rimozione qui sotto: va
                       // sul contenitore (non su un elemento con pointer-events-none)
@@ -3064,18 +3134,19 @@ const PlannerInsediamento = forwardRef<PlannerInsediamentoHandle, PlannerInsedia
                       "group relative flex flex-col items-center justify-center z-10 select-none",
                       // (28/11/2026, utente) bordo di 1 px e niente ombra, come le caselle degli ostacoli:
                       // con border-2 + shadow-lg i bordi sembravano spessi e sfocati (antialiasing)
-                      "rounded border hover:brightness-110 hover:ring-1 hover:ring-white/30",
+                      // (28/11/2026) niente effetto hover dove gli edifici non si toccano (Mughal)
+                      "rounded border", !mappaFissa && "hover:brightness-110 hover:ring-1 hover:ring-white/30",
                       // canEditGrid e non solo editMode: durante una ricerca il
                       // trascinamento è comunque ignorato, quindi niente cursore "sposta".
-                      canEditGrid ? "cursor-move touch-none" : "cursor-default pointer-events-none",
+                      canEditGrid ? (mappaFissa ? "cursor-default" : "cursor-move touch-none") : "cursor-default pointer-events-none",
                       canSwapHere && "ring-2 ring-amber-300 brightness-110",
                       isThisBeingDragged && "opacity-30",
-                      // non collegato alla strada: tratteggiato e spento (residenze), rosso (gli altri)
+                      // non collegato alla strada: tratteggiato e spento (28/11/2026, utente: basta questo,
+                      // niente bordo rosso né tooltip, anche per i diplomatici staccati dall'ottimizzatore)
                       staccato && "!border-dashed saturate-50 opacity-70",
                       // confronto con l'attuale: bianco = nuovo (28/11/2026: niente bordo sugli spostati,
                       // l'ottimizzatore sposta quasi tutto; il numero resta nelle Variazioni)
                       confronto?.statoDopo.get(placement) === "nuovo" && "outline outline-[3px] outline-white",
-                      staccato && !residenza && "ring-2 ring-red-500"
                     )}
                     style={{
                       gridRow: `${renderRow + 1} / span ${placement.h}`,
@@ -3105,7 +3176,7 @@ const PlannerInsediamento = forwardRef<PlannerInsediamentoHandle, PlannerInsedia
                         tap sull'angolo in alto a destra eliminava l'edificio senza che
                         si vedesse nulla (bug corretto settembre 2026). Ora su touch la X
                         non c'è: si elimina col '−' della lista edifici. */}
-                    {!isMunicipio && editMode === "obstacle" && !isSolving && (
+                    {!isMunicipio && !mappaFissa && editMode === "obstacle" && !isSolving && (
                       <button
                         type="button"
                         title={t("piratiDeleteBuildingTitle", uiLang)}
@@ -3207,16 +3278,25 @@ const PlannerInsediamento = forwardRef<PlannerInsediamentoHandle, PlannerInsedia
                           {t("piratiExpansionAdd4x4", uiLang)}
                         </span>
                       ) : (
-                        blockObstacleCells.map(({ subRow, subCol }) => (
-                          <span
-                            key={`${subRow}-${subCol}`}
-                            title={t("piratiExpansionObstacleTitle", uiLang)}
-                            style={{ gridRow: subRow + 1, gridColumn: subCol + 1 }}
-                            className="flex items-center justify-center opacity-70 text-sm"
-                          >
-                            ❌
-                          </span>
-                        ))
+                        (() => {
+                          // (28/11/2026) anche qui l'ostacolo 2×1 / 1×2 è un pezzo solo
+                          const celle = new Set(blockObstacleCells.map(({ subRow, subCol }) => `${subRow},${subCol}`));
+                          const ruoli = accoppiaOstacoli(BLOCK_SIZE, BLOCK_SIZE, (r, c) => celle.has(`${r},${c}`), BLOCK_SIZE);
+                          return blockObstacleCells.map(({ subRow, subCol }) => {
+                            const ruolo = ruoli.get(`${subRow},${subCol}`);
+                            if (ruolo === "coda") return null;
+                            return (
+                              <span
+                                key={`${subRow}-${subCol}`}
+                                title={t("piratiExpansionObstacleTitle", uiLang)}
+                                style={{ gridRow: `${subRow + 1} / span ${ruolo === "sotto" ? 2 : 1}`, gridColumn: `${subCol + 1} / span ${ruolo === "destra" ? 2 : 1}` }}
+                                className="flex items-center justify-center rounded-sm border border-red-500/40 bg-red-950/30 opacity-70 text-sm"
+                              >
+                                ❌
+                              </span>
+                            );
+                          });
+                        })()
                       )}
                     </button>
                   );
@@ -3327,32 +3407,45 @@ const PlannerInsediamento = forwardRef<PlannerInsediamentoHandle, PlannerInsedia
           {/* (25/11/2026) Tentativi dell'ottimizzatore: uno per numero di strade, clic = sulla mappa */}
           {/* (28/11/2026) Tentativi della diplomazia: uno per numero di Haveli e Shanti tolti
               (solo quelli che non si possono fare togliendo meno), clic = sulla mappa */}
-          {cfg.ottimizzatore && modoOtt === "diplomazia" && !tentativiChiusi && (ottimizzando || partenzaDipl) && (() => {
+          {cfg.ottimizzatore && modoOtt === "diplomazia" && (ottimizzando || partenzaDipl) && (() => {
             const opt = cfg.ottimizzatore;
             const nomi = new Map(buildings.map((b) => [b.id, t(b.nameKey, uiLang) as string]));
             const corti = new Map(buildings.map((b) => [b.id, t(b.shortNameKey, uiLang) as string]));
-            const manifatture = buildings.filter((b) => b.id !== ID_MUNICIPIO && b.id !== opt.strada && !opt.residenze.includes(b.id) && !opt.diplomazia.includes(b.id)).map((b) => b.id);
+            const manifatture = buildings.filter((b) => b.id !== ID_MUNICIPIO && b.id !== opt.strada && !opt.residenze.includes(b.id) && !opt.soloDiplomazia.includes(b.id)).map((b) => b.id);
             const conta = (m: Record<string, number> | undefined, id: string) => (id === "manif" ? manifatture.reduce((a, x) => a + (m?.[x] ?? 0), 0) : m?.[id] ?? 0);
-            // colonne: i tipi che cambiano in almeno un tentativo (Haveli e Shanti a parte)
-            const candidati = ["bhavan", "manif", ...opt.diplomazia];
+            // colonne: le residenze pesante e media (Mughal: Haveli e Shanti), poi i tipi che cambiano
+            // in almeno una soluzione: residenze senza peso, manifatture, diplomazia
+            const pesi = opt.diplomazia.pesi;
+            const idPeso = (n: 1 | 2) => Object.keys(pesi).find((id) => pesi[id] === n);
+            const pesate = [{ id: idPeso(2), n: (tt: TentativoDipl) => tt.pesantiTolti }, { id: idPeso(1), n: (tt: TentativoDipl) => tt.mediTolti }]
+              .filter((x): x is { id: string; n: (tt: TentativoDipl) => number } => !!x.id);
+            const candidati = [...opt.residenze.filter((id) => !pesi[id]), "manif", ...opt.soloDiplomazia];
             const tipi = candidati.filter((id) => tentativiDipl.some((tt) => conta(tt.conti, id) !== conta(partenzaDipl?.perTipo, id)));
             const titolo = (id: string) => (id === "manif" ? (t("mughalColManifTitle", uiLang) as string) : (t("mughalColTipoTitle", uiLang, nomi.get(id) ?? id) as string));
             const testa = (id: string) => (id === "manif" ? (t("mughalColManif", uiLang) as string) : corti.get(id) ?? id);
             const segno = (d: number) => (d > 0 ? "+" + d : d < 0 ? "−" + -d : "0");
             const soglia = partenzaDipl?.soglia ?? sogliaDipl;
+            // (28/11/2026, utente) la soluzione migliore: meno Haveli e Shanti demoliti, poi meno
+            // manifatture tolte, infine meno lavori. Segnata con ★ e sfondo ambra.
+            const chiaveDipl = (tt: TentativoDipl) => tt.pesantiTolti + ":" + tt.mediTolti + ":" + totaleLavori(tt.lavori);
+            const manifTolte = (tt: TentativoDipl) => Math.max(0, conta(partenzaDipl?.perTipo, "manif") - conta(tt.conti, "manif"));
+            const criteri = (tt: TentativoDipl) => [tt.pesantiTolti, tt.mediTolti, manifTolte(tt), totaleLavori(tt.lavori)];
+            const migliore = tentativiDipl.reduce<TentativoDipl | null>((m, tt) => {
+              if (!m) return tt;
+              const a = criteri(tt), b = criteri(m);
+              const i = a.findIndex((v, j) => v !== b[j]);
+              return i >= 0 && a[i] < b[i] ? tt : m;
+            }, null);
+            const chiaveMigliore = migliore ? chiaveDipl(migliore) : "";
             return (
               <section className="mb-2 flex shrink-0 flex-col rounded border border-sky-400/40 bg-sky-500/10 p-2 text-xs sm:max-h-[50%] sm:min-h-0">
                 <div className="mb-1 flex items-center gap-2">
                   <Handshake size={14} className="text-sky-300" aria-hidden="true" />
-                  <span className="font-bold uppercase tracking-wide text-sky-200">{t("mughalTentativiDiplTitolo", uiLang, formatInt(soglia))}</span>
+                  <span className="font-bold uppercase tracking-wide text-sky-200">{t("mughalTentativiTitolo", uiLang)}</span>
                   <span className="ml-auto text-[11px] text-slate-400">
-                    {ottimizzando ? t("mughalInCorso", uiLang, secondiOtt) : t(puoRiprendereDipl ? "mughalInPausaDipl" : "mughalTentativiClicca", uiLang)}
+                    {ottimizzando ? t("mughalInCorso", uiLang, secondiOtt)
+                      : t(tentativiDipl.length === 0 ? "mughalInPausaNienteDipl" : puoRiprendereDipl ? "mughalInPausaDipl" : "mughalTentativiClicca", uiLang)}
                   </span>
-                  <button type="button" onClick={() => { if (ottimizzando) fermaOttimizzatore(); setTentativiChiusi(true); }}
-                    title={t("mughalTentativiChiudiDipl", uiLang)} aria-label={t("mughalTentativiChiudiDipl", uiLang)}
-                    className="-mr-0.5 shrink-0 rounded p-0.5 text-slate-400 hover:bg-sky-500/25 hover:text-white">
-                    <IconaChiudi size={14} />
-                  </button>
                 </div>
                 {tentativiDipl.length === 0 ? (
                   <div className="py-1 text-slate-400">{ottimizzando ? t("mughalTentativiAttesa", uiLang) : t("mughalDiplNessuno", uiLang, formatInt(soglia))}</div>
@@ -3360,33 +3453,31 @@ const PlannerInsediamento = forwardRef<PlannerInsediamentoHandle, PlannerInsedia
                   <div className="min-h-0 overflow-y-auto"><table className="w-full border-collapse font-mono text-[11px]">
                     <thead>
                       <tr className="sticky top-0 bg-slate-900 text-[10.5px] text-slate-400">
-                        <th className="px-1 py-0.5 text-right font-medium" title={t("mughalColToltiTitle", uiLang, nomi.get("haveli") ?? "Haveli")}>{corti.get("haveli")}</th>
-                        <th className="px-1 py-0.5 text-right font-medium" title={t("mughalColToltiTitle", uiLang, nomi.get("shanti") ?? "Shanti")}>{corti.get("shanti")}</th>
+                        <th className="w-3 px-0.5 py-0.5" />
+                        {pesate.map(({ id }) => <th key={id} className="px-1 py-0.5 text-right font-medium" title={t("mughalColToltiTitle", uiLang, nomi.get(id) ?? id)}>{corti.get(id) ?? id}</th>)}
                         {tipi.map((id) => <th key={id} className="px-1 py-0.5 text-right font-medium" title={titolo(id)}>{testa(id)}</th>)}
                         <th className="px-1 py-0.5 text-right font-medium" title={t("mughalColLavoriTitle", uiLang)}>{t("mughalColLavori", uiLang)}</th>
                         <th className="px-1 py-0.5 text-right font-medium" title={t("mughalColDiplTitle", uiLang)}>{t("mughalColDipl", uiLang)}</th>
-                        <th className="px-1 py-0.5 text-right font-medium" title={t("mughalColPopLiberaTitle", uiLang)}>{t("mughalColPopLibera", uiLang)}</th>
                       </tr>
                     </thead>
                     <tbody>
                       {tentativiDipl.map((tt) => {
-                        const k = tt.haveliTolti + ":" + tt.shantiTolti + ":" + totaleLavori(tt.lavori);
-                        const dd = partenzaDipl ? tt.diplomazia - partenzaDipl.diplomazia : 0;
+                        const k = chiaveDipl(tt);
+                        const top = k === chiaveMigliore;
                         return (
                           <tr key={k} onClick={() => applicaDiplomazia(tt)}
-                            className={cx("cursor-pointer border-t border-slate-700/50", sceltoDipl === k ? "bg-sky-500/30" : "hover:bg-sky-500/15")}
+                            className={cx("cursor-pointer border-t border-slate-700/50", sceltoDipl === k ? "bg-sky-500/30" : top ? "bg-amber-400/15 hover:bg-amber-400/25" : "hover:bg-sky-500/15")}
                             title={Object.entries(tt.conti).map(([id, n]) => `${nomi.get(id) ?? id}: ${n}`).join(" · ")}>
-                            <td className={cx("px-1 py-0.5 text-right", tt.haveliTolti ? "text-red-300" : "text-slate-500")}>{tt.haveliTolti ? "−" + tt.haveliTolti : "0"}</td>
-                            <td className={cx("px-1 py-0.5 text-right", tt.shantiTolti ? "text-red-300" : "text-slate-500")}>{tt.shantiTolti ? "−" + tt.shantiTolti : "0"}</td>
+                            <td className="px-0.5 py-0.5 text-center text-amber-300" title={top ? t("mughalDiplMigliore", uiLang) as string : undefined}>{top ? "★" : ""}</td>
+                            {pesate.map(({ id, n }) => <td key={id} className={cx("px-1 py-0.5 text-right", n(tt) ? "text-red-300" : "text-slate-500")}>{n(tt) ? "−" + n(tt) : "0"}</td>)}
                             {tipi.map((id) => {
                               const d = conta(tt.conti, id) - conta(partenzaDipl?.perTipo, id);
                               return <td key={id} className={cx("px-1 py-0.5 text-right", d === 0 ? "text-slate-500" : "text-slate-200")}>{segno(d)}</td>;
                             })}
                             <td className="whitespace-nowrap px-1 py-0.5 text-right text-amber-200" title={t("mughalLavoriDettaglio", uiLang, tt.lavori.tolti, tt.lavori.nuovi, tt.lavori.spostati) as string}>
-                              {totaleLavori(tt.lavori)}<span className="ml-0.5 text-slate-500">({tt.lavori.tolti}·{tt.lavori.nuovi}·{tt.lavori.spostati})</span>
+                              {totaleLavori(tt.lavori)}
                             </td>
-                            <td className="px-1 py-0.5 text-right text-sky-300">{formatInt(tt.diplomazia)}{dd !== 0 && <span className={cx("ml-0.5", dd > 0 ? "text-green-400/80" : "text-red-400/80")}>({dd > 0 ? "+" : "−"}{formatInt(Math.abs(dd))})</span>}</td>
-                            <td className="px-1 py-0.5 text-right text-emerald-300">{formatInt(tt.popolazione)}</td>
+                            <td className="px-1 py-0.5 text-right text-sky-300">{formatInt(tt.diplomazia)}</td>
                           </tr>
                         );
                       })}
@@ -3396,26 +3487,36 @@ const PlannerInsediamento = forwardRef<PlannerInsediamentoHandle, PlannerInsedia
               </section>
             );
           })()}
-          {cfg.ottimizzatore && modoOtt === "produzione" && !tentativiChiusi && (ottimizzando || tentativi.length > 0) && (() => {
+          {cfg.ottimizzatore && modoOtt === "produzione" && (ottimizzando || tentativi.length > 0) && (() => {
             const opt = cfg.ottimizzatore;
             const saldo = saldoValuta ?? cfg.valuta?.iniziale ?? null;
             const giaFatte = baseline.buildings.find((b) => b.id === opt.strada)?.count ?? 0;
             const costo = costiValuta[opt.strada] ?? buildings.find((b) => b.id === opt.strada)?.currency?.cost ?? 0;
             const nomi = new Map(buildings.map((b) => [b.id, t(b.nameKey, uiLang) as string]));
-            // (28/11/2026, utente) una colonna per tipo di edificio collegato (residenze e produttori
-            // che compaiono nei tentativi o nella partenza, nell'ordine della legenda), con la sola
-            // differenza rispetto alla partenza
-            // dalla produzione più alta; mai quelli che costano più rupie di quante ce ne sono (il motore non li
-            // cerca nemmeno: maxStrade) né (28/11/2026, utente) quelli che producono meno di adesso
-            const prod5 = (rupieOra: number) => Math.round(rupieOra * 5);
+            // soluzioni dalla produzione più alta; mai quelle che costano più rupie di quante ce ne sono
+            // (il motore non le cerca nemmeno: maxStrade) né (28/11/2026, utente) quelle che non
+            // producono più di adesso
+            const prod5 = (valutaOra: number) => Math.round(valutaOra * 5);
             const visibili = tentativi
               .filter((tt) => (saldo === null || saldo - Math.max(0, tt.strade - giaFatte) * costo >= 0)
-                && (!partenzaOtt || prod5(tt.rupieOra) >= prod5(partenzaOtt.rupieOra)))
-              .sort((x, y) => y.rupieOra - x.rupieOra || x.strade - y.strade);
+                // (28/11/2026, utente) solo quelle che producono DI PIÙ: a parità di produzione
+                // una strada in più (o spostare tutto) non serve
+                && (!partenzaOtt || prod5(tt.valutaOra) > prod5(partenzaOtt.valutaOra)))
+              .sort((x, y) => y.valutaOra - x.valutaOra || x.strade - y.strade);
             // (28/11/2026, utente) tutte, non più le 10 migliori: con Continua sparivano quelle con
             // poche strade (spesso le più comode); il riquadro Soluzioni ha la sua barra di scorrimento
             const ordineTipi = [...opt.residenze, ...opt.produttori];
-            const tipi = ordineTipi.filter((id) => visibili.some((tt) => tt.collegate[id]) || !!partenzaOtt?.perTipo[id]);
+            // edifici per tipo di ogni soluzione, collegati e staccati (come le Variazioni)
+            const perTipo = new Map(visibili.map((tt) => {
+              const m: Record<string, number> = {};
+              for (const e of tt.edifici) m[e.id] = (m[e.id] ?? 0) + 1;
+              return [tt, m] as const;
+            }));
+            const totali = (tt: Tentativo) => perTipo.get(tt) ?? {};
+            // (28/11/2026, utente) una colonna per tipo di edificio (residenze e produttori che
+            // compaiono nelle soluzioni o nella partenza, nell'ordine della legenda), con la sola
+            // differenza rispetto alla partenza
+            const tipi = ordineTipi.filter((id) => visibili.some((tt) => totali(tt)[id]) || !!partenzaOtt?.perTipo[id]);
             const corti = new Map(buildings.map((b) => [b.id, t(b.shortNameKey, uiLang) as string]));
             return (
               <section className="mb-2 flex shrink-0 flex-col rounded border border-violet-400/40 bg-violet-500/10 p-2 text-xs sm:max-h-[50%] sm:min-h-0">
@@ -3423,13 +3524,9 @@ const PlannerInsediamento = forwardRef<PlannerInsediamentoHandle, PlannerInsedia
                   <Sparkles size={14} className="text-violet-300" aria-hidden="true" />
                   <span className="font-bold uppercase tracking-wide text-violet-200">{t("mughalTentativiTitolo", uiLang)}</span>
                   <span className="ml-auto text-[11px] text-slate-400">
-                    {ottimizzando ? t("mughalInCorso", uiLang, secondiOtt) : t(puoContinuare ? "mughalInPausa" : "mughalTentativiClicca", uiLang)}
+                    {ottimizzando ? t("mughalInCorso", uiLang, secondiOtt)
+                      : t(visibili.length === 0 ? "mughalInPausaNiente" : puoContinuare ? "mughalInPausa" : "mughalTentativiClicca", uiLang)}
                   </span>
-                  <button type="button" onClick={() => { if (ottimizzando) fermaOttimizzatore(); setTentativiChiusi(true); }}
-                    title={t("mughalTentativiChiudi", uiLang)} aria-label={t("mughalTentativiChiudi", uiLang)}
-                    className="-mr-0.5 shrink-0 rounded p-0.5 text-slate-400 hover:bg-violet-500/25 hover:text-white">
-                    <IconaChiudi size={14} />
-                  </button>
                 </div>
                 {visibili.length === 0 ? (
                   <div className="py-1 text-slate-400">{ottimizzando ? t("mughalTentativiAttesa", uiLang)
@@ -3459,19 +3556,20 @@ const PlannerInsediamento = forwardRef<PlannerInsediamentoHandle, PlannerInsedia
                         return (
                           <tr key={tt.strade} onClick={() => applicaTentativo(tt)}
                             className={cx("cursor-pointer border-t border-slate-700/50", scelto ? "bg-violet-500/30" : "hover:bg-violet-500/15")}
-                            title={[Object.entries(tt.collegate).map(([id, n]) => `${nomi.get(id) ?? id}: ${n}`).join(" · "),
+                            title={[Object.entries(totali(tt)).filter(([id]) => ordineTipi.includes(id))
+                              .map(([id, n]) => t("mughalTipoCollegati", uiLang, nomi.get(id) ?? id, n, tt.collegate[id] ?? 0) as string).join(" · "),
                               tt.parcheggiate.length ? (t("mughalParcheggiate", uiLang, tt.parcheggiate.length) as string) : ""].filter(Boolean).join("\n")}>
                             <td className="px-1 py-0.5 text-right text-slate-200">{tt.strade}{partenzaOtt && diff(tt.strade - partenzaOtt.strade, false)}</td>
                             <td className={cx("px-1 py-0.5 text-right", spesa === 0 ? "text-slate-500" : "text-amber-300")}
                               title={t("mughalCostoStrade", uiLang, nuove, formatInt(costo), saldo === null ? null : formatInt(saldo - spesa)) as string}>{formatInt(spesa)}</td>
                             {tipi.map((id) => {
                               // solo la differenza con la partenza (senza partenza: il numero)
-                              const n = tt.collegate[id] ?? 0;
+                              const n = totali(tt)[id] ?? 0;
                               if (!partenzaOtt) return <td key={id} className="px-1 py-0.5 text-right text-slate-200">{n}</td>;
                               const d = n - (partenzaOtt.perTipo[id] ?? 0);
                               return <td key={id} className={cx("px-1 py-0.5 text-right", d === 0 ? "text-slate-500" : "text-slate-200")}>{d > 0 ? "+" + d : d < 0 ? "−" + -d : "0"}</td>;
                             })}
-                            <td className="px-1 py-0.5 text-right text-amber-300">{formatInt(Math.round(tt.rupieOra * 5))}{partenzaOtt && diff(Math.round(tt.rupieOra * 5) - Math.round(partenzaOtt.rupieOra * 5), true)}</td>
+                            <td className="px-1 py-0.5 text-right text-amber-300">{formatInt(Math.round(tt.valutaOra * 5))}{partenzaOtt && diff(Math.round(tt.valutaOra * 5) - Math.round(partenzaOtt.valutaOra * 5), true)}</td>
                           </tr>
                         );
                       })}
@@ -3538,7 +3636,9 @@ const PlannerInsediamento = forwardRef<PlannerInsediamentoHandle, PlannerInsedia
                           // sblocchi: casella per gli edifici che si sbloccano; bloccato = riga in grigio
                           // (si può aggiungere lo stesso, per pianificare; l'ottimizzatore no)
                           const id = building.cityentityId;
-                          const diplomazia = !!cfg.ottimizzatore?.diplomazia.includes(building.id);
+                          const diplomazia = !!cfg.ottimizzatore?.soloDiplomazia.includes(building.id);
+                          // (28/11/2026) Mughal: − / + solo sulle manifatture (quante ne vuole Ottimizza)
+                          const soloNumero = diplomazia || !!cfg.ottimizzatore?.residenze.includes(building.id);
                           const conCasella = !!cfg.sblocchi && !!id && !cfg.sblocchi.senzaCasella.includes(id) && !diplomazia;
                           const diPartenza = !!cfg.sblocchi && !!id && cfg.sblocchi.partenza.includes(id);
                           const spento = !sbloccato(id);
@@ -3578,8 +3678,8 @@ const PlannerInsediamento = forwardRef<PlannerInsediamentoHandle, PlannerInsedia
                                 </td>
                               )}
                               <td className="px-1 py-1">
-                                {diplomazia ? (
-                                  // diplomazia: la disporrà la sua ottimizzazione, qui solo quante ce ne sono
+                                {soloNumero ? (
+                                  // diplomazia e residenze (Mughal): le dispongono gli ottimizzatori, qui solo quante ce ne sono
                                   <div className="flex items-center justify-end gap-1">
                                     <span className="w-5 text-center font-mono font-bold text-amber-400/70 text-xs">{building.count}</span>
                                     <span className="w-5" aria-hidden="true" />

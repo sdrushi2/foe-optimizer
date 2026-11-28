@@ -89,6 +89,7 @@ export { default as iconRaccoltaDoppiaOro } from "./icons/bonus_double_collect_g
 export { default as badge_pirates } from "./icons/badge_pirates.png";
 export { default as badge_mughals } from "./icons/badge_mughals.png";
 export { default as iconDiplomazia } from "./icons/diplomacy.png";
+export { default as iconRupie } from "./icons/rupie.png";
 // (28/11/2026) sezioni della legenda degli insediamenti (immagini del gioco)
 export { default as iconResidenziali } from "./icons/residential.png";
 export { default as iconBeniCulturali } from "./icons/cultural_goods.png";

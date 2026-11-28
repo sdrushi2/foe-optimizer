@@ -1,13 +1,15 @@
 // ─────────────────────────────────────────────────────────────────────────────
-//  Dominio Insediamento dei Pirati (tipi, costanti, funzioni pure)
+//  Griglia degli insediamenti (tipi, costanti, funzioni pure; era data/piratiBuildings.ts fino al
+//  28/11/2026): blocchi, coordinate, espansioni, comuni a tutti. Contiene ancora gli edifici dei
+//  Pirati, che passeranno nel loro file del catalogo.
 //
 //  Portato 1:1 (agosto 2026) dal tool standalone "foe-pirati" (D:\FOE\pirati),
 //  dove era già validato. Contiene solo dati/logica pura, senza React/Preact:
 //  il componente vero e proprio (state, solver, JSX) vive in
-//  insediamenti/PlannerInsediamento.tsx.
+//  insediamenti/ui/PlannerInsediamento.tsx.
 // ─────────────────────────────────────────────────────────────────────────────
 
-import type { UiKey } from "./ui-strings";
+import type { UiKey } from "../data/ui-strings";
 
 export type BuildingType = {
   id: string;
@@ -104,7 +106,7 @@ export const BASE_BLOCK_COLS = 3;
  * base (5 blocchi sbloccati di default, BASE_BLOCK_COLS+1 * BLOCK_SIZE). */
 export const CELL_SIZE_PX = 57.5;
 // I 5 blocchi aperti all'inizio nell'insediamento dei Pirati (25/11/2026: esportata per
-// data/insediamenti.ts, che ne fa la configurazione dei Pirati; i Mughal hanno la loro).
+// insediamenti/registro.ts, che ne fa la configurazione dei Pirati; i Mughal hanno la loro).
 export const BASE_UNLOCKED_BLOCK_KEYS = ["0:3", "0:4", "1:2", "1:3", "1:4"];
 export const ALLOWED_BLOCK_KEYS = [
   "0:3", "0:4", "0:5",

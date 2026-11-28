@@ -3,7 +3,7 @@
  * nel nastro una mini barra "diplomazia / soglia" con la bolla della soglia scelta; il menu è la
  * barra dell'Ambasciata del gioco (bolle a distanza uguale, riempimento fino alla diplomazia di
  * adesso, stretta di mano col numero). Bolla verde = livello già sbloccato nel gioco (si capisce
- * dagli edifici sbloccati, vedi LIVELLI_DIPLOMAZIA), grigia col numero rosso = ancora bloccato,
+ * dagli edifici sbloccati, vedi `livelli` nella configurazione), grigia col numero rosso = ancora bloccato,
  * alone dorato = soglia scelta. Immagini originali del gioco (outpost_embassy_progress_bubble*).
  */
 import { useEffect, useRef, useState } from "react";

@@ -4,18 +4,18 @@
 //  Portato 1:1 (agosto 2026) dal tool standalone "foe-pirati" (D:\FOE\pirati),
 //  dove era già validato su dati reali. Converte il payload assoluto prodotto
 //  dal ramo 'cultural_outpost' del bookmarklet (vedi data/bookmarklet.ts) in
-//  coordinate relative del planner Pirati (insediamenti/PlannerInsediamento.tsx).
+//  coordinate relative del planner Pirati (insediamenti/ui/PlannerInsediamento.tsx).
 // ─────────────────────────────────────────────────────────────────────────────
 
-import { MIN_PIRATE_BOOKMARKLET_VERSION, type BookmarkletPirateOutpostData, type BookmarkletPirateEntity } from "./bookmarklet";
-import { parseNumberPair } from "./piratiBuildings";
+import { MIN_PIRATE_BOOKMARKLET_VERSION, type BookmarkletPirateOutpostData, type BookmarkletPirateEntity } from "../../data/bookmarklet";
+import { parseNumberPair } from "../griglia";
 
-// Dimensione di un blocco di espansione (celle), stessa costante di data/piratiBuildings.ts.
+// Dimensione di un blocco di espansione (celle), stessa costante di insediamenti/griglia.ts.
 const BLOCK_SIZE = 4;
 
 /**
  * Cosa cambia da un insediamento all'altro nell'import (25/11/2026: Pirati e Mughal,
- * vedi data/insediamenti.ts). Senza configurazione valgono i Pirati.
+ * vedi insediamenti/registro.ts). Senza configurazione valgono i Pirati.
  */
 export interface ImportaConfig {
   /** cityentity_id del municipio (l'ancora dell'insediamento). */
@@ -39,7 +39,7 @@ export interface ImportaConfig {
 }
 
 // I 5 blocchi sbloccati di base dei Pirati, in coordinate blocco del TOOL (uguali a
-// BASE_UNLOCKED_BLOCK_KEYS in data/piratiBuildings.ts): sono l'ancora dell'offset.
+// BASE_UNLOCKED_BLOCK_KEYS in insediamenti/griglia.ts): sono l'ancora dell'offset.
 const PIRATI: ImportaConfig = {
   municipio: "H_Pirates_Townhall",
   ostacoli: ["I_Pirates_Impediment1", "I_Pirates_Impediment2"],
@@ -168,7 +168,7 @@ export function importCulturalOutpostPayload(
   // 1. Offset a blocco gioco → tool, calcolato sulle 5 aree di base (uguali in ogni
   // città). Riga: il blocco più in alto del payload è sempre la riga di base più in
   // alto del tool, perché nessuna espansione sta sopra la base (ALLOWED_BLOCK_KEYS in
-  // piratiBuildings.ts). Colonna: NON il minimo globale — le espansioni 2:0, 2:1,
+  // griglia.ts). Colonna: NON il minimo globale — le espansioni 2:0, 2:1,
   // 3:0, 3:1, 4:0, 4:1 stanno a sinistra della base, e con una di queste sbloccata il
   // minimo globale spostava tutto di un blocco a destra, con due blocchi base
   // "fantasma" (bug corretto settembre 2026). Si usa la riga più in alto: lì il

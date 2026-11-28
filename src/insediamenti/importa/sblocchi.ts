@@ -36,7 +36,7 @@ export interface StatoSblocchi {
   sblocchi?: Sblocco[];
 }
 
-import { chiaveGlobale } from "../utils/storage";
+import { chiaveGlobale } from "../../utils/storage";
 
 const RISORSE_IGNORATE = new Set(["money", "supplies", "coins"]);
 

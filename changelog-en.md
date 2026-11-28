@@ -2,10 +2,12 @@
 
 ## Version 2.031 (28/11/2026)
 ### New
-- Settlements › Mughals, Optimize diplomacy: choose the level to unlock in the Embassy bar, like in the game, and the tool finds the quickest way to get there. It removes as few large buildings as possible, does as little work as possible and only builds Water Canals and Alleys, counting the chain bonuses too
+- Settlements › Mughals, Optimize diplomacy: choose the level to unlock in the Embassy bar, like in the game, and the tool finds the quickest way to get there. It removes as few large buildings as possible, does as little work as possible and only builds Water Canals and Alleys, counting the chain bonuses too. The best solution is marked with a star
 
 ### Update
-- Settlements › Mughals, Optimize: it works like in the Planner (Optimize, Pause, resumes where it was) and shows every solution found. It never suggests more roads than you can buy or solutions that produce less than now
+- Settlements › Mughals, Optimize (now Optimize rupees): it works like in the Planner (Optimize rupees, Pause, resumes where it was) and shows every solution found. It never suggests more roads than you can buy or solutions that don't produce more than now
+- Settlements › Mughals: faster optimizers (Optimize rupees about 3 times) and diplomacy solutions with less work, because roads and buildings stay where they are whenever they can
+- Settlements › Mughals: buildings on the map are no longer moved by hand, the optimizers do it. Obstacles, expansions and the number of factories stay manual
 - Settlements › Mughals: new Lock the Embassy option, on by default, so the optimizers don't move it
 - Settlements: Reset brings the settlement back to how it is in the game (from the extension or the last import) instead of the empty scenario
 - FoE Optimizer Bridge extension: the visited cities switched on in the extension arrive in any tab of the tool, without changing the selected city

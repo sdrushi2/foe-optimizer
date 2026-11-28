@@ -2,10 +2,12 @@
 
 ## Versione 2.031 (28/11/2026)
 ### Novità
-- Insediamenti › Mughal, Ottimizza diplomazia: scegli il livello da sbloccare nella barra dell'Ambasciata, come nel gioco, e il tool trova il modo più rapido per arrivarci. Toglie meno edifici grandi possibile, fa meno lavori possibile e costruisce solo Canali d'acqua e Vialetti, contando anche i bonus delle catene
+- Insediamenti › Mughal, Ottimizza diplomazia: scegli il livello da sbloccare nella barra dell'Ambasciata, come nel gioco, e il tool trova il modo più rapido per arrivarci. Toglie meno edifici grandi possibile, fa meno lavori possibile e costruisce solo Canali d'acqua e Vialetti, contando anche i bonus delle catene. La soluzione migliore è segnata con una stella
 
 ### Aggiornamenti
-- Insediamenti › Mughal, Ottimizza: funziona come nel Planner (Ottimizza, Pausa, riprende da dove era) e mostra tutte le soluzioni trovate. Non propone mai più strade di quante ne puoi comprare né soluzioni che producono meno di adesso
+- Insediamenti › Mughal, Ottimizza (ora Ottimizza rupie): funziona come nel Planner (Ottimizza rupie, Pausa, riprende da dove era) e mostra tutte le soluzioni trovate. Non propone mai più strade di quante ne puoi comprare né soluzioni che non producono più di adesso
+- Insediamenti › Mughal: ottimizzatori più veloci (Ottimizza rupie circa 3 volte) e soluzioni della diplomazia con meno lavori, perché strade ed edifici restano al loro posto quando possono
+- Insediamenti › Mughal: gli edifici sulla mappa non si spostano più a mano, lo fanno gli ottimizzatori. A mano restano ostacoli, espansioni e il numero delle manifatture
 - Insediamenti › Mughal: nuova opzione Blocca l'Ambasciata, accesa di base, per non farla spostare dagli ottimizzatori
 - Insediamenti: Reset riporta l'insediamento a com'è nel gioco (dall'estensione o dall'ultimo import) invece che allo scenario vuoto
 - Estensione FoE Optimizer Bridge: le città visitate accese nell'estensione arrivano in qualunque scheda del tool, senza cambiare la città selezionata
