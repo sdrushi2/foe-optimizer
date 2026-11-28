@@ -33,9 +33,10 @@ export interface DipendenzeOttimizzatori {
   setStatus: Dispatch<SetStateAction<"idle" | "solving" | "success" | "interrupted">>;
   lastSolvedRef: RefObject<SolvedSnapshot>;
   totalDiplomazia: number;
+  hasImportedCity: boolean;
 }
 
-export function useOttimizzatori({ cfg, sbloccato, buildings, gridRows, gridCols, gridMask, obstacles, MUNICIPIO, baseline, placements, saldoValuta, costiValuta, isSolving, editMode, scollegati, setBuildings, setPlacements, setStatus, lastSolvedRef, totalDiplomazia }: DipendenzeOttimizzatori) {
+export function useOttimizzatori({ cfg, sbloccato, buildings, gridRows, gridCols, gridMask, obstacles, MUNICIPIO, baseline, placements, saldoValuta, costiValuta, isSolving, editMode, scollegati, setBuildings, setPlacements, setStatus, lastSolvedRef, totalDiplomazia, hasImportedCity }: DipendenzeOttimizzatori) {
   // (25/11/2026) ottimizzatore della disposizione (solo se cfg.ottimizzatore): tentativi, uno
   // per numero di strade; quello mostrato sulla mappa; ricerca in corso e secondi passati
   const [tentativi, setTentativi] = useState<Tentativo[]>([]);
@@ -58,6 +59,10 @@ export function useOttimizzatori({ cfg, sbloccato, buildings, gridRows, gridCols
   const [spostaAmbasciata, setSpostaAmbasciata] = useState<boolean>(() => {
     try { return localStorage.getItem(CHIAVE_SPOSTA_AMBASCIATA) === "1"; } catch { return false; }
   });
+  // (28/11/2026, utente) senza un insediamento importato (configurazione vuota di partenza)
+  // l'Ambasciata si sposta liberamente: il blocco vale solo per quella vera del gioco. Regola di
+  // tutti gli insediamenti; la scelta salvata resta per il prossimo import
+  const ambasciataBloccata = !spostaAmbasciata && hasImportedCity;
   const cambiaSpostaAmbasciata = () => setSpostaAmbasciata((v) => {
     try { localStorage.setItem(CHIAVE_SPOSTA_AMBASCIATA, v ? "0" : "1"); } catch { /* storage pieno o bloccato */ }
     return !v;
@@ -118,7 +123,7 @@ export function useOttimizzatori({ cfg, sbloccato, buildings, gridRows, gridCols
       stradeOra: placements.filter((p) => p.buildingId === opt.strada).map((p) => ({ row: p.row, col: p.col })),
     };
     const amb = placements.find((p) => p.buildingId === ID_MUNICIPIO);
-    if (!spostaAmbasciata && amb) req.ambasciataFissa = { row: amb.row, col: amb.col };
+    if (ambasciataBloccata && amb) req.ambasciataFissa = { row: amb.row, col: amb.col };
     // (28/11/2026, utente) le rupie fanno da tetto: al massimo le strade già costruite più quelle
     // che si possono comprare con il saldo (tentativi che costano di più non servono)
     const saldo = saldoValuta ?? cfg.valuta?.iniziale ?? null;
@@ -231,7 +236,7 @@ export function useOttimizzatori({ cfg, sbloccato, buildings, gridRows, gridCols
       costruibili: dc.costruibili.map((id) => buildings.find((b) => b.id === id)).filter((b): b is BuildingType => !!b && usabile(b)).map(tipo),
       catene: dc.catene,
       ...(amb ? { ambasciataOra: { row: amb.row, col: amb.col } } : {}),
-      ...(!spostaAmbasciata && amb ? { ambasciataFissa: true } : {}),
+      ...(ambasciataBloccata && amb ? { ambasciataFissa: true } : {}),
       tempoMs: 1e12,
       // la mappa di adesso: per contare i lavori e per la ricerca a intervento minimo
       ora: placements.filter((p) => p.buildingId !== ID_MUNICIPIO).map((p) => {
@@ -329,7 +334,7 @@ export function useOttimizzatori({ cfg, sbloccato, buildings, gridRows, gridCols
     secondiOtt,
     partenzaOtt,
     modoOtt,
-    spostaAmbasciata,
+    ambasciataBloccata,
     cambiaSpostaAmbasciata,
     tentativiDipl,
     sceltoDipl,

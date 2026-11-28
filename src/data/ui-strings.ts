@@ -796,6 +796,10 @@ const UI_STRINGS = {
     it: "Spento: Ottimizza rupie e Ottimizza diplomazia possono spostare l'Ambasciata. Clic per tenerla ferma dov'è",
     en: "Off: Optimize rupees and Optimize diplomacy can move the Embassy. Click to keep it where it is",
   },
+  r2PiBloccaAmbasciataVuoto: {
+    it: "Senza un insediamento importato l'Ambasciata si sposta liberamente: il blocco vale per quella del gioco, dopo l'import",
+    en: "Without an imported settlement the Embassy moves freely: the lock applies to the one in the game, after the import",
+  },
   r2PiOttimizzaDipl: { it: "Ottimizza diplomazia", en: "Optimize diplomacy" },
   r2PiOttimizzaDiplTitle: {
     it: "Cerca come arrivare alla diplomazia scelta togliendo meno edifici grandi possibile (prima gli Shanti, poi gli Haveli). Toglie manifatture e Bhavan se serve, non aggiunge residenze, tiene tutte le strade e può spostare tutto (l'Ambasciata solo con Blocca l'Ambasciata spento). Costruisce solo Canali e Vialetti (sbloccati): niente Chhatri, Baldacchino o Chahar bagh nuovi, che richiedono almeno un'ora, ma tiene o sposta quelli che ci sono. Conta i bonus delle catene",

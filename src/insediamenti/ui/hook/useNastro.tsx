@@ -32,7 +32,8 @@ export interface DipendenzeNastro {
   sogliaDipl: number;
   totalDiplomazia: number;
   livelliSbloccati: boolean[];
-  spostaAmbasciata: boolean;
+  /** L'Ambasciata resta ferma negli ottimizzatori (mai senza un insediamento importato). */
+  ambasciataBloccata: boolean;
   puoContinuare: boolean;
   puoRiprendereDipl: boolean;
   autoMode: boolean;
@@ -52,14 +53,14 @@ export interface DipendenzeNastro {
   setEditMode: Dispatch<SetStateAction<EditMode>>;
 }
 
-export function useNastro({ solve, annulla, reset, avviaOttimizzatore, fermaOttimizzatore, avviaDiplomazia, cambiaSogliaDipl, cambiaSpostaAmbasciata, status, totalArea, maxArea, totalPopRequired, totalPopProvided, editMode, isSolving, ottimizzando, modoOtt, sogliaDipl, totalDiplomazia, livelliSbloccati, spostaAmbasciata, puoContinuare, puoRiprendereDipl, autoMode, hasChangesFromBaseline, hasImportedCity, candidateExpansionBlocks, removableExpansionKeys, uiLang, onNastro, cfg, setAutoMode, soglieDipl, livelliDipl, buildings, tentativi, tentativiDipl, setEditMode }: DipendenzeNastro) {
+export function useNastro({ solve, annulla, reset, avviaOttimizzatore, fermaOttimizzatore, avviaDiplomazia, cambiaSogliaDipl, cambiaSpostaAmbasciata, status, totalArea, maxArea, totalPopRequired, totalPopProvided, editMode, isSolving, ottimizzando, modoOtt, sogliaDipl, totalDiplomazia, livelliSbloccati, ambasciataBloccata, puoContinuare, puoRiprendereDipl, autoMode, hasChangesFromBaseline, hasImportedCity, candidateExpansionBlocks, removableExpansionKeys, uiLang, onNastro, cfg, setAutoMode, soglieDipl, livelliDipl, buildings, tentativi, tentativiDipl, setEditMode }: DipendenzeNastro) {
   // ── Nastro (2.0) ────────────────────────────────────────────────────────
   // Come il Planner: i gruppi si ricostruiscono quando cambia lo stato che
   // mostrano (firma); i click passano da azioniRef (funzioni correnti).
   const azioniRef = useRef({ solve, annulla, reset, avviaOttimizzatore, fermaOttimizzatore, avviaDiplomazia, cambiaSogliaDipl, cambiaSpostaAmbasciata });
   azioniRef.current = { solve, annulla, reset, avviaOttimizzatore, fermaOttimizzatore, avviaDiplomazia, cambiaSogliaDipl, cambiaSpostaAmbasciata };
   const risolviBloccato = (status === "success" || totalArea > maxArea || totalPopRequired > totalPopProvided || editMode !== "obstacle") && !isSolving;
-  const firmaNastro = [ottimizzando, modoOtt, sogliaDipl, totalDiplomazia, livelliSbloccati.join(","), spostaAmbasciata, puoContinuare, puoRiprendereDipl, isSolving, risolviBloccato, autoMode, hasChangesFromBaseline, hasImportedCity, editMode,
+  const firmaNastro = [ottimizzando, modoOtt, sogliaDipl, totalDiplomazia, livelliSbloccati.join(","), ambasciataBloccata, puoContinuare, puoRiprendereDipl, isSolving, risolviBloccato, autoMode, hasChangesFromBaseline, hasImportedCity, editMode,
     candidateExpansionBlocks.length, removableExpansionKeys.size, uiLang].join("|");
   const onNastroRef = useRef(onNastro);
   onNastroRef.current = onNastro;
@@ -101,8 +102,10 @@ export function useNastro({ solve, annulla, reset, avviaOttimizzatore, fermaOtti
       // Ambasciata" sembrava un comando per spostarla, utente)
       ...(!cfg.ottimizzatore ? [] : [{ id: "pi-opzioni", label: L("r2GrpOpzioniOtt"), icon: Lock, priority: 1, rows: [[
         b("reset", Trash2, L("r2PiReset"), () => a().reset(), { disabled: (!hasImportedCity && !hasChangesFromBaseline && !tentativi.length && !tentativiDipl.length) || isSolving, title: L("piratiResetTitle"), danger: true }),
-        b("blocca-ambasciata", spostaAmbasciata ? LockOpen : Lock, L("r2PiBloccaAmbasciata"), () => a().cambiaSpostaAmbasciata(),
-          { active: !spostaAmbasciata, disabled: ottimizzando, title: L(spostaAmbasciata ? "r2PiBloccaAmbasciataNo" : "r2PiBloccaAmbasciataSi") }),
+        // (28/11/2026, utente) spento e non cliccabile senza un insediamento importato
+        b("blocca-ambasciata", ambasciataBloccata ? Lock : LockOpen, L("r2PiBloccaAmbasciata"), () => a().cambiaSpostaAmbasciata(),
+          { active: ambasciataBloccata, disabled: ottimizzando || !hasImportedCity,
+            title: L(!hasImportedCity ? "r2PiBloccaAmbasciataVuoto" : ambasciataBloccata ? "r2PiBloccaAmbasciataSi" : "r2PiBloccaAmbasciataNo") }),
       ]] } satisfies RibbonGroup]),
       { id: "pi-espansioni", label: L("r2GrpExpansions"), icon: SquarePlus, priority: 2, rows: [[
         b("piu", SquarePlus, L("r2PiAddExp"), () => setEditMode(c => (c === "add-expansion" ? "obstacle" : "add-expansion")),
