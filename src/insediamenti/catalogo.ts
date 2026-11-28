@@ -12,7 +12,7 @@ import { caricaInsediamenti } from "../data/datiGioco";
 import type { UiLang } from "../data/ui-strings";
 
 /** Una produzione: dopo `t` secondi dà `out`; se costa, prima chiede `in`. */
-export interface ProduzioneCatalogo { t: number; out: Record<string, number>; in?: Record<string, number> }
+interface ProduzioneCatalogo { t: number; out: Record<string, number>; in?: Record<string, number> }
 
 export interface EdificioCatalogo {
   /** cityentity_id del gioco. */

@@ -6,6 +6,7 @@
 - Settlements › Mughals, Optimize diplomacy: choose the level to unlock in the Embassy bar, like in the game, and the tool finds the quickest way to get there. It removes as few large buildings as possible, does as little work as possible and only builds Water Canals and Alleys, counting the chain bonuses too. The best solution is marked with a star
 
 ### Update
+- Settlements › Mughals: one optimizer at a time. After Optimize rupees, Optimize diplomacy stays off (and vice versa) until you press Reset, so diplomacy always starts from the settlement in the game. Reset is off while there is nothing to reset
 - Settlements: the same legend sections everywhere (Residential buildings, Goods buildings, Diplomacy and Rupees/Doubloons, Diplomacy only) and, for the diplomacy buildings that also produce the currency, the 5-hour production (the most used) instead of the 20-hour one
 - Settlements: without an imported settlement (empty starting layout) Lock the Embassy is off and cannot be clicked: the optimizers move the Embassy freely. Your choice applies again after the import
 - Settlements › Mughals, Optimize (now Optimize rupees): it works like in the Planner (Optimize rupees, Pause, resumes where it was) and shows every solution found. It never suggests more roads than you can buy or solutions that don't produce more than now

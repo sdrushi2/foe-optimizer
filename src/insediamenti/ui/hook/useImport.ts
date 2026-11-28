@@ -5,7 +5,7 @@ import { type StatoSblocchi, caricaSblocchi, leggiSblocchi, salvaSblocchi, stato
 import { type UiLang, t } from "../../../data/ui-strings";
 import type { ConfigInsediamento } from "../../registro";
 import { type Dispatch, type ForwardedRef, type RefObject, type SetStateAction, useEffect, useImperativeHandle, useRef } from "react";
-import type { FotoPlanner, PlannerInsediamentoHandle } from "../PlannerInsediamento";
+import type { FotoPlanner, PlannerInsediamentoHandle } from "../tipi";
 import { ImportCulturalOutpostFailure, importCulturalOutpostPayload } from "../../importa/importaInsediamento";
 import { improntaInsediamento, pacchettiPonte } from "../../../data/ponte";
 import { isLegacyBookmarkletPayload, readPayloadDiagnostics, validateBookmarkletPirateOutpostData } from "../../../data/bookmarklet";

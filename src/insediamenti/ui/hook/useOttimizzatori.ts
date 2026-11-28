@@ -327,7 +327,12 @@ export function useOttimizzatori({ cfg, sbloccato, buildings, gridRows, gridCols
     setSogliaScelta(n);
   };
 
+  // (28/11/2026, utente) un ottimizzatore alla volta: quello usato dall'ultimo Reset (o import);
+  // l'altro resta spento finché Reset (azzeraOttimizzatori) non toglie le partenze
+  const ottimizzatoreUsato: "produzione" | "diplomazia" | null = partenzaDipl ? "diplomazia" : partenzaOtt ? "produzione" : null;
+
   return {
+    ottimizzatoreUsato,
     tentativi,
     tentativoScelto,
     ottimizzando,

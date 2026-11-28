@@ -60,56 +60,10 @@ import {
   buildUnlockedBlockSet as buildUnlockedBlockSetDa,
   isRemovableExpansion as isRemovableExpansionDa} from "../griglia";
 
-/**
- * Handle imperativo esposto a App.tsx: la bacchetta magica dell'header
- * globale (handleWandClick) è l'UNICO pulsante bacchetta nell'app — quando
- * l'utente si trova sulla tab Pirati, invece di creare un profilo città/
- * inventario, importa direttamente nel planner qui sotto tramite questo
- * metodo (niente pulsante/icona duplicati dentro PlannerInsediamento stesso).
- */
-export type PlannerInsediamentoHandle = {
-  /** Importa un payload cultural_outpost dal testo (già letto dagli appunti
-   *  dal chiamante). Restituisce l'esito per il messaggio da mostrare
-   *  all'utente, sullo stesso modello di runImport/importMessage interni. */
-  importFromClipboardText: (rawText: string) => { kind: "success" | "error"; text: string };
-  /** (25/11/2026) Ci sono modifiche fatte a mano dopo l'ultimo import (o dalla partenza)?
-   *  Il ponte importa da solo solo se no; altrimenti chiede con un avviso. */
-  haModifiche: () => boolean;
-  /** (25/11/2026) Mondo (server) dell'insediamento mostrato: quello dell'ultimo import, null
-   *  prima di un import (Reset svuota il planner ma resta di quel mondo). Un planner per mondo: App fotografa lo stato prima di
-   *  passare a un altro mondo e lo rimette tornando indietro. */
-  mondo: () => string | null;
-  /** Sta risolvendo: niente cambio di mondo finché non finisce. */
-  occupato: () => boolean;
-  fotografia: () => FotoPlanner;
-  ripristina: (f: FotoPlanner) => void;
-  /** (28/11/2026) Il planner mostra un insediamento importato (dal gioco), non quello vuoto? */
-  importato: () => boolean;
-  /** (28/11/2026) Insediamento vuoto del mondo `mondo`: nel gioco quel mondo non ha (più) un
-   *  insediamento di questo tipo (mai fondato o abbandonato). Come Reset senza dati del gioco,
-   *  con sblocchi, saldo e prezzi di partenza. */
-  vuoto: (mondo: string) => void;
-};
+// (28/11/2026) tipi dell'handle in ./tipi.ts (useImport li usa: qui creavano un ciclo di import)
+export type { FotoPlanner, PlannerInsediamentoHandle } from "./tipi";
+import type { PlannerInsediamentoHandle } from "./tipi";
 
-/** Stato completo del planner di un mondo (in memoria, finché la pagina resta aperta). */
-export type FotoPlanner = {
-  mondo: string | null;
-  buildings: BuildingType[];
-  saldoValuta: number | null;
-  costiValuta: Record<string, number>;
-  sblocchi: { mondo: string | null; stato: StatoSblocchi };
-  placements: Placement[];
-  obstacles: Set<string>;
-  expansions: Set<string>;
-  importedExpansions: Set<string>;
-  importedObstacleCells: Set<string>;
-  baseline: Baseline;
-  hasImportedCity: boolean;
-  lastSolved: SolvedSnapshot;
-  stats: { steps: number; time: number } | null;
-  /** Modifiche a mano rispetto all'ultimo import al momento della foto. */
-  modificato: boolean;
-};
 
 type PlannerInsediamentoProps = {
   uiLang: UiLang;
@@ -309,11 +263,11 @@ const PlannerInsediamento = forwardRef<PlannerInsediamentoHandle, PlannerInsedia
   // staccate danno solo popolazione, le manifatture e i diplomatici non producono.
   const scollegati = useMemo(() => nonCollegati(placements, cfg.ottimizzatore), [placements, cfg]);
 
-  const { tentativi, tentativoScelto, ottimizzando, secondiOtt, partenzaOtt, modoOtt, ambasciataBloccata, cambiaSpostaAmbasciata, tentativiDipl, sceltoDipl, partenzaDipl, livelliDipl, soglieDipl, livelliSbloccati, sogliaDipl, fermaOttimizzatore, avviaOttimizzatore, puoContinuare, applicaTentativo, avviaDiplomazia, puoRiprendereDipl, azzeraOttimizzatori, applicaDiplomazia, cambiaSogliaDipl } = useOttimizzatori({ cfg, sbloccato, buildings, gridRows, gridCols, gridMask, obstacles, MUNICIPIO, baseline, placements, saldoValuta, costiValuta, isSolving, editMode, scollegati, setBuildings, setPlacements, setStatus, lastSolvedRef, totalDiplomazia, hasImportedCity });
+  const { ottimizzatoreUsato, tentativi, tentativoScelto, ottimizzando, secondiOtt, partenzaOtt, modoOtt, ambasciataBloccata, cambiaSpostaAmbasciata, tentativiDipl, sceltoDipl, partenzaDipl, livelliDipl, soglieDipl, livelliSbloccati, sogliaDipl, fermaOttimizzatore, avviaOttimizzatore, puoContinuare, applicaTentativo, avviaDiplomazia, puoRiprendereDipl, azzeraOttimizzatori, applicaDiplomazia, cambiaSogliaDipl } = useOttimizzatori({ cfg, sbloccato, buildings, gridRows, gridCols, gridMask, obstacles, MUNICIPIO, baseline, placements, saldoValuta, costiValuta, isSolving, editMode, scollegati, setBuildings, setPlacements, setStatus, lastSolvedRef, totalDiplomazia, hasImportedCity });
   const { annulla, reset } = useImport({ isSolving, uiLang, setImportMessage, cfg, buildings, MUNICIPIO, MUNICIPIO_INITIAL_PLACEMENT, setBuildings, setExpansions, setObstacles, setPlacements, setStatus, setStats, setEditMode, setImportedExpansions, setImportedObstacleCells, setBaseline, lastSolvedRef, setHasImportedCity, azzeraOttimizzatori, setMondo, setSaldoValuta, INITIAL_BUILDINGS, setCostiValuta, setSblocchi, ref, hasChangesFromBaseline, mondo, ottimizzando, saldoValuta, costiValuta, sblocchi, placements, obstacles, expansions, importedExpansions, importedObstacleCells, baseline, hasImportedCity, stats, importMessage, INITIAL_PLACEMENTS });
   const { confronto } = useConfronto({ cfg, hasImportedCity, disposizioneCambiata, editMode, buildUnlockedBlockSet, baseline, BASE_BLOCK_ROWS, BASE_BLOCK_COLS, placements, minUnlockedBlockRow, minUnlockedBlockCol, INITIAL_BUILDINGS, uiLang, obstacles, costiValuta });
 
-  useNastro({ solve, annulla, reset, avviaOttimizzatore, fermaOttimizzatore, avviaDiplomazia, cambiaSogliaDipl, cambiaSpostaAmbasciata, status, totalArea, maxArea, totalPopRequired, totalPopProvided, editMode, isSolving, ottimizzando, modoOtt, sogliaDipl, totalDiplomazia, livelliSbloccati, ambasciataBloccata, puoContinuare, puoRiprendereDipl, autoMode, hasChangesFromBaseline, hasImportedCity, candidateExpansionBlocks, removableExpansionKeys, uiLang, onNastro, cfg, setAutoMode, soglieDipl, livelliDipl, buildings, tentativi, tentativiDipl, setEditMode });
+  useNastro({ solve, annulla, reset, avviaOttimizzatore, fermaOttimizzatore, avviaDiplomazia, cambiaSogliaDipl, cambiaSpostaAmbasciata, status, totalArea, maxArea, totalPopRequired, totalPopProvided, editMode, isSolving, ottimizzando, modoOtt, sogliaDipl, totalDiplomazia, livelliSbloccati, ambasciataBloccata, ottimizzatoreUsato, puoContinuare, puoRiprendereDipl, autoMode, hasChangesFromBaseline, hasImportedCity, candidateExpansionBlocks, removableExpansionKeys, uiLang, onNastro, cfg, setAutoMode, soglieDipl, livelliDipl, buildings, tentativi, tentativiDipl, setEditMode });
 
   // categorie dell'insediamento (insediamenti/registro.ts)
   // (28/11/2026) icone del gioco al posto delle emoji nei titoli delle sezioni

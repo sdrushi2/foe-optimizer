@@ -801,6 +801,10 @@ const UI_STRINGS = {
     it: "Spento: Ottimizza rupie e Ottimizza diplomazia possono spostare l'Ambasciata. Clic per tenerla ferma dov'è",
     en: "Off: Optimize rupees and Optimize diplomacy can move the Embassy. Click to keep it where it is",
   },
+  r2PiUnoAllaVolta: {
+    it: "Un ottimizzatore alla volta: premi Reset per usare questo",
+    en: "One optimizer at a time: press Reset to use this one",
+  },
   r2PiBloccaAmbasciataVuoto: {
     it: "Senza un insediamento importato l'Ambasciata si sposta liberamente: il blocco vale per quella del gioco, dopo l'import",
     en: "Without an imported settlement the Embassy moves freely: the lock applies to the one in the game, after the import",
