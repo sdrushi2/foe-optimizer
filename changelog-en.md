@@ -2,6 +2,7 @@
 
 ## Version 2.031 (28/11/2026)
 ### New
+- Settlements: the tool opens by itself the active settlement of the selected city (one city per world, one settlement per city) and marks it with a green dot on its badge in the ribbon. The other types can still be opened to plan by hand
 - Settlements › Mughals, Optimize diplomacy: choose the level to unlock in the Embassy bar, like in the game, and the tool finds the quickest way to get there. It removes as few large buildings as possible, does as little work as possible and only builds Water Canals and Alleys, counting the chain bonuses too. The best solution is marked with a star
 
 ### Update

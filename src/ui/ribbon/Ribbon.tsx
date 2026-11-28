@@ -58,6 +58,8 @@ export type RibbonItem =
       danger?: boolean;
       /** Acceso in verde (es. "Mostra solo" del gruppo Nascondi / Mostra solo). */
       success?: boolean;
+      /** (28/11/2026) Puntino verde nell'angolo (es. l'insediamento attivo nel gioco). */
+      punto?: boolean;
       title?: string;
       /** Piccola X nell'angolo in alto a destra (es. chiudere il JSON del Planner). */
       onClose?: () => void;
@@ -143,7 +145,7 @@ function Pulsante({ it, modo }: { it: Extract<RibbonItem, { kind: "button" }>; m
       // (solo icona, modo S: il nome per i lettori di schermo, PageSpeed 21/11/2026)
       aria-label={modo === "S" ? (it.badge ? `${it.label} (${it.badge})` : it.label) : undefined}
       aria-pressed={it.active}
-      className={`flex items-center rounded-md border whitespace-nowrap text-[11px] leading-none disabled:cursor-not-allowed disabled:opacity-35 ${stato} ${
+      className={`${it.punto ? "relative " : ""}flex items-center rounded-md border whitespace-nowrap text-[11px] leading-none disabled:cursor-not-allowed disabled:opacity-35 ${stato} ${
         grande ? "h-[60px] min-w-[60px] flex-col justify-center gap-1.5 px-2" : "h-[22px] gap-1.5 px-1.5"
       }`}
     >
@@ -155,6 +157,7 @@ function Pulsante({ it, modo }: { it: Extract<RibbonItem, { kind: "button" }>; m
           : <img src={it.img} alt="" width={grande ? 24 : 16} height={grande ? 24 : 16} className="shrink-0" aria-hidden="true" />
         : <Icon size={grande ? 20 : 14} strokeWidth={1.75} className={it.danger ? "text-red-400" : it.success ? "text-emerald-400" : "text-sky-300"} aria-hidden="true" />}
       {modo !== "S" && <span>{it.label}{it.badge && <> (<span className="font-bold text-amber-300">{it.badge}</span>)</>}</span>}
+      {it.punto && <span className="absolute right-1 top-1 h-2 w-2 rounded-full bg-emerald-400 ring-2 ring-slate-900" aria-hidden="true" />}
     </button>
   );
   if (!it.onClose) return pulsante;

@@ -51,6 +51,11 @@ const TEXT = {
     confirmRemove: (n) => `Togliere ${n} dall'estensione?`, yes: "Togli", no: "Annulla",
     removeAll: "Elimina tutte", removeAllTip: "Toglie tutte le città visitate dall'estensione (in FoE Optimizer restano)",
     confirmRemoveAll: "Togliere tutte le città visitate?",
+    outposts: { Vikings: "Vichinghi", Japanese: "Giappone", Egyptians: "Egizi", Aztecs: "Aztechi", Mughals: "Mughal", Pirates: "Pirati", Polynesia: "Polinesia" },
+    outpostOk: (n) => `Insediamento ${n} catturato`,
+    outpostOkTip: "L'helper ha letto l'insediamento: arriva in FoE Optimizer con la città (finché non ricarichi il gioco)",
+    outpostNo: "Insediamento non catturato",
+    outpostNoTip: "Gli helper leggono l'insediamento solo quando lo apri nel gioco. Se ne hai uno, entraci una volta: poi arriva in FoE Optimizer con la città finché non ricarichi il gioco. Se non ne hai, ignora questa riga",
   },
   en: {
     justNow: "just now", minAgo: (n) => `${n} min ago`, hAgo: (n) => `${n} h ago`, dAgo: (n) => `${n} d ago`,
@@ -83,6 +88,11 @@ const TEXT = {
     confirmRemove: (n) => `Remove ${n} from the extension?`, yes: "Remove", no: "Cancel",
     removeAll: "Delete all", removeAllTip: "Removes every visited city from the extension (they stay in FoE Optimizer)",
     confirmRemoveAll: "Remove all visited cities?",
+    outposts: { Vikings: "Vikings", Japanese: "Japan", Egyptians: "Egyptians", Aztecs: "Aztecs", Mughals: "Mughals", Pirates: "Pirates", Polynesia: "Polynesia" },
+    outpostOk: (n) => `${n} settlement captured`,
+    outpostOkTip: "The helper has read the settlement: it reaches FoE Optimizer with the city (until you reload the game)",
+    outpostNo: "Settlement not captured",
+    outpostNoTip: "The helpers read the settlement only when you open it in the game. If you have one, enter it once: then it reaches FoE Optimizer with the city until you reload the game. If you have none, ignore this line",
   },
 };
 let lang = "it";
@@ -269,6 +279,14 @@ function ownRows(c, sw) {
     else l1.append(c.open ? T.gameTab + " · " + name : T.world(name));
     info.append(l1);
     if (c.line.cls === "wait" || c.line.cls === "no") info.append(el("div", "l2", c.line.l2));
+    // (0.10.1) the settlement of the open world: captured by the helper or not yet (the helpers
+    // read it only when the player opens it); nothing with an older game script
+    else if (i === 0 && c.open && c.state && "outpost" in c.state) {
+      const o = c.state.outpost;
+      const l2 = el("div", "l2 " + (o ? "ins-ok" : "ins-no"), o ? T.outpostOk(T.outposts[o] || o) : T.outpostNo);
+      l2.title = o ? T.outpostOkTip : T.outpostNoTip;
+      info.append(l2);
+    }
     row.append(pic, info);
     if (i === 0 && !c.open) {
       // ✕: deletes this world and its data from the extension (background.js forgetWorld:

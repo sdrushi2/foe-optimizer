@@ -127,6 +127,13 @@ const PlannerInsediamento = forwardRef<PlannerInsediamentoHandle, { uiLang: UiLa
 const INSEDIAMENTO_KEY = chiaveGlobale("insediamento_scelto");
 /** Impronta dell'ultimo insediamento importato dal ponte, per mondo e civiltà. */
 const chiavePonteInsediamento = (mondo: string, fazione: string) => chiaveGlobale("ponte_insediamento", mondo, fazione);
+/** (28/11/2026) Insediamento attivo nel gioco per mondo ("Mughals", "Pirates"...): una città per
+ *  mondo, un insediamento per città. Ricordato quando arriva dal ponte, tolto quando il gioco
+ *  conferma che non c'è; serve quando FoE Helper non l'ha ancora caricato (gioco ricaricato). */
+const chiaveInsediamentoMondo = (mondo: string) => chiaveGlobale("insediamento_mondo", mondo);
+/** Tipo del planner per la civiltà dell'insediamento (null = non ancora gestita). */
+const tipoInsediamento = (fazione: string | null | undefined): "pirati" | "mughal" | null =>
+  fazione === "Mughals" ? "mughal" : fazione === "Pirates" ? "pirati" : null;
 
 const { buildings: buildingsCsv, allies: alliesCsv, events: eventsCsv, kit: kitData } = datiGioco();
 const BUILDINGS_FROM_CSV: Building[] = parseBuildingsCsv(buildingsCsv);
@@ -4541,6 +4548,33 @@ export default function App() {
   const [ponteGiro, setPonteGiro] = useState(0);
   // planner degli insediamenti degli altri mondi, per "Pirati/Mughal_mondo" (solo in memoria)
   const fotoInsediamenti = useRef(new Map<string, FotoPlanner>());
+  // (28/11/2026) Insediamento attivo nel gioco della città selezionata (una città per mondo, un
+  // insediamento per città): dal suo pacchetto del ponte, altrimenti dal ricordo del mondo.
+  // Serve al nastro (segno sul badge) e a scegliere da solo il tipo del planner.
+  const [nelGioco, setNelGioco] = useState<{ mondo: string; fazione: string | null } | null>(null);
+  useEffect(() => {
+    const mondo = profiles.find(x => x.id === activeProfileId && x.tipo !== "visitata")?.mondo;
+    if (!mondo) { setNelGioco(null); return; }
+    const chiave = chiaveInsediamentoMondo(mondo);
+    const pac = ponte.presente ? pacchettiPonte().find(p => p.tipo === "mia" && p.server === mondo && p.leggero) : undefined;
+    if (pac) {
+      const ins = improntaInsediamento(pac.leggero);
+      const warn = (pac.leggero as { warn?: unknown }).warn;
+      try {
+        if (ins) localStorage.setItem(chiave, ins.fazione);
+        else if (!(Array.isArray(warn) && warn.includes("outpost"))) localStorage.removeItem(chiave);   // il gioco dice che non c'è
+      } catch { /* storage pieno: vale per questa volta */ }
+    }
+    let fazione: string | null = null;
+    try { fazione = localStorage.getItem(chiave); } catch { /* niente */ }
+    setNelGioco(prec => (prec && prec.mondo === mondo && prec.fazione === fazione ? prec : { mondo, fazione }));
+  }, [ponte.arrivi, ponte.presente, activeProfileId, profiles]);
+  // il planner passa da solo all'insediamento della città quando cambia città o insediamento
+  // (non a ogni pacchetto: se poi si apre a mano un altro tipo, resta quello)
+  useEffect(() => {
+    const tipo = tipoInsediamento(nelGioco?.fazione);
+    if (tipo) scegliInsediamento(tipo);
+  }, [nelGioco, scegliInsediamento]);
   useEffect(() => {
     if (!ponte.presente || ponte.pausa) { setPonteInsediamento(null); return; }
     if (!paginaVisibile || activeTab !== "pirati") return;
@@ -4563,15 +4597,23 @@ export default function App() {
     const insCitta = dellaCitta?.leggero ? improntaInsediamento(dellaCitta.leggero) : null;
     if (dellaCitta && (!insCitta || tipoDi(insCitta.fazione) !== insediamento)) {
       const mondoCitta = dellaCitta.server;
+      // Senza insediamento nel pacchetto: o nel gioco non c'è, o FoE Helper non l'ha ancora in
+      // memoria (non aperto da quando il gioco è stato caricato: avviso "outpost" della
+      // bacchetta). Nel secondo caso non si sa: si tiene quello di questo mondo già mostrato o
+      // fotografato, e si passa al vuoto solo se non c'è niente di questo mondo.
+      const warn = (dellaCitta.leggero as { warn?: unknown } | null)?.warn;
+      const nonCaricato = !insCitta && Array.isArray(warn) && warn.includes("outpost");
       const tmv = setTimeout(() => {
         const tool = (insediamento === "mughal" ? mughalRef : piratiRef).current;
         if (!tool) { setPonteGiro(g => g + 1); return; }
         const attuale = tool.mondo();
         setPonteInsediamento(null);
-        if (attuale === mondoCitta && !tool.importato()) return;            // già quello vuoto
+        if (attuale === mondoCitta && (nonCaricato || !tool.importato())) return;   // resta com'è
         if (tool.occupato()) { setPonteGiro(g => g + 1); return; }          // finisce di risolvere
         if (attuale === mondoCitta && tool.haModifiche()) return;           // modifiche a mano: si tengono
         if (attuale && attuale !== mondoCitta) fotoInsediamenti.current.set(insediamento + "_" + attuale, tool.fotografia());
+        const foto = fotoInsediamenti.current.get(insediamento + "_" + mondoCitta);
+        if (foto && nonCaricato) { tool.ripristina(foto); return; }
         fotoInsediamenti.current.delete(insediamento + "_" + mondoCitta);
         tool.vuoto(mondoCitta);
       }, 1000);
@@ -7464,7 +7506,8 @@ export default function App() {
       onChiudiJson: () => { setPlannerJson(null); setPlannerErrore(null); if (haCittaPlanner) setPlannerSorgente("citta"); },
       gruppi: gruppiPlanner,
     },
-    insediamenti: { gruppi: insediamento === "mughal" ? gruppiMughal : gruppiPirati, scelto: insediamento, scegli: scegliInsediamento },
+    insediamenti: { gruppi: insediamento === "mughal" ? gruppiMughal : gruppiPirati, scelto: insediamento, scegli: scegliInsediamento,
+      nelGioco: nelGioco?.fazione ? nelGioco.fazione.toLowerCase() : null },
     giocatore: (() => {
       // Planner con un JSON: il giocatore del file (se lo ha: nostro export, Hammer)
       if (schedaCorrente === "planner" && plannerSorgente === "json") {

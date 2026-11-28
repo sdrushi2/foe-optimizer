@@ -86,7 +86,11 @@ scelta resta salvata). Il monitor e il log restano in inglese.
   solo se c'è un problema: quello che manca (ricarica il gioco, aspetta l'helper…), FoE
   Helper e Forge Hammer attivi insieme, oppure la città arriva ma il tool non la può
   importare (l'helper non indica più il file delle definizioni: si usa la bacchetta e si
-  manda il report).
+  manda il report). Senza problemi, con il gioco aperto, la seconda riga dice se l'helper ha
+  **catturato l'insediamento** (dalla 0.10.1): "Insediamento Mughal catturato" in verde, o
+  "Insediamento non catturato" in grigio. Gli helper leggono l'insediamento solo quando lo
+  apri nel gioco: entraci una volta e arriva in FoE Optimizer con la città, finché non
+  ricarichi il gioco. Se non hai un insediamento la riga resta "non catturato".
 - Clic sulla riga di un mondo: se il gioco è già aperto su quel mondo la sua scheda del browser
   passa in primo piano, altrimenti il gioco si apre su quel mondo. Prima della prima
   partita non c'è nessuna scheda (l'estensione non può sapere server e lingua), solo una

@@ -82,7 +82,12 @@ is saved). The monitor and the log stay in English.
   update are in the tooltip (on hover). A second line appears only when there is a problem:
   what is missing (reload the game, wait for the helper…), FoE Helper and Forge Hammer both
   active, or the city arrives but the tool cannot import it (the helper no longer points to
-  the definitions file: use the wand and send the report).
+  the definitions file: use the wand and send the report). Without problems, with the game
+  open, the second line says whether the helper has **captured the settlement** (from 0.10.1):
+  "Mughals settlement captured" in green, or "Settlement not captured" in grey. The helpers
+  read the settlement only when you open it in the game: enter it once and it reaches FoE
+  Optimizer with the city until you reload the game. With no settlement the line stays
+  "not captured".
 - Click the row of a world: if the game is already open on that world its tab comes to the front,
   otherwise the game opens on that world. Before the first game there is no card (the
   extension cannot know your server and language), only a short note.

@@ -75,7 +75,9 @@ export interface ContestoNastri {
     gruppi: RibbonGroup[];
   };
   /** Scheda Insediamenti: gruppi dati dallo strumento Pirati (Calcolo, Espansioni). */
-  insediamenti: { gruppi: RibbonGroup[]; scelto: "pirati" | "mughal"; scegli: (s: "pirati" | "mughal") => void };
+  insediamenti: { gruppi: RibbonGroup[]; scelto: "pirati" | "mughal"; scegli: (s: "pirati" | "mughal") => void;
+    /** (28/11/2026) Insediamento attivo nel gioco della città selezionata ("mughals"...), null se nessuno o non si sa. */
+    nelGioco: string | null };
   /** Giocatore della città selezionata (null senza città). */
   giocatore: DatiGiocatore | null;
   /** Export CSV degli edifici selezionati (tabelle edifici). */
@@ -371,12 +373,17 @@ function gruppiScheda(scheda: Scheda, c: ContestoNastri): RibbonGroup[] {
       // diversa). I gruppi del nastro sono quelli del planner dell'insediamento scelto.
       // (28/11/2026, utente) tutti gli insediamenti del gioco, nell'ordine del gioco; quelli non
       // ancora gestiti grigi e non cliccabili (badge in icons/insediamenti/<contenuto>/badge.png)
+      // (28/11/2026) puntino verde sul badge dell'insediamento attivo nel gioco della città selezionata
       return [{ id: "insediamento", label: L("r2GrpSettlement"), icon: Anchor, priority: 1, rows: [[
-        ...INSEDIAMENTI_NASTRO.map(([contenuto, id, etichetta]): RibbonItem => (id
-          ? { kind: "button", id, icon: Anchor, img: iconaInsediamento(contenuto, "badge"), imgReale: true, label: L(etichetta),
-              active: c.insediamenti.scelto === id, onClick: () => c.insediamenti.scegli(id) }
-          : { kind: "button", id: contenuto, icon: Anchor, img: iconaInsediamento(contenuto, "badge"), imgReale: true, label: L(etichetta),
-              disabled: true, title: `${L(etichetta)} · ${L("r2SettlementSoon")}` })),
+        ...INSEDIAMENTI_NASTRO.map(([contenuto, id, etichetta]): RibbonItem => {
+          const punto = c.insediamenti.nelGioco === contenuto;
+          const titolo = [L(etichetta), punto ? L("r2SettlementInGame") : null, id ? null : L("r2SettlementSoon")].filter(Boolean).join(" · ");
+          return id
+            ? { kind: "button", id, icon: Anchor, img: iconaInsediamento(contenuto, "badge"), imgReale: true, label: L(etichetta), punto, title: titolo,
+                active: c.insediamenti.scelto === id, onClick: () => c.insediamenti.scegli(id) }
+            : { kind: "button", id: contenuto, icon: Anchor, img: iconaInsediamento(contenuto, "badge"), imgReale: true, label: L(etichetta), punto, title: titolo,
+                disabled: true };
+        }),
       ]] }, ...c.insediamenti.gruppi];
     case "planner": {
       const p = c.planner;

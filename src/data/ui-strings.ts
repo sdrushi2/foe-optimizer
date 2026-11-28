@@ -729,6 +729,7 @@ const UI_STRINGS = {
   r2Aztecs: { it: "Aztechi", en: "Aztecs" },
   r2Polynesia: { it: "Polinesia", en: "Polynesia" },
   r2SettlementSoon: { it: "in arrivo", en: "coming soon" },
+  r2SettlementInGame: { it: "il tuo insediamento attivo nel gioco", en: "your active settlement in the game" },
   mughalImportHowToHintPrefix: { it: "Apri FoE, visita l'insediamento Mughal, poi usa la bacchetta magica", en: "Open FoE, visit the Mughal settlement, then use the magic wand" },
   mughalImportVisitOutpostFirst: { it: "Devi prima visitare il tuo insediamento Mughal almeno una volta in questa sessione di gioco, poi riprova.", en: "You must visit your Mughal settlement at least once in this game session first, then try again." },
   mughalImportHelperUnsupported: {

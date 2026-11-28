@@ -243,8 +243,15 @@
       const json = JSON.stringify(r.data);
       if (json === lastJson && reason !== "request" && reason !== "hooked") return;
       lastJson = json;
+      // settlement read by the helper (0.10.1): its civilization ("Mughals"…), null = not read yet
+      // (the helpers read it only once the player opens it in the game) or none
+      let outpost = null;
+      for (const e of (r.data.pirateOutpost && r.data.pirateOutpost.entities) || []) {
+        const m = /^H_([A-Za-z]+)_Townhall$/.exec(e.cityentity_id || "");
+        if (m) { outpost = m[1]; break; }
+      }
       emit({
-        type: "city", kind: "own", reason, ts: Date.now(),
+        type: "city", kind: "own", reason, ts: Date.now(), outpost,
         server: r.data.server, player: r.data.playerName || "", playerId: r.playerId, avatar: r.data.portraitUrl || null,
         helper: r.helper, map: r.map, ...(clientVerKnown ? { gameVersion: clientVerKnown } : {}),
         signature: definitionsSignature(source().S), prepMs: Math.round(performance.now() - t0), json,

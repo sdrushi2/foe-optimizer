@@ -115,7 +115,7 @@ function tabInfo(tab, m) {
   if (m.helper) st.helper = m.helper;
   if (m.gameVersion) st.gameVersion = m.gameVersion;
   if (m.type === "city" && m.kind === "visited") { st.visiting = { id: cityKey(m), name: m.player || "" }; st.map = "OtherPlayer"; st.conflict = false; }
-  else if (m.type === "city") { st.lastCity = m.ts || Date.now(); st.noSignature = !m.signature; st.signature = m.signature || st.signature; st.map = m.map ?? st.map; st.player = m.player || st.player; st.reason = m.reason; st.prepMs = m.prepMs; st.conflict = false; }
+  else if (m.type === "city") { st.lastCity = m.ts || Date.now(); st.noSignature = !m.signature; st.signature = m.signature || st.signature; st.map = m.map ?? st.map; st.player = m.player || st.player; st.reason = m.reason; st.prepMs = m.prepMs; st.conflict = false; if ("outpost" in m) st.outpost = m.outpost; }
   if (m.type === "map") { st.map = m.map ?? st.map; if (m.map !== "OtherPlayer") st.visiting = null; }
   if (m.type === "status") { st.status = m.status; st.statusTs = Date.now(); st.conflict = !!m.conflict; }
   gameState.set(tab.id, st);

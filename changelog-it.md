@@ -2,6 +2,7 @@
 
 ## Versione 2.031 (28/11/2026)
 ### Novità
+- Insediamenti: il tool apre da solo l'insediamento attivo della città selezionata (una città per mondo, un insediamento per città) e lo segna con un puntino verde sul suo badge nel nastro. Gli altri tipi restano apribili per pianificare a mano
 - Insediamenti › Mughal, Ottimizza diplomazia: scegli il livello da sbloccare nella barra dell'Ambasciata, come nel gioco, e il tool trova il modo più rapido per arrivarci. Toglie meno edifici grandi possibile, fa meno lavori possibile e costruisce solo Canali d'acqua e Vialetti, contando anche i bonus delle catene. La soluzione migliore è segnata con una stella
 
 ### Aggiornamenti
