@@ -14,6 +14,7 @@
 - Estensione FoE Optimizer Bridge: le città visitate accese nell'estensione arrivano in qualunque scheda del tool, senza cambiare la città selezionata
 
 ### Correzioni
+- Insediamenti con l'estensione FoE Optimizer Bridge: scegliendo una città il cui mondo non ha (più) un insediamento, per esempio abbandonato, restava quello di un'altra città. Ora si vede l'insediamento vuoto
 - Insediamenti con l'estensione FoE Optimizer Bridge: dopo aver ricaricato la pagina l'insediamento partiva dalla disposizione vuota. Ora si importa subito
 
 ---

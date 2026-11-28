@@ -4544,7 +4544,8 @@ export default function App() {
   useEffect(() => {
     if (!ponte.presente || ponte.pausa) { setPonteInsediamento(null); return; }
     if (!paginaVisibile || activeTab !== "pirati") return;
-    const conInsediamento = pacchettiPonte()
+    const pacchetti = pacchettiPonte();
+    const conInsediamento = pacchetti
       .map(p => ({ p, ins: p.leggero ? improntaInsediamento(p.leggero) : null }))
       .filter((x): x is { p: PacchettoPonte; ins: { fazione: string; impronta: string } } => x.ins !== null);
     const della = (p: PacchettoPonte) => {
@@ -4552,9 +4553,34 @@ export default function App() {
       const tr = info.tipo === "mia" ? trovaCitta(profiles, info) : null;
       return { info, attiva: !!tr && tr.id === activeProfileId };
     };
-    const scelto = conInsediamento.find(x => della(x.p).attiva) ?? (conInsediamento.length === 1 ? conInsediamento[0] : undefined);
+    const tipoDi = (fazione: string) => (fazione === "Mughals" ? "mughal" : fazione === "Pirates" ? "pirati" : null);
+    // (28/11/2026) Il pacchetto della città selezionata, con o senza insediamento. Se nel suo
+    // mondo non c'è (più) un insediamento del tipo mostrato (mai fondato, abbandonato o di
+    // un'altra civiltà), il planner mostra quello VUOTO di quel mondo. Prima si cercava solo
+    // fra i pacchetti con un insediamento e, se ce n'era uno solo, si prendeva quello: con la
+    // città beta (insediamento abbandonato) selezionata restava l'insediamento della live.
+    const dellaCitta = pacchetti.find(p => p.leggero && della(p).attiva);
+    const insCitta = dellaCitta?.leggero ? improntaInsediamento(dellaCitta.leggero) : null;
+    if (dellaCitta && (!insCitta || tipoDi(insCitta.fazione) !== insediamento)) {
+      const mondoCitta = dellaCitta.server;
+      const tmv = setTimeout(() => {
+        const tool = (insediamento === "mughal" ? mughalRef : piratiRef).current;
+        if (!tool) { setPonteGiro(g => g + 1); return; }
+        const attuale = tool.mondo();
+        setPonteInsediamento(null);
+        if (attuale === mondoCitta && !tool.importato()) return;            // già quello vuoto
+        if (tool.occupato()) { setPonteGiro(g => g + 1); return; }          // finisce di risolvere
+        if (attuale === mondoCitta && tool.haModifiche()) return;           // modifiche a mano: si tengono
+        if (attuale && attuale !== mondoCitta) fotoInsediamenti.current.set(insediamento + "_" + attuale, tool.fotografia());
+        fotoInsediamenti.current.delete(insediamento + "_" + mondoCitta);
+        tool.vuoto(mondoCitta);
+      }, 1000);
+      return () => clearTimeout(tmv);
+    }
+    const scelto = (dellaCitta && insCitta ? { p: dellaCitta, ins: insCitta } : undefined)
+      ?? (conInsediamento.length === 1 ? conInsediamento[0] : undefined);
     if (!scelto) return;
-    const tipo = scelto.ins.fazione === "Mughals" ? "mughal" : scelto.ins.fazione === "Pirates" ? "pirati" : null;
+    const tipo = tipoDi(scelto.ins.fazione);
     if (!tipo || tipo !== insediamento) return;    // l'altro tipo si aggiorna quando lo si apre
     const chiave = chiavePonteInsediamento(della(scelto.p).info.mondo ?? "", scelto.ins.fazione);
     const { p } = scelto, { impronta } = scelto.ins;

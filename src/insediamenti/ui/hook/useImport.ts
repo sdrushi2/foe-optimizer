@@ -307,6 +307,17 @@ export function useImport({ isSolving, uiLang, setImportMessage, cfg, buildings,
       setImportMessage(null);
       azzeraOttimizzatori();
     },
+    importato: () => hasImportedCity,
+    vuoto: (m: string) => {
+      azzera();
+      setMondo(m);
+      setSaldoValuta(cfg.valuta?.iniziale ?? null);
+      setCostiValuta(Object.fromEntries(INITIAL_BUILDINGS.filter((b) => b.currency?.cost).map((b) => [b.id, b.currency!.cost!])));
+      // sblocchi da capo (un insediamento nuovo riparte da quelli di partenza); non si salvano:
+      // quelli salvati del mondo restano per il prossimo import
+      setSblocchi({ mondo: m, stato: { sbloccati: [] } });
+      setImportMessage(null);
+    },
   }));
 
   // Il toast di esito import sparisce da solo dopo qualche secondo, non

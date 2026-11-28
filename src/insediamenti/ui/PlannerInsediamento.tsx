@@ -83,6 +83,12 @@ export type PlannerInsediamentoHandle = {
   occupato: () => boolean;
   fotografia: () => FotoPlanner;
   ripristina: (f: FotoPlanner) => void;
+  /** (28/11/2026) Il planner mostra un insediamento importato (dal gioco), non quello vuoto? */
+  importato: () => boolean;
+  /** (28/11/2026) Insediamento vuoto del mondo `mondo`: nel gioco quel mondo non ha (più) un
+   *  insediamento di questo tipo (mai fondato o abbandonato). Come Reset senza dati del gioco,
+   *  con sblocchi, saldo e prezzi di partenza. */
+  vuoto: (mondo: string) => void;
 };
 
 /** Stato completo del planner di un mondo (in memoria, finché la pagina resta aperta). */

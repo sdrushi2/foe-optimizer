@@ -14,6 +14,7 @@
 - FoE Optimizer Bridge extension: the visited cities switched on in the extension arrive in any tab of the tool, without changing the selected city
 
 ### Bug Fixes
+- Settlements with the FoE Optimizer Bridge extension: choosing a city whose world has no settlement (any more), for example an abandoned one, kept showing another city's settlement. Now the empty settlement is shown
 - Settlements with the FoE Optimizer Bridge extension: after reloading the page the settlement started from the empty layout. Now it is imported right away
 
 ---
