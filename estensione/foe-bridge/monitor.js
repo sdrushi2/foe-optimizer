@@ -171,6 +171,7 @@ function connect() {
     }
   });
   port.onDisconnect.addListener(() => {
+    void chrome.runtime.lastError;   // read: unread, Chrome lists it among the extension's errors
     port = null;
     $("status").className = "wait"; $("status").textContent = "Reconnecting…";
     setTimeout(connect, 1000);

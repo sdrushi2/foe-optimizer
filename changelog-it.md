@@ -2,7 +2,7 @@
 
 ## Versione 2.032 (29/11/2026)
 ### Novità
-- Estensione FoE Optimizer Bridge 0.11.0: le tue città (con il loro insediamento) arrivano anche a gioco chiuso e il tool vuoto apre da solo la prima che arriva. Revisione completa: non fa più scattare il gioco e lavora molto meno in sottofondo
+- Estensione FoE Optimizer Bridge 0.11.1: le tue città (con il loro insediamento) arrivano anche a gioco chiuso e il tool vuoto apre da solo la prima che arriva. Revisione completa: non fa più scattare il gioco e lavora molto meno in sottofondo
 
 ### Aggiornamenti
 - Estensione FoE Optimizer Bridge: menu più chiaro (LIVE solo con il gioco aperto, ✕ sempre visibile accanto all'interruttore, riga dell'insediamento sempre presente)
@@ -10,7 +10,7 @@
 
 ### Correzioni
 - Insediamenti: ogni città ha il suo insediamento; le città visitate e quelle senza insediamento mostrano quello vuoto
-- Estensione FoE Optimizer Bridge: corretti import bloccati o falliti, copie della città perse e città eliminate che ricomparivano nel tool
+- Estensione FoE Optimizer Bridge: corretti import bloccati o falliti, copie della città perse e città eliminate che ricomparivano nel tool; tornando sul tool con Indietro del browser si ricollega subito
 
 ---
 

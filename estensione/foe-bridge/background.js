@@ -420,7 +420,9 @@ chrome.runtime.onConnect.addListener((port) => {
   // log): a web page never becomes one
   const ext = fromExtension(port.sender);
   ports.set(port, { kind: "?", ext, known: null, noDefinitions: false, only: null, visits: {}, sending: null });
-  port.onDisconnect.addListener(() => { ports.delete(port); sendTabs(); });
+  // (0.11.1) a page put in the back/forward cache closes its port with an error: read it, or
+  // Chrome lists it as "Unchecked runtime.lastError" in the extension's errors
+  port.onDisconnect.addListener(() => { void chrome.runtime.lastError; ports.delete(port); sendTabs(); });
   port.onMessage.addListener(async (m) => {
     const st = ports.get(port);
     if (!m || !st) return;

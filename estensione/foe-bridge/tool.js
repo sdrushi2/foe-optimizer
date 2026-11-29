@@ -151,7 +151,8 @@
       else if (m.type === "pong") toSite({ event: "presence", gameTabs: m.gameTabs });
     });
     // the service worker may fall asleep: reconnect and get a fresh snapshot
-    port.onDisconnect.addListener(() => { if (port === mine) port = null; setTimeout(connect, alive() ? 1000 : 0); });
+    // (the error, e.g. page put in the back/forward cache, is read: unread, Chrome lists it among the extension's errors)
+    port.onDisconnect.addListener(() => { void chrome.runtime.lastError; if (port === mine) port = null; setTimeout(connect, alive() ? 1000 : 0); });
     hello();
   };
   const ping = () => {
@@ -159,6 +160,15 @@
     if (!port) connect();
     post({ type: "ping" });   // a failed one reconnects (and the next beat pings again)
   };
+  // (0.11.1) page back from the back/forward cache: Chrome closed its port on the way in, but
+  // here the port can still look open (no onDisconnect): drop it and reconnect at once, instead
+  // of waiting for the next heartbeat (up to 15 s without cities)
+  window.addEventListener("pageshow", (e) => {
+    if (!e.persisted || !me.started || replaced) return;
+    const old = port; port = null;
+    try { if (old) old.disconnect(); } catch { /* already closed */ }
+    connect();
+  });
   const start = () => {
     me.started = true;
     connect();

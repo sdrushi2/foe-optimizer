@@ -241,7 +241,13 @@ definizioni salvate, mondi, interruttori, città, log) da incollare in una segna
 
 ## Versioni
 
-- **0.11.0** – le pagine di FoE Optimizer si ricollegano subito dopo un aggiornamento
+- **0.11.1** – una pagina di FoE Optimizer che torna con Indietro/Avanti del browser si
+  ricollega subito; niente più "Unchecked runtime.lastError" negli errori dell'estensione.
+- **0.11.0** – revisione completa: le definizioni e la versione del gioco si leggono e si
+  mandano a piccoli pezzi nei momenti liberi (il gioco non scatta più); molto meno lavoro e
+  meno scritture in sottofondo; import che non si bloccano più (richieste ravvicinate,
+  service worker sospeso a metà invio); copia della tua città salvata in modo sicuro;
+  le pagine di FoE Optimizer si ricollegano subito dopo un aggiornamento
   dell'estensione; una fotografia in meno chiesta al gioco quando si apre il tool; le
   definizioni chieste per un import non si perdono più se il tool chiede subito dopo una
   fotografia; menu: il mondo resta visibile anche con nomi lunghi, focus da tastiera

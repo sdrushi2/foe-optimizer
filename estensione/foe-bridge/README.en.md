@@ -237,7 +237,12 @@ definitions, worlds, switches, cities, log) to paste into a bug report.
 
 ## Versions
 
-- **0.11.0** – FoE Optimizer's pages reconnect at once after an update of the extension; one
+- **0.11.1** – a FoE Optimizer page coming back with the browser's Back/Forward reconnects at
+  once; no more "Unchecked runtime.lastError" among the extension's errors.
+- **0.11.0** – full review: definitions and game version are read and sent in small pieces in
+  idle moments (the game no longer stutters); much less background work and fewer writes;
+  imports no longer get stuck (close requests, service worker suspended mid-transfer); the
+  copy of your city is saved safely; FoE Optimizer's pages reconnect at once after an update of the extension; one
   snapshot less asked to the game when the tool opens; definitions asked for an import are no
   longer lost when the tool asks for a snapshot right after; menu: the world stays visible
   also with long names, keyboard focus kept, Esc cancels confirmations; the monitor keeps the
