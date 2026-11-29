@@ -44,6 +44,16 @@ export const STORE_PONTE = {
   firefox: "",
 };
 
+/** (29/11/2026) Punto del sito da cui parte il link al Chrome Web Store (utm_content). */
+export type DaDoveStore = "indicatore" | "lista-citta" | "guida-app";
+
+/** Link al Chrome Web Store con i parametri UTM: la scheda dello store ha Google Analytics
+ *  attivo e così si vede quante visite e installazioni arrivano dal sito, e da quale punto.
+ *  Le guide statiche (public/guida.html, guide.html) hanno il link scritto a mano con
+ *  utm_content guida-it / guida-en. */
+export const linkStoreChrome = (da: DaDoveStore) =>
+  `${STORE_PONTE.chrome}?utm_source=foe-optimizer&utm_medium=sito&utm_content=${da}`;
+
 /** Oltre questo tempo senza segnali il ponte è spento (3 segnali persi). */
 const PRESENZA_MS = 45_000;
 

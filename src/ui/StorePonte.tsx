@@ -8,13 +8,13 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { ExternalLink } from "lucide-react";
-import { STORE_PONTE } from "../data/ponte";
+import { STORE_PONTE, linkStoreChrome, type DaDoveStore } from "../data/ponte";
 import { t, type UiLang } from "../data/ui-strings";
 
-export default function StorePonte({ uiLang, grandi = false }: { uiLang: UiLang; grandi?: boolean }) {
+export default function StorePonte({ uiLang, grandi = false, da }: { uiLang: UiLang; grandi?: boolean; da: DaDoveStore }) {
   const base = `inline-flex items-center gap-1.5 border ${grandi ? "px-2.5 py-1.5 font-semibold" : "px-1.5 py-0.5"}`;
   const voci = [
-    { nome: "Chrome Web Store", url: STORE_PONTE.chrome, nota: t("r2PonteStoreChromeNote", uiLang) },
+    { nome: "Chrome Web Store", url: linkStoreChrome(da), nota: t("r2PonteStoreChromeNote", uiLang) },
     { nome: "Firefox Add-ons", url: STORE_PONTE.firefox, nota: "" },
   ];
   return (
