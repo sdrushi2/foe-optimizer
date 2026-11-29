@@ -2,47 +2,29 @@
 
 ## Version 2.032 (29/11/2026)
 ### New
-- FoE Optimizer Bridge extension 0.11.0: your cities arrive with the game closed too (the extension keeps their last copy), so opening the empty tool you find them at once. The empty tool opens by itself the first city that arrives, yours first
+- FoE Optimizer Bridge extension 0.11.0: your cities (with their settlement) arrive with the game closed too and the empty tool opens the first one by itself. Full review: it no longer makes the game stutter and does much less background work
 
 ### Update
-- FoE Optimizer Bridge extension 0.11.0, full review: it no longer makes the game stutter. The building data (63 MB, sent the first time and after every game update) leave in small pieces in idle moments: before, they froze the game dozens of times for up to half a second. Reading the game version at startup no longer causes stutters either
-- FoE Optimizer Bridge extension: much less background work. The copy of your city is not rewritten when nothing changed, the building data reach the tool only once and the game prepares the city only when needed
-- FoE Optimizer Bridge extension: in the menu the world stays visible with long names too, a new world appears also with the menu open, and on the keyboard Esc cancels the ✕ confirmation
-- Settlements: the "still in development" notice appears in Pirates too (The Pirates/Mughal planner is still in development and incomplete)
-- FoE Optimizer Bridge extension: in the menu LIVE appears only with the game open (the city arrives live) and is no longer a button; to stop a city use its switch
-- FoE Optimizer Bridge extension: in the menu the ✕ to remove a city (yours and visited) is always visible, to the right of the switch (off for your city while the game of that world is open)
-- FoE Optimizer Bridge extension: in the menu the settlement line is always there, also with the game closed, and tells whether the extension has stored it; the stored settlement reaches the tool also with the game closed and is not lost when reloading the game
+- FoE Optimizer Bridge extension: clearer menu (LIVE only with the game open, ✕ always visible next to the switch, settlement line always there)
+- Settlements: "in development" notice in Pirates too
 
 ### Bug Fixes
-- Settlements: every city has its own settlement, like the inventory. Selecting a visited city showed the settlement of your city in the same world; now for visited cities (and for your cities without an active settlement) all settlements are empty
-- FoE Optimizer Bridge extension: the import could fail after a minute of waiting when the tool asked for the building data and the city together (for example importing and going straight back to the tool tab)
-- FoE Optimizer Bridge extension: if Chrome suspended the extension while the building data were arriving, the import stayed stuck until you changed something in the game
-- FoE Optimizer Bridge extension: the copy of your city could be lost closing the browser right after a change, or never be saved when playing without pauses
-- FoE Optimizer Bridge extension: after an extension update the tool reconnected only after a few seconds and sometimes emptied the city list
-- After deleting the cities from the extension and then from the tool (Delete all cities) the tool imported them again from a copy left in memory. Now only those the extension still has come back
+- Settlements: every city has its own settlement; visited cities and cities without one show the empty settlement
+- FoE Optimizer Bridge extension: fixed stuck or failed imports, lost city copies and deleted cities coming back in the tool
 
 ---
 
 ## Version 2.031 (28/11/2026)
 ### New
-- Settlements: the tool opens by itself the active settlement of the selected city (one city per world, one settlement per city) and marks it with a green dot on its badge in the ribbon. The other types can still be opened to plan by hand
-- Settlements › Mughals, Optimize diplomacy: choose the level to unlock in the Embassy bar, like in the game, and the tool finds the quickest way to get there. It removes as few large buildings as possible, does as little work as possible and only builds Water Canals and Alleys, counting the chain bonuses too. The best solution is marked with a star
+- Settlements: the tool opens by itself the active settlement of the selected city and marks it with a green dot in the ribbon
+- Settlements › Mughals: new Optimize diplomacy (choose the Embassy level and the tool finds the quickest way to get there) and Optimize rupees rebuilt like the Planner, faster
 
 ### Update
-- Settlements › Mughals: one optimizer at a time. After Optimize rupees, Optimize diplomacy stays off (and vice versa) until you press Reset, so diplomacy always starts from the settlement in the game. Reset is off while there is nothing to reset
-- Settlements: the same legend sections everywhere (Residential buildings, Goods buildings, Diplomacy and Rupees/Doubloons, Diplomacy only) and, for the diplomacy buildings that also produce the currency, the 5-hour production (the most used) instead of the 20-hour one
-- Settlements: without an imported settlement (empty starting layout) Lock the Embassy is off and cannot be clicked: the optimizers move the Embassy freely. Your choice applies again after the import
-- Settlements › Mughals, Optimize (now Optimize rupees): it works like in the Planner (Optimize rupees, Pause, resumes where it was) and shows every solution found. It never suggests more roads than you can buy or solutions that don't produce more than now
-- Settlements › Mughals: faster optimizers (Optimize rupees about 3 times) and diplomacy solutions with less work, because roads and buildings stay where they are whenever they can
-- Settlements › Mughals: buildings on the map are no longer moved by hand, the optimizers do it. Obstacles, expansions and the number of factories stay manual
-- Settlements › Mughals: new Lock the Embassy option, on by default, so the optimizers don't move it
-- Settlements: buildings in the legend have their full in-game name (for example Rice Paddy instead of Rice, Blackwater Galleon instead of Galleon); hover the name to read it when it is too long
-- Settlements: Reset brings the settlement back to how it is in the game (from the extension or the last import) instead of the empty scenario
-- FoE Optimizer Bridge extension: the visited cities switched on in the extension arrive in any tab of the tool, without changing the selected city
+- Settlements › Mughals: one optimizer at a time (re-enabled by Reset), Lock the Embassy option, buildings moved only by the optimizers
+- Settlements: same legend sections for all, full game names and 5-hour production; Reset goes back to the game settlement
 
 ### Bug Fixes
-- Settlements with the FoE Optimizer Bridge extension: choosing a city whose world has no settlement (any more), for example an abandoned one, kept showing another city's settlement. Now the empty settlement is shown
-- Settlements with the FoE Optimizer Bridge extension: after reloading the page the settlement started from the empty layout. Now it is imported right away
+- Settlements: fixed another city's settlement shown when switching city and the missing import after reloading the page
 
 ---
 

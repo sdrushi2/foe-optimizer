@@ -2,47 +2,29 @@
 
 ## Versione 2.032 (29/11/2026)
 ### Novità
-- Estensione FoE Optimizer Bridge 0.11.0: le tue città arrivano anche a gioco chiuso (l'estensione ne conserva l'ultima copia), così aprendo il tool vuoto le ritrovi subito. Il tool vuoto apre da solo la prima città che arriva, prima le tue
+- Estensione FoE Optimizer Bridge 0.11.0: le tue città (con il loro insediamento) arrivano anche a gioco chiuso e il tool vuoto apre da solo la prima che arriva. Revisione completa: non fa più scattare il gioco e lavora molto meno in sottofondo
 
 ### Aggiornamenti
-- Estensione FoE Optimizer Bridge 0.11.0, revisione completa: non fa più scattare il gioco. I dati degli edifici (63 MB, mandati la prima volta e dopo ogni aggiornamento del gioco) partono a piccoli pezzi nei momenti liberi: prima bloccavano il gioco per decine di volte fino a mezzo secondo. Anche la lettura della versione del gioco, all'avvio, non causa più scatti
-- Estensione FoE Optimizer Bridge: molto meno lavoro in sottofondo. La copia della tua città non viene riscritta se non è cambiata, i dati degli edifici arrivano al tool una volta sola e il gioco prepara la città solo quando serve
-- Estensione FoE Optimizer Bridge: nel menu il mondo resta visibile anche con nomi lunghi, un mondo nuovo compare anche a menu aperto e da tastiera Esc annulla la conferma della ✕
-- Insediamenti: l'avviso "ancora in sviluppo" compare anche nei Pirati (Il planner dei Pirati/dei Mughal è ancora in sviluppo ed è incompleto)
-- Estensione FoE Optimizer Bridge: nel menu LIVE compare solo con il gioco aperto (la città arriva in diretta) e non è più un pulsante; per fermare una città c'è il suo interruttore
-- Estensione FoE Optimizer Bridge: nel menu la ✕ per togliere una città (tue e visitate) è sempre visibile, a destra dell'interruttore (spenta per la tua città con il gioco di quel mondo aperto)
-- Estensione FoE Optimizer Bridge: nel menu la riga dell'insediamento c'è sempre, anche a gioco chiuso, e dice se l'estensione lo ha memorizzato; l'insediamento memorizzato arriva nel tool anche a gioco chiuso e non si perde ricaricando il gioco
+- Estensione FoE Optimizer Bridge: menu più chiaro (LIVE solo con il gioco aperto, ✕ sempre visibile accanto all'interruttore, riga dell'insediamento sempre presente)
+- Insediamenti: avviso "in sviluppo" anche nei Pirati
 
 ### Correzioni
-- Insediamenti: ogni città ha il suo insediamento, come l'inventario. Selezionando una città visitata compariva l'insediamento della tua città dello stesso mondo; ora per le città visitate (e per le tue città senza un insediamento attivo) tutti gli insediamenti sono vuoti
-- Estensione FoE Optimizer Bridge: l'import poteva fallire dopo un minuto di attesa se il tool chiedeva insieme i dati degli edifici e la città (per esempio importando e tornando subito sulla scheda del tool)
-- Estensione FoE Optimizer Bridge: se Chrome sospendeva l'estensione mentre arrivavano i dati degli edifici, l'import restava bloccato finché non cambiavi qualcosa nel gioco
-- Estensione FoE Optimizer Bridge: la copia della tua città poteva perdersi chiudendo il browser subito dopo una modifica, o non venire mai salvata giocando senza pause
-- Estensione FoE Optimizer Bridge: dopo un aggiornamento dell'estensione il tool tornava collegato solo dopo qualche secondo e a volte svuotava la lista delle città
-- Eliminando le città dall'estensione e poi dal tool (Elimina tutte le città) il tool le reimportava da una copia rimasta in memoria. Ora tornano solo quelle che l'estensione ha ancora
+- Insediamenti: ogni città ha il suo insediamento; le città visitate e quelle senza insediamento mostrano quello vuoto
+- Estensione FoE Optimizer Bridge: corretti import bloccati o falliti, copie della città perse e città eliminate che ricomparivano nel tool
 
 ---
 
 ## Versione 2.031 (28/11/2026)
 ### Novità
-- Insediamenti: il tool apre da solo l'insediamento attivo della città selezionata (una città per mondo, un insediamento per città) e lo segna con un puntino verde sul suo badge nel nastro. Gli altri tipi restano apribili per pianificare a mano
-- Insediamenti › Mughal, Ottimizza diplomazia: scegli il livello da sbloccare nella barra dell'Ambasciata, come nel gioco, e il tool trova il modo più rapido per arrivarci. Toglie meno edifici grandi possibile, fa meno lavori possibile e costruisce solo Canali d'acqua e Vialetti, contando anche i bonus delle catene. La soluzione migliore è segnata con una stella
+- Insediamenti: il tool apre da solo l'insediamento attivo della città selezionata e lo segna con un puntino verde nel nastro
+- Insediamenti › Mughal: nuovo Ottimizza diplomazia (scegli il livello dell'Ambasciata e il tool trova il modo più rapido per arrivarci) e Ottimizza rupie rifatto come nel Planner, più veloce
 
 ### Aggiornamenti
-- Insediamenti › Mughal: un ottimizzatore alla volta. Dopo Ottimizza rupie, Ottimizza diplomazia resta spento (e viceversa) finché non premi Reset; così la diplomazia parte sempre dall'insediamento del gioco. Reset è spento finché non c'è niente da azzerare
-- Insediamenti: nella legenda le stesse sezioni per tutti (Edifici residenziali, Edifici per i beni, Diplomazia e Rupie/Dobloni, Solo Diplomazia) e, per gli edifici della diplomazia che producono anche la valuta, la produzione da 5 ore (la più usata) invece di quella da 20 ore
-- Insediamenti: senza un insediamento importato (configurazione vuota di partenza) Blocca l'Ambasciata è spento e non cliccabile: gli ottimizzatori spostano l'Ambasciata liberamente. La tua scelta torna valida dopo l'import
-- Insediamenti › Mughal, Ottimizza (ora Ottimizza rupie): funziona come nel Planner (Ottimizza rupie, Pausa, riprende da dove era) e mostra tutte le soluzioni trovate. Non propone mai più strade di quante ne puoi comprare né soluzioni che non producono più di adesso
-- Insediamenti › Mughal: ottimizzatori più veloci (Ottimizza rupie circa 3 volte) e soluzioni della diplomazia con meno lavori, perché strade ed edifici restano al loro posto quando possono
-- Insediamenti › Mughal: gli edifici sulla mappa non si spostano più a mano, lo fanno gli ottimizzatori. A mano restano ostacoli, espansioni e il numero delle manifatture
-- Insediamenti › Mughal: nuova opzione Blocca l'Ambasciata, accesa di base, per non farla spostare dagli ottimizzatori
-- Insediamenti: nella legenda gli edifici hanno il nome completo del gioco (per esempio Risaia invece di Riso, Galeone Blackwater invece di Galeone); passando sul nome si legge anche quando è troppo lungo
-- Insediamenti: Reset riporta l'insediamento a com'è nel gioco (dall'estensione o dall'ultimo import) invece che allo scenario vuoto
-- Estensione FoE Optimizer Bridge: le città visitate accese nell'estensione arrivano in qualunque scheda del tool, senza cambiare la città selezionata
+- Insediamenti › Mughal: un ottimizzatore alla volta (si riabilita con Reset), opzione Blocca l'Ambasciata, edifici spostati solo dagli ottimizzatori
+- Insediamenti: legenda con le stesse sezioni per tutti, nomi completi del gioco e produzione da 5 ore; Reset torna all'insediamento del gioco
 
 ### Correzioni
-- Insediamenti con l'estensione FoE Optimizer Bridge: scegliendo una città il cui mondo non ha (più) un insediamento, per esempio abbandonato, restava quello di un'altra città. Ora si vede l'insediamento vuoto
-- Insediamenti con l'estensione FoE Optimizer Bridge: dopo aver ricaricato la pagina l'insediamento partiva dalla disposizione vuota. Ora si importa subito
+- Insediamenti: corretti l'insediamento di un'altra città mostrato al cambio di città e l'import mancato dopo aver ricaricato la pagina
 
 ---
 
