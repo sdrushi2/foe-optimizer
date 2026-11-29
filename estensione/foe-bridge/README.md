@@ -21,7 +21,7 @@ leggono FoE Helper e Forge Hammer) e ne fa il pacchetto della bacchetta in visit
 espansioni, nome e avatar; niente inventario né alleati). L'estensione ricorda le ultime
 10 città visitate di ogni mondo; in FoE Optimizer vanno solo quelle che accendi nel menu.
 
-**Le tue città anche a gioco chiuso** (dalla 0.10.1): l'estensione conserva l'ultima copia
+**Le tue città anche a gioco chiuso** (dalla 0.10.2): l'estensione conserva l'ultima copia
 di ogni tua città (al massimo ogni 5 secondi mentre giochi). Aprendo FoE Optimizer con il
 gioco chiuso arriva quella copia, come le città visitate accese; il tool la usa solo per
 creare una città che non ha ancora (una che ha già aspetta il gioco aperto). Con il gioco
@@ -87,40 +87,43 @@ mondi, dalla più recente; il gruppo compare se ce n'è almeno una). Il menu è 
 scelta resta salvata). Il monitor e il log restano in inglese.
 
 - La riga di un mondo: l'avatar della tua città (o la lettera del mondo, β per la Beta),
-  il giocatore, il mondo, **LIVE / PAUSA** e l'interruttore della tua città. L'helper e
+  il giocatore, il mondo, **LIVE** (solo con il gioco di quel mondo aperto e la città accesa:
+  arriva in diretta) e l'interruttore della tua città. L'helper e
   l'ultimo aggiornamento sono nel suggerimento (passando il mouse). Una seconda riga compare
   solo se c'è un problema: quello che manca (ricarica il gioco, aspetta l'helper…), FoE
   Helper e Forge Hammer attivi insieme, oppure la città arriva ma il tool non la può
   importare (l'helper non indica più il file delle definizioni: si usa la bacchetta e si
   manda il report). Senza problemi, con il gioco aperto, la seconda riga dice se l'helper ha
-  **catturato l'insediamento** (dalla 0.10.1): "Insediamento Mughal catturato" in verde, o
-  "Insediamento non catturato" in grigio. Gli helper leggono l'insediamento solo quando lo
+  **catturato l'insediamento** (dalla 0.10.1): "Insediamento Mughal" in verde, o
+  "Nessun insediamento" in grigio. Gli helper leggono l'insediamento solo quando lo
   apri nel gioco: entraci una volta e arriva in FoE Optimizer con la città, finché non
-  ricarichi il gioco. Se non hai un insediamento la riga resta "non catturato".
+  ricarichi il gioco. Se non hai un insediamento la riga resta "Nessun insediamento". Dalla 0.10.5
+  la riga c'è sempre, anche a gioco chiuso: l'estensione memorizza l'insediamento con la copia
+  della città (non lo perde quando ricarichi il gioco e non lo hai ancora riaperto; lo toglie
+  quando il gioco dice che non c'è più) e arriva in FoE Optimizer anche a gioco chiuso.
 - Clic sulla riga di un mondo: se il gioco è già aperto su quel mondo la sua scheda del browser
   passa in primo piano, altrimenti il gioco si apre su quel mondo. Prima della prima
   partita non c'è nessuna scheda (l'estensione non può sapere server e lingua), solo una
   breve nota.
-- Sulla riga della tua città, se il suo mondo non è aperto, la ✕ che compare passando il
-  mouse toglie subito la tua città di quel mondo dall'estensione, con le definizioni degli
+- Sulla riga della tua città la ✕ (sempre visibile, a destra dell'interruttore; spenta con il
+  gioco di quel mondo aperto, che rimanderebbe subito la città) toglie subito la tua città di quel mondo dall'estensione, con le definizioni degli
   edifici che non servono più (le definizioni sono per versione del gioco: due mondi live di
   solito le condividono, la Beta no; restano quelle usate da un altro mondo, da una scheda
   del gioco aperta o da una città visitata salvata). Le città visitate di quel mondo restano
   nel loro gruppo. Togliendo tutto (le ✕ delle tue città, "Elimina tutte" delle visitate)
   l'estensione torna vuota come appena installata. Le città in FoE Optimizer restano (si
   cancellano dal tool). La tua città torna da sola quando giochi di nuovo su quel mondo, e il
-  gioco rimanda le definizioni una volta, in sottofondo. I mondi aperti non hanno la ✕: la
-  loro scheda del gioco li tiene nel menu.
-- **LIVE / PAUSA** a destra della scheda: mette in pausa (o riprende) tutto il mondo.
-  In pausa nessuna sua città va a FoE Optimizer; gli interruttori restano come sono e,
-  riprendendo, le città accese tornano subito.
+  gioco rimanda le definizioni una volta, in sottofondo.
+- **LIVE** (dalla 0.10.3 solo un'indicazione, non più un pulsante): c'è quando il gioco di
+  quel mondo è aperto e la tua città arriva in diretta. La pausa del mondo non c'è più: la fa
+  l'interruttore della città (un mondo lasciato in pausa diventa città spenta).
 - **L'interruttore della riga** è quello della tua città: acceso all'inizio, la si può mettere
   in pausa.
 - **Città visitate**: le ultime 10 di ogni mondo, tutte insieme dalla più recente, con il mondo accanto al nome, con avatar e "visitata
   … fa"; il **pallino verde** segna quella che stai visitando ora. L'interruttore (spento
   all'inizio) la porta subito in FoE Optimizer e la tiene aggiornata a ogni visita; spento,
   in FoE Optimizer resta com'è. Dall'undicesima visita in poi esce la più vecchia spenta
-  (le accese restano sempre). La ✕ (passando il mouse, con una conferma nella riga) la
+  (le accese restano sempre). La ✕ (sempre visibile, a destra dell'interruttore, con una conferma nella riga) la
   toglie solo dall'estensione: in FoE Optimizer resta.
 - **Elimina tutte**, sulla riga del titolo delle città visitate (con una conferma sulla stessa
   riga), toglie tutte le città visitate dall'estensione, anche quelle accese; in FoE

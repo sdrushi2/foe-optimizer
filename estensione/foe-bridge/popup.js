@@ -2,7 +2,8 @@
 // world (world, player, helper, state or last update; click = focus its tab if
 // open, otherwise open the game on that world; ✕ on hover forgets a world that is not open),
 // FoE Optimizer (the tool tab used last, or the site) and the monitor.
-// 0.10.0: in each card the LIVE / PAUSED pill (pause of the whole world), the
+// 0.10.0: in each card the LIVE / PAUSED pill (pause of the whole world; 0.10.3: only LIVE, a
+// status shown while the game of that world is open, no more pause), the
 // player's own city and the last visited cities, each with its switch (what goes
 // to FoE Optimizer), a green dot on the city being visited now and a ✕ (with a
 // confirmation in the row) that removes a visited city from the extension only.
@@ -34,12 +35,11 @@ const TEXT = {
     updated: (h, t) => `${h} · aggiornata ${t}`,
     lastPlayed: "Ultima partita", gameTab: "Scheda del gioco", world: (n) => `Mondo ${n}`,
     focusTab: "Porta in primo piano la scheda del gioco", openOn: (s) => `Apri il gioco su ${s}`,
-    remove: (n, s) => `Togli la tua città del mondo ${n} (${s}) dall'estensione. Le città visitate restano; in FoE Optimizer resta tutto`,
+    remove: () => "Elimina questa città dall'estensione",
+    removeOpen: "Chiudi il gioco di questo mondo per eliminare la città dall'estensione",
     empty: "Le tue città compaiono qui dopo che hai giocato con FoE Helper o Forge Hammer attivo.",
     tool: "Apri FoE Optimizer ↗", monitor: "Monitor", langTitle: "Lingua del menu",
-    live: "LIVE", paused: "PAUSA",
-    pauseTip: "Sincronizzazione attiva: clic per mettere in pausa questo mondo. Nessuna sua città va a FoE Optimizer finché non riprendi; gli interruttori restano come sono",
-    resumeTip: "In pausa: clic per riprendere. Le città accese tornano subito in FoE Optimizer",
+    live: "LIVE", liveTip: "Gioco aperto: la città arriva a FoE Optimizer in diretta, a ogni modifica",
     yourCities: "Le tue città", visitedCities: "Città visitate",
     noVisits: "Le città che visiti nel gioco compaiono qui: accendile per portarle in FoE Optimizer.",
     onTip: (n) => `${n}: sincronizzata con FoE Optimizer. Clic per fermarla (in FoE Optimizer resta com'è)`,
@@ -47,15 +47,14 @@ const TEXT = {
     ownOnTip: (n) => `${n}: sincronizzata con FoE Optimizer a ogni modifica nel gioco. Clic per metterla in pausa`,
     ownOffTip: (n) => `${n}: in pausa, non va in FoE Optimizer. Clic per riprendere`,
     visitingNow: "La stai visitando ora", visitedAgo: (t) => `visitata ${t}`,
-    removeCity: (n) => `Togli ${n} dall'estensione (in FoE Optimizer resta)`,
     confirmRemove: (n) => `Togliere ${n} dall'estensione?`, yes: "Togli", no: "Annulla",
     removeAll: "Elimina tutte", removeAllTip: "Toglie tutte le città visitate dall'estensione (in FoE Optimizer restano)",
     confirmRemoveAll: "Togliere tutte le città visitate?",
     outposts: { Vikings: "Vichinghi", Japanese: "Giappone", Egyptians: "Egizi", Aztecs: "Aztechi", Mughals: "Mughal", Pirates: "Pirati", Polynesia: "Polinesia" },
-    outpostOk: (n) => `Insediamento ${n} catturato`,
-    outpostOkTip: "L'helper ha letto l'insediamento: arriva in FoE Optimizer con la città (finché non ricarichi il gioco)",
-    outpostNo: "Insediamento non catturato",
-    outpostNoTip: "Gli helper leggono l'insediamento solo quando lo apri nel gioco. Se ne hai uno, entraci una volta: poi arriva in FoE Optimizer con la città finché non ricarichi il gioco. Se non ne hai, ignora questa riga",
+    outpostOk: (n) => `Insediamento ${n}`,
+    outpostOkTip: "Memorizzato dall'estensione: arriva in FoE Optimizer con la città, anche a gioco chiuso. Si aggiorna ogni volta che apri l'insediamento nel gioco",
+    outpostNo: "Nessun insediamento",
+    outpostNoTip: "L'estensione non ha memorizzato un insediamento di questa città. Gli helper leggono l'insediamento solo quando lo apri nel gioco. Se ne hai uno, entraci una volta: l'estensione lo memorizza e arriva in FoE Optimizer con la città. Se non ne hai, ignora questa riga",
   },
   en: {
     justNow: "just now", minAgo: (n) => `${n} min ago`, hAgo: (n) => `${n} h ago`, dAgo: (n) => `${n} d ago`,
@@ -71,12 +70,11 @@ const TEXT = {
     updated: (h, t) => `${h} · updated ${t}`,
     lastPlayed: "Last played", gameTab: "Game tab", world: (n) => `World ${n}`,
     focusTab: "Bring the game tab to the front", openOn: (s) => `Open the game on ${s}`,
-    remove: (n, s) => `Remove your city of world ${n} (${s}) from the extension. The visited cities stay; everything stays in FoE Optimizer`,
+    remove: () => "Delete this city from the extension",
+    removeOpen: "Close the game of this world to delete the city from the extension",
     empty: "Your cities appear here after you play with FoE Helper or Forge Hammer active.",
     tool: "Open FoE Optimizer ↗", monitor: "Monitor", langTitle: "Menu language",
-    live: "LIVE", paused: "PAUSED",
-    pauseTip: "Sync on: click to pause this world. None of its cities goes to FoE Optimizer until you resume; the switches stay as they are",
-    resumeTip: "Paused: click to resume. The cities switched on go back to FoE Optimizer at once",
+    live: "LIVE", liveTip: "Game open: the city reaches FoE Optimizer live, at every change",
     yourCities: "Your cities", visitedCities: "Visited cities",
     noVisits: "The cities you visit in the game appear here: switch them on to bring them to FoE Optimizer.",
     onTip: (n) => `${n}: synced with FoE Optimizer. Click to stop it (it stays in FoE Optimizer as it is)`,
@@ -84,15 +82,14 @@ const TEXT = {
     ownOnTip: (n) => `${n}: synced with FoE Optimizer at every change in the game. Click to pause it`,
     ownOffTip: (n) => `${n}: paused, not sent to FoE Optimizer. Click to resume`,
     visitingNow: "You are visiting it now", visitedAgo: (t) => `visited ${t}`,
-    removeCity: (n) => `Remove ${n} from the extension (it stays in FoE Optimizer)`,
     confirmRemove: (n) => `Remove ${n} from the extension?`, yes: "Remove", no: "Cancel",
     removeAll: "Delete all", removeAllTip: "Removes every visited city from the extension (they stay in FoE Optimizer)",
     confirmRemoveAll: "Remove all visited cities?",
     outposts: { Vikings: "Vikings", Japanese: "Japan", Egyptians: "Egyptians", Aztecs: "Aztecs", Mughals: "Mughals", Pirates: "Pirates", Polynesia: "Polynesia" },
-    outpostOk: (n) => `${n} settlement captured`,
-    outpostOkTip: "The helper has read the settlement: it reaches FoE Optimizer with the city (until you reload the game)",
-    outpostNo: "Settlement not captured",
-    outpostNoTip: "The helpers read the settlement only when you open it in the game. If you have one, enter it once: then it reaches FoE Optimizer with the city until you reload the game. If you have none, ignore this line",
+    outpostOk: (n) => `${n} settlement`,
+    outpostOkTip: "Stored by the extension: it reaches FoE Optimizer with the city, also with the game closed. It is updated every time you open the settlement in the game",
+    outpostNo: "No settlement",
+    outpostNoTip: "The extension has not stored a settlement of this city. The helpers read the settlement only when you open it in the game. If you have one, enter it once: the extension stores it and it reaches FoE Optimizer with the city. If you have none, ignore this line",
   },
 };
 let lang = "it";
@@ -281,21 +278,39 @@ function ownRows(c, sw) {
     if (c.line.cls === "wait" || c.line.cls === "no") info.append(el("div", "l2", c.line.l2));
     // (0.10.1) the settlement of the open world: captured by the helper or not yet (the helpers
     // read it only when the player opens it); nothing with an older game script
-    else if (i === 0 && c.open && c.state && "outpost" in c.state) {
-      const o = c.state.outpost;
-      const l2 = el("div", "l2 " + (o ? "ins-ok" : "ins-no"), o ? T.outpostOk(T.outposts[o] || o) : T.outpostNo);
-      l2.title = o ? T.outpostOkTip : T.outpostNoTip;
+    // (0.10.5, utente) sempre, anche a gioco chiuso: l'insediamento memorizzato con la città
+    else if (o) {
+      const f = o.outpost || null;
+      const l2 = el("div", "l2 " + (f ? "ins-ok" : "ins-no"), f ? T.outpostOk(T.outposts[f] || f) : T.outpostNo);
+      l2.title = f ? T.outpostOkTip : T.outpostNoTip;
       info.append(l2);
     }
     row.append(pic, info);
-    if (i === 0 && !c.open) {
+    if (i === 0) {
+      // (0.10.3, utente) LIVE = gioco aperto e città in arrivo; non è più un pulsante (la pausa
+      // del mondo duplicava l'interruttore della città)
+      if (c.open && c.line.cls === "live" && o && o.on) {
+        const pill = el("span", "pill", T.live);
+        pill.title = T.liveTip;
+        row.append(pill);
+      } else row.append(el("span", "pill-space"));
+    } else row.append(el("span", "pill-space"));
+    if (o) {
+      const sw1 = toggle(!!o.on, o.on ? T.ownOnTip(o.name) : T.ownOffTip(o.name), () => toBackground({ type: "sync-own", server: c.server, id, on: !o.on }));
+      sw1.addEventListener("keydown", (e) => e.stopPropagation());
+      row.append(sw1);
+    } else row.append(el("span", "switch-space"));
+    // (0.10.3, utente) ✕ sempre visibile, a destra dell'interruttore
+    if (i === 0) {
       // ✕: deletes this world and its data from the extension (background.js forgetWorld:
       // the definitions no other world uses; with the last world, all of them; its switches and
       // visited cities). It comes back by itself at the next update from its game.
-      // FoE Optimizer's cities stay. Not on open worlds: their tab keeps them in the menu anyway.
+      // FoE Optimizer's cities stay. (0.10.7) On an open world it is there but switched off: the
+      // game would send the city back at once (before: a row without city until the next change)
       const x = el("button", "forget", "✕");
       x.type = "button";
-      x.title = x.ariaLabel = T.remove(name, c.server);
+      x.disabled = c.open;
+      x.title = x.ariaLabel = c.open ? T.removeOpen : T.remove();
       x.addEventListener("click", async (e) => {
         e.stopPropagation();
         x.disabled = true;
@@ -304,21 +319,7 @@ function ownRows(c, sw) {
       });
       x.addEventListener("keydown", (e) => e.stopPropagation());
       row.append(x);
-    }
-    if (i === 0) {
-      const pill = el("button", "pill" + (sw.paused ? " paused" : ""), sw.paused ? T.paused : T.live);
-      pill.type = "button";
-      pill.title = pill.ariaLabel = sw.paused ? T.resumeTip : T.pauseTip;
-      pill.setAttribute("aria-pressed", String(!!sw.paused));
-      pill.addEventListener("click", (e) => { e.stopPropagation(); pill.disabled = true; toBackground({ type: "sync-pause", server: c.server, paused: !sw.paused }); });
-      pill.addEventListener("keydown", (e) => e.stopPropagation());
-      row.append(pill);
-    } else row.append(el("span", "pill-space"));
-    if (o) {
-      const sw1 = toggle(!!o.on, o.on ? T.ownOnTip(o.name) : T.ownOffTip(o.name), () => toBackground({ type: "sync-own", server: c.server, id, on: !o.on }));
-      sw1.addEventListener("keydown", (e) => e.stopPropagation());
-      row.append(sw1);
-    } else row.append(el("span", "switch-space"));
+    } else row.append(el("span", "forget-space"));
     const go = () => focusOrOpen(GAME, c.url, c.host);
     row.addEventListener("click", go);
     row.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); go(); } });
@@ -350,10 +351,11 @@ function visitedRow(v, c, paused) {
   const when = el("span", "when", T.visitedAgo(timeAgo(v.ts)));
   const x = el("button", "rm", "✕");
   x.type = "button";
-  x.title = x.ariaLabel = T.removeCity(v.name);
+  x.title = x.ariaLabel = T.remove();
   x.addEventListener("click", () => { confirming = key; draw(last.worlds, last.sync, last.open, last.st, last.VERSION); });
-  row.append(face(v.avatar, v.name), info, when, x,
-    toggle(!!v.on, v.on ? T.onTip(v.name) : T.offTip(v.name), () => toBackground({ type: "sync-visited", server: c.server, id: v.id, on: !v.on })));
+  // (0.10.6, utente) ✕ sempre visibile, a destra dell'interruttore, come per le tue città
+  row.append(face(v.avatar, v.name), info, when,
+    toggle(!!v.on, v.on ? T.onTip(v.name) : T.offTip(v.name), () => toBackground({ type: "sync-visited", server: c.server, id: v.id, on: !v.on })), x);
   return row;
 }
 

@@ -22,7 +22,7 @@ Forge Hammer read) and turns it into the wand's package of a visited city (map, 
 name and avatar; no inventory or allies). The extension remembers the last 10 visited cities
 of each world; only those you switch on in the menu go to FoE Optimizer.
 
-**Your cities with the game closed too** (from 0.10.1): the extension keeps the last copy of
+**Your cities with the game closed too** (from 0.10.2): the extension keeps the last copy of
 each of your cities (at most every 5 seconds while you play). Opening FoE Optimizer with the
 game closed, that copy arrives, like the visited cities switched on; the tool uses it only to
 create a city it does not have yet (one it has waits for the game to be open). With the game
@@ -84,20 +84,25 @@ menu is in Italian by default; the **IT | EN** switch in the header changes it (
 is saved). The monitor and the log stay in English.
 
 - The row of a world: your city's avatar (or the world's letter, β for Beta), the
-  player, the world, **LIVE / PAUSED** and your city's switch. The helper and the last
+  player, the world, **LIVE** (only with the game of that world open and the city on: it
+  arrives live) and your city's switch. The helper and the last
   update are in the tooltip (on hover). A second line appears only when there is a problem:
   what is missing (reload the game, wait for the helper…), FoE Helper and Forge Hammer both
   active, or the city arrives but the tool cannot import it (the helper no longer points to
   the definitions file: use the wand and send the report). Without problems, with the game
   open, the second line says whether the helper has **captured the settlement** (from 0.10.1):
-  "Mughals settlement captured" in green, or "Settlement not captured" in grey. The helpers
+  "Mughals settlement" in green, or "No settlement" in grey. The helpers
   read the settlement only when you open it in the game: enter it once and it reaches FoE
   Optimizer with the city until you reload the game. With no settlement the line stays
-  "not captured".
+  "No settlement". From 0.10.5 the line is always there, also with the game closed: the
+  extension stores the settlement with the copy of the city (it is not lost when you reload
+  the game and have not opened it again yet; it goes when the game says it is gone) and it
+  reaches FoE Optimizer also with the game closed.
 - Click the row of a world: if the game is already open on that world its tab comes to the front,
   otherwise the game opens on that world. Before the first game there is no card (the
   extension cannot know your server and language), only a short note.
-- On the row of your city, if its world is not open, the ✕ that appears on hover removes
+- On the row of your city the ✕ (always visible, to the right of the switch; off while the game
+  of that world is open, as it would send the city back at once) removes
   your city of that world from the extension at once, with the building definitions no longer
   needed (definitions are per game version: two live worlds usually share them, the Beta does
   not; those used by another world, an open game tab or a stored visited city stay). The
@@ -105,17 +110,17 @@ is saved). The monitor and the log stay in English.
   cities, "Delete all" of the visited ones) leaves the extension empty as just installed. The
   cities in FoE Optimizer stay (you delete them in the tool). Your city comes back by itself
   when you play that world again, and the game sends the definitions once more, in the
-  background. Open worlds have no ✕: their tab keeps them in the menu.
-- **LIVE / PAUSED** on the right of the card: pauses (or resumes) the whole world. While
-  paused none of its cities goes to FoE Optimizer; the switches stay as they are and, when
-  resuming, the cities switched on come back at once.
+  background.
+- **LIVE** (from 0.10.3 just a status, no longer a button): shown when the game of that world
+  is open and your city arrives live. The pause of a world is gone: the city's switch does it
+  (a world left paused becomes a city switched off).
 - **The switch of the row** is your city's: on at the start, it can be paused.
 - **Visited cities**: the last 10 of each world, all together most recent first, with the world next to the name, with avatar and "visited
   … ago"; the **green dot** marks the one you are visiting now. The switch (off at the
   start) brings it to FoE Optimizer at once and keeps it updated at every visit; switched
   off, it stays in FoE Optimizer as it is. From the eleventh visit on, the oldest one
-  switched off goes (those switched on always stay). The ✕ (on hover, with a confirmation
-  in the row) removes it from the extension only: it stays in FoE Optimizer.
+  switched off goes (those switched on always stay). The ✕ (always visible, to the right of
+  the switch, with a confirmation in the row) removes it from the extension only: it stays in FoE Optimizer.
 - **Delete all**, on the title row of the visited cities (with a confirmation on the same
   row), removes every visited city from the extension, also those switched on; they stay in
   FoE Optimizer.

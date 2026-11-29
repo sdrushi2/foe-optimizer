@@ -251,7 +251,9 @@
         if (m) { outpost = m[1]; break; }
       }
       emit({
-        type: "city", kind: "own", reason, ts: Date.now(), outpost,
+        // outpostKnown (0.10.5): the game said what the settlement is (read, or none: the map is
+        // loaded and empty); false = not read yet in this game session
+        type: "city", kind: "own", reason, ts: Date.now(), outpost, outpostKnown: !!outpost || !(r.data.warn || []).includes("outpost"),
         server: r.data.server, player: r.data.playerName || "", playerId: r.playerId, avatar: r.data.portraitUrl || null,
         helper: r.helper, map: r.map, ...(clientVerKnown ? { gameVersion: clientVerKnown } : {}),
         signature: definitionsSignature(source().S), prepMs: Math.round(performance.now() - t0), json,

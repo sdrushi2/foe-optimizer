@@ -309,8 +309,18 @@ chrome.runtime.onConnect.addListener((port) => {
       const n = await requestSnapshot();
       send(port, { type: "game-tabs", n });
       sendTabs();
-      // the visited cities switched on are not in the games: they come from the store
-      if (st.kind !== "monitor" && st.noDefinitions) { sendOwn([port]); sendVisits([port]); }
+      if (st.kind !== "monitor") {
+        // (0.10.2) the page asks for definitions for an import: from the store at once, also with
+        // no game open (before, they went out only together with a city from an open game, so a
+        // stored city could never be imported with the game closed)
+        if (!st.noDefinitions && st.only && st.known !== st.only) {
+          const text = await readDefinitions(st.only);
+          if (text && await sendDefinitions(port, st.only, text)) st.known = st.only;
+        }
+        // own cities (last copy) and visited cities switched on are not in the games when they
+        // are closed: they come from the store
+        sendOwn([port]); sendVisits([port]);
+      }
     } else if (m.type === "ping") {
       send(port, { type: "pong", gameTabs: (await gameTabs()).length });
     } else if (m.type === "stored") {
@@ -360,9 +370,27 @@ function storeOwn(m, id) {
   const pkg = { ...m }; delete pkg.tab; delete pkg.from; delete pkg.toTool;
   const was = ownPending.get(k);
   if (was) clearTimeout(was.timer);
-  const timer = setTimeout(() => {
+  const timer = setTimeout(async () => {
     ownPending.delete(k);
-    chrome.storage.local.set({ [k]: pkg }).catch((e) => log("own city not stored: " + (e && e.message)));
+    try {
+      // (0.10.5) settlement not read in this game session (game reloaded, settlement not opened
+      // yet): the one stored before stays in the copy, so it is not lost (with an older game
+      // script, without outpostKnown, the same). A settlement the game says is gone is dropped.
+      if (!pkg.outpost && pkg.outpostKnown !== true) {
+        const old = (await chrome.storage.local.get(k))[k];
+        if (old && typeof old.json === "string" && old.json.includes('"pirateOutpost"')) {
+          const prima = JSON.parse(old.json).pirateOutpost;
+          if (prima) {
+            const d = JSON.parse(pkg.json);
+            d.pirateOutpost = prima;
+            if (Array.isArray(d.warn)) d.warn = d.warn.filter(x => x !== "outpost");
+            pkg.json = JSON.stringify(d);
+            pkg.outpost = old.outpost || null;
+          }
+        }
+      }
+      await chrome.storage.local.set({ [k]: pkg });
+    } catch (e) { log("own city not stored: " + (e && e.message)); }
   }, 5000);
   ownPending.set(k, { timer });
 }
@@ -379,6 +407,13 @@ function syncEdit(f) {
   return p;
 }
 const worldOf = (sync, server) => (sync[server] ||= { paused: false, own: {}, visited: [] });
+// (0.10.3) the pause of a world is gone from the menu (the switch of the city does the same):
+// a world left paused keeps not sending its own city (switched off), and is no longer paused
+syncEdit((sync) => {
+  let changed = false;
+  for (const w of Object.values(sync)) if (w.paused) { w.paused = false; for (const o of Object.values(w.own || {})) o.on = false; changed = true; }
+  return [null, changed];
+});
 
 /** A city from the game: remembered (visited: with its package, at the top of the list).
  *  Resolves to true if it goes to FoE Optimizer (switch on, world not paused). */
@@ -411,7 +446,12 @@ function noteCity(m) {
     if (m.playerId != null && m.player) for (const [k, o] of Object.entries(w.own)) {
       if (k !== id && o.name === m.player && !/^\d+$/.test(k)) { prev ||= o; delete w.own[k]; changed = true; }
     }
-    w.own[id] = { name: m.player || (prev && prev.name) || "?", avatar: m.avatar || (prev && prev.avatar) || null, on: prev ? !!prev.on : true, ts: prev && !changed ? prev.ts : (m.ts || Date.now()) };
+    // (0.10.5) settlement remembered with the city (shown in the menu also with the game closed):
+    // read now, gone (the game says so), or the one remembered before (not read yet)
+    const outpost = m.outpost ? m.outpost : m.outpostKnown === true ? null : (prev && prev.outpost) || null;
+    if (outpost !== ((prev && prev.outpost) || null)) changed = true;
+    w.own[id] = { name: m.player || (prev && prev.name) || "?", avatar: m.avatar || (prev && prev.avatar) || null, on: prev ? !!prev.on : true, ts: prev && !changed ? prev.ts : (m.ts || Date.now()),
+      ...(outpost ? { outpost } : {}) };
     storeOwn(m, id);
     return [!w.paused && w.own[id].on, changed];
   });
@@ -588,7 +628,9 @@ chrome.runtime.onMessage.addListener((m, sender, reply) => {
     return true;
   }
   if (m.type === "forget-world" && typeof m.server === "string" && fromExtension(sender)) {
-    forgetWorld(m.server).then(reply, (e) => { log("could not forget the world: " + (e && e.message)); reply({ error: true }); });
+    // (0.10.7) a world whose game is open: its city is asked again at once (it would come back
+    // only at the next change in the game)
+    forgetWorld(m.server).then((r) => { requestSnapshot(); reply(r); }, (e) => { log("could not forget the world: " + (e && e.message)); reply({ error: true }); });
     return true;
   }
   // the menu asks for the state of the game tabs
