@@ -4593,12 +4593,10 @@ export default function App() {
     if (tipo) scegliInsediamento(tipo);
   }, [nelGioco, scegliInsediamento]);
   useEffect(() => {
-    if (!ponte.presente || ponte.pausa) { setPonteInsediamento(null); return; }
+    const ponteVivo = ponte.presente && !ponte.pausa;
+    if (!ponteVivo) setPonteInsediamento(null);
     if (!paginaVisibile || activeTab !== "pirati") return;
-    const pacchetti = pacchettiPonte();
-    const conInsediamento = pacchetti
-      .map(p => ({ p, ins: p.leggero ? improntaInsediamento(p.leggero) : null }))
-      .filter((x): x is { p: PacchettoPonte; ins: { fazione: string; impronta: string } } => x.ins !== null);
+    const pacchetti = ponteVivo ? pacchettiPonte() : [];
     const della = (p: PacchettoPonte) => {
       const info = infoImport(p.leggero as unknown as BookmarkletData);
       const tr = info.tipo === "mia" ? trovaCitta(profiles, info) : null;
@@ -4610,35 +4608,53 @@ export default function App() {
     // un'altra civiltà), il planner mostra quello VUOTO di quel mondo. Prima si cercava solo
     // fra i pacchetti con un insediamento e, se ce n'era uno solo, si prendeva quello: con la
     // città beta (insediamento abbandonato) selezionata restava l'insediamento della live.
-    const dellaCitta = pacchetti.find(p => p.leggero && della(p).attiva);
+    // (29/11/2026) Come l'inventario: ogni città ha il SUO insediamento. Solo una tua città ne
+    // può avere uno (uno per città, una città per mondo); per una città visitata (o nessuna
+    // città) il planner è vuoto. Prima, senza il pacchetto della città selezionata, si prendeva
+    // l'unico pacchetto con un insediamento: con una visitata di F selezionata compariva il
+    // Mughal della TUA città di F.
+    const profilo = profiles.find(x => x.id === activeProfileId);
+    const propria = !!profilo && profilo.tipo !== "visitata";
+    const dellaCitta = propria ? pacchetti.find(p => p.leggero && della(p).attiva) : undefined;
     const insCitta = dellaCitta?.leggero ? improntaInsediamento(dellaCitta.leggero) : null;
-    if (dellaCitta && (!insCitta || tipoDi(insCitta.fazione) !== insediamento)) {
-      const mondoCitta = dellaCitta.server;
+    /** Planner di `dest` (null = "nessun insediamento": città visitata o nessuna città): quello
+     *  mostrato se è già di `dest`, altrimenti la sua foto o quello vuoto. `tieni`: il gioco non ha
+     *  detto che l'insediamento non c'è, quindi ciò che si ha di `dest` resta valido. Il planner
+     *  lasciato si fotografa (anche quello "nessuno", con quello che ci hai fatto a mano). */
+    const mostra = (dest: string | null, tieni: boolean) => {
+      const tmv = setTimeout(() => {
+        const tool = (insediamento === "mughal" ? mughalRef : piratiRef).current;
+        if (!tool) { setPonteGiro(g => g + 1); return; }
+        const attuale = tool.mondo();
+        setPonteInsediamento(null);
+        if (attuale === dest && (tieni || !tool.importato())) return;   // resta com'è
+        if (tool.occupato()) { setPonteGiro(g => g + 1); return; }          // finisce di risolvere
+        if (attuale === dest && tool.haModifiche()) return;           // modifiche a mano: si tengono
+        const chiaveDest = insediamento + "_" + (dest ?? "");
+        if (attuale !== dest) fotoInsediamenti.current.set(insediamento + "_" + (attuale ?? ""), tool.fotografia());
+        const foto = fotoInsediamenti.current.get(chiaveDest);
+        if (foto && (tieni || dest === null)) { tool.ripristina(foto); return; }
+        fotoInsediamenti.current.delete(chiaveDest);
+        tool.vuoto(dest);
+      }, 1000);
+      return () => clearTimeout(tmv);
+    };
+    if (!propria) return mostra(null, true);
+    if (!dellaCitta) {
+      // tua città senza pacchetto (ponte spento, in pausa, città spenta nell'estensione): quello
+      // che si ha del suo mondo; senza mondo noto non si tocca niente
+      return profilo.mondo ? mostra(profilo.mondo, true) : undefined;
+    }
+    if (!insCitta || tipoDi(insCitta.fazione) !== insediamento) {
       // Senza insediamento nel pacchetto: o nel gioco non c'è, o FoE Helper non l'ha ancora in
       // memoria (non aperto da quando il gioco è stato caricato: avviso "outpost" della
       // bacchetta). Nel secondo caso non si sa: si tiene quello di questo mondo già mostrato o
       // fotografato, e si passa al vuoto solo se non c'è niente di questo mondo.
       const warn = (dellaCitta.leggero as { warn?: unknown } | null)?.warn;
       const nonCaricato = !insCitta && Array.isArray(warn) && warn.includes("outpost");
-      const tmv = setTimeout(() => {
-        const tool = (insediamento === "mughal" ? mughalRef : piratiRef).current;
-        if (!tool) { setPonteGiro(g => g + 1); return; }
-        const attuale = tool.mondo();
-        setPonteInsediamento(null);
-        if (attuale === mondoCitta && (nonCaricato || !tool.importato())) return;   // resta com'è
-        if (tool.occupato()) { setPonteGiro(g => g + 1); return; }          // finisce di risolvere
-        if (attuale === mondoCitta && tool.haModifiche()) return;           // modifiche a mano: si tengono
-        if (attuale && attuale !== mondoCitta) fotoInsediamenti.current.set(insediamento + "_" + attuale, tool.fotografia());
-        const foto = fotoInsediamenti.current.get(insediamento + "_" + mondoCitta);
-        if (foto && nonCaricato) { tool.ripristina(foto); return; }
-        fotoInsediamenti.current.delete(insediamento + "_" + mondoCitta);
-        tool.vuoto(mondoCitta);
-      }, 1000);
-      return () => clearTimeout(tmv);
+      return mostra(dellaCitta.server, nonCaricato);
     }
-    const scelto = (dellaCitta && insCitta ? { p: dellaCitta, ins: insCitta } : undefined)
-      ?? (conInsediamento.length === 1 ? conInsediamento[0] : undefined);
-    if (!scelto) return;
+    const scelto = { p: dellaCitta, ins: insCitta };
     const tipo = tipoDi(scelto.ins.fazione);
     if (!tipo || tipo !== insediamento) return;    // l'altro tipo si aggiorna quando lo si apre
     const chiave = chiavePonteInsediamento(della(scelto.p).info.mondo ?? "", scelto.ins.fazione);
@@ -4653,9 +4669,10 @@ export default function App() {
       // sessione) o lo si importa. Prima l'impronta del mondo bastava a dire "già importato",
       // anche se nel planner c'era l'altro mondo (beta → live mostrava ancora il beta).
       const attuale = tool.mondo();
-      if (mondo && attuale && attuale !== mondo) {
+      if (mondo && attuale !== mondo) {
         if (tool.occupato()) { setPonteGiro(g => g + 1); return; }   // finisce di risolvere
-        fotoInsediamenti.current.set(tipo + "_" + attuale, tool.fotografia());
+        // anche il planner "nessun insediamento" (attuale null) si fotografa
+        fotoInsediamenti.current.set(tipo + "_" + (attuale ?? ""), tool.fotografia());
         const foto = fotoInsediamenti.current.get(tipo + "_" + mondo);
         setPonteInsediamento(null);
         if (!foto) {

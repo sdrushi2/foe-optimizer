@@ -308,7 +308,7 @@ export function useImport({ isSolving, uiLang, setImportMessage, cfg, buildings,
       azzeraOttimizzatori();
     },
     importato: () => hasImportedCity,
-    vuoto: (m: string) => {
+    vuoto: (m: string | null) => {
       azzera();
       setMondo(m);
       setSaldoValuta(cfg.valuta?.iniziale ?? null);

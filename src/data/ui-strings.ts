@@ -894,10 +894,13 @@ const UI_STRINGS = {
   },
   mughalColProduzioneTitle: { it: "Rupie prodotte ogni 5 ore, tra parentesi la differenza con la mappa di partenza", en: "Rupees produced every 5 hours, in brackets the difference from the starting map" },
   mughalColProduzione: { it: "Prod. /5h", en: "Prod. /5h" },
-  insediamentoInSviluppoTitolo: { it: "Versione preliminare.", en: "Preliminary version." },
-  insediamentoInSviluppoTesto: {
+  insediamentoInSviluppoMughal: {
     it: "Il planner dei Mughal è ancora in sviluppo ed è incompleto.",
     en: "The Mughal planner is still in development and incomplete.",
+  },
+  insediamentoInSviluppoPirati: {
+    it: "Il planner dei Pirati è ancora in sviluppo ed è incompleto.",
+    en: "The Pirates planner is still in development and incomplete.",
   },
   mughalRupeesNoImport: { it: "Le rupie compaiono dopo l'import con la bacchetta.", en: "Rupees appear after the import with the wand." },
   insediamentiDatiMancanti: { it: "Dati degli edifici degli insediamenti non disponibili: ricarica la pagina.", en: "Settlement building data unavailable: reload the page." },

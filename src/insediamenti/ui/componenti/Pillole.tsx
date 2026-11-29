@@ -122,17 +122,12 @@ export default function Pillole({ baseline, buildings, cfg, costiValuta, display
           );
         })()}
 
-        {/* (25/11/2026) Insediamento senza calcolo automatico (Mughal): avviso breve sulla
-            riga delle pillole, subito dopo la valuta (26/11/2026: prima su una riga sua). */}
-        {!cfg.solver && (
-          <div role="note" className="flex min-h-7 items-center gap-1.5 rounded border border-violet-400/50 bg-violet-500/15 px-2.5 py-0.5 text-[12px] text-violet-100">
-            <Construction size={14} className="shrink-0 text-violet-300" aria-hidden="true" />
-            <span>
-              <strong className="font-semibold text-violet-200">{t("insediamentoInSviluppoTitolo", uiLang)}</strong>{" "}
-              {t("insediamentoInSviluppoTesto", uiLang)}
-            </span>
-          </div>
-        )}
+        {/* (25/11/2026) Avviso breve sulla riga delle pillole, subito dopo la valuta (26/11/2026:
+            prima su una riga sua). 29/11/2026: anche nei Pirati, senza "Versione preliminare". */}
+        <div role="note" className="flex min-h-7 items-center gap-1.5 rounded border border-violet-400/50 bg-violet-500/15 px-2.5 py-0.5 text-[12px] text-violet-100">
+          <Construction size={14} className="shrink-0 text-violet-300" aria-hidden="true" />
+          <span>{t(cfg.id === "mughal" ? "insediamentoInSviluppoMughal" : "insediamentoInSviluppoPirati", uiLang)}</span>
+        </div>
 
         {/* 2.0: +EXP / −EXP sono nel nastro (gruppo Espansioni). */}
 

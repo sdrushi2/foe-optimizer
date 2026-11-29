@@ -8,11 +8,13 @@
 - FoE Optimizer Bridge extension 0.11.0, full review: it no longer makes the game stutter. The building data (63 MB, sent the first time and after every game update) leave in small pieces in idle moments: before, they froze the game dozens of times for up to half a second. Reading the game version at startup no longer causes stutters either
 - FoE Optimizer Bridge extension: much less background work. The copy of your city is not rewritten when nothing changed, the building data reach the tool only once and the game prepares the city only when needed
 - FoE Optimizer Bridge extension: in the menu the world stays visible with long names too, a new world appears also with the menu open, and on the keyboard Esc cancels the ✕ confirmation
+- Settlements: the "still in development" notice appears in Pirates too (The Pirates/Mughal planner is still in development and incomplete)
 - FoE Optimizer Bridge extension: in the menu LIVE appears only with the game open (the city arrives live) and is no longer a button; to stop a city use its switch
 - FoE Optimizer Bridge extension: in the menu the ✕ to remove a city (yours and visited) is always visible, to the right of the switch (off for your city while the game of that world is open)
 - FoE Optimizer Bridge extension: in the menu the settlement line is always there, also with the game closed, and tells whether the extension has stored it; the stored settlement reaches the tool also with the game closed and is not lost when reloading the game
 
 ### Bug Fixes
+- Settlements: every city has its own settlement, like the inventory. Selecting a visited city showed the settlement of your city in the same world; now for visited cities (and for your cities without an active settlement) all settlements are empty
 - FoE Optimizer Bridge extension: the import could fail after a minute of waiting when the tool asked for the building data and the city together (for example importing and going straight back to the tool tab)
 - FoE Optimizer Bridge extension: if Chrome suspended the extension while the building data were arriving, the import stayed stuck until you changed something in the game
 - FoE Optimizer Bridge extension: the copy of your city could be lost closing the browser right after a change, or never be saved when playing without pauses
