@@ -2,14 +2,21 @@
 
 ## Versione 2.032 (29/11/2026)
 ### Novità
-- Estensione FoE Optimizer Bridge 0.10.8: le tue città arrivano anche a gioco chiuso (l'estensione ne conserva l'ultima copia), così aprendo il tool vuoto le ritrovi subito. Il tool vuoto apre da solo la prima città che arriva, prima le tue
+- Estensione FoE Optimizer Bridge 0.11.0: le tue città arrivano anche a gioco chiuso (l'estensione ne conserva l'ultima copia), così aprendo il tool vuoto le ritrovi subito. Il tool vuoto apre da solo la prima città che arriva, prima le tue
 
 ### Aggiornamenti
+- Estensione FoE Optimizer Bridge 0.11.0, revisione completa: non fa più scattare il gioco. I dati degli edifici (63 MB, mandati la prima volta e dopo ogni aggiornamento del gioco) partono a piccoli pezzi nei momenti liberi: prima bloccavano il gioco per decine di volte fino a mezzo secondo. Anche la lettura della versione del gioco, all'avvio, non causa più scatti
+- Estensione FoE Optimizer Bridge: molto meno lavoro in sottofondo. La copia della tua città non viene riscritta se non è cambiata, i dati degli edifici arrivano al tool una volta sola e il gioco prepara la città solo quando serve
+- Estensione FoE Optimizer Bridge: nel menu il mondo resta visibile anche con nomi lunghi, un mondo nuovo compare anche a menu aperto e da tastiera Esc annulla la conferma della ✕
 - Estensione FoE Optimizer Bridge: nel menu LIVE compare solo con il gioco aperto (la città arriva in diretta) e non è più un pulsante; per fermare una città c'è il suo interruttore
 - Estensione FoE Optimizer Bridge: nel menu la ✕ per togliere una città (tue e visitate) è sempre visibile, a destra dell'interruttore (spenta per la tua città con il gioco di quel mondo aperto)
 - Estensione FoE Optimizer Bridge: nel menu la riga dell'insediamento c'è sempre, anche a gioco chiuso, e dice se l'estensione lo ha memorizzato; l'insediamento memorizzato arriva nel tool anche a gioco chiuso e non si perde ricaricando il gioco
 
 ### Correzioni
+- Estensione FoE Optimizer Bridge: l'import poteva fallire dopo un minuto di attesa se il tool chiedeva insieme i dati degli edifici e la città (per esempio importando e tornando subito sulla scheda del tool)
+- Estensione FoE Optimizer Bridge: se Chrome sospendeva l'estensione mentre arrivavano i dati degli edifici, l'import restava bloccato finché non cambiavi qualcosa nel gioco
+- Estensione FoE Optimizer Bridge: la copia della tua città poteva perdersi chiudendo il browser subito dopo una modifica, o non venire mai salvata giocando senza pause
+- Estensione FoE Optimizer Bridge: dopo un aggiornamento dell'estensione il tool tornava collegato solo dopo qualche secondo e a volte svuotava la lista delle città
 - Eliminando le città dall'estensione e poi dal tool (Elimina tutte le città) il tool le reimportava da una copia rimasta in memoria. Ora tornano solo quelle che l'estensione ha ancora
 
 ---

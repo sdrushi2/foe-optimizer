@@ -1,11 +1,11 @@
-FoE Optimizer Bridge - versione 0.10.0
+FoE Optimizer Bridge - versione 0.11.0
 ======================================
 
 Grazie per provarla!
 
 COS'È
 -----
-È una piccola estensione per Chrome che collega Forge of Empires a
+È una piccola estensione per il browser che collega Forge of Empires a
 FoE Optimizer (https://foe-optimizer.com). Quando la tua città cambia nel
 gioco (un edificio spostato, comprato, messo in magazzino, un alleato
 assemblato...) si aggiorna da sola nel tool, senza usare la bacchetta.
@@ -15,17 +15,23 @@ legge la bacchetta), più il numero di versione del gioco, che prende dal
 file del gioco già scaricato dal browser. Non manda richieste al server
 del gioco e non cambia niente nel gioco. Ricorda anche le ultime 10 città
 che visiti in ogni mondo: nel tool vanno solo quelle che accendi nel menu.
+Conserva l'ultima copia delle tue città: il tool le riceve anche a gioco
+chiuso.
 
 COSA SERVE
 ----------
-- Chrome, oppure Edge, Opera, Brave o Vivaldi: zip "-chrome".
-- Firefox 140 o più recente: zip "-firefox", solo in prova (vedi sotto).
-  Safari no.
+- Chrome, oppure Edge, Opera, Brave o Vivaldi.
+- Oppure Firefox 140 o più recente, solo in prova (vedi sotto). Safari no.
 - FoE Helper OPPURE Forge Hammer installato nello stesso browser.
   Mai tutti e due attivi insieme: non possono funzionare insieme.
 
-INSTALLAZIONE (2 minuti)
-------------------------
+INSTALLAZIONE
+-------------
+Il modo più semplice: dal Chrome Web Store
+  https://chromewebstore.google.com/detail/eedhjnglkiejoklcpnmgdbklblojhmgn
+clicca "Aggiungi" (vale anche per Edge, Opera, Brave e Vivaldi).
+
+Per provare una versione non ancora pubblicata (2 minuti):
 1. Scompatta lo zip in una cartella che non sposterai più, per esempio
    D:\FOE\foe-optimizer-bridge
 2. Apri la pagina delle estensioni scrivendo nella barra degli indirizzi:
@@ -35,17 +41,20 @@ INSTALLAZIONE (2 minuti)
    nella colonna di sinistra).
 4. Clicca "Carica estensione non pacchettizzata" (in Edge "Carica
    decompressa") e scegli la cartella foe-optimizer-bridge.
-5. Consigliato: clicca l'icona del puzzle in alto a destra nel browser e
-   fissa (puntina) FoE Optimizer Bridge, così l'icona resta sempre visibile.
+   (Se hai già quella del Web Store, disattivala: meglio tenerne attiva
+   una sola.)
 
-Non serve ricaricare niente: le schede del gioco e di FoE Optimizer già
-aperte si collegano da sole.
+In tutti e due i casi:
+- Consigliato: clicca l'icona del puzzle in alto a destra nel browser e
+  fissa (puntina) FoE Optimizer Bridge, così l'icona resta sempre visibile.
+- Non serve ricaricare niente: le schede del gioco e di FoE Optimizer già
+  aperte si collegano da sole.
 
 FIREFOX (in prova, installazione temporanea)
 --------------------------------------------
-Firefox accetta un'estensione non firmata solo in modo temporaneo: sparisce
-quando chiudi Firefox e va ricaricata a ogni avvio.
-1. Scompatta lo zip "-firefox" in una cartella.
+Finché non è pubblicata su addons.mozilla.org, Firefox la accetta solo in
+modo temporaneo: sparisce quando chiudi Firefox e va ricaricata a ogni avvio.
+1. Scompatta lo zip per Firefox ("-amo") in una cartella.
 2. Scrivi about:debugging nella barra degli indirizzi, poi "Questo Firefox".
 3. "Carica componente aggiuntivo temporaneo..." e scegli il file
    manifest.json dentro la cartella.
@@ -62,8 +71,8 @@ COME SI USA
 - Accanto alla bacchetta verde del tool c'è l'indicatore:
     LIVE verde   collegato: la città arriva dal gioco
     LIVE giallo  l'estensione c'è ma aspetta il gioco
-    PAUSA        l'hai messo in pausa (clic sull'indicatore per
-                 mettere in pausa o riprendere)
+    PAUSA        l'hai messo in pausa nel tool (clic sull'indicatore
+                 per mettere in pausa o riprendere)
     OFF          estensione assente o disattivata
 - La città si aggiorna quando torni sulla scheda del tool (circa 2 secondi).
   Mentre sei nel Planner non cambia da sola: compare un avviso con il
@@ -73,17 +82,24 @@ COME SI USA
   "definizioni"). Lo fa in sottofondo, a piccoli pezzi, nei momenti in cui
   il browser è libero: il gioco non si blocca e puoi giocare subito
   normalmente, ci vogliono solo pochi secondi. Da lì in poi passano solo
-  le modifiche della città, leggere e istantanee: tutto è trasparente.
-- Cliccando l'icona dell'estensione si apre il menu: i tuoi mondi con lo
-  stato, l'helper e l'ultimo aggiornamento (clic per aprire il gioco su
-  quel mondo), Apri FoE Optimizer e il Monitor. IT | EN cambia la lingua.
-- Le tue città: una riga per mondo; LIVE / PAUSA mette in pausa tutto il
-  mondo, l'interruttore è quello della città. Città visitate: tutti i
-  mondi, dalla più recente, ognuna con il suo interruttore (acceso = va nel tool e si aggiorna; la tua parte
-  accesa, le visitate spente). Il
-  pallino verde segna la città che stai visitando, la ✕ toglie una
-  visitata dall'estensione (nel tool resta). Il numero sull'icona è
-  quante città ricorda l'estensione.
+  le modifiche della città, leggere e istantanee.
+- Cliccando l'icona dell'estensione si apre il menu (IT | EN cambia la
+  lingua), con due gruppi:
+  * Le tue città: una riga per mondo, con l'insediamento memorizzato, LIVE
+    quando il gioco di quel mondo è aperto e la città arriva, l'interruttore
+    della città (acceso = va nel tool) e la ✕ che toglie la città
+    dall'estensione (spenta mentre il gioco di quel mondo è aperto).
+    Clic sulla riga: porta in primo piano il gioco, o lo apre su quel mondo.
+  * Città visitate: tutti i mondi, dalla più recente, ognuna con il suo
+    interruttore (acceso = va nel tool e si aggiorna a ogni visita; spente
+    all'inizio) e la ✕ che la toglie dall'estensione (nel tool resta).
+    Il pallino verde segna la città che stai visitando. "Elimina tutte"
+    toglie tutte le visitate.
+  In alto: Apri FoE Optimizer e il Monitor. Il numero sull'icona è quante
+  città ricorda l'estensione.
+- L'insediamento: gli helper lo leggono solo quando lo apri nel gioco.
+  Entraci una volta: il menu scrive "Insediamento ..." e arriva nel tool
+  con la città, anche a gioco chiuso.
 
 COSA PROVARE
 ------------
@@ -93,9 +109,12 @@ COSA PROVARE
 - Se giochi su più mondi (o sulla Beta), aprili insieme.
 - Se usi Forge Hammer invece di FoE Helper (o passi dall'uno all'altro).
 - Il Planner: modifica qualcosa nel gioco mentre sei nel Planner.
-- La pausa: clic su LIVE, gioca, poi riprendi.
+- La pausa del tool: clic su LIVE, gioca, poi riprendi.
+- Chiudi il gioco e riapri il tool: la città c'è ancora? Con l'interruttore
+  spento nel menu, non si aggiorna più?
 - Visita qualche città: compare nel menu? Accendila: arriva nel tool tra
   le città visitate? Rivisitala: si aggiorna?
+- Entra nel tuo insediamento: il menu lo mostra? Arriva nel tool?
 
 SE QUALCOSA NON VA
 ------------------
@@ -108,8 +127,9 @@ SE QUALCOSA NON VA
 
 AGGIORNARE A UNA NUOVA VERSIONE
 -------------------------------
-Sostituisci i file nella cartella con quelli nuovi e premi la freccia
-circolare (ricarica) sull'estensione nella pagina delle estensioni.
+Dal Web Store si aggiorna da sola. Caricata a mano: sostituisci i file nella
+cartella con quelli nuovi e premi la freccia circolare (ricarica)
+sull'estensione nella pagina delle estensioni.
 
 TOGLIERLA
 ---------

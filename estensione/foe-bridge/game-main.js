@@ -30,38 +30,90 @@
 //
 //  The building definitions (CityEntities, ~63 MB) do not fit in a Chrome
 //  message (64 MB limit) and do not change during a session: they are left out
-//  of the package and sent separately, in 2 MB parts prepared in small slices
+//  of the package and sent separately, in small parts (512 KB, 0.11.0) prepared in small slices
 //  when the browser is idle (the game never freezes), only when the extension
 //  asks for them (it keeps one copy per game version). Their signature is the
 //  version code of the game's metadata file (MainParser.MetaUrls), free to read.
 //
-//  Messages leave this script as JSON strings in CustomEvents, picked up by
-//  game-relay.js.
+//  Messages leave this script as strings in CustomEvents, picked up by
+//  game-relay.js: small ones as JSON; a city or a part of the definitions as
+//  `["json",{…}]` + "\n" + the big text itself (0.11.0), so that the text is not
+//  escaped into a second JSON here and parsed back there (the relay turns both
+//  forms into the same message for the extension).
+//
+//  Cost in the game page (0.11.0): all the work runs in idle moments of the
+//  browser (requestIdleCallback), in short pieces: reading and turning the city
+//  into text is one piece, handing it to the extension another. Nothing is done
+//  while the extension is gone (disabled or removed with the game still open:
+//  the relay stops answering its "ping").
 //
 //  The extension may inject this script again into an already open game tab
 //  (after being enabled, updated or reloaded): the newest copy takes over and
 //  the previous one goes silent (its handlers in the helper stay registered but
-//  do nothing), so the game does not need a reload.
+//  do nothing, and it lets go of its data and timers), so the game does not
+//  need a reload.
 // ─────────────────────────────────────────────────────────────────────────────
 (() => {
   // the newest copy wins: an older one (previous extension version) stops emitting
   const ME = Math.random().toString(36).slice(2);
   window.__foeOptimizerBridge = ME;
   const active = () => window.__foeOptimizerBridge === ME;
+  // tell the older copies (0.11.0 and later) at once, so they let go of their data now
+  const EVENT_TAKEOVER = "foe-optimizer-bridge:takeover";
+  document.dispatchEvent(new CustomEvent(EVENT_TAKEOVER));
 
   // the version is added by game-relay.js (it reads the manifest): never a number to update by hand
   const WAND_VERSION = 9;          // same as CURRENT_BOOKMARKLET_VERSION in the tool
   const DELAY_MS = 1000;           // groups close signals (a move sends two)
-  const PART = 2 * 1024 * 1024;    // characters per part of the definitions (small: each part is one short slice)
   const EVENT_OUT = "foe-optimizer-bridge:game";
   const EVENT_IN = "foe-optimizer-bridge:relay";
+  const EVENT_PING = "foe-optimizer-bridge:ping";
+  const EVENT_PONG = "foe-optimizer-bridge:pong";
 
-  const emit = (obj) => {
+  /** `big`: the name of a long text field of obj (the city's "json", a part's "text"). It
+   *  travels after the JSON of the rest, as it is: no escaping into JSON here, no parsing in
+   *  the relay. In the JSON the field keeps its place (value 0), so the relay rebuilds the
+   *  same object, with the same keys in the same order. */
+  const emit = (obj, big) => {
     if (!active()) return;
     // every status says which helper we are hooked to (the menu and the monitor show it)
     if (obj.type === "status" && !obj.helper && hookedName) { const src = source(); obj.helper = { n: hookedName, v: src ? src.version() : null }; }
-    document.dispatchEvent(new CustomEvent(EVENT_OUT, { detail: JSON.stringify(obj) }));
+    let detail;
+    if (big && typeof obj[big] === "string") { const h = { ...obj }; h[big] = 0; detail = "[" + JSON.stringify(big) + "," + JSON.stringify(h) + "]\n" + obj[big]; }
+    else detail = JSON.stringify(obj);
+    document.dispatchEvent(new CustomEvent(EVENT_OUT, { detail }));
   };
+
+  /** Is the extension still there? Its relay answers a ping at once (events are synchronous).
+   *  Before any answer was ever seen nothing is assumed (the relay may simply not be loaded
+   *  yet); once seen, no answer means the extension was disabled or removed with the game
+   *  open: then nothing is read or turned into text, for nobody would get it. */
+  let relaySeen = false, pong = false;
+  document.addEventListener(EVENT_PONG, () => { pong = true; relaySeen = true; });
+  function relayAlive() {
+    pong = false;
+    document.dispatchEvent(new CustomEvent(EVENT_PING));
+    return pong || !relaySeen;
+  }
+
+  /** The browser's idle moments (at most `timeout` ms of wait), so that the work never
+   *  falls in the middle of a frame of the game. */
+  const idle = (timeout = 200) => new Promise((ok) => (window.requestIdleCallback ? requestIdleCallback(ok, { timeout }) : setTimeout(() => ok(null), 16)));
+  /** Messages with a big text, handed to the relay one per idle moment, in order. */
+  const outbox = [];
+  function post(obj, big) {
+    outbox.push([obj, big]);
+    if (outbox.length === 1) (async () => {
+      while (outbox.length) {
+        await idle();
+        if (!active()) { outbox.length = 0; return; }
+        const [o, b] = outbox.shift();
+        emit(o, b);
+      }
+    })();
+  }
+  /** Own object with at least one key (without listing 63 MB of definitions to count them). */
+  const hasKeys = (o) => { for (const k in o) if (Object.prototype.hasOwnProperty.call(o, k)) return true; return false; };
 
   // The helpers' variables are top-level "let" globals (e.g. `let MainParser`,
   // `let CityMap`): they are not on window and can only be reached by name. No
@@ -157,7 +209,7 @@
     const N = serverId();
     if (!N) return { error: "unknown game server: " + location.hostname };
     const CM = S.CityMapData || {};
-    if (!Object.keys(CM).length || !Object.keys(S.CityEntities || {}).length) return { error: "city data not loaded yet in the helper", retry: true };
+    if (!hasKeys(CM) || !hasKeys(S.CityEntities || {})) return { error: "city data not loaded yet in the helper", retry: true };
     const W = [];
     const C = g("CityMap") || null;
     const M = (C && C.Main) || {};
@@ -228,7 +280,7 @@
    *  character) is not sent again. A request (tool or monitor just opened) always is. */
   let lastJson = null, retries = 0;
   function send(reason) {
-    if (blockedByConflict()) return;
+    if (!active() || !relayAlive() || blockedByConflict()) return;
     const t0 = performance.now();
     try {
       const r = collect();
@@ -236,7 +288,7 @@
         emit({ type: "status", status: r.error, server: serverId() });
         // the helper is still loading (the city is there but not its data yet): try again by
         // itself, every 2 s for half a minute, instead of waiting for the next game signal
-        if (r.retry && retries < 15) { retries++; clearTimeout(timer); timer = setTimeout(() => send(reason), 2000); }
+        if (r.retry && retries < 15) { retries++; later(reason, 2000); }
         return;
       }
       retries = 0;
@@ -250,14 +302,15 @@
         const m = /^H_([A-Za-z]+)_Townhall$/.exec(e.cityentity_id || "");
         if (m) { outpost = m[1]; break; }
       }
-      emit({
+      // handed over in the next idle moment: reading and handing over are two short pieces of work
+      post({
         // outpostKnown (0.10.5): the game said what the settlement is (read, or none: the map is
         // loaded and empty); false = not read yet in this game session
         type: "city", kind: "own", reason, ts: Date.now(), outpost, outpostKnown: !!outpost || !(r.data.warn || []).includes("outpost"),
         server: r.data.server, player: r.data.playerName || "", playerId: r.playerId, avatar: r.data.portraitUrl || null,
         helper: r.helper, map: r.map, ...(clientVerKnown ? { gameVersion: clientVerKnown } : {}),
         signature: definitionsSignature(source().S), prepMs: Math.round(performance.now() - t0), json,
-      });
+      }, "json");
     } catch (e) {
       emit({ type: "status", status: "error while reading the city: " + (e && e.message), server: serverId() });
     }
@@ -268,11 +321,39 @@
    * a text inside the game's own script (ForgeHX-….js). The script is read again with
    * cache "force-cache": the browser gives the copy it has just loaded; if that copy is gone
    * it downloads the same file again from InnoGames' CDN (static files), never from the
-   * game server. The search in its ~26 MB takes a few milliseconds. Once per script (its name changes with every client update); null if the
+   * game server. Once per script (its name changes with every client update); null if the
    * text (form 1.NNN.hash, as tested on 1.348.aac04d6: one match in 26 MB) is not found or
-   * found more than once. Only information for the monitor.
+   * found more than once. Only information for the monitor and the stored definitions.
+   * (0.11.0) The ~26 MB are read as a stream and searched piece by piece in idle moments:
+   * read whole, they cost one block of ~150 ms (the text) plus ~15 ms (the search), and the
+   * whole text stayed in memory meanwhile.
    */
   let clientSrc = null, clientVer = Promise.resolve(null);
+  const VERSION_RE = /\b1\.\d{3,4}\.[0-9a-f]{7}\b/g;
+  /** The distinct matches of VERSION_RE in the response body, as the same search on the
+   *  whole text would find them. Each piece is searched together with the end of the one
+   *  before (TAIL characters, longer than a match): a match cut by the end of a piece is
+   *  found whole in the next one; a match touching an edge of the window is not trusted
+   *  there (\b would see a cut word as a whole word). */
+  async function scanVersions(r) {
+    const TAIL = 32;
+    const found = new Set(), dec = new TextDecoder();
+    const reader = r.body.getReader();
+    let tail = "", first = true, t = performance.now();
+    for (;;) {
+      const { done, value } = await reader.read();
+      const text = tail + (done ? dec.decode() : dec.decode(value, { stream: true }));
+      for (const m of text.matchAll(VERSION_RE)) {
+        if (!first && m.index === 0) continue;                         // could be the end of a longer word
+        if (!done && m.index + m[0].length === text.length) continue; // could go on in the next piece
+        found.add(m[0]);
+      }
+      if (done) break;
+      if (text.length > TAIL) { tail = text.slice(-TAIL); first = false; } else tail = text;
+      if (performance.now() - t > SLICE_MS) { await idle(1000); if (!active()) { reader.cancel().catch(() => {}); return []; } t = performance.now(); }
+    }
+    return [...found];
+  }
   /** The version once read: it travels with every city, so the extension gets it back even
    *  after Chrome restarted its service worker (which keeps the tab state in memory only). */
   let clientVerKnown = null;
@@ -282,8 +363,8 @@
     if (src !== clientSrc) {
       clientSrc = src;
       clientVer = fetch(src, { cache: "force-cache", credentials: "omit" })
-        .then(r => (r.ok ? r.text() : ""))
-        .then(t => { const v = [...new Set(t.match(/\b1\.\d{3,4}\.[0-9a-f]{7}\b/g) || [])]; clientVerKnown = v.length === 1 ? v[0] : null; return clientVerKnown; })
+        .then(r => (r.ok && r.body ? scanVersions(r) : []))
+        .then(v => { clientVerKnown = v.length === 1 ? v[0] : null; return clientVerKnown; })
         .catch(() => null);
     }
     return clientVer;
@@ -294,64 +375,101 @@
    * version: first start, game update, definitions cleared). ~63 MB of text: turned into
    * JSON in one go it would freeze the game page for about a second (no redraw, no
    * clicks). So it is done in small slices when the browser is idle (requestIdleCallback,
-   * at most ~8 ms each, less than a frame) and each 2 MB part is sent as soon as it is
-   * ready: the game never stops, the whole thing just takes a few seconds in the background.
+   * at most ~8 ms each, less than a frame), then the parts go one per idle moment: the game
+   * never stops, the whole thing just takes a few seconds in the background.
+   * (0.11.0) Handing a part to the extension costs about 10 ms per MB in the game page
+   * (chrome.runtime.sendMessage turns it into JSON once more: unavoidable), so the parts are
+   * small: PART_MIN characters (~5 ms each), more only when the definitions grow so much that they would
+   * need more than MAX_PARTS parts (the extension takes up to 512). A request that comes
+   * while a transmission is on its way (the service worker was stopped and lost the parts
+   * it had) starts a new one, with a new id: the old one stops at its next slice.
    */
   const SLICE_MS = 8;
-  let sendingDefinitions = false;
-  const idle = () => new Promise((ok) => (window.requestIdleCallback ? requestIdleCallback(ok, { timeout: 200 }) : setTimeout(() => ok(null), 16)));
+  const PART_MIN = 512 * 1024, MAX_PARTS = 120;
+  // at most this wait for an idle moment (then it runs anyway: each piece is short), and the
+  // idle time a part needs (handing one over takes ~5-10 ms)
+  const IDLE_WAIT = 50, PART_ROOM_MS = 12;
+  let definitionsRun = 0;
   async function sendDefinitions() {
-    if (blockedByConflict() || sendingDefinitions) return;
+    if (!relayAlive() || blockedByConflict()) return;
     const src = source();
     const S = src && src.S;
-    if (!S || !Object.keys(S.CityEntities || {}).length) {
+    if (!S || !hasKeys(S.CityEntities || {})) {
       emit({ type: "status", status: "definitions requested but not loaded yet in the helper", server: serverId() });
       return;
     }
-    sendingDefinitions = true;
+    const run = ++definitionsRun;
+    const current = () => active() && run === definitionsRun;   // false: a newer copy or a newer request took over
     try {
       const gameVersion = await clientVersion();
+      if (!current()) return;
       const t0 = performance.now();
       const signature = definitionsSignature(S);
       if (!signature) { emit({ type: "status", status: "definitions not sent: no signature (address of the game's metadata file not found in the helper)", server: serverId() }); return; }
       // one id per transmission: the extension never mixes the parts of two of them
       const tx = Math.random().toString(36).slice(2) + Date.now().toString(36);
       const ents = S.CityEntities, keys = Object.keys(ents);
-      // 1) JSON text in slices, cut into parts of PART characters
-      const parts = [];
-      let cur = ["{"], curLen = 1, i = 0, busy = 0, slices = 0;
+      // 1) JSON text in slices: one piece per definition. The pieces stay apart until their
+      // part is sent: nearly all are Latin-1 text, one byte per character, while a joined text
+      // with one other character anywhere takes two (63 MB held as joined parts: ~126 MB)
+      const pieces = ["{"];
+      let total = 1, i = 0, n = 0, busy = 0, slices = 0;
       while (i < keys.length) {
-        const dl = await idle();
-        if (!active()) return;               // a newer copy of the script took over
+        const dl = await idle(IDLE_WAIT);
+        if (!current()) return;
         const t = performance.now();
         slices++;
         do {
-          const k = keys[i];
-          const piece = (i ? "," : "") + JSON.stringify(k) + ":" + JSON.stringify(ents[k]);
-          cur.push(piece); curLen += piece.length; i++;
-          if (curLen >= PART) { parts.push(cur.join("")); cur = []; curLen = 0; }
+          const k = keys[i++];
+          // as JSON.stringify(ents) does: a value with no JSON form (undefined, a function) leaves its key out
+          const v = JSON.stringify(ents[k]);
+          if (v === undefined) continue;
+          const piece = (n++ ? "," : "") + JSON.stringify(k) + ":" + v;
+          pieces.push(piece); total += piece.length;
         } while (i < keys.length && performance.now() - t < (dl && dl.timeRemaining ? Math.min(SLICE_MS, Math.max(2, dl.timeRemaining())) : SLICE_MS));
         busy += performance.now() - t;
       }
-      cur.push("}"); parts.push(cur.join(""));
-      // 2) one part per idle moment (each message is copied once more on its way)
-      let size = 0;
-      for (let p = 0; p < parts.length; p++) {
-        await idle();
-        if (!active()) return;
+      pieces.push("}"); total += 1;
+      // 2) parts of `size` characters (the last one shorter), cut anywhere in the text, also
+      // inside a long definition, but never between the two halves of a surrogate pair
+      const size = Math.max(PART_MIN, Math.ceil(total / MAX_PARTS));
+      const cuts = [];
+      for (let g = size, pi = 0, ps = 0; g < total; g += size) {
+        while (ps + pieces[pi].length <= g - 1) { ps += pieces[pi].length; pi++; }
+        const c = pieces[pi].charCodeAt(g - 1 - ps);
+        if (c >= 0xD800 && c <= 0xDBFF) g--;
+        cuts.push(g);
+      }
+      cuts.push(total);
+      // 3) one part per idle moment; the pieces sent are let go at once (the memory goes down as they leave)
+      let sent = 0, pi = 0, off = 0, dl = null;
+      for (let p = 0; p < cuts.length; p++) {
+        // another part in the same idle moment if the browser says there is time left for it
+        if (!(dl && !dl.didTimeout && dl.timeRemaining && dl.timeRemaining() > PART_ROOM_MS)) dl = await idle(IDLE_WAIT);
+        if (!current()) return;
         const t = performance.now();
+        const out = [];
+        for (let need = cuts[p] - sent; need > 0;) {
+          const pc = pieces[pi], take = Math.min(need, pc.length - off);
+          out.push(off === 0 && take === pc.length ? pc : pc.slice(off, off + take));
+          need -= take; off += take;
+          if (off === pc.length) { pieces[pi++] = null; off = 0; }
+        }
+        const text = out.join("");
         // the last part carries the total length: the extension checks the joined text against it
-        emit({ type: "definitions", signature, tx, gameVersion, part: p, parts: parts.length, text: parts[p], ...(p === parts.length - 1 ? { total: size + parts[p].length } : {}) });
-        size += parts[p].length;
+        emit({ type: "definitions", signature, tx, gameVersion, part: p, parts: cuts.length, text, ...(p === cuts.length - 1 ? { total: sent + text.length } : {}) }, "text");
+        sent += text.length;
         busy += performance.now() - t;
       }
-      emit({ type: "status", status: `definitions sent to the extension in the background: ${((performance.now() - t0) / 1000).toFixed(1)} s in total, ${Math.round(busy)} ms of work in ${slices + parts.length} slices (${(size / 1e6).toFixed(1)} MB, ${parts.length} parts)`, server: serverId() });
+      emit({ type: "status", status: `definitions sent to the extension in the background: ${((performance.now() - t0) / 1000).toFixed(1)} s in total, ${Math.round(busy)} ms of work in ${slices + cuts.length} slices (${(sent / 1e6).toFixed(1)} MB, ${cuts.length} parts)`, server: serverId() });
     } catch (e) {
-      emit({ type: "status", status: "error while sending the definitions: " + (e && e.message), server: serverId() });
-    } finally {
-      sendingDefinitions = false;
+      if (current()) emit({ type: "status", status: "error while sending the definitions: " + (e && e.message), server: serverId() });
     }
   }
+
+  /** entities → { id: entity }, as Object.assign({}, ...entities.map(e => ({ [e.id]: e }))) gave
+   *  (same keys, same order, the last one wins) without a call with thousands of arguments. */
+  const byId = (list) => { const o = {}; for (const e of list) o[e.id] = e; return o; };
 
   /** Map areas as the wand writes them (4×4 blocks without their size). */
   const areas = (list) => (list || []).map(o => {
@@ -367,7 +485,7 @@
    * last visits and decides what goes to FoE Optimizer.
    */
   function visited(data) {
-    if (!active() || blockedByConflict()) return;
+    if (!active() || !relayAlive() || blockedByConflict()) return;
     const t0 = performance.now();
     try {
       const src = source();
@@ -388,31 +506,49 @@
         server: N,
         inventory: [],
         allies: {},
-        CityMapData: Object.assign({}, ...cm.entities.map(e => ({ [e.id]: e }))),
+        CityMapData: byId(cm.entities),
         UnlockedAreas: areas(cm.unlocked_areas),
         portraitUrl: A,
         playerName: op.name || null,
         warn: W,
       };
-      emit({
+      // the text now (the game's answer as it is now), handed over in the next idle moment
+      const json = JSON.stringify(d);
+      post({
         type: "city", kind: "visited", reason: "visit", ts: Date.now(),
         server: N, player: op.name || "", playerId: op.player_id ?? null, avatar: A,
         helper: d.helper, map: "OtherPlayer", ...(clientVerKnown ? { gameVersion: clientVerKnown } : {}),
-        signature, prepMs: Math.round(performance.now() - t0), json: JSON.stringify(d),
-      });
+        signature, prepMs: Math.round(performance.now() - t0), json,
+      }, "json");
     } catch (e) {
       emit({ type: "status", status: "error while reading the visited city: " + (e && e.message), server: serverId() });
     }
   }
 
-  let timer = null;
-  const schedule = (reason) => { if (!active()) return; clearTimeout(timer); timer = setTimeout(() => send(reason), DELAY_MS); };
+  /** One send waiting at a time: `ms` after the last signal, then in an idle moment (a newer
+   *  signal replaces the send still waiting). */
+  let timer = null, waiting = 0;
+  function later(reason, ms, timeout = 1000) {
+    clearTimeout(timer);
+    const w = ++waiting;
+    timer = setTimeout(() => idle(timeout).then(() => { if (w === waiting) send(reason); }), ms);
+  }
+  const schedule = (reason) => { if (!active()) return; later(reason, DELAY_MS); };
 
   document.addEventListener(EVENT_IN, (e) => {
     if (!active()) return;
     let m = null; try { m = JSON.parse(e.detail); } catch { /* ignore */ }
-    if (m && m.request === "snapshot") send("request");
+    // a request (tool or menu just opened): soon, in an idle moment (the menu waits 0.7 s at most)
+    if (m && m.request === "snapshot") idle(300).then(() => send("request"));
     else if (m && m.request === "definitions") sendDefinitions();
+  });
+
+  // a newer copy took over: let go of the last city, of what waits to be sent and of the timers
+  let retired = false;
+  document.addEventListener(EVENT_TAKEOVER, () => {
+    if (active() || retired) return;
+    retired = true;
+    clearTimeout(timer); waiting++; outbox.length = 0; lastJson = null; definitionsRun++;
   });
 
   // the helpers load their scripts after the page: wait for one of them
@@ -440,7 +576,7 @@
     // the game client version for the monitor, a little after the startup (not while the game loads)
     setTimeout(() => clientVersion().then(v => { if (v && active()) emit({ type: "status", status: "game client " + v, gameVersion: v, server: serverId() }); }), 10000);
     // the startup signal may already have passed: if the city is there, send it
-    if (Object.keys(src.S.CityMapData || {}).length) schedule("hooked");
+    if (hasKeys(src.S.CityMapData || {})) schedule("hooked");
     return true;
   };
   // looking for the helper: every second for the first minute, then every 5 s (a game tab

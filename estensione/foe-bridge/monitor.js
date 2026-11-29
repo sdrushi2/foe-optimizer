@@ -17,7 +17,6 @@ let tabs = [], pages = null, stored = [];
 
 /** Address without query and hash (they may carry anything: not in a report to paste). */
 const noQuery = (u) => { try { const x = new URL(u); return x.origin + x.pathname; } catch { return ""; } };
-const esc = (s) => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const kb = (n) => (n / 1024).toFixed(0) + " KB";
 const ago = (ts) => {
   if (!ts) return "never";
@@ -61,17 +60,32 @@ function differences(before, after, sig) {
   return rows;
 }
 
-// ── Drawing ──
+// ── Drawing ── (DOM nodes and textContent only: no HTML built from the data)
+/** Element with class / title and children (strings become text). */
+function h(tag, props, ...kids) {
+  const e = document.createElement(tag);
+  if (props) { if (props.cls) e.className = props.cls; if (props.title) e.title = props.title; }
+  for (const k of kids.flat()) if (k != null && k !== false && k !== "") e.append(k);
+  return e;
+}
 function drawTabs() {
-  $("tabs").innerHTML = tabs.length ? `<table><tr><th>World</th><th>Helper</th><th>Script</th><th>Map</th><th>Last snapshot</th><th>Last status</th></tr>` + tabs.map(t => {
-    const old = t.version && t.version !== VERSION;
-    const helper = t.conflict ? '<span class="no" title="Both are active: they cannot work together. Disable one and reload the game">FoE Helper + Forge Hammer</span>'
-      : t.helper ? `${esc(t.helper.n)} ${esc(t.helper.v || "")}` : '<span class="wait">not found yet</span>';
-    return `<tr title="${esc(t.url)}"><td>${esc(t.server || "?")}${t.incognito ? " (incognito)" : ""}${t.player ? " · " + esc(t.player) : ""}${t.gameVersion ? `<div class="dim">game ${esc(t.gameVersion)}</div>` : ""}</td><td>${helper}</td>`
-      + `<td>${t.version ? (old ? `<span class="no" title="Different from the extension (${esc(VERSION)}): reload the game">${esc(t.version)}</span>` : esc(t.version)) : '<span class="no" title="No bridge script answering in this tab: reload the game">none</span>'}</td>`
-      + `<td>${esc(t.map ?? "")}${t.visiting ? " · " + esc(t.visiting.name) : ""}</td><td>${t.lastCity ? ago(t.lastCity) + (t.reason ? " (" + esc(t.reason) + (t.prepMs != null ? ", " + esc(t.prepMs) + " ms" : "") + ")" : "") : "never"}</td>`
-      + `<td>${t.status ? esc(t.status) + " · " + ago(t.statusTs) : ""}</td></tr>`;
-  }).join("") + "</table>" : "No game tab open.";
+  if (!tabs.length) { $("tabs").textContent = "No game tab open."; }
+  else $("tabs").replaceChildren(h("table", null,
+    h("tr", null, ["World", "Helper", "Script", "Map", "Last snapshot", "Last status"].map(x => h("th", null, x))),
+    tabs.map(t => {
+      const old = t.version && t.version !== VERSION;
+      const helper = t.conflict ? h("span", { cls: "no", title: "Both are active: they cannot work together. Disable one and reload the game" }, "FoE Helper + Forge Hammer")
+        : t.helper ? `${t.helper.n} ${t.helper.v || ""}` : h("span", { cls: "wait" }, "not found yet");
+      const script = t.version ? (old ? h("span", { cls: "no", title: `Different from the extension (${VERSION}): reload the game` }, t.version) : t.version)
+        : h("span", { cls: "no", title: "No bridge script answering in this tab: reload the game" }, "none");
+      return h("tr", { title: t.url || "" },
+        h("td", null, (t.server || "?") + (t.incognito ? " (incognito)" : "") + (t.player ? " · " + t.player : ""), t.gameVersion ? h("div", { cls: "dim" }, "game " + t.gameVersion) : null),
+        h("td", null, helper),
+        h("td", null, script),
+        h("td", null, String(t.map ?? "") + (t.visiting ? " · " + t.visiting.name : "")),
+        h("td", null, t.lastCity ? ago(t.lastCity) + (t.reason ? " (" + t.reason + (t.prepMs != null ? ", " + t.prepMs + " ms" : "") + ")" : "") : "never"),
+        h("td", null, t.status ? t.status + " · " + ago(t.statusTs) : ""));
+    })));
   $("pages").textContent = pages ? `Connected pages: FoE Optimizer ${pages.tool}, monitor ${pages.monitor}${pages.other ? ", other " + pages.other : ""}` : "";
 }
 /** "game 1.348.aac04d6, " (or "game 1.348.aac04d6 / 1.349.…, " when a client update kept the same definitions). */
@@ -86,17 +100,20 @@ function drawStored() {
   $("stored").style.whiteSpace = "pre-wrap";
 }
 function draw() {
-  $("cities").innerHTML = [...cities.values()].map((c) => {
+  const cards = [...cities.values()].map((c) => {
     const d = c.data, e = definitions.get(c.m.signature);
     const def = e && e.names ? `definitions: ${e.count} building types (${e.mb} MB)` : `definitions: waiting (${e && e.parts ? e.arrived + "/" + e.parts.length + " parts" : "not arrived yet"})`;
-    return `<div class="card"><h2>${esc(c.m.player || "?")} <span class="dim">· ${esc(c.m.server)}${c.m.helper ? " · " + esc(c.m.helper.n) : ""}${c.m.kind === "visited" ? " · visited city" : ""}${c.m.toTool === false ? " · not sent to FoE Optimizer (switched off or paused)" : ""}</span></h2>
-      <div class="num">Buildings: <b>${c.map.size}</b> · inventory: ${(d.inventory || []).length} · allies: ${Object.keys(d.allies || {}).length}
-      · package ${kb(c.m.json.length)} · prepared in ${esc(c.m.prepMs)} ms</div>
-      <div class="dim">${esc(def)}</div>
-      <div class="dim">Last update ${new Date(c.m.ts).toLocaleTimeString()} (${esc(c.m.reason)}) · packages received: ${c.n}${(d.warn || []).length ? " · missing: " + esc(d.warn.join(", ")) : ""}</div>
-      <div class="dim">signature: ${esc(String(c.m.signature))}</div>
-      ${c.changes.length ? "<ul>" + c.changes.slice(0, 30).map(r => "<li>" + esc(r) + "</li>").join("") + (c.changes.length > 30 ? `<li class="dim">… ${c.changes.length - 30} more</li>` : "") + "</ul>" : ""}</div>`;
-  }).join("") || '<div class="dim">No city received yet. Open the game (with FoE Helper or Forge Hammer active) and wait for the city to load.</div>';
+    const more = c.changes.length - 30;
+    return h("div", { cls: "card" },
+      h("h2", null, (c.m.player || "?") + " ", h("span", { cls: "dim" }, "· " + c.m.server + (c.m.helper ? " · " + c.m.helper.n : "") + (c.m.kind === "visited" ? " · visited city" : "") + (c.m.toTool === false ? " · not sent to FoE Optimizer (switched off)" : ""))),
+      h("div", { cls: "num" }, "Buildings: ", h("b", null, String(c.map.size)), ` · inventory: ${(d.inventory || []).length} · allies: ${Object.keys(d.allies || {}).length} · package ${kb(c.m.json.length)} · prepared in ${c.m.prepMs} ms`),
+      h("div", { cls: "dim" }, def),
+      h("div", { cls: "dim" }, `Last update ${new Date(c.m.ts).toLocaleTimeString()} (${c.m.reason}) · packages received: ${c.n}` + ((d.warn || []).length ? " · missing: " + d.warn.join(", ") : "")),
+      h("div", { cls: "dim" }, "signature: " + String(c.m.signature)),
+      c.changes.length ? h("ul", null, c.changes.slice(0, 30).map(r => h("li", null, r)), more > 0 ? h("li", { cls: "dim" }, `… ${more} more`) : null) : null);
+  });
+  if (cards.length) $("cities").replaceChildren(...cards);
+  else $("cities").replaceChildren(h("div", { cls: "dim" }, "No city received yet. Open the game (with FoE Helper or Forge Hammer active) and wait for the city to load."));
 }
 // relative times ("2 min ago") stay current
 setInterval(drawTabs, 5000);
@@ -107,6 +124,10 @@ function knownSignature() { let f = null; for (const [k, e] of definitions) if (
 
 // ── Connection ──
 let port = null;
+// A message every 20 s keeps the service worker awake while the monitor is open (Chrome stops
+// it after 30 s without events): otherwise the connection dropped every half minute and each
+// reconnection asked every open game for its city again. The answer ("pong") is not used.
+setInterval(() => { try { port && port.postMessage({ type: "ping" }); } catch { /* reconnecting */ } }, 20000);
 function connect() {
   if (port) return;
   try { port = chrome.runtime.connect({ name: "foe-bridge" }); }
@@ -151,7 +172,7 @@ function connect() {
   });
   port.onDisconnect.addListener(() => {
     port = null;
-    $("status").className = "wait"; $("status").textContent = "Reconnecting… (Chrome puts the extension to sleep every 30 s or so: this is normal)";
+    $("status").className = "wait"; $("status").textContent = "Reconnecting…";
     setTimeout(connect, 1000);
   });
   port.postMessage({ type: "hello", kind: "monitor", signature: knownSignature() });
@@ -175,7 +196,7 @@ $("clear").addEventListener("click", () => {
   } else log("Stored definitions cleared: they will be asked to the game when it is open.");
 });
 $("report").addEventListener("click", async () => {
-  const { worlds = {} } = await chrome.storage.local.get("worlds");
+  const { worlds = {}, sync = {} } = await chrome.storage.local.get(["worlds", "sync"]);
   const lines = [
     "FoE Optimizer Bridge — debug report",
     "Date: " + new Date().toString(),
@@ -191,6 +212,13 @@ $("report").addEventListener("click", async () => {
     "",
     "Worlds in the menu:",
     ...(Object.keys(worlds).length ? Object.entries(worlds).map(([s, w]) => `  ${s} ${w.url} ${w.player || ""} (${new Date(w.ts).toLocaleString()})`) : ["  none"]),
+    "",
+    "Switches (on = sent to FoE Optimizer):",
+    ...(Object.keys(sync).length ? Object.entries(sync).map(([s, w]) => {
+      const own = Object.values(w.own || {}).map(o => `${o.name} ${o.on ? "on" : "off"}${o.outpost ? " (" + o.outpost + ")" : ""}`).join(", ") || "-";
+      const vis = w.visited || [];
+      return `  ${s}: own ${own}; visited ${vis.length} (${vis.filter(v => v.on).length} on)`;
+    }) : ["  none"]),
     "",
     "Cities received:",
     ...([...cities.values()].map(c => `  ${c.m.server} ${c.m.player || "?"}: ${c.map.size} buildings, ${kb(c.m.json.length)}, ${c.n} packages, last ${new Date(c.m.ts).toLocaleString()} (${c.m.reason}), missing: ${(c.data.warn || []).join(", ") || "-"}, signature ${c.m.signature}`)),
