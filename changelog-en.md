@@ -2,12 +2,15 @@
 
 ## Version 2.032 (29/11/2026)
 ### New
-- FoE Optimizer Bridge extension 0.10.7: your cities arrive with the game closed too (the extension keeps their last copy), so opening the empty tool you find them at once. The empty tool opens by itself the first city that arrives, yours first
+- FoE Optimizer Bridge extension 0.10.8: your cities arrive with the game closed too (the extension keeps their last copy), so opening the empty tool you find them at once. The empty tool opens by itself the first city that arrives, yours first
 
 ### Update
 - FoE Optimizer Bridge extension: in the menu LIVE appears only with the game open (the city arrives live) and is no longer a button; to stop a city use its switch
 - FoE Optimizer Bridge extension: in the menu the ✕ to remove a city (yours and visited) is always visible, to the right of the switch (off for your city while the game of that world is open)
 - FoE Optimizer Bridge extension: in the menu the settlement line is always there, also with the game closed, and tells whether the extension has stored it; the stored settlement reaches the tool also with the game closed and is not lost when reloading the game
+
+### Bug Fixes
+- After deleting the cities from the extension and then from the tool (Delete all cities) the tool imported them again from a copy left in memory. Now only those the extension still has come back
 
 ---
 

@@ -395,6 +395,12 @@ function storeOwn(m, id) {
   ownPending.set(k, { timer });
 }
 let syncQueue = Promise.resolve();
+/** (0.10.8) Cities removed from the extension → the FoE Optimizer pages forget their last package
+ *  (kept in memory): otherwise a city deleted in the tool too came back from that copy. */
+function tellForgotten(list) {
+  if (!list.length) return;
+  for (const [p, st] of ports) if (st.kind !== "monitor") for (const c of list) send(p, { type: "forgotten", ...c });
+}
 /** Changes "sync" in a queue (one change at a time). `f(sync)` returns [result, changed]. */
 function syncEdit(f) {
   const p = syncQueue.then(async () => {
@@ -508,7 +514,11 @@ async function setSwitch(m) {
     if (m.type === "sync-forget-all") {
       // "Delete all" in the menu: every visited city of every world (the own ones stay)
       const gone = [];
-      for (const [srv, w] of Object.entries(sync)) { for (const v of w.visited || []) gone.push(pkgKey(srv, v.id)); w.visited = []; }
+      for (const [srv, w] of Object.entries(sync)) {
+        tellForgotten((w.visited || []).map(v => ({ server: srv, player: v.name, kind: "visited" })));
+        for (const v of w.visited || []) gone.push(pkgKey(srv, v.id));
+        w.visited = [];
+      }
       return [gone, gone.length > 0];
     }
     const w = worldOf(sync, m.server);
@@ -525,6 +535,7 @@ async function setSwitch(m) {
     }
     if (m.type === "sync-forget") {
       const i = w.visited.findIndex(x => x.id === m.id); if (i < 0) return [null, false];
+      tellForgotten([{ server: m.server, player: w.visited[i].name, kind: "visited" }]);
       w.visited.splice(i, 1);
       return ["forget", true];
     }
@@ -573,6 +584,7 @@ function forgetWorld(server) {
     await syncEdit((sync) => {
       const w = sync[server];
       if (!w) return [null, false];
+      tellForgotten(Object.values(w.own || {}).map(o => ({ server, player: o.name, kind: "own" })));
       if ((w.visited || []).length) { w.own = {}; w.paused = false; } else delete sync[server];
       return [null, true];
     });

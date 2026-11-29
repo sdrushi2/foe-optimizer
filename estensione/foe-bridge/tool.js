@@ -71,6 +71,7 @@
         const n = (parts.get(m.signature) || 0) + 1; parts.set(m.signature, n);
         if (n === m.parts) { known = m.signature; parts.clear(); if (!wanted || wanted === m.signature) wanted = null; }
       }
+      else if (m.type === "forgotten") toSite({ event: "forgotten", server: m.server, player: m.player, kind: m.kind });
       else if (m.type === "status") toSite({ event: "status", status: m.status });
       else if (m.type === "game-tabs") toSite({ event: "game-tabs", n: m.n });
       else if (m.type === "pong") toSite({ event: "presence", gameTabs: m.gameTabs });

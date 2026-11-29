@@ -146,6 +146,10 @@ function ascolta(e: MessageEvent) {
     // una città arrivata dal gioco vuol dire che almeno una sua scheda è aperta (non una copia
     // conservata dall'estensione); l'indicatore racconta solo la città propria
     aggiorna({ ...stato, presente: true, versione, ...(salvato ? {} : { schede: Math.max(1, stato.schede) }), ...(tipo === "mia" && !salvato ? { ultima: { giocatore: m.player, server: m.server, ts } } : {}), arrivi: stato.arrivi + 1 });
+  } else if (m.event === "forgotten" && typeof m.server === "string" && typeof m.player === "string") {
+    // (29/11/2026, estensione 0.10.8) città tolta dall'estensione: via anche la sua ultima copia
+    // qui, altrimenti eliminandola anche nel tool tornava da quella
+    pacchetti.delete(chiavePacchetto({ server: m.server, giocatore: m.player, tipo: m.kind === "visited" ? "visitata" : "mia" }));
   } else if (m.event === "definitions" && typeof m.signature === "string" && typeof m.part === "number" && typeof m.parts === "number" && typeof m.text === "string") {
     if (!pezzi || pezzi.firma !== m.signature || pezzi.parti.length !== m.parts) pezzi = { firma: m.signature, parti: new Array<string | null>(m.parts).fill(null), arrivate: 0 };
     if (pezzi.parti[m.part] == null) { pezzi.parti[m.part] = m.text; pezzi.arrivate++; }
@@ -232,6 +236,10 @@ export function risincronizzaPonte() {
     const vecchie = Object.keys(localStorage).filter((k) => k.startsWith("foe_global_ponte_ultimo_") || k.startsWith("foe_global_ponte_insediamento_"));
     for (const k of vecchie) localStorage.removeItem(k);
   } catch { /* storage non disponibile */ }
+  // (29/11/2026, utente) via le copie in memoria: tornano solo le città che l'estensione ha
+  // ancora (giochi aperti, copie salvate delle tue città, visitate accese). Prima tornavano anche
+  // quelle già tolte dall'estensione, dalla copia rimasta qui
+  pacchetti.clear();
   // fresh: l'estensione rimanda anche le città visitate accese che questa pagina aveva già
   if (!stato.pausa) window.postMessage({ type: "foe-bridge-request", what: "snapshot", fresh: true }, location.origin);
 }
