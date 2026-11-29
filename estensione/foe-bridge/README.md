@@ -241,6 +241,8 @@ definizioni salvate, mondi, interruttori, città, log) da incollare in una segna
 
 ## Versioni
 
+- **1.0.0** – prima versione stabile: la 0.11 dopo la revisione completa e le prove sul
+  gioco vero, senza altre modifiche.
 - **0.11.1** – una pagina di FoE Optimizer che torna con Indietro/Avanti del browser si
   ricollega subito; niente più "Unchecked runtime.lastError" negli errori dell'estensione.
 - **0.11.0** – revisione completa: le definizioni e la versione del gioco si leggono e si

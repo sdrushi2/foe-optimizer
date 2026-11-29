@@ -237,6 +237,8 @@ definitions, worlds, switches, cities, log) to paste into a bug report.
 
 ## Versions
 
+- **1.0.0** – first stable version: 0.11 after the full review and the tests on the real
+  game, with no other changes.
 - **0.11.1** – a FoE Optimizer page coming back with the browser's Back/Forward reconnects at
   once; no more "Unchecked runtime.lastError" among the extension's errors.
 - **0.11.0** – full review: definitions and game version are read and sent in small pieces in
