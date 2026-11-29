@@ -3,6 +3,7 @@
 ## Version 2.032 (29/11/2026)
 ### New
 - FoE Optimizer Bridge extension 1.0.0, the first stable version: your cities (with their settlement) arrive with the game closed too and the empty tool opens the first one by itself. Full review: it no longer makes the game stutter and does much less background work
+- Settlements: every city saves its own settlement. It goes into the full city file and the backup, and shows up without the extension too
 
 ### Update
 - FoE Optimizer Bridge extension: clearer menu (LIVE only with the game open, ✕ always visible next to the switch, settlement line always there)

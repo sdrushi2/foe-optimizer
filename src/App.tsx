@@ -46,6 +46,7 @@ import { impostaCatalogoExtra, impostaMetaExport, leggiCittaJson } from "./data/
 import { cittaDaJson } from "./data/cittaDaJson";
 import { messaggioErroreJson } from "./data/erroriJson";
 import { senzaEstensioni } from "./utils/dispositivo";
+import { insediamentoCitta, salvaInsediamentoCitta, type InsediamentoSalvato } from "./data/insediamentoCitta";
 import { definizioniDalPonte, dimenticaVisitateTolte, improntaDati, improntaInsediamento, pacchettiPonte, pacchettoPonte, chiavePonteUltimo, risincronizzaPonte, segnaVisitataTolta, usePaginaVisibile, usePonte, visitataTolta, type PacchettoPonte } from "./data/ponte";
 
 /** Nessun edificio evidenziato (Mappa della città da JSON nel Planner). */
@@ -2532,6 +2533,7 @@ export default function App() {
     clearStoredJson(profileStorageKey(profileId, "inventory"));
     clearStoredJson(profileStorageKey(profileId, "allies"));
     clearStoredJson(profileStorageKey(profileId, "resources"));
+    clearStoredJson(profileStorageKey(profileId, "insediamento"));
     setProfiles(updated);
     if (activeProfileId === profileId) {
       if (updated.length > 0) {
@@ -3481,6 +3483,10 @@ export default function App() {
     else clearStoredJson(resourcesKey);
     setPlayerResources(resources);
 
+    // ── Fase Insediamento (29/11/2026) ──────────────────────────────────────
+    // salvato con la città: va nel file della città completa e nel backup
+    salvaInsediamentoCitta(pid, parsed);
+
     bumpStorage();
   };
 
@@ -4294,7 +4300,7 @@ export default function App() {
     // copia degli slot di una città esistente, per ripristinarla se l'import fallisce
     const slotPrima = esistente ? PROFILE_SLOTS.map(slot => [slot, localStorage.getItem(profileStorageKey(id, slot))] as const) : null;
     // una città completa reimportata solo come città perde inventario, alleati e risorse
-    if (daJson && esistente?.completa) for (const slot of ["inventory", "allies", "resources"] as const) localStorage.removeItem(profileStorageKey(id, slot));
+    if (daJson && esistente?.completa) for (const slot of ["inventory", "allies", "resources", "insediamento"] as const) localStorage.removeItem(profileStorageKey(id, slot));
     setProfiles(updated);
     writeStoredJson(PROFILES_KEY, updated);
     // Ricorda il profilo precedente per il rollback in caso di errore.
@@ -4560,6 +4566,8 @@ export default function App() {
   const [ponteGiro, setPonteGiro] = useState(0);
   // planner degli insediamenti degli altri mondi, per "Pirati/Mughal_mondo" (solo in memoria)
   const fotoInsediamenti = useRef(new Map<string, FotoPlanner>());
+  /** (29/11/2026) Impronta dell'insediamento salvato importato in ogni planner ("<tipo>_<chiave>"). */
+  const improntaPlanner = useRef(new Map<string, string>());
   // (28/11/2026) Insediamento attivo nel gioco della città selezionata (una città per mondo, un
   // insediamento per città): dal suo pacchetto del ponte, altrimenti dal ricordo del mondo.
   // Serve al nastro (segno sul badge) e a scegliere da solo il tipo del planner.
@@ -4569,6 +4577,7 @@ export default function App() {
     // anche mentre è selezionata un'altra città, e il pacchetto dopo una ricarica del gioco non
     // l'ha più (prima la beta selezionata → la live passava senza lasciare ricordo)
     const proprie = ponte.presente ? pacchettiPonte().filter(p => p.tipo === "mia" && p.leggero && p.server) : [];
+    const mie = profiles.filter(x => x.origine !== "json" && x.tipo !== "visitata");
     for (const pac of proprie) {
       const ins = improntaInsediamento(pac.leggero);
       const warn = (pac.leggero as { warn?: unknown }).warn;
@@ -4576,14 +4585,26 @@ export default function App() {
         if (ins) localStorage.setItem(chiaveInsediamentoMondo(pac.server), ins.fazione);
         else if (!(Array.isArray(warn) && warn.includes("outpost"))) localStorage.removeItem(chiaveInsediamentoMondo(pac.server));   // il gioco dice che non c'è
       } catch { /* storage pieno: vale per questa volta */ }
+      // (29/11/2026) l'insediamento salvato con la città: anche quando la città non si
+      // reimporta (la sua impronta non guarda l'insediamento)
+      const tua = trovaCitta(mie, infoImport(pac.leggero as unknown as BookmarkletData));
+      if (tua) salvaInsediamentoCitta(tua.id, pac.leggero);
     }
     const profilo = profiles.find(x => x.id === activeProfileId && x.tipo !== "visitata");
+    // (29/11/2026) città da un file (città completa): il suo insediamento, mai quello del mondo
+    if (profilo?.origine === "json") {
+      const f = insediamentoCitta(profilo.id)?.fazione ?? null, mondo = "file:" + profilo.id;
+      setNelGioco(prec => (prec && prec.mondo === mondo && prec.fazione === f ? prec : { mondo, fazione: f }));
+      return;
+    }
     // mondo della città: quello salvato o, per una città salvata senza mondo, quello del suo pacchetto
     const mondo = profilo?.mondo ?? proprie.find(p => trovaCitta(profiles, infoImport(p.leggero as unknown as BookmarkletData))?.id === activeProfileId)?.server;
     if (!mondo) { setNelGioco(null); return; }
     const chiave = chiaveInsediamentoMondo(mondo);
     let fazione: string | null = null;
     try { fazione = localStorage.getItem(chiave); } catch { /* niente */ }
+    // senza ricordo del mondo (backup ripristinato, altro browser): quello salvato con la città
+    if (fazione === null && profilo) fazione = insediamentoCitta(profilo.id)?.fazione ?? null;
     setNelGioco(prec => (prec && prec.mondo === mondo && prec.fazione === fazione ? prec : { mondo, fazione }));
   }, [ponte.arrivi, ponte.presente, activeProfileId, profiles]);
   // il planner passa da solo all'insediamento della città quando cambia città o insediamento
@@ -4613,9 +4634,12 @@ export default function App() {
     // città) il planner è vuoto. Prima, senza il pacchetto della città selezionata, si prendeva
     // l'unico pacchetto con un insediamento: con una visitata di F selezionata compariva il
     // Mughal della TUA città di F.
+    // (29/11/2026) e l'insediamento salvato con la città (data/insediamentoCitta.ts): senza
+    // l'estensione, per le città da un file (città completa) e dopo un backup ripristinato
     const profilo = profiles.find(x => x.id === activeProfileId);
     const propria = !!profilo && profilo.tipo !== "visitata";
-    const dellaCitta = propria ? pacchetti.find(p => p.leggero && della(p).attiva) : undefined;
+    const daFile = profilo?.origine === "json";
+    const dellaCitta = propria && !daFile ? pacchetti.find(p => p.leggero && della(p).attiva) : undefined;
     const insCitta = dellaCitta?.leggero ? improntaInsediamento(dellaCitta.leggero) : null;
     /** Planner di `dest` (null = "nessun insediamento": città visitata o nessuna città): quello
      *  mostrato se è già di `dest`, altrimenti la sua foto o quello vuoto. `tieni`: il gioco non ha
@@ -4639,21 +4663,52 @@ export default function App() {
       }, 1000);
       return () => clearTimeout(tmv);
     };
+    /** (29/11/2026) Planner di `dest` dall'insediamento salvato con la città: quello mostrato se
+     *  è già questo, altrimenti la sua foto (se è di questo stesso insediamento) o l'import dello
+     *  slot. Una città da un file ha un planner suo ("file:<id>") e i suoi sblocchi valgono solo
+     *  lì: non toccano quelli salvati del mondo (i tuoi). */
+    const mostraSalvato = (dest: string, sv: InsediamentoSalvato) => {
+      const k = insediamento + "_" + dest;
+      const tmv = setTimeout(() => {
+        const tool = (insediamento === "mughal" ? mughalRef : piratiRef).current;
+        if (!tool) { setPonteGiro(g => g + 1); return; }
+        const attuale = tool.mondo();
+        setPonteInsediamento(null);
+        let gia = improntaPlanner.current.get(k) === sv.impronta;
+        if (!daFile && sv.server) try { gia ||= localStorage.getItem(chiavePonteInsediamento(sv.server, sv.fazione)) === sv.impronta; } catch { /* niente */ }
+        if (attuale === dest && tool.importato() && gia) return;           // già questo
+        if (tool.occupato()) { setPonteGiro(g => g + 1); return; }          // finisce di risolvere
+        if (attuale === dest && tool.haModifiche()) return;                 // modifiche a mano: si tengono
+        if (attuale !== dest) {
+          fotoInsediamenti.current.set(insediamento + "_" + (attuale ?? ""), tool.fotografia());
+          const foto = fotoInsediamenti.current.get(k);
+          if (foto && gia) { tool.ripristina(foto); return; }
+        }
+        tool.importFromClipboardText(sv.testo, daFile ? { chiave: dest, soloSessione: true } : undefined);
+        improntaPlanner.current.set(k, sv.impronta);
+      }, 1000);
+      return () => clearTimeout(tmv);
+    };
     if (!propria) return mostra(null, true);
-    if (!dellaCitta) {
-      // tua città senza pacchetto (ponte spento, in pausa, città spenta nell'estensione): quello
-      // che si ha del suo mondo; senza mondo noto non si tocca niente
-      return profilo.mondo ? mostra(profilo.mondo, true) : undefined;
+    const salvato = insediamentoCitta(profilo.id);
+    const salvatoQui = salvato && tipoDi(salvato.fazione) === insediamento ? salvato : null;
+    if (daFile) {
+      const dest = "file:" + profilo.id;
+      return salvatoQui ? mostraSalvato(dest, salvatoQui) : mostra(dest, false);
     }
-    if (!insCitta || tipoDi(insCitta.fazione) !== insediamento) {
-      // Senza insediamento nel pacchetto: o nel gioco non c'è, o FoE Helper non l'ha ancora in
-      // memoria (non aperto da quando il gioco è stato caricato: avviso "outpost" della
-      // bacchetta). Nel secondo caso non si sa: si tiene quello di questo mondo già mostrato o
-      // fotografato, e si passa al vuoto solo se non c'è niente di questo mondo.
-      const warn = (dellaCitta.leggero as { warn?: unknown } | null)?.warn;
-      const nonCaricato = !insCitta && Array.isArray(warn) && warn.includes("outpost");
-      return mostra(dellaCitta.server, nonCaricato);
+    // Senza insediamento nel pacchetto: o nel gioco non c'è, o FoE Helper non l'ha ancora in
+    // memoria (non aperto da quando il gioco è stato caricato: avviso "outpost" della
+    // bacchetta). Nel secondo caso non si sa: vale quello salvato con la città, altrimenti si
+    // tiene quello di questo mondo già mostrato o fotografato, o quello vuoto.
+    const warn = (dellaCitta?.leggero as { warn?: unknown } | null | undefined)?.warn;
+    const nonCaricato = !!dellaCitta && !insCitta && Array.isArray(warn) && warn.includes("outpost");
+    if (!dellaCitta || nonCaricato) {
+      // anche: tua città senza pacchetto (ponte spento, in pausa, città spenta nell'estensione)
+      const dest = dellaCitta?.server ?? profilo.mondo ?? salvatoQui?.server;
+      if (!dest) return undefined;                                          // mondo sconosciuto: niente
+      return salvatoQui ? mostraSalvato(dest, salvatoQui) : mostra(dest, true);
     }
+    if (!insCitta || tipoDi(insCitta.fazione) !== insediamento) return mostra(dellaCitta.server, false);   // nel gioco non c'è
     const scelto = { p: dellaCitta, ins: insCitta };
     const tipo = tipoDi(scelto.ins.fazione);
     if (!tipo || tipo !== insediamento) return;    // l'altro tipo si aggiorna quando lo si apre

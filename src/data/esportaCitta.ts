@@ -10,8 +10,10 @@
 //    risorse: blob compressi, vedi utils/storage.ts) e i dati del giocatore. Forge
 //    Hammer e gli altri planner ignorano il blocco e leggono la mappa.
 //    Nome: <giocatore>-completa-<data>.json
-//  Gli edifici sbloccati degli insediamenti NON ci sono: si salvano per mondo, non
-//  per città, e importarli sovrascriverebbe i propri dello stesso mondo.
+//  (29/11/2026) L'insediamento della città c'è (slot `insediamento`, data/insediamentoCitta.ts),
+//  con i suoi sblocchi: valgono solo per quella città (nel planner di una città da un file).
+//  Gli edifici sbloccati salvati per mondo NON ci sono: importarli sovrascriverebbe i propri
+//  dello stesso mondo.
 //  Import del pacchetto completo: App.tsx (importaCittaCompleta), con leggiPacchettoCompleto.
 // ─────────────────────────────────────────────────────────────────────────────
 

@@ -3,6 +3,7 @@
 ## Versione 2.032 (29/11/2026)
 ### Novità
 - Estensione FoE Optimizer Bridge 1.0.0, la prima versione stabile: le tue città (con il loro insediamento) arrivano anche a gioco chiuso e il tool vuoto apre da solo la prima che arriva. Revisione completa: non fa più scattare il gioco e lavora molto meno in sottofondo
+- Insediamenti: ogni città salva il suo insediamento. Va nel file della città completa e nel backup, e si vede anche senza l'estensione
 
 ### Aggiornamenti
 - Estensione FoE Optimizer Bridge: menu più chiaro (LIVE solo con il gioco aperto, ✕ sempre visibile accanto all'interruttore, riga dell'insediamento sempre presente)

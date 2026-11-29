@@ -81,6 +81,8 @@ export interface RiepilogoBackup {
   impostazioni: number;
   /** insediamenti con gli edifici sbloccati salvati (per mondo) */
   insediamenti: number;
+  /** (29/11/2026) insediamenti salvati con le città (slot `insediamento`) */
+  insediamentiCitta: number;
   /** caratteri (chiavi + valori), come li conta il browser */
   dimensione: number;
 }
@@ -95,6 +97,7 @@ export function riepilogoBackup(storage: Record<string, string>): RiepilogoBacku
     impostazioni: chiavi.filter(k => CHIAVI_EXTRA.includes(k) || (k.startsWith("foe_global_") && k.endsWith(`_${VERSIONE_STORAGE}`)
       && !chiaveProfili.test(k) && !chiaveAttivo.test(k) && !k.startsWith("foe_global_sblocchi_") && !impronta(k))).length,
     insediamenti: chiavi.filter(k => k.startsWith("foe_global_sblocchi_") && !k.includes("_ultimo_")).length,
+    insediamentiCitta: chiavi.filter(k => /^foe_p_.+_insediamento_v\d+$/.test(k)).length,
     dimensione: chiavi.reduce((s, k) => s + k.length + (storage[k]?.length ?? 0), 0),
   };
 }

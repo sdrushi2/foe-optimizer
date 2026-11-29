@@ -21,7 +21,7 @@ export type PlannerInsediamentoHandle = {
   /** Importa un payload cultural_outpost dal testo (già letto dagli appunti
    *  dal chiamante). Restituisce l'esito per il messaggio da mostrare
    *  all'utente, sullo stesso modello di runImport/importMessage interni. */
-  importFromClipboardText: (rawText: string) => { kind: "success" | "error"; text: string };
+  importFromClipboardText: (rawText: string, opz?: OpzioniImport) => { kind: "success" | "error"; text: string };
   /** (25/11/2026) Ci sono modifiche fatte a mano dopo l'ultimo import (o dalla partenza)?
    *  Il ponte importa da solo solo se no; altrimenti chiede con un avviso. */
   haModifiche: () => boolean;
@@ -40,6 +40,14 @@ export type PlannerInsediamentoHandle = {
    *  con sblocchi, saldo e prezzi di partenza. (29/11/2026) `null`: nessun insediamento (città
    *  visitata o nessuna città); le caselle degli sblocchi allora non si salvano. */
   vuoto: (mondo: string | null) => void;
+};
+
+/** (29/11/2026) Import dall'insediamento salvato di una città da un file (città completa). */
+export type OpzioniImport = {
+  /** chiave del planner al posto del mondo del pacchetto ("file:<id città>") */
+  chiave?: string;
+  /** sblocchi solo in questo planner: quelli salvati del mondo non si leggono né si scrivono */
+  soloSessione?: boolean;
 };
 
 /** Stato completo del planner di un mondo (in memoria, finché la pagina resta aperta). */

@@ -5,7 +5,7 @@ import { type StatoSblocchi, caricaSblocchi, leggiSblocchi, salvaSblocchi, stato
 import { type UiLang, t } from "../../../data/ui-strings";
 import type { ConfigInsediamento } from "../../registro";
 import { type Dispatch, type ForwardedRef, type RefObject, type SetStateAction, useEffect, useImperativeHandle, useRef } from "react";
-import type { FotoPlanner, PlannerInsediamentoHandle } from "../tipi";
+import type { FotoPlanner, OpzioniImport, PlannerInsediamentoHandle } from "../tipi";
 import { ImportCulturalOutpostFailure, importCulturalOutpostPayload } from "../../importa/importaInsediamento";
 import { improntaInsediamento, pacchettiPonte } from "../../../data/ponte";
 import { isLegacyBookmarkletPayload, readPayloadDiagnostics, validateBookmarkletPirateOutpostData } from "../../../data/bookmarklet";
@@ -63,7 +63,7 @@ export function useImport({ isSolving, uiLang, setImportMessage, cfg, buildings,
   // dell'header globale mentre si trova sulla tab Pirati. Non c'è più un
   // pulsante bacchetta dentro PlannerInsediamento stesso — un solo pulsante nell'app,
   // che qui riceve solo il testo già letto dagli appunti dal chiamante.
-  const runImport = (rawText: string): { kind: "success" | "error"; text: string } => {
+  const runImport = (rawText: string, opz?: OpzioniImport): { kind: "success" | "error"; text: string } => {
     // Guard critico: runImport è raggiungibile dalla bacchetta magica nell'header
     // globale (App.tsx), che non sa nulla dello stato isSolving interno a questo
     // componente. Senza questo controllo, un import durante una ricerca in corso
@@ -238,9 +238,10 @@ export function useImport({ isSolving, uiLang, setImportMessage, cfg, buildings,
     {
       const server = (payload as { server?: unknown }).server;
       const m = typeof server === "string" && /^[a-z]{2,4}[0-9]{1,3}$/.test(server) ? server : null;
-      setMondo(m);
+      // (29/11/2026) `opz.chiave`: il planner è di quella città (città da un file), non del mondo
+      setMondo(opz?.chiave ?? m);
       // (28/11/2026) per Reset: si riparte da qui se il ponte non ha l'insediamento
-      ultimoImportRef.current = { testo: rawText, mondo: m };
+      ultimoImportRef.current = { testo: rawText, mondo: opz?.chiave ?? m, opz };
     }
     // valuta dell'insediamento: saldo dalle risorse della città, prezzi dalle definizioni del gioco
     if (cfg.valuta) {
@@ -261,9 +262,12 @@ export function useImport({ isSolving, uiLang, setImportMessage, cfg, buildings,
       const p = payload as { server?: unknown };
       const mondo = typeof p.server === "string" && /^[a-z]{2,4}[0-9]{1,3}$/.test(p.server) ? p.server : null;
       const adv = leggiSblocchi((pirateOutpostPayload as { advancements?: unknown }).advancements, cfg.sblocchi.prefisso);
-      const stato = statoDopoImport(caricaSblocchi(cfg.id, mondo).stato, adv, result.buildings.map((b) => b.cityentityId));
-      salvaSblocchi(cfg.id, mondo, stato);
-      setSblocchi({ mondo, stato });
+      // (29/11/2026) soloSessione (città da un file, magari di un altro giocatore): gli sblocchi
+      // valgono solo nel suo planner, quelli salvati del mondo (i tuoi) non si leggono né si toccano
+      const mondoSb = opz?.soloSessione ? null : mondo;
+      const stato = statoDopoImport(mondoSb ? caricaSblocchi(cfg.id, mondoSb).stato : null, adv, result.buildings.map((b) => b.cityentityId));
+      salvaSblocchi(cfg.id, mondoSb, stato);
+      setSblocchi({ mondo: mondoSb, stato });
     }
 
     // (28/11/2026, utente) niente più "Importati N edifici, N celle ostacolo, N espansioni
@@ -278,7 +282,7 @@ export function useImport({ isSolving, uiLang, setImportMessage, cfg, buildings,
   };
 
   useImperativeHandle(ref, () => ({
-    importFromClipboardText: (rawText: string) => runImport(rawText),
+    importFromClipboardText: (rawText: string, opz?: OpzioniImport) => runImport(rawText, opz),
     haModifiche: () => hasChangesFromBaseline,
     mondo: () => mondo,
     occupato: () => isSolving || ottimizzando,
@@ -311,11 +315,13 @@ export function useImport({ isSolving, uiLang, setImportMessage, cfg, buildings,
     vuoto: (m: string | null) => {
       azzera();
       setMondo(m);
+      // sblocchi salvati solo per un mondo vero (non "file:<id>" di una città da un file)
+      const mondoSb = m && /^[a-z]{2,4}[0-9]{1,3}$/.test(m) ? m : null;
       setSaldoValuta(cfg.valuta?.iniziale ?? null);
       setCostiValuta(Object.fromEntries(INITIAL_BUILDINGS.filter((b) => b.currency?.cost).map((b) => [b.id, b.currency!.cost!])));
       // sblocchi da capo (un insediamento nuovo riparte da quelli di partenza); non si salvano:
       // quelli salvati del mondo restano per il prossimo import
-      setSblocchi({ mondo: m, stato: { sbloccati: [] } });
+      setSblocchi({ mondo: mondoSb, stato: { sbloccati: [] } });
       setImportMessage(null);
     },
   }));
@@ -361,7 +367,7 @@ export function useImport({ isSolving, uiLang, setImportMessage, cfg, buildings,
             setEditMode("obstacle");
   };
   /** (28/11/2026) Ultimo import riuscito (testo e mondo): Reset riparte da qui. */
-  const ultimoImportRef = useRef<{ testo: string; mondo: string | null } | null>(null);
+  const ultimoImportRef = useRef<{ testo: string; mondo: string | null; opz?: OpzioniImport } | null>(null);
   /**
    * Reset (28/11/2026, utente): torna alla situazione iniziale, cioè all'insediamento com'è
    * nel gioco. Prima l'ultimo pacchetto del ponte con questo insediamento (stesso mondo; senza
@@ -375,10 +381,12 @@ export function useImport({ isSolving, uiLang, setImportMessage, cfg, buildings,
     azzeraOttimizzatori();
     const fazione = /^H_([A-Za-z]+)_Townhall$/.exec(cfg.importa.municipio)?.[1];
     const suoi = fazione ? pacchettiPonte().filter((p) => p.tipo === "mia" && p.leggero && improntaInsediamento(p.leggero)?.fazione === fazione) : [];
-    const dalPonte = suoi.find((p) => p.server === mondo) ?? (suoi.length === 1 && (!mondo || !hasImportedCity) ? suoi[0] : undefined);
+    // (29/11/2026) solo quello dello stesso mondo: il planner vuoto di una città visitata (mondo
+    // null) non prende più l'unico insediamento arrivato, che è di un'altra città
+    const dalPonte = suoi.find((p) => p.server === mondo);
     if (dalPonte && runImport(dalPonte.json).kind === "success") return;
     const u = ultimoImportRef.current;
-    if (u && hasImportedCity && u.mondo === mondo && runImport(u.testo).kind === "success") return;
+    if (u && hasImportedCity && u.mondo === mondo && runImport(u.testo, u.opz).kind === "success") return;
     azzera();
   };
   const azzera = () => {

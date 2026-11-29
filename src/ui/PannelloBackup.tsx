@@ -51,7 +51,7 @@ function Contenuto({ r, L }: { r: RiepilogoBackup; L: (k: Chiave, ...a: unknown[
       {gruppo("mia", "r2BkMie", "r2BkMieCosa")}
       {gruppo("visitata", "r2BkVisitate", "r2BkVisitateCosa")}
       <Voce titolo={L("r2BkImpostazioni")}>{r.impostazioni ? L("r2BkImpostazioniCosa") : L("r2BkNessuna")}</Voce>
-      <Voce titolo={L("r2BkInsediamenti")}>{r.insediamenti ? L("r2BkInsediamentiCosa", r.insediamenti) : L("r2BkNessuno")}</Voce>
+      <Voce titolo={L("r2BkInsediamenti")}>{r.insediamentiCitta ? L("r2BkInsediamentiCitta", r.insediamentiCitta) : r.insediamenti ? L("r2BkInsediamentiCosa", r.insediamenti) : L("r2BkNessuno")}</Voce>
     </ul>
   );
 }

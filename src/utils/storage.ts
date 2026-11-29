@@ -64,9 +64,10 @@ export const SHOW_CITY_MAP_KEY = `foe_global_show_city_map_${V}`;
 export const UI_LANG_KEY = `foe_global_ui_lang_${V}`;
 
 /** Slot di dati per profilo. `resources` (ottobre 2026) = magazzino risorse
- *  importato dalla bacchetta v6; assente per i profili importati prima. */
-export type ProfileSlot = "city" | "inventory" | "allies" | "resources";
-export const PROFILE_SLOTS: readonly ProfileSlot[] = ["city", "inventory", "allies", "resources"];
+ *  importato dalla bacchetta v6; assente per i profili importati prima.
+ *  `insediamento` (29/11/2026) = l'insediamento della città (data/insediamentoCitta.ts). */
+export type ProfileSlot = "city" | "inventory" | "allies" | "resources" | "insediamento";
+export const PROFILE_SLOTS: readonly ProfileSlot[] = ["city", "inventory", "allies", "resources", "insediamento"];
 
 export function profileStorageKey(profileId: string, slot: ProfileSlot): string {
   return `foe_p_${profileId}_${slot}_${V}`;
@@ -87,7 +88,7 @@ export function occupazioneStorage(): { totale: number; perCitta: Map<string, nu
       if (k === null) continue;
       const n = k.length + (localStorage.getItem(k)?.length ?? 0);
       totale += n;
-      const m = /^foe_p_(.+)_(city|inventory|allies|resources)_/.exec(k);
+      const m = /^foe_p_(.+)_(city|inventory|allies|resources|insediamento)_/.exec(k);
       if (m) perCitta.set(m[1]!, (perCitta.get(m[1]!) ?? 0) + n);
     }
   } catch { /* storage non disponibile */ }
