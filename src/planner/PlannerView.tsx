@@ -1077,6 +1077,14 @@ export default function PlannerView({ cityMapBuildings: cittaProfilo, cityMapUnl
   const visibili = (outcome ?? []).filter(sc => !eliminati.has(sc.id));
   const anySearching = visibili.some(sc => searching[sc.id]);
   const anyFilling = visibili.some(sc => filling[sc.id]);
+  // (30/11/2026, utente su Discord) Ricerche concluse da sole (limite di
+  // disposizioni o nessun miglioramento possibile): gli scenari passano al
+  // riempimento senza COMPLETA. Il nastro restava con Pausa, Smussa, Completa
+  // e Reset spenti (completando falso e nessuna ricerca attiva): ora si
+  // comporta come dopo COMPLETA, con Completa che diventa la Pausa del riempimento.
+  useEffect(() => {
+    if (running && !completando && !anySearching && anyFilling) setCompletando(true);
+  }, [running, completando, anySearching, anyFilling]);
   /** Cestino: ferma ed elimina uno scenario (resta almeno uno). */
   /** Potenza della CPU: ricalcola ricerche e pause; si applica subito alla corsa in atto. */
   const setPotenza = (p: Potenza) => {

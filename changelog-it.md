@@ -7,6 +7,7 @@
 
 ### Correzioni
 - Insediamenti › Ottimizza diplomazia: cambiando livello riparte dalla mappa di partenza e avvisa subito se il livello è irraggiungibile
+- Planner: quando la ricerca si conclude da sola i pulsanti non restano più tutti spenti
 
 ---
 

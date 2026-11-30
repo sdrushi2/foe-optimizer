@@ -7,6 +7,7 @@
 
 ### Bug Fixes
 - Settlements › Optimize diplomacy: changing level it starts again from the starting map and warns at once if the level can't be reached
+- Planner: when the search ends on its own the buttons no longer all stay disabled
 
 ---
 
