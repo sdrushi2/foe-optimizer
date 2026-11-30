@@ -572,6 +572,7 @@ const UI_STRINGS = {
   r2CoffeeZoom: { it: "Clicca per ingrandire", en: "Click to enlarge" },
   r2CoffeeSatispayAlt: { it: "Codice QR Satispay", en: "Satispay QR code" },
   r2InfoEmailNote: { it: "Segnalazioni, idee, domande", en: "Bug reports, ideas, questions" },
+  r2InfoDiscordNote: { it: "Messaggi diretti", en: "Direct messages" },
   r2InfoSourcePrivacy: { it: "Codice sorgente e privacy", en: "Source code and privacy" },
   r2InfoSourceNote: { it: "Codice sorgente pubblico su GitHub", en: "Public source code on GitHub" },
   r2InfoPrivacyNote: { it: "Quali dati usa il tool e come", en: "Which data the tool uses and how" },

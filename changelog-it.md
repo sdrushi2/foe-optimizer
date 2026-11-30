@@ -5,6 +5,9 @@
 - Insediamenti › Polinesia: nuovo planner, con import dal gioco e Ottimizza diplomazia (Ottimizza conchiglie in arrivo)
 - Insediamenti: pulsante Partenza consigliata, con la prima disposizione di un insediamento appena fondato
 
+### Aggiornamenti
+- Guida › Informazioni: contatto Discord
+
 ### Correzioni
 - Insediamenti › Ottimizza diplomazia: cambiando livello riparte dalla mappa di partenza e avvisa subito se il livello è irraggiungibile
 - Planner: quando la ricerca si conclude da sola i pulsanti non restano più tutti spenti
