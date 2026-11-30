@@ -78,9 +78,9 @@ export function useConfronto({ cfg, hasImportedCity, disposizioneCambiata, editM
     const pezziTolti = [...accoppiaOstacoli(righe, colonne, (r, c) => ostacoliTolti.has(cellKey(storageCell(r, c)))).values()].filter((x) => x !== "coda").length;
     const riepilogo: DatiRiepilogo = {
       numeri, ostacoliTolti: pezziTolti,
-      stradeNuove: Math.max(0, (cD.get(opt.strada) ?? 0) - (cP.get(opt.strada) ?? 0)),
+      stradeNuove: opt.strada ? Math.max(0, (cD.get(opt.strada) ?? 0) - (cP.get(opt.strada) ?? 0)) : 0,
       stradeSpostate, daSpostare, ambasciataSpostata,
-      costoStrada: costiValuta[opt.strada] ?? INITIAL_BUILDINGS.find((b) => b.id === opt.strada)?.currency?.cost ?? 0,
+      costoStrada: (opt.strada ? costiValuta[opt.strada] : undefined) ?? INITIAL_BUILDINGS.find((b) => b.id === opt.strada)?.currency?.cost ?? 0,
       rupiePrima: rupie5h(baseline.placements), rupieDopo: rupie5h(placements),
     };
     // (28/11/2026, utente) anche nella mappa del gioco gli edifici staccati dalla strada si vedono

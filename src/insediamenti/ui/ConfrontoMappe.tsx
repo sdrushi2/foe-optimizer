@@ -109,7 +109,7 @@ export function MappaSolaLettura({ righe, colonne, maschera, ostacoli, piazzamen
   const coppie = useMemo(() => accoppiaOstacoli(righe, colonne, (r, c) => !!maschera[r]?.[c] && ostacoli.has(`${r},${c}`)), [righe, colonne, maschera, ostacoli]);
   return (
     <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-      <div className="mb-1 text-center text-[11px] font-bold uppercase tracking-wide text-slate-400">{titolo}</div>
+      {titolo && <div className="mb-1 text-center text-[11px] font-bold uppercase tracking-wide text-slate-400">{titolo}</div>}
       <div ref={ref} className="flex min-h-[200px] min-w-0 flex-1 items-start justify-center">
         <div
           className="pointer-events-none relative grid select-none gap-1 rounded border border-slate-800 bg-slate-900 p-2 opacity-90"
@@ -189,7 +189,8 @@ export function FrecciaConfronto() {
 }
 
 /** Il riepilogo delle variazioni (sotto la freccia su schermi larghi, sotto le mappe sugli altri). */
-export function RiepilogoConfronto({ d, uiLang }: { d: DatiRiepilogo; uiLang: UiLang }) {
+/** `valuta`: nome della valuta dell'insediamento (Rupie, Conchiglie…). */
+export function RiepilogoConfronto({ d, valuta, uiLang }: { d: DatiRiepilogo; valuta: string; uiLang: UiLang }) {
   const L = (k: Parameters<typeof t>[0], ...a: unknown[]) => t(k, uiLang, ...a) as string;
   const segno = (n: number) => (n > 0 ? `+${formatInt(n)}` : `−${formatInt(-n)}`);
   const diffRupie = Math.round(d.rupieDopo) - Math.round(d.rupiePrima);
@@ -225,7 +226,7 @@ export function RiepilogoConfronto({ d, uiLang }: { d: DatiRiepilogo; uiLang: Ui
           </li>
         </ul>
         <div className="mt-1.5 border-t border-violet-400/30 pt-1.5">
-          <div className="text-slate-400">{L("confrontoRupie")}</div>
+          <div className="text-slate-400">{L("confrontoValuta", valuta)}</div>
           <div className="font-mono font-bold text-amber-300">
             {formatInt(Math.round(d.rupiePrima))} → {formatInt(Math.round(d.rupieDopo))}
             {diffRupie !== 0 && <span className={diffRupie > 0 ? "text-green-400" : "text-red-400"}> ({segno(diffRupie)})</span>}

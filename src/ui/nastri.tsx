@@ -14,6 +14,7 @@
 import { BookOpen, Calculator, Building, Building2, ChevronsUp, Clock4, Coins, Download, Eye, FileUp, Funnel, Info, Landmark, Map as MapIcon, Moon, Package, Scale, Search, Sigma, Smile, Sun, Upload, Users, UsersRound, Wand2, ZapOff, Route, Factory, Swords, TrendingUp, Atom, LifeBuoy, Archive, Bug, PackagePlus, ArrowBigUpDash, ChartColumn, Compass, EyeOff, PencilRuler, Lightbulb, Anchor, FlaskConical, UserCheck, Puzzle, SlidersHorizontal, UserRound, Eraser, Megaphone, type LucideIcon } from "lucide-react";
 import { allies_100, iconBuildings, allies_military, allies_science, allies_slot_full, allies_token, allies_train, iconAiuto, iconAutoAge, iconFel, iconFragment, iconFragmentFrom, iconGE, iconImm, iconInventario, iconIQ, iconIQProd, iconLimitati, iconNoRush, iconPop, iconProduzioni, iconRoad, iconSpedizioni, iconBeniOro, iconSword } from "../assets/icons";
 import { iconaInsediamento } from "../insediamenti/ui/icone";
+import type { IdInsediamento } from "../insediamenti/ids";
 import { BloccoFiltri, type StatoFiltri } from "./FiltriEdifici";
 import { BloccoRarita, type StatoAlleati } from "./FiltriAlleati";
 import { BloccoGiocatore, type DatiGiocatore } from "./InfoGiocatore";
@@ -75,7 +76,7 @@ export interface ContestoNastri {
     gruppi: RibbonGroup[];
   };
   /** Scheda Insediamenti: gruppi dati dallo strumento Pirati (Calcolo, Espansioni). */
-  insediamenti: { gruppi: RibbonGroup[]; scelto: "pirati" | "mughal"; scegli: (s: "pirati" | "mughal") => void;
+  insediamenti: { gruppi: RibbonGroup[]; scelto: IdInsediamento; scegli: (s: IdInsediamento) => void;
     /** (28/11/2026) Insediamento attivo nel gioco della città selezionata ("mughals"...), null se nessuno o non si sa. */
     nelGioco: string | null };
   /** Giocatore della città selezionata (null senza città). */
@@ -115,9 +116,9 @@ interface Interruttore { attivo: boolean; cambia: () => void }
  *  gruppo "Giocatore" (ui/InfoGiocatore.tsx). */
 /** Insediamenti del gioco nell'ordine del gioco: [contenuto (insediamenti.json e cartella delle
  *  icone), id del planner (null = non ancora gestito), etichetta]. */
-const INSEDIAMENTI_NASTRO: Array<[string, "pirati" | "mughal" | null, Parameters<typeof t>[0]]> = [
+const INSEDIAMENTI_NASTRO: Array<[string, IdInsediamento | null, Parameters<typeof t>[0]]> = [
   ["vikings", null, "r2Vikings"], ["japanese", null, "r2Japanese"], ["egyptians", null, "r2Egyptians"],
-  ["aztecs", null, "r2Aztecs"], ["mughals", "mughal", "r2Mughals"], ["polynesia", null, "r2Polynesia"],
+  ["aztecs", null, "r2Aztecs"], ["mughals", "mughal", "r2Mughals"], ["polynesia", "polinesia", "r2Polynesia"],
   ["pirates", "pirati", "r2Pirates"],
 ];
 

@@ -1,5 +1,15 @@
 # FoE Optimizer Changelog
 
+## Version 2.033 (30/11/2026)
+### New
+- Settlements › Polynesia: new planner, with import from the game and Optimize diplomacy (Optimize shells coming soon)
+- Settlements: Recommended start button, with the first layout of a newly founded settlement
+
+### Bug Fixes
+- Settlements › Optimize diplomacy: changing level it starts again from the starting map and warns at once if the level can't be reached
+
+---
+
 ## Version 2.032 (29/11/2026)
 ### New
 - FoE Optimizer Bridge extension 1.0.0, the first stable version: your cities (with their settlement) arrive with the game closed too and the empty tool opens the first one by itself. Full review: it no longer makes the game stutter and does much less background work

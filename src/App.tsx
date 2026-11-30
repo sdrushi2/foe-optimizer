@@ -47,6 +47,7 @@ import { cittaDaJson } from "./data/cittaDaJson";
 import { messaggioErroreJson } from "./data/erroriJson";
 import { senzaEstensioni } from "./utils/dispositivo";
 import { insediamentoCitta, salvaInsediamentoCitta, type InsediamentoSalvato } from "./data/insediamentoCitta";
+import { ID_INSEDIAMENTI, idDaFazione, type IdInsediamento } from "./insediamenti/ids";
 import { definizioniDalPonte, dimenticaVisitateTolte, improntaDati, improntaInsediamento, pacchettiPonte, pacchettoPonte, chiavePonteUltimo, risincronizzaPonte, segnaVisitataTolta, usePaginaVisibile, usePonte, visitataTolta, type PacchettoPonte } from "./data/ponte";
 
 /** Nessun edificio evidenziato (Mappa della città da JSON nel Planner). */
@@ -109,10 +110,10 @@ const VideoTutorial = lazy(() => import("./planner/VideoTutorial"));
 const PannelloInformazioni = lazy(() => import("./ui/PannelloInformazioni"));
 const AllyAdvisorPanel = lazy(() => import("./components/AllyAdvisorPanel"));
 const PannelloPergamene = lazy(() => import("./components/PannelloPergamene"));
-/** Insediamento dei Pirati: il modulo si scarica al primo montaggio (cioè alla prima
- *  apertura della scheda, vedi `piratiAperto`). Non con `lazy`: quello di Preact non
+/** Planner degli insediamenti: il modulo si scarica al primo montaggio (cioè alla prima
+ *  apertura della scheda, vedi `plannerAperti`). Non con `lazy`: quello di Preact non
  *  passa il `ref`, che serve alla bacchetta (importFromClipboardText). */
-const PlannerInsediamento = forwardRef<PlannerInsediamentoHandle, { uiLang: UiLang; onNastro: (g: RibbonGroup[]) => void; insediamento?: "pirati" | "mughal" }>(function PlannerInsediamentoPigro(props, ref) {
+const PlannerInsediamento = forwardRef<PlannerInsediamentoHandle, { uiLang: UiLang; onNastro: (g: RibbonGroup[]) => void; insediamento?: IdInsediamento }>(function PlannerInsediamentoPigro(props, ref) {
   const [C, setC] = useState<typeof PlannerInsediamentoModulo | null>(null);
   const [errore, setErrore] = useState(false);
   // (28/11/2026) prima del montaggio il catalogo degli edifici (insediamenti.json)
@@ -133,8 +134,7 @@ const chiavePonteInsediamento = (mondo: string, fazione: string) => chiaveGlobal
  *  conferma che non c'è; serve quando FoE Helper non l'ha ancora caricato (gioco ricaricato). */
 const chiaveInsediamentoMondo = (mondo: string) => chiaveGlobale("insediamento_mondo", mondo);
 /** Tipo del planner per la civiltà dell'insediamento (null = non ancora gestita). */
-const tipoInsediamento = (fazione: string | null | undefined): "pirati" | "mughal" | null =>
-  fazione === "Mughals" ? "mughal" : fazione === "Pirates" ? "pirati" : null;
+const tipoInsediamento = idDaFazione;
 
 const { buildings: buildingsCsv, allies: alliesCsv, events: eventsCsv, kit: kitData } = datiGioco();
 const BUILDINGS_FROM_CSV: Building[] = parseBuildingsCsv(buildingsCsv);
@@ -2625,8 +2625,8 @@ export default function App() {
   const cittaJsonRef = useRef<HTMLInputElement>(null);
   // Gruppi del nastro consegnati dal Planner (Ricerca, Disposizione, …).
   const [gruppiPlanner, setGruppiPlanner] = useState<RibbonGroup[]>([]);
-  // Gruppi del nastro consegnati dallo strumento Pirati (Calcolo, Espansioni).
-  const [gruppiPirati, setGruppiPirati] = useState<RibbonGroup[]>([]);
+  // Gruppi del nastro consegnati dal planner di ogni insediamento (Calcolo, Espansioni…).
+  const [gruppiInsediamenti, setGruppiInsediamenti] = useState<Partial<Record<IdInsediamento, RibbonGroup[]>>>({});
   // (2.0: il Planner resta aperto anche senza città: usa la sorgente JSON.)
   // (08/11/2026: la casella "Edifici vecchi" della Città è sostituita dai filtri
   // Era e Beni dell'era, come nell'Inventario: eraCitta / beniEraCitta)
@@ -4150,18 +4150,25 @@ export default function App() {
   // handleWandClick di smistare l'import lì quando activeTab === "pirati",
   // invece di creare un profilo città/inventario — un solo pulsante bacchetta
   // in tutta l'app, nessuna icona duplicata dentro PlannerInsediamento.
-  const piratiRef = useRef<PlannerInsediamentoHandle | null>(null);
-  /** (25/11/2026) Insediamento Mughal: lo stesso planner dei Pirati (PlannerInsediamento) con la configurazione Mughal. */
-  const mughalRef = useRef<PlannerInsediamentoHandle | null>(null);
-  const [gruppiMughal, setGruppiMughal] = useState<RibbonGroup[]>([]);
+  // (30/11/2026) Un planner per insediamento (Pirati, Mughal, Polinesia…: insediamenti/ids.ts), lo
+  // stesso componente PlannerInsediamento con la sua configurazione (insediamenti/registro.ts).
+  const plannerRefs = useRef<Partial<Record<IdInsediamento, PlannerInsediamentoHandle | null>>>({});
+  const plannerDi = (id: IdInsediamento) => plannerRefs.current[id] ?? null;
   /** Insediamento mostrato nella scheda Insediamenti (scelta ricordata). */
-  const [insediamento, setInsediamento] = useState<"pirati" | "mughal">(() => { try { return localStorage.getItem(INSEDIAMENTO_KEY) === "mughal" ? "mughal" : "pirati"; } catch { return "pirati"; } });
-  const [mughalAperto, setMughalAperto] = useState(false);
-  useEffect(() => { if (activeTab === "pirati" && insediamento === "mughal") setMughalAperto(true); }, [activeTab, insediamento]);
-  const scegliInsediamento = useCallback((v: "pirati" | "mughal") => { setInsediamento(v); try { localStorage.setItem(INSEDIAMENTO_KEY, v); } catch { /* resta per la sessione */ } }, []);
-  /** La scheda dei Pirati è stata aperta almeno una volta (da lì PlannerInsediamento resta montato). */
-  const [piratiAperto, setPiratiAperto] = useState(false);
-  useEffect(() => { if (activeTab === "pirati") setPiratiAperto(true); }, [activeTab]);
+  const [insediamento, setInsediamento] = useState<IdInsediamento>(() => {
+    try { const v = localStorage.getItem(INSEDIAMENTO_KEY); return ID_INSEDIAMENTI.find(id => id === v) ?? "pirati"; } catch { return "pirati"; }
+  });
+  const scegliInsediamento = useCallback((v: IdInsediamento) => { setInsediamento(v); try { localStorage.setItem(INSEDIAMENTO_KEY, v); } catch { /* resta per la sessione */ } }, []);
+  /** Planner montati: ognuno alla sua prima apertura, poi resta montato (tiene il suo stato). */
+  const [plannerAperti, setPlannerAperti] = useState<ReadonlySet<IdInsediamento>>(() => new Set());
+  useEffect(() => {
+    if (activeTab === "pirati") setPlannerAperti(prec => (prec.has(insediamento) ? prec : new Set([...prec, insediamento])));
+  }, [activeTab, insediamento]);
+  /** Consegna dei gruppi del nastro e ref di ogni planner (stabili: non cambiano a ogni render). */
+  const perPlanner = useMemo(() => Object.fromEntries(ID_INSEDIAMENTI.map(id => [id, {
+    onNastro: (g: RibbonGroup[]) => setGruppiInsediamenti(prec => ({ ...prec, [id]: g })),
+    ref: (h: PlannerInsediamentoHandle | null) => { plannerRefs.current[id] = h; },
+  }])) as Record<IdInsediamento, { onNastro: (g: RibbonGroup[]) => void; ref: (h: PlannerInsediamentoHandle | null) => void }>, []);
 
   const handleWandClick = async (e: React.MouseEvent) => {
     e.preventDefault();
@@ -4189,8 +4196,7 @@ export default function App() {
       // Esito (successo/errore) mostrato SOLO dal toast interno di PlannerInsediamento
       // (importMessage, testo colorato nella toolbar): nessun alert() qui,
       // sarebbe un doppione dello stesso messaggio. Lo stesso per i Mughal.
-      if (insediamento === "mughal") mughalRef.current?.importFromClipboardText(text);
-      else piratiRef.current?.importFromClipboardText(text);
+      plannerDi(insediamento)?.importFromClipboardText(text);
       return;
     }
 
@@ -4458,7 +4464,7 @@ export default function App() {
   /** Città selezionata cambiata nel gioco mentre il Planner è aperto: avviso con "Aggiorna". */
   const [pontePlanner, setPontePlanner] = useState<{ p: PacchettoPonte; chiave: string } | null>(null);
   /** Insediamento cambiato nel gioco mentre nel suo planner ci sono modifiche a mano: avviso con "Aggiorna". */
-  const [ponteInsediamento, setPonteInsediamento] = useState<{ p: PacchettoPonte; chiave: string; impronta: string; tipo: "pirati" | "mughal" } | null>(null);
+  const [ponteInsediamento, setPonteInsediamento] = useState<{ p: PacchettoPonte; chiave: string; impronta: string; tipo: IdInsediamento } | null>(null);
   const [aggiornandoPlanner, setAggiornandoPlanner] = useState(false);
   /** Cresce a ogni "Aggiorna" dall'avviso: nella key del Planner, che riparte dalla città nuova. */
   const [plannerRev, setPlannerRev] = useState(0);
@@ -4623,7 +4629,7 @@ export default function App() {
       const tr = info.tipo === "mia" ? trovaCitta(profiles, info) : null;
       return { info, attiva: !!tr && tr.id === activeProfileId };
     };
-    const tipoDi = (fazione: string) => (fazione === "Mughals" ? "mughal" : fazione === "Pirates" ? "pirati" : null);
+    const tipoDi = idDaFazione;
     // (28/11/2026) Il pacchetto della città selezionata, con o senza insediamento. Se nel suo
     // mondo non c'è (più) un insediamento del tipo mostrato (mai fondato, abbandonato o di
     // un'altra civiltà), il planner mostra quello VUOTO di quel mondo. Prima si cercava solo
@@ -4647,7 +4653,7 @@ export default function App() {
      *  lasciato si fotografa (anche quello "nessuno", con quello che ci hai fatto a mano). */
     const mostra = (dest: string | null, tieni: boolean) => {
       const tmv = setTimeout(() => {
-        const tool = (insediamento === "mughal" ? mughalRef : piratiRef).current;
+        const tool = plannerDi(insediamento);
         if (!tool) { setPonteGiro(g => g + 1); return; }
         const attuale = tool.mondo();
         setPonteInsediamento(null);
@@ -4670,7 +4676,7 @@ export default function App() {
     const mostraSalvato = (dest: string, sv: InsediamentoSalvato) => {
       const k = insediamento + "_" + dest;
       const tmv = setTimeout(() => {
-        const tool = (insediamento === "mughal" ? mughalRef : piratiRef).current;
+        const tool = plannerDi(insediamento);
         if (!tool) { setPonteGiro(g => g + 1); return; }
         const attuale = tool.mondo();
         setPonteInsediamento(null);
@@ -4717,7 +4723,7 @@ export default function App() {
     const server = (p.leggero as { server?: unknown } | undefined)?.server;
     const mondo = typeof server === "string" ? server : null;
     const tm = setTimeout(() => {
-      const tool = (tipo === "mughal" ? mughalRef : piratiRef).current;
+      const tool = plannerDi(tipo);
       if (!tool) { setPonteGiro(g => g + 1); return; }
       // Un planner per mondo (25/11/2026): se il planner mostra l'insediamento di un altro
       // mondo, lo si fotografa e si rimette quello di questo mondo (se visto in questa
@@ -4761,7 +4767,7 @@ export default function App() {
     if (!ponteInsediamento) return;
     const { p, chiave, tipo } = ponteInsediamento;
     const ultimo = pacchettoPonte(p) ?? p;
-    (tipo === "mughal" ? mughalRef : piratiRef).current?.importFromClipboardText(ultimo.json);
+    plannerDi(tipo)?.importFromClipboardText(ultimo.json);
     const imp = ultimo.leggero ? improntaInsediamento(ultimo.leggero) : null;
     try { localStorage.setItem(chiave, imp?.impronta ?? ponteInsediamento.impronta); } catch { /* storage pieno */ }
     setPonteInsediamento(null);
@@ -7595,7 +7601,7 @@ export default function App() {
       onChiudiJson: () => { setPlannerJson(null); setPlannerErrore(null); if (haCittaPlanner) setPlannerSorgente("citta"); },
       gruppi: gruppiPlanner,
     },
-    insediamenti: { gruppi: insediamento === "mughal" ? gruppiMughal : gruppiPirati, scelto: insediamento, scegli: scegliInsediamento,
+    insediamenti: { gruppi: gruppiInsediamenti[insediamento] ?? [], scelto: insediamento, scegli: scegliInsediamento,
       nelGioco: nelGioco?.fazione ? nelGioco.fazione.toLowerCase() : null },
     giocatore: (() => {
       // Planner con un JSON: il giocatore del file (se lo ha: nostro export, Hammer)
@@ -8672,17 +8678,12 @@ export default function App() {
                 </button>
               </div>
             )}
-            {piratiAperto && (
-              <div className={insediamento === "pirati" ? "h-full min-h-0 flex flex-col" : "hidden"}>
-                <PlannerInsediamento ref={piratiRef} uiLang={uiLang} onNastro={setGruppiPirati} />
+            {/* ogni insediamento: montato alla prima scelta, poi resta montato */}
+            {ID_INSEDIAMENTI.filter(id => plannerAperti.has(id)).map(id => (
+              <div key={id} className={insediamento === id ? "h-full min-h-0 flex flex-col" : "hidden"}>
+                <PlannerInsediamento ref={perPlanner[id].ref} uiLang={uiLang} onNastro={perPlanner[id].onNastro} insediamento={id} />
               </div>
-            )}
-            {/* Mughal: montato alla prima scelta, poi resta montato (come i Pirati) */}
-            {piratiAperto && mughalAperto && (
-              <div className={insediamento === "mughal" ? "h-full min-h-0 flex flex-col" : "hidden"}>
-                <PlannerInsediamento ref={mughalRef} uiLang={uiLang} onNastro={setGruppiMughal} insediamento="mughal" />
-              </div>
-            )}
+            ))}
           </div>
 
         </section>

@@ -1,7 +1,7 @@
 // Riga delle pillole (AREA, POP, DIPL, valuta) e degli avvisi sopra la mappa (28/11/2026, tolta da PlannerInsediamento.tsx)
 import type { Baseline, BuildingType } from "../../griglia";
 import type { ConfigInsediamento } from "../../registro";
-import { Construction } from "lucide-react";
+import { Construction, Lightbulb } from "lucide-react";
 import { IconAlertCircle, IconCheckCircle, IconStop, cx, formatTime } from "../comuni";
 import type { RefObject } from "react";
 import { type UiLang, t } from "../../../data/ui-strings";
@@ -27,9 +27,12 @@ export interface PropsPillole {
   totalPopProvided: number;
   totalPopRequired: number;
   uiLang: UiLang;
+  /** (30/11/2026) Apre la partenza consigliata; assente = niente suggerimento (pannello già aperto
+   *  o insediamento senza partenza consigliata). */
+  onPartenza?: () => void;
 }
 
-export default function Pillole({ baseline, buildings, cfg, costiValuta, displaySteps, hasImportedCity, importMessage, isSolving, maxArea, obstacleArea, saldoValuta, stats, status, timedOutRef, totalArea, totalDiplomazia, totalPopProvided, totalPopRequired, uiLang }: PropsPillole) {
+export default function Pillole({ baseline, buildings, cfg, costiValuta, displaySteps, hasImportedCity, importMessage, isSolving, maxArea, obstacleArea, saldoValuta, stats, status, timedOutRef, totalArea, totalDiplomazia, totalPopProvided, totalPopRequired, uiLang, onPartenza }: PropsPillole) {
   return (
     <>
       {/* Riga statistiche compatta: pulsanti azione (Risolvi/Reset/Bacchetta),
@@ -111,7 +114,7 @@ export default function Pillole({ baseline, buildings, cfg, costiValuta, display
             <div
               className={cx("flex h-7 items-center gap-1.5 rounded border px-2.5",
                 rosso ? "border-red-500/60 bg-red-500/15" : "border-amber-400/60 bg-amber-500/15")}
-              title={saldoValuta === null ? t("mughalRupeesNoImport", uiLang)
+              title={saldoValuta === null ? t("insValutaNoImport", uiLang, t(v.etichetta, uiLang) as string)
                 : t(!hasImportedCity && v.titoloIniziale ? v.titoloIniziale : v.titolo, uiLang, n(saldoValuta), n(spesa), n(resto ?? 0))}
             >
               <span className="font-semibold uppercase text-amber-200">{t(v.etichetta, uiLang)}</span>
@@ -126,8 +129,18 @@ export default function Pillole({ baseline, buildings, cfg, costiValuta, display
             prima su una riga sua). 29/11/2026: anche nei Pirati, senza "Versione preliminare". */}
         <div role="note" className="flex min-h-7 items-center gap-1.5 rounded border border-violet-400/50 bg-violet-500/15 px-2.5 py-0.5 text-[12px] text-violet-100">
           <Construction size={14} className="shrink-0 text-violet-300" aria-hidden="true" />
-          <span>{t(cfg.id === "mughal" ? "insediamentoInSviluppoMughal" : "insediamentoInSviluppoPirati", uiLang)}</span>
+          <span>{t(cfg.testi.inSviluppo, uiLang)}</span>
         </div>
+
+        {/* (30/11/2026, utente) planner vuoto (niente import, o insediamento importato ma non ancora
+            iniziato: solo l'Ambasciata): suggerimento della partenza consigliata */}
+        {onPartenza && buildings.every((b) => b.count === 0) && (
+          <button type="button" onClick={onPartenza}
+            className="flex min-h-7 items-center gap-1.5 rounded border border-emerald-400/50 bg-emerald-500/15 px-2.5 py-0.5 text-[12px] text-emerald-100 hover:bg-emerald-500/25">
+            <Lightbulb size={14} className="shrink-0 text-emerald-300" aria-hidden="true" />
+            <span>{t("insPartenzaSuggerimento", uiLang)}</span>
+          </button>
+        )}
 
         {/* 2.0: +EXP / −EXP sono nel nastro (gruppo Espansioni). */}
 

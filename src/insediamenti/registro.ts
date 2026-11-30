@@ -27,8 +27,8 @@ import { type BuildingType, type Placement, ID_MUNICIPIO, BASE_UNLOCKED_BLOCK_KE
 import { type EdificioCatalogo, insediamentoCatalogo } from "./catalogo";
 import type { ImportaConfig } from "./importa/importaInsediamento";
 import type { CatenaDipl } from "./motori/diplomazia";
-
-export type IdInsediamento = "pirati" | "mughal";
+import type { IdInsediamento } from "./ids";
+export type { IdInsediamento } from "./ids";
 
 /** (28/11/2026) Ottimizzatore della diplomazia di un insediamento. */
 interface ConfigDiplomazia {
@@ -37,6 +37,8 @@ interface ConfigDiplomazia {
   /** Edificio sbloccato da ogni livello (stesso ordine delle soglie): se è sbloccato, quel livello
    *  nel gioco è già stato raggiunto. */
   livelli: string[];
+  /** Suggerimento del pulsante Ottimizza diplomazia (le regole con i nomi degli edifici). */
+  titolo: UiKey;
   /** Edifici che l'ottimizzatore può costruire (veloci da costruire), in ordine di preferenza. */
   costruibili: string[];
   /** Quanto costa togliere una residenza: 1 = media, 2 = pesante (le altre 0, si tolgono
@@ -88,12 +90,25 @@ export interface ConfigInsediamento {
    * insieme alle residenze.
    */
   ottimizzatore?: {
-    residenze: string[]; produttori: string[]; senzaStrada: string[]; strada: string;
+    /** Strada (assente = insediamento senza strade, Polinesia). */
+    residenze: string[]; produttori: string[]; senzaStrada: string[]; strada?: string;
+    /** (30/11/2026) Ottimizzatori in arrivo: il pulsante c'è ma è spento. Con "produzione" in arrivo
+     *  la mappa resta modificabile a mano e la legenda ha − / + ovunque (nessuno dispone le residenze). */
+    inArrivo?: Array<"produzione" | "diplomazia">;
     /** Esclusi dalla disposizione di produzione (contano solo per la diplomazia). */
     soloDiplomazia: string[];
     diplomazia: ConfigDiplomazia;
   };
-  testi: { comeImportare: UiKey; visitaPrima: UiKey; helperNonSupportato: UiKey; nessunMunicipio: UiKey };
+  /**
+   * (30/11/2026, utente) Partenza consigliata: la prima disposizione da fare dopo le missioni
+   * iniziali, prima della prima produzione di beni da 5 ore. Solo da guardare (pannello
+   * componenti/PartenzaConsigliata.tsx). Posizioni in caselle dall'angolo in alto a sinistra dei
+   * blocchi di partenza (come `municipioIniziale`); l'Ambasciata sta in `municipioIniziale`,
+   * oppure qui con l'id ID_MUNICIPIO se nella partenza va spostata (Pirati).
+   */
+  partenzaConsigliata?: Array<{ id: string; row: number; col: number }>;
+  /** `inSviluppo`: avviso accanto alla valuta (30/11/2026: una chiave per insediamento). */
+  testi: { comeImportare: UiKey; visitaPrima: UiKey; helperNonSupportato: UiKey; nessunMunicipio: UiKey; inSviluppo: UiKey };
 }
 
 // ── Definizioni (solo ciò che il gioco non dice) ────────────────────────────
@@ -155,12 +170,28 @@ const PIRATI: DefInsediamento = {
     ancora: "pirati",
   },
   solver: true,
+  // (30/11/2026, utente) partenza consigliata: i 5 blocchi pieni, il Palazzo spostato di 2 a destra
+  //   . . . . a a M M M M a a     M Palazzo 4×6, a Amaca 2×2, P Pescatore 3×4
+  //   . . . . a a M M M M a a     (il blocco in alto a sinistra non è aperto)
+  //   . . . . a a M M M M a a
+  //   . . . . a a M M M M a a
+  //   P P P P P P M M M M a a
+  //   P P P P P P M M M M a a
+  //   P P P P P P a a a a a a
+  //   P P P P P P a a a a a a
+  partenzaConsigliata: [
+    { id: ID_MUNICIPIO, row: 0, col: 6 },
+    { id: "amaca", row: 0, col: 4 }, { id: "amaca", row: 2, col: 4 }, { id: "amaca", row: 0, col: 10 }, { id: "amaca", row: 2, col: 10 },
+    { id: "amaca", row: 4, col: 10 }, { id: "amaca", row: 6, col: 10 }, { id: "amaca", row: 6, col: 6 }, { id: "amaca", row: 6, col: 8 },
+    { id: "pescatore", row: 4, col: 0 }, { id: "pescatore", row: 4, col: 3 },
+  ],
   valuta: { etichetta: "piratiDoubloonsLabel", titolo: "piratiDoubloonsTitle" },
   testi: {
     comeImportare: "piratiImportHowToHintPrefix",
     visitaPrima: "piratiImportVisitOutpostFirst",
     helperNonSupportato: "piratiImportHelperUnsupported",
     nessunMunicipio: "piratiImportNoTownhall",
+    inSviluppo: "insediamentoInSviluppoPirati",
   },
 };
 
@@ -223,6 +254,7 @@ const MUGHAL: DefInsediamento = {
     soloDiplomazia: ["chhatri", "baldacchino", "charbagh", "canale", "vialetto"],
     diplomazia: {
       // soglie e livelli dall'utente (28/11/2026)
+      titolo: "r2PiOttimizzaDiplTitle",
       soglie: [102, 214, 307, 400, 540, 700, 870, 1050, 1260],
       livelli: ["canale", "sari", "shanti", "chhatri", "spezie", "baldacchino", "loto", "charbagh", "haveli"],
       // (28/11/2026, utente) mai diplomatici nuovi: costruirli richiede almeno un'ora
@@ -242,6 +274,32 @@ const MUGHAL: DefInsediamento = {
     prefisso: "_Mughals_",
     senzaCasella: ["S_Mughals_Street1"],
   },
+  // (30/11/2026, utente) partenza consigliata "per il momento": 18 Bhavan, 2 Risaie, 12 Sentieri,
+  // l'Ambasciata spostata di 2 a destra (riga 4, colonna 2); il blocco in alto a destra è chiuso
+  //   R R R b b . b b . . . .     R Risaia 3×4, b Bhavan 2×2, s Sentiero,
+  //   R R R b b s b b . . . .     A Ambasciata 6×9, . libera
+  //   R R R b b s b b . . . .
+  //   R R R b b s b b . . . .
+  //   . s A A A A A A b b b b
+  //   b b A A A A A A b b b b
+  //   b b A A A A A A s s s .
+  //   b b A A A A A A b b b b
+  //   b b A A A A A A b b b b
+  //   . s A A A A A A b b . .
+  //   b b A A A A A A b b b b
+  //   b b A A A A A A s s b b
+  //   b b A A A A A A . R R R
+  //   b b s b b b b s . R R R
+  //   . b b b b b b b b R R R
+  //   . b b . . . . b b R R R
+  partenzaConsigliata: [
+    { id: ID_MUNICIPIO, row: 4, col: 2 },
+    ...[[0, 3], [2, 3], [0, 6], [2, 6], [4, 8], [4, 10], [5, 0], [7, 0], [10, 0], [12, 0], [7, 8], [7, 10], [9, 8], [10, 10], [13, 3], [13, 5], [14, 1], [14, 7]]
+      .map(([row, col]) => ({ id: "bhavan", row: row!, col: col! })),
+    { id: "risaia", row: 0, col: 0 }, { id: "risaia", row: 12, col: 9 },
+    ...[[1, 5], [2, 5], [3, 5], [4, 1], [6, 8], [6, 9], [6, 10], [9, 1], [11, 8], [11, 9], [13, 2], [13, 7]]
+      .map(([row, col]) => ({ id: "sentiero", row: row!, col: col! })),
+  ],
   // Rupie: nel gioco solo le strade le costano (200 l'una); il resto si paga in monete e merci
   // senza import si parte dalle rupie con cui comincia l'insediamento (6.200, dato dell'utente)
   valuta: { etichetta: "mughalRupeesLabel", titolo: "mughalRupeesTitle", iniziale: 6200, titoloIniziale: "mughalRupeesStartTitle" },
@@ -250,10 +308,114 @@ const MUGHAL: DefInsediamento = {
     visitaPrima: "mughalImportVisitOutpostFirst",
     helperNonSupportato: "mughalImportHelperUnsupported",
     nessunMunicipio: "mughalImportNoTownhall",
+    inSviluppo: "insediamentoInSviluppoMughal",
   },
 };
 
-const DEFINIZIONI: Record<IdInsediamento, DefInsediamento> = { pirati: PIRATI, mughal: MUGHAL };
+// ── Polinesia ───────────────────────────────────────────────────────────────
+// (30/11/2026) Niente strade: nessun edificio va collegato. Mappa di 24 blocchi (utente), ricavata
+// dalla cattura del beta: ogni blocco chiuso ha un ostacolo (20, nessuno a cavallo di due blocchi)
+// più i 4 aperti all'inizio (2×2, con l'Ambasciata 4×3 nell'angolo in alto a sinistra).
+//   colonne 0 1 2 3 4 5
+//   riga 0  . . . . o o
+//   riga 1  . . . . o o
+//   riga 2  . o o A A o
+//   riga 3  o o o A A .
+//   riga 4  o o o o . .
+//   riga 5  o o o o . .
+//   riga 6  . o o . . .
+// Per ora senza ottimizzatori: gli edifici si dispongono a mano.
+const RIGHE_POLINESIA: Array<[riga: number, da: number, a: number]> = [
+  [0, 4, 5], [1, 4, 5], [2, 1, 5], [3, 0, 4], [4, 0, 3], [5, 0, 3], [6, 1, 2],
+];
+const BASE_POLINESIA = ["2:3", "2:4", "3:3", "3:4"];
+const PERMESSI_POLINESIA = RIGHE_POLINESIA.flatMap(([r, da, a]) => Array.from({ length: a - da + 1 }, (_, i) => `${r}:${da + i}`));
+
+const EDIFICI_POLINESIA: Aspetto[] = [
+  { id: "capanna", entita: "R_Polynesia_Residential1", corto: "polinesiaBuildingHutShort", fill: "#58d68d", stroke: "#28b463", icon: "🛖" },
+  { id: "palafitta", entita: "R_Polynesia_Residential2", corto: "polinesiaBuildingPileShort", ...VERDE, icon: "🛖" },
+  { id: "famiglia", entita: "R_Polynesia_Residential3", corto: "polinesiaBuildingFamilyShort", fill: "#239b56", stroke: "#1d8348", icon: "🛖" },
+  { id: "pesce", entita: "B_Polynesia_CulturalGoodsProduction1", corto: "polinesiaBuildingFishShort", ...ROSA, icon: "🐟" },
+  { id: "cocco", entita: "B_Polynesia_CulturalGoodsProduction2", corto: "polinesiaBuildingCoconutShort", ...ROSA, icon: "🥥" },
+  { id: "kava", entita: "B_Polynesia_CulturalGoodsProduction3", corto: "polinesiaBuildingKavaShort", ...ROSA, icon: "🌿" },
+  { id: "catamarano", entita: "B_Polynesia_CulturalGoodsProduction4", corto: "polinesiaBuildingCatamaranShort", ...ROSA, icon: "🛶" },
+  { id: "totem", entita: "J_Polynesia_Diplomacy1", corto: "polinesiaBuildingTotemShort", ...AZZURRO, icon: "🗿" },
+  { id: "statua_v", entita: "J_Polynesia_Diplomacy2", corto: "polinesiaBuildingStatueShort", ...AZZURRO, icon: "🎵" },
+  { id: "statua_o", entita: "J_Polynesia_Diplomacy3", corto: "polinesiaBuildingStatueShort", ...AZZURRO, icon: "🎵" },
+  { id: "natura", entita: "J_Polynesia_Diplomacy4", corto: "polinesiaBuildingNatureShort", ...AZZURRO, icon: "🌴" },
+  { id: "danza", entita: "J_Polynesia_Diplomacy5", corto: "polinesiaBuildingDanceShort", ...BLU, icon: "💃" },
+  { id: "cucina", entita: "J_Polynesia_Diplomacy6", corto: "polinesiaBuildingCookingShort", ...BLU, icon: "🍲" },
+  { id: "magazzino", entita: "J_Polynesia_Diplomacy7", corto: "polinesiaBuildingStorageShort", ...BLU, icon: "🏚️" },
+];
+
+const POLINESIA: DefInsediamento = {
+  id: "polinesia",
+  contenuto: "polynesia",
+  municipio: { id: ID_MUNICIPIO, entita: "H_Polynesia_Townhall", corto: "polinesiaBuildingEmbassyShort", fill: "#ffc107", stroke: "#e0a800", icon: "🏛️" },
+  // posizione di partenza nel gioco: angolo in alto a sinistra della base (cattura del beta)
+  municipioIniziale: { row: 0, col: 0 },
+  edifici: EDIFICI_POLINESIA,
+  baseBlocchi: BASE_POLINESIA,
+  blocchiPermessi: PERMESSI_POLINESIA,
+  baseRighe: 2,
+  baseColonne: 2,
+  importa: {
+    ignorati: ["Y_Polynesia_Ship1"],
+    baseBlocchi: BASE_POLINESIA,
+    blocchiPermessi: PERMESSI_POLINESIA,
+    ancora: "generica",
+  },
+  solver: false,
+  // (30/11/2026) stessa barra della diplomazia dei Mughal, con le soglie e gli edifici degli
+  // advancements del gioco (cattura del beta). Ottimizza diplomazia: come nei Mughal (stesso motore,
+  // stesse regole); Ottimizza conchiglie ancora in arrivo
+  ottimizzatore: {
+    inArrivo: ["produzione"],
+    residenze: ["capanna", "palafitta", "famiglia"], produttori: ["danza", "cucina", "magazzino"], senzaStrada: [],
+    soloDiplomazia: ["totem", "statua_v", "statua_o", "natura", "danza", "cucina", "magazzino"],
+    diplomazia: {
+      titolo: "polinesiaOttimizzaDiplTitle",
+      soglie: [30, 120, 195, 280, 375, 480, 595, 720, 855, 1000],
+      livelli: ["danza", "cocco", "palafitta", "statua_v", "kava", "cucina", "catamarano", "famiglia", "natura", "magazzino"],
+      // come nei Mughal solo gli edifici che si costruiscono in 5 secondi: il Totem mascherato (le
+      // Statue in mezz'ora, il Totem della natura in un'ora: mai nuovi, si tengono o si spostano)
+      costruibili: ["totem"],
+      pesi: { palafitta: 1, famiglia: 2 },
+      // nessuna catena dell'Ambasciata nelle definizioni del gioco
+      catene: [],
+    },
+  },
+  sblocchi: {
+    prefisso: "_Polynesia_",
+    senzaCasella: [],
+  },
+  // (30/11/2026, utente) la disposizione perfetta di partenza: tutti i 4 blocchi pieni
+  //   A A A A c c c c      A Ambasciata 4×3, c Piccola capanna 2×2,
+  //   A A A A c c c c      t Totem mascherato, P Pescatore Rahui 3×3
+  //   A A A A c c c c
+  //   c c c c c c c c
+  //   c c c c t t c c
+  //   P P P P P P c c
+  //   P P P P P P c c
+  //   P P P P P P c c
+  partenzaConsigliata: [
+    { id: "capanna", row: 0, col: 4 }, { id: "capanna", row: 0, col: 6 }, { id: "capanna", row: 2, col: 4 }, { id: "capanna", row: 2, col: 6 },
+    { id: "capanna", row: 3, col: 0 }, { id: "capanna", row: 3, col: 2 }, { id: "capanna", row: 4, col: 6 }, { id: "capanna", row: 6, col: 6 },
+    { id: "totem", row: 4, col: 4 }, { id: "totem", row: 4, col: 5 },
+    { id: "pesce", row: 5, col: 0 }, { id: "pesce", row: 5, col: 3 },
+  ],
+  // conchiglie di partenza: 5.000 (utente, 30/11/2026); nel gioco nessun edificio le costa
+  valuta: { etichetta: "polinesiaShellsLabel", titolo: "polinesiaShellsTitle", iniziale: 5000, titoloIniziale: "polinesiaShellsStartTitle" },
+  testi: {
+    comeImportare: "polinesiaImportHowToHintPrefix",
+    visitaPrima: "polinesiaImportVisitOutpostFirst",
+    helperNonSupportato: "mughalImportHelperUnsupported",
+    nessunMunicipio: "polinesiaImportNoTownhall",
+    inSviluppo: "insediamentoInSviluppoPolinesia",
+  },
+};
+
+const DEFINIZIONI: Record<IdInsediamento, DefInsediamento> = { pirati: PIRATI, mughal: MUGHAL, polinesia: POLINESIA };
 
 // ── Unione con il catalogo del gioco ────────────────────────────────────────
 

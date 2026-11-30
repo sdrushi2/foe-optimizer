@@ -31,7 +31,7 @@ export default function SoluzioniProduzione({ applicaTentativo, baseline, buildi
         const opt = cfg.ottimizzatore;
         const saldo = saldoValuta ?? cfg.valuta?.iniziale ?? null;
         const giaFatte = baseline.buildings.find((b) => b.id === opt.strada)?.count ?? 0;
-        const costo = costiValuta[opt.strada] ?? buildings.find((b) => b.id === opt.strada)?.currency?.cost ?? 0;
+        const costo = (opt.strada ? costiValuta[opt.strada] : undefined) ?? buildings.find((b) => b.id === opt.strada)?.currency?.cost ?? 0;
         const nomi = new Map(buildings.map((b) => [b.id, b.nome[uiLang]]));
         // soluzioni dalla produzione più alta; mai quelle che costano più rupie di quante ce ne sono
         // (il motore non le cerca nemmeno: maxStrade) né (28/11/2026, utente) quelle che non

@@ -1,5 +1,15 @@
 # Novità di FoE Optimizer
 
+## Versione 2.033 (30/11/2026)
+### Novità
+- Insediamenti › Polinesia: nuovo planner, con import dal gioco e Ottimizza diplomazia (Ottimizza conchiglie in arrivo)
+- Insediamenti: pulsante Partenza consigliata, con la prima disposizione di un insediamento appena fondato
+
+### Correzioni
+- Insediamenti › Ottimizza diplomazia: cambiando livello riparte dalla mappa di partenza e avvisa subito se il livello è irraggiungibile
+
+---
+
 ## Versione 2.032 (29/11/2026)
 ### Novità
 - Estensione FoE Optimizer Bridge 1.0.0, la prima versione stabile: le tue città (con il loro insediamento) arrivano anche a gioco chiuso e il tool vuoto apre da solo la prima che arriva. Revisione completa: non fa più scattare il gioco e lavora molto meno in sottofondo

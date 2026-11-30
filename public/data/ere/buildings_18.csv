@@ -70,9 +70,6 @@ A_MultiAge_MayDayBonus17;Possente Palo di maggio;Mighty Maypole;3db0d0df8;;;3x2;
 A_MultiAge_MayDayBonus17b;Imponente Palo di maggio;Majestic Maypole;33761e631;;;3x3;1.5;1;;8100;;;;;;;;;;;;;;;0.15;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 A_MultiAge_PatrickBonusSet20a;Salice del druido - Liv. 1;Druid Willow - Lv. 1;c311a4f1f;;;2x3;1;1;;4420;;;;;;;;;;;;;;;;;;;;;;3;;3;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 A_MultiAge_PatrickBonusSet20b;Salice del druido - Liv. 2;Druid Willow - Lv. 2;d35b7e5d9;;;2x3;1;1;;6380;;;;;;;;;;;;;;;;;;;;;;6;;6;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-A_MultiAge_SportBonus17;Piazza dei Vincitori - Liv. 1;Winners' Plaza - Lv. 1;81f35c6d7;;;3x3;1.5;1;;7360;;;;;;;;;;;;;;;;;;;;;6;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-A_MultiAge_SportBonus17b;Piazza dei Vincitori - Liv. 2;Winners' Plaza - Lv. 2;84d11294a;;;3x3;1.5;1;;7360;;;;;;;;;;;;;;;;;;;;;13;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-A_MultiAge_SportBonus18;Bagni pubblici decorati;Ornate Baths;09cee78e2;;;4x3;1.5;1;;7360;;;;;;;;;;;;;;;;;0.11;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 A_MultiAge_SportBonusSet18;Fontana Giardino classico;Classical Garden Pool;21d33ec3d;;;4x2;1;1;;8510;;;;;;;;;;;;;;;;;;;;;5;;;4;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 A_MultiAge_SummerBonus1;Castello di sabbia;Sandcastle;b2de099a4;;;3x3;1.5;1;;4600;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 A_MultiAge_SummerBonusSetB17a;Fontana dell'elefante;Elephant Fountain;db29193e8;;;4x4;2;1;;14400;;;;;;;;;;;;;;;0.15;;0.15;;;;9;;;10;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -218,7 +215,6 @@ D_MultiAge_RankingFix16d;Premio di pietra;Stone Award;99f59b03e;;;1x1;;;;1432;;;
 D_MultiAge_RoyalBonusSet17a;Rovine del Giardino;Garden Ruins;175c33dd9;;;3x3;;;;3790;;;;;;;;;;;;;;;;;;;;;;;;5;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 D_MultiAge_RoyalBonusSet17b;Rovine del Giardino;Garden Ruins;623a13791;;;3x3;;;;3940;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 D_MultiAge_SamsungBonus15;Excalibur;Excalibur;4c6a01aa5;;;1x1;;;;600;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-D_MultiAge_SportBonus17;Trofeo Forge Bowl;Forge Bowl Trophy;8e95e841b;;;1x1;;;;791;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 D_MultiAge_SportBonusSet18;Statue Giardino classico;Classical Garden Statues;04bc20b3b;;;2x2;;;;1960;;;;;;;;;;;;;;;0.13;;0.15;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 D_MultiAge_SpringBonusSet17a;Lv. 1 - Stagno Nishikigoi;Lv. 1 - Nishikigoi Pond;77b6650f9;;;2x3;;;;5940;;;;;;;;;;;;;;;;;;;;;;;;5;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 D_MultiAge_SpringBonusSet17b;Lv. 1 - Roccia di sakura;Lv. 1 - Sakura Rock;647f8c59a;;;2x3;;;;5940;;;;;;;;;;;;;;;;;;;;;5;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -351,7 +347,6 @@ P_MultiAge_CupBonus16;Campo di calcio;Soccer Field;656d32d54;;;5x4;2;1;-2038;;;2
 P_MultiAge_CurieBonus18;L'automobile dei raggi X;X-Ray Caravan;bc67fecff;;;3x3;1.5;1;-860;;;2;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 P_MultiAge_EasterBonus16;Negozio Foebergé;Foeberge Shop;f28861d17;;;3x4;1.5;1;-420;1227;;;;;;;;;;;;;;;;27522;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 P_MultiAge_MonroeBonus17;Roseto;Rosarium;27b334fa2;;;3x4;1.5;1;-920;;;;;;;;10;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;1
-P_MultiAge_SportBonus17;Arena dei Vincitori;Arena of Victors;f6639c144;;;4x5;2;1;-1660;;;2;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 P_MultiAge_SummerBonus1;Bar sulla spiaggia;Beach Bar;f0fc0247f;;;3x2;1;1;-248;;;;;;;;;;;;;;;;;10175;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 P_MultiAge_SummerBonus15;Bazar;Bazaar;3d8cf0399;;;5x4;2;1;-1910;;;2;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 P_MultiAge_SummerBonus16;Luau;Luau;ad29e8d9b;;;4x5;2;1;-1910;2536;;;;;;;10;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;1
@@ -587,45 +582,6 @@ R_MultiAge_SoccerBonus21h;Abbazia di Athlon - Liv. 8;Athlon Abbey - Lv. 8;1d562c
 R_MultiAge_SoccerBonus21i;Abbazia di Athlon - Liv. 9;Athlon Abbey - Lv. 9;7b7c7f0b1;;;5x4;2;1;11188;17340;;8;;;;;20;;;;;;;189600;;26180;;1429;;;;;;22;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 R_MultiAge_SoccerBonus21j;Abbazia di Athlon - Liv. 10;Athlon Abbey - Lv. 10;2b376f539;;;5x4;2;1;12132;18000;;11;;;;;25;;;;;;;208000;;29450;;1715;;;;;28;30;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 R_MultiAge_SoccerBonus21k;Athlon Abbey azzurra;Azure Athlon Abbey;379166f5a;;;5x4;2;1;13076;18650;;22;;;;;50;;;;;;;226400;;32720;;2000;;;28;;38;40;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-R_MultiAge_SportBonus17;Alloggi degli Atleti;Athlete Living Quarters;8894198c7;;;3x4;1.5;1;1620;;;;;;;;5;;;;;;;66100;;;;;;;;;;7;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;1
-R_MultiAge_SportBonus17a;Pilastro degli Eroi - Lv. 1;Pillar of Heroes - Lv. 1;1bb6e7941;;;3x3;1.5;1;;;;;;;;;;;;;;;;52300;;23800;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-R_MultiAge_SportBonus17b;Pilastro degli Eroi - Lv. 2;Pillar of Heroes - Lv. 2;068e2f882;;;3x3;1.5;1;;;;1;;;;;;;;;;;;55100;;25000;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-R_MultiAge_SportBonus17c;Pilastro degli Eroi - Lv. 3;Pillar of Heroes - Lv. 3;7be230e48;;;3x3;1.5;1;;;;1;;;;;;;;;;;;57800;;26300;;103;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-R_MultiAge_SportBonus17d;Pilastro degli Eroi - Lv. 4;Pillar of Heroes - Lv. 4;90803581b;;;3x3;1.5;1;;;;1;;;;;3;;;;;;;60600;;27500;;129;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;1
-R_MultiAge_SportBonus17e;Pilastro degli Eroi - Lv. 5;Pillar of Heroes - Lv. 5;c52a8edc6;;;3x3;1.5;1;;;;2;;;;;3;;;;;;;63300;;28800;;155;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;1
-R_MultiAge_SportBonus17f;Pilastro degli Eroi - Lv. 6;Pillar of Heroes - Lv. 6;aa1e6a08a;;;3x3;1.5;1;;;;2;;;;;6;;;;;;;66100;;30000;;180;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;1
-R_MultiAge_SportBonus17g;Pilastro degli Eroi - Lv. 7;Pillar of Heroes - Lv. 7;ccebe6701;;;3x3;1.5;1;;;;3;;;;;6;;;;;;;68800;;31300;;206;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;1
-R_MultiAge_SportBonus18;Tenuta degli sfidanti;Contestants' Estate;95e9485f9;;;3x2;1;1;810;;;;;;;;;;;;;;;33000;;;;103;;;3;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-R_MultiAge_SportBonus18a;Tholos degli Idoli - Liv. 1;Tholos of Idols - Lv. 1;1d2e397a8;;;4x4;2;1;;10470;;;;;;;;;;;;;;88100;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-R_MultiAge_SportBonus18b;Tholos degli Idoli - Liv. 2;Tholos of Idols - Lv. 2;10971afb1;;;4x4;2;1;;11120;;;;;;;;;;;;;;93000;;37800;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-R_MultiAge_SportBonus18c;Tholos degli Idoli - Liv. 3;Tholos of Idols - Lv. 3;cb9119c3c;;;4x4;2;1;;11780;;;;;;;;;;;;;;97900;;40000;;92;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-R_MultiAge_SportBonus18d;Tholos degli Idoli - Liv. 4;Tholos of Idols - Lv. 4;1011a01c8;;;4x4;2;1;;12430;;1;;;;;;;;;;;;102800;;42300;;183;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-R_MultiAge_SportBonus18e;Tholos degli Idoli - Liv. 5;Tholos of Idols - Lv. 5;4620687ec;;;4x4;2;1;;13090;;1;;;;;5;;;;;;;107700;;44500;;275;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;1
-R_MultiAge_SportBonus18f;Tholos degli Idoli - Liv. 6;Tholos of Idols - Lv. 6;498d98bed;;;4x4;2;1;;13740;;2;;;;;5;;;;;;;112600;;46700;;366;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;1
-R_MultiAge_SportBonus18g;Tholos degli Idoli - Liv. 7;Tholos of Idols - Lv. 7;50c84994e;;;4x4;2;1;;14400;;2;;;;;10;;;;;;;117500;;48900;;458;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;1
-R_MultiAge_SportBonus18h;Tholos degli Idoli - Liv. 8;Tholos of Idols - Lv. 8;42e2fd903;;;4x4;2;1;;15050;;3;;;;;10;;;;;;;122400;;51200;;549;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;1
-R_MultiAge_SportBonus18i;Tholos degli Idoli - Liv. 9;Tholos of Idols - Lv. 9;a6d3edfd9;;;4x4;2;1;;15710;;3;;;;;15;;;;;;;127200;;53400;;640;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;1
-R_MultiAge_SportBonus18j;Tholos degli Idoli - Liv. 10;Tholos of Idols - Lv. 10;f4df12919;;;4x4;2;1;;16360;;4;;;;;15;;;;;;;132100;;55600;;732;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;1
-R_MultiAge_SportBonus19a;Colosso - Lv. 1;Colossus - Lv. 1;509002696;;;4x4;2;1;1078;;;;;;;;;;;;;;;75900;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-R_MultiAge_SportBonus19b;Colosso - Lv. 2;Colossus - Lv. 2;7f42d44ec;;;4x4;2;1;1618;;;;;;;;;;;;;;;78300;;;;515;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-R_MultiAge_SportBonus19c;Colosso - Lv. 3;Colossus - Lv. 3;1e0312afb;;;4x4;2;1;2157;;;1;;;;;;;;;;;;80800;;;;515;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-R_MultiAge_SportBonus19d;Colosso - Lv. 4;Colossus - Lv. 4;582715532;;;4x4;2;1;2696;;;1;;;;;;;;;;;;83200;;;;515;;;11;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-R_MultiAge_SportBonus19e;Colosso - Lv. 5;Colossus - Lv. 5;f5d0479ac;;;4x4;2;1;3235;;;2;;;;;;;;;;;;85700;;;;515;;;11;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-R_MultiAge_SportBonus19f;Colosso - Lv. 6;Colossus - Lv. 6;9f0f1313a;;;4x4;2;1;3774;;;2;;;;;;;;;;;;88100;;;;1029;;;11;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-R_MultiAge_SportBonus19g;Colosso - Lv. 7;Colossus - Lv. 7;7cf6071e4;;;4x4;2;1;4314;;;3;;;;;;;;;;;;90500;;;;1029;;;11;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-R_MultiAge_SportBonus19h;Colosso - Lv. 8;Colossus - Lv. 8;4aca4b1a2;;;4x4;2;1;4853;;;4;;;;;;;;;;;;93000;;;;1029;;;11;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-R_MultiAge_SportBonus19i;Colosso - Lv. 9;Colossus - Lv. 9;b0fda1253;;;4x4;2;1;5392;;;4;;;;;;;;;;;;95400;;;;1029;;;15;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-R_MultiAge_SportBonus19j;Colosso - Lv. 10;Colossus - Lv. 10;7df68d45c;;;4x4;2;1;5931;;;6;;;;;;;;;;;;97900;;;;1029;;;15;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-R_MultiAge_SportBonus20a;Tesoreria olimpica - Liv. 1;Olympic Treasury - Lv. 1;7ae1efb7a;;;4x5;2;1;6740;9980;;;;;;;;;;;;;;76500;;9820;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-R_MultiAge_SportBonus20b;Tesoreria olimpica - Liv. 2;Olympic Treasury - Lv. 2;11eed28e0;;;4x5;2;1;7414;10630;;;;;;;5;;;;;;;91800;;11450;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;1
-R_MultiAge_SportBonus20c;Tesoreria olimpica - Liv. 3;Olympic Treasury - Lv. 3;e6766fbeb;;;4x5;2;1;7751;11370;;1;;;;;5;;;;;;;107100;;13090;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;1
-R_MultiAge_SportBonus20d;Tesoreria olimpica - Liv. 4;Olympic Treasury - Lv. 4;39008214b;;;4x5;2;1;8088;11860;;2;;;;;10;;;;;;;119300;;14720;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;1
-R_MultiAge_SportBonus20e;Tesoreria olimpica - Liv. 5;Olympic Treasury - Lv. 5;5e15ceebb;;;4x5;2;1;8425;12600;;3;;;;;10;;;;;;;128500;;16360;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;1
-R_MultiAge_SportBonus20f;Tesoreria olimpica - Liv. 6;Olympic Treasury - Lv. 6;fef1b1c32;;;4x5;2;1;8762;13660;;4;;;;;15;;;;;;;143800;;18000;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;1
-R_MultiAge_SportBonus20g;Tesoreria olimpica - Liv. 7;Olympic Treasury - Lv. 7;a5d7b0a1d;;;4x5;2;1;9099;14070;;5;;;;;15;;;;;;;156000;;19630;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;1
-R_MultiAge_SportBonus20h;Tesoreria olimpica - Liv. 8;Olympic Treasury - Lv. 8;324f3d2b8;;;4x5;2;1;9773;15220;;6;;;;;20;;;;;;;165200;;21270;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;1
-R_MultiAge_SportBonus20i;Tesoreria olimpica - Liv. 9;Olympic Treasury - Lv. 9;43b1f1e44;;;4x5;2;1;10447;16360;;7;;;;;20;;;;;;;177400;;22900;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;1
-R_MultiAge_SportBonus20j;Tesoreria olimpica - Liv. 10;Olympic Treasury - Lv. 10;1571772cf;;;4x5;2;1;11121;17510;;8;;;;;25;;;;;;;192700;;24540;;;;;;26;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 R_MultiAge_SportBonusSet18;Patio Giardino classico;Classical Garden Patio;c11cbe950;;;2x2;1;1;;;;;;;;;3;;;;;;;24470;;12230;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;1
 R_MultiAge_SpringBonus17a;Pagoda - Liv. 1;Pagoda - Lv. 1;2fddb8eb8;;;4x4;2;1;2975;2975;;;;;;;;;;;;;;76670;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 R_MultiAge_SpringBonus17b;Pagoda - Liv. 2;Pagoda - Lv. 2;688810bf8;;;4x4;2;1;3774;3774;;;;;;;;;;;;;;83200;;9820;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -1880,6 +1836,94 @@ W_MultiAge_SUM25F1;Roccia della Sirena - Lv. 1;Siren's Rock - Lv. 1;7f9fd6e4d;;1
 W_MultiAge_SUM25F2;Roccia della Sirena - Lv. 2;Siren's Rock - Lv. 2;d464e1f61;;19;2x5;1;1;12000;;;;;;;;50;;50;;;;;139310;;;;;;;;;;;15;15;;;56;56;;;;;;;;;;;;;;;;4;;;;;;;selection_kit_SUM25A:3;
 W_MultiAge_SUM25F3;Roccia Tesoro della Sirena;Siren's Treasure Rock;431d9a1a7;;19;2x5;1;1;13500;;;;;;;;60;;60;;;;;174140;;;;;;;;;;;17;17;;;66;66;;;;;;;;;;;;;;;;6;;;;;;;silver_selection_kit_SUM25A:4;
 W_MultiAge_SUM25F4;Roccia Tesoro della Sirena Incantata;Enchanted Siren's Treasure Rock;f0e72dbff;;19;2x5;1;1;15000;;;;;;;;70;;70;;;;;208970;;;;;;;;;;;19;19;;;76;76;;;;;;;;;;;;;;;;8;;;;;;;golden_selection_kit_SUM25A:5;
+W_MultiAge_SportBonus17;Alloggi degli Atleti;Athlete Living Quarters;R_MultiAge_SportBonus17-8894198c7;;19;3x4;1.5;1;1620;;;;;;;;5;;;;;;;66100;;;;;;;;;;7;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;1
+R_MultiAge_SportBonus17;Alloggi degli Atleti;Athlete Living Quarters;R_MultiAge_SportBonus17-8894198c7;;19;3x4;1.5;1;1620;;;;;;;;5;;;;;;;66100;;;;;;;;;;7;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;1
+W_MultiAge_SportBonus17Culture;Piazza dei Vincitori - Liv. 1;Winners' Plaza - Lv. 1;A_MultiAge_SportBonus17-81f35c6d7;;19;3x3;1.5;1;;7360;;;;;;;;;;;;;;;;;;;;;6;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+A_MultiAge_SportBonus17;Piazza dei Vincitori - Liv. 1;Winners' Plaza - Lv. 1;A_MultiAge_SportBonus17-81f35c6d7;;19;3x3;1.5;1;;7360;;;;;;;;;;;;;;;;;;;;;6;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+W_MultiAge_SportBonus17Decoration;Trofeo Forge Bowl;Forge Bowl Trophy;D_MultiAge_SportBonus17-8e95e841b;;19;1x1;;;;791;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+D_MultiAge_SportBonus17;Trofeo Forge Bowl;Forge Bowl Trophy;D_MultiAge_SportBonus17-8e95e841b;;19;1x1;;;;791;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+W_MultiAge_SportBonus17Production;Arena dei Vincitori;Arena of Victors;P_MultiAge_SportBonus17-f6639c144;;19;4x5;2;1;-1660;;;2;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+P_MultiAge_SportBonus17;Arena dei Vincitori;Arena of Victors;P_MultiAge_SportBonus17-f6639c144;;19;4x5;2;1;-1660;;;2;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+W_MultiAge_SportBonus17a;Pilastro degli Eroi - Lv. 1;Pillar of Heroes - Lv. 1;R_MultiAge_SportBonus17a-1bb6e7941;;19;3x3;1.5;1;;;;;;;;;;;;;;;;52300;;23800;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+R_MultiAge_SportBonus17a;Pilastro degli Eroi - Lv. 1;Pillar of Heroes - Lv. 1;R_MultiAge_SportBonus17a-1bb6e7941;;19;3x3;1.5;1;;;;;;;;;;;;;;;;52300;;23800;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+W_MultiAge_SportBonus17b;Pilastro degli Eroi - Lv. 2;Pillar of Heroes - Lv. 2;R_MultiAge_SportBonus17b-068e2f882;;19;3x3;1.5;1;;;;1;;;;;;;;;;;;55100;;25000;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+R_MultiAge_SportBonus17b;Pilastro degli Eroi - Lv. 2;Pillar of Heroes - Lv. 2;R_MultiAge_SportBonus17b-068e2f882;;19;3x3;1.5;1;;;;1;;;;;;;;;;;;55100;;25000;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+W_MultiAge_SportBonus17bCulture;Piazza dei Vincitori - Liv. 2;Winners' Plaza - Lv. 2;A_MultiAge_SportBonus17b-84d11294a;;19;3x3;1.5;1;;7360;;;;;;;;;;;;;;;;;;;;;13;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+A_MultiAge_SportBonus17b;Piazza dei Vincitori - Liv. 2;Winners' Plaza - Lv. 2;A_MultiAge_SportBonus17b-84d11294a;;19;3x3;1.5;1;;7360;;;;;;;;;;;;;;;;;;;;;13;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+W_MultiAge_SportBonus17c;Pilastro degli Eroi - Lv. 3;Pillar of Heroes - Lv. 3;R_MultiAge_SportBonus17c-7be230e48;;19;3x3;1.5;1;;;;1;;;;;;;;;;;;57800;;26300;;103;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+R_MultiAge_SportBonus17c;Pilastro degli Eroi - Lv. 3;Pillar of Heroes - Lv. 3;R_MultiAge_SportBonus17c-7be230e48;;19;3x3;1.5;1;;;;1;;;;;;;;;;;;57800;;26300;;103;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+W_MultiAge_SportBonus17d;Pilastro degli Eroi - Lv. 4;Pillar of Heroes - Lv. 4;R_MultiAge_SportBonus17d-90803581b;;19;3x3;1.5;1;;;;1;;;;;3;;;;;;;60600;;27500;;129;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;1
+R_MultiAge_SportBonus17d;Pilastro degli Eroi - Lv. 4;Pillar of Heroes - Lv. 4;R_MultiAge_SportBonus17d-90803581b;;19;3x3;1.5;1;;;;1;;;;;3;;;;;;;60600;;27500;;129;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;1
+W_MultiAge_SportBonus17e;Pilastro degli Eroi - Lv. 5;Pillar of Heroes - Lv. 5;R_MultiAge_SportBonus17e-c52a8edc6;;19;3x3;1.5;1;;;;2;;;;;3;;;;;;;63300;;28800;;155;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;1
+R_MultiAge_SportBonus17e;Pilastro degli Eroi - Lv. 5;Pillar of Heroes - Lv. 5;R_MultiAge_SportBonus17e-c52a8edc6;;19;3x3;1.5;1;;;;2;;;;;3;;;;;;;63300;;28800;;155;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;1
+W_MultiAge_SportBonus17f;Pilastro degli Eroi - Lv. 6;Pillar of Heroes - Lv. 6;R_MultiAge_SportBonus17f-aa1e6a08a;;19;3x3;1.5;1;;;;2;;;;;6;;;;;;;66100;;30000;;180;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;1
+R_MultiAge_SportBonus17f;Pilastro degli Eroi - Lv. 6;Pillar of Heroes - Lv. 6;R_MultiAge_SportBonus17f-aa1e6a08a;;19;3x3;1.5;1;;;;2;;;;;6;;;;;;;66100;;30000;;180;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;1
+W_MultiAge_SportBonus17g;Pilastro degli Eroi - Lv. 7;Pillar of Heroes - Lv. 7;R_MultiAge_SportBonus17g-ccebe6701;;19;3x3;1.5;1;;;;3;;;;;6;;;;;;;68800;;31300;;206;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;1
+R_MultiAge_SportBonus17g;Pilastro degli Eroi - Lv. 7;Pillar of Heroes - Lv. 7;R_MultiAge_SportBonus17g-ccebe6701;;19;3x3;1.5;1;;;;3;;;;;6;;;;;;;68800;;31300;;206;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;1
+W_MultiAge_SportBonus18;Tenuta degli sfidanti;Contestants' Estate;R_MultiAge_SportBonus18-95e9485f9;;19;3x2;1;1;810;;;;;;;;;;;;;;;33000;;;;103;;;3;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+R_MultiAge_SportBonus18;Tenuta degli sfidanti;Contestants' Estate;R_MultiAge_SportBonus18-95e9485f9;;19;3x2;1;1;810;;;;;;;;;;;;;;;33000;;;;103;;;3;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+W_MultiAge_SportBonus18Culture;Bagni pubblici decorati;Ornate Baths;A_MultiAge_SportBonus18-09cee78e2;;19;4x3;1.5;1;;7360;;;;;;;;;;;;;;;;;0.11;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+A_MultiAge_SportBonus18;Bagni pubblici decorati;Ornate Baths;A_MultiAge_SportBonus18-09cee78e2;;19;4x3;1.5;1;;7360;;;;;;;;;;;;;;;;;0.11;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+W_MultiAge_SportBonus18a;Tholos degli Idoli - Liv. 1;Tholos of Idols - Lv. 1;R_MultiAge_SportBonus18a-1d2e397a8;;19;4x4;2;1;;10470;;;;;;;;;;;;;;88100;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+R_MultiAge_SportBonus18a;Tholos degli Idoli - Liv. 1;Tholos of Idols - Lv. 1;R_MultiAge_SportBonus18a-1d2e397a8;;19;4x4;2;1;;10470;;;;;;;;;;;;;;88100;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+W_MultiAge_SportBonus18b;Tholos degli Idoli - Liv. 2;Tholos of Idols - Lv. 2;R_MultiAge_SportBonus18b-10971afb1;;19;4x4;2;1;;11120;;;;;;;;;;;;;;93000;;37800;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+R_MultiAge_SportBonus18b;Tholos degli Idoli - Liv. 2;Tholos of Idols - Lv. 2;R_MultiAge_SportBonus18b-10971afb1;;19;4x4;2;1;;11120;;;;;;;;;;;;;;93000;;37800;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+W_MultiAge_SportBonus18c;Tholos degli Idoli - Liv. 3;Tholos of Idols - Lv. 3;R_MultiAge_SportBonus18c-cb9119c3c;;19;4x4;2;1;;11780;;;;;;;;;;;;;;97900;;40000;;92;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+R_MultiAge_SportBonus18c;Tholos degli Idoli - Liv. 3;Tholos of Idols - Lv. 3;R_MultiAge_SportBonus18c-cb9119c3c;;19;4x4;2;1;;11780;;;;;;;;;;;;;;97900;;40000;;92;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+W_MultiAge_SportBonus18d;Tholos degli Idoli - Liv. 4;Tholos of Idols - Lv. 4;R_MultiAge_SportBonus18d-1011a01c8;;19;4x4;2;1;;12430;;1;;;;;;;;;;;;102800;;42300;;183;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+R_MultiAge_SportBonus18d;Tholos degli Idoli - Liv. 4;Tholos of Idols - Lv. 4;R_MultiAge_SportBonus18d-1011a01c8;;19;4x4;2;1;;12430;;1;;;;;;;;;;;;102800;;42300;;183;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+W_MultiAge_SportBonus18e;Tholos degli Idoli - Liv. 5;Tholos of Idols - Lv. 5;R_MultiAge_SportBonus18e-4620687ec;;19;4x4;2;1;;13090;;1;;;;;5;;;;;;;107700;;44500;;275;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;1
+R_MultiAge_SportBonus18e;Tholos degli Idoli - Liv. 5;Tholos of Idols - Lv. 5;R_MultiAge_SportBonus18e-4620687ec;;19;4x4;2;1;;13090;;1;;;;;5;;;;;;;107700;;44500;;275;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;1
+W_MultiAge_SportBonus18f;Tholos degli Idoli - Liv. 6;Tholos of Idols - Lv. 6;R_MultiAge_SportBonus18f-498d98bed;;19;4x4;2;1;;13740;;2;;;;;5;;;;;;;112600;;46700;;366;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;1
+R_MultiAge_SportBonus18f;Tholos degli Idoli - Liv. 6;Tholos of Idols - Lv. 6;R_MultiAge_SportBonus18f-498d98bed;;19;4x4;2;1;;13740;;2;;;;;5;;;;;;;112600;;46700;;366;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;1
+W_MultiAge_SportBonus18g;Tholos degli Idoli - Liv. 7;Tholos of Idols - Lv. 7;R_MultiAge_SportBonus18g-50c84994e;;19;4x4;2;1;;14400;;2;;;;;10;;;;;;;117500;;48900;;458;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;1
+R_MultiAge_SportBonus18g;Tholos degli Idoli - Liv. 7;Tholos of Idols - Lv. 7;R_MultiAge_SportBonus18g-50c84994e;;19;4x4;2;1;;14400;;2;;;;;10;;;;;;;117500;;48900;;458;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;1
+W_MultiAge_SportBonus18h;Tholos degli Idoli - Liv. 8;Tholos of Idols - Lv. 8;R_MultiAge_SportBonus18h-42e2fd903;;19;4x4;2;1;;15050;;3;;;;;10;;;;;;;122400;;51200;;549;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;1
+R_MultiAge_SportBonus18h;Tholos degli Idoli - Liv. 8;Tholos of Idols - Lv. 8;R_MultiAge_SportBonus18h-42e2fd903;;19;4x4;2;1;;15050;;3;;;;;10;;;;;;;122400;;51200;;549;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;1
+W_MultiAge_SportBonus18i;Tholos degli Idoli - Liv. 9;Tholos of Idols - Lv. 9;R_MultiAge_SportBonus18i-a6d3edfd9;;19;4x4;2;1;;15710;;3;;;;;15;;;;;;;127200;;53400;;640;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;1
+R_MultiAge_SportBonus18i;Tholos degli Idoli - Liv. 9;Tholos of Idols - Lv. 9;R_MultiAge_SportBonus18i-a6d3edfd9;;19;4x4;2;1;;15710;;3;;;;;15;;;;;;;127200;;53400;;640;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;1
+W_MultiAge_SportBonus18j;Tholos degli Idoli - Liv. 10;Tholos of Idols - Lv. 10;R_MultiAge_SportBonus18j-f4df12919;;19;4x4;2;1;;16360;;4;;;;;15;;;;;;;132100;;55600;;732;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;1
+R_MultiAge_SportBonus18j;Tholos degli Idoli - Liv. 10;Tholos of Idols - Lv. 10;R_MultiAge_SportBonus18j-f4df12919;;19;4x4;2;1;;16360;;4;;;;;15;;;;;;;132100;;55600;;732;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;1
+W_MultiAge_SportBonus19a;Colosso - Lv. 1;Colossus - Lv. 1;R_MultiAge_SportBonus19a-509002696;;19;4x4;2;1;1078;;;;;;;;;;;;;;;75900;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+R_MultiAge_SportBonus19a;Colosso - Lv. 1;Colossus - Lv. 1;R_MultiAge_SportBonus19a-509002696;;19;4x4;2;1;1078;;;;;;;;;;;;;;;75900;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+W_MultiAge_SportBonus19b;Colosso - Lv. 2;Colossus - Lv. 2;R_MultiAge_SportBonus19b-7f42d44ec;;19;4x4;2;1;1618;;;;;;;;;;;;;;;78300;;;;515;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+R_MultiAge_SportBonus19b;Colosso - Lv. 2;Colossus - Lv. 2;R_MultiAge_SportBonus19b-7f42d44ec;;19;4x4;2;1;1618;;;;;;;;;;;;;;;78300;;;;515;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+W_MultiAge_SportBonus19c;Colosso - Lv. 3;Colossus - Lv. 3;R_MultiAge_SportBonus19c-1e0312afb;;19;4x4;2;1;2157;;;1;;;;;;;;;;;;80800;;;;515;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+R_MultiAge_SportBonus19c;Colosso - Lv. 3;Colossus - Lv. 3;R_MultiAge_SportBonus19c-1e0312afb;;19;4x4;2;1;2157;;;1;;;;;;;;;;;;80800;;;;515;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+W_MultiAge_SportBonus19d;Colosso - Lv. 4;Colossus - Lv. 4;R_MultiAge_SportBonus19d-582715532;;19;4x4;2;1;2696;;;1;;;;;;;;;;;;83200;;;;515;;;11;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+R_MultiAge_SportBonus19d;Colosso - Lv. 4;Colossus - Lv. 4;R_MultiAge_SportBonus19d-582715532;;19;4x4;2;1;2696;;;1;;;;;;;;;;;;83200;;;;515;;;11;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+W_MultiAge_SportBonus19e;Colosso - Lv. 5;Colossus - Lv. 5;R_MultiAge_SportBonus19e-f5d0479ac;;19;4x4;2;1;3235;;;2;;;;;;;;;;;;85700;;;;515;;;11;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+R_MultiAge_SportBonus19e;Colosso - Lv. 5;Colossus - Lv. 5;R_MultiAge_SportBonus19e-f5d0479ac;;19;4x4;2;1;3235;;;2;;;;;;;;;;;;85700;;;;515;;;11;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+W_MultiAge_SportBonus19f;Colosso - Lv. 6;Colossus - Lv. 6;R_MultiAge_SportBonus19f-9f0f1313a;;19;4x4;2;1;3774;;;2;;;;;;;;;;;;88100;;;;1029;;;11;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+R_MultiAge_SportBonus19f;Colosso - Lv. 6;Colossus - Lv. 6;R_MultiAge_SportBonus19f-9f0f1313a;;19;4x4;2;1;3774;;;2;;;;;;;;;;;;88100;;;;1029;;;11;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+W_MultiAge_SportBonus19g;Colosso - Lv. 7;Colossus - Lv. 7;R_MultiAge_SportBonus19g-7cf6071e4;;19;4x4;2;1;4314;;;3;;;;;;;;;;;;90500;;;;1029;;;11;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+R_MultiAge_SportBonus19g;Colosso - Lv. 7;Colossus - Lv. 7;R_MultiAge_SportBonus19g-7cf6071e4;;19;4x4;2;1;4314;;;3;;;;;;;;;;;;90500;;;;1029;;;11;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+W_MultiAge_SportBonus19h;Colosso - Lv. 8;Colossus - Lv. 8;R_MultiAge_SportBonus19h-4aca4b1a2;;19;4x4;2;1;4853;;;4;;;;;;;;;;;;93000;;;;1029;;;11;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+R_MultiAge_SportBonus19h;Colosso - Lv. 8;Colossus - Lv. 8;R_MultiAge_SportBonus19h-4aca4b1a2;;19;4x4;2;1;4853;;;4;;;;;;;;;;;;93000;;;;1029;;;11;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+W_MultiAge_SportBonus19i;Colosso - Lv. 9;Colossus - Lv. 9;R_MultiAge_SportBonus19i-b0fda1253;;19;4x4;2;1;5392;;;4;;;;;;;;;;;;95400;;;;1029;;;15;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+R_MultiAge_SportBonus19i;Colosso - Lv. 9;Colossus - Lv. 9;R_MultiAge_SportBonus19i-b0fda1253;;19;4x4;2;1;5392;;;4;;;;;;;;;;;;95400;;;;1029;;;15;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+W_MultiAge_SportBonus19j;Colosso - Lv. 10;Colossus - Lv. 10;R_MultiAge_SportBonus19j-7df68d45c;;19;4x4;2;1;5931;;;6;;;;;;;;;;;;97900;;;;1029;;;15;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+R_MultiAge_SportBonus19j;Colosso - Lv. 10;Colossus - Lv. 10;R_MultiAge_SportBonus19j-7df68d45c;;19;4x4;2;1;5931;;;6;;;;;;;;;;;;97900;;;;1029;;;15;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+W_MultiAge_SportBonus20a;Tesoreria olimpica - Liv. 1;Olympic Treasury - Lv. 1;R_MultiAge_SportBonus20a-7ae1efb7a;;19;4x5;2;1;6740;9980;;;;;;;;;;;;;;76500;;9820;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+R_MultiAge_SportBonus20a;Tesoreria olimpica - Liv. 1;Olympic Treasury - Lv. 1;R_MultiAge_SportBonus20a-7ae1efb7a;;19;4x5;2;1;6740;9980;;;;;;;;;;;;;;76500;;9820;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+W_MultiAge_SportBonus20b;Tesoreria olimpica - Liv. 2;Olympic Treasury - Lv. 2;R_MultiAge_SportBonus20b-11eed28e0;;19;4x5;2;1;7414;10630;;;;;;;5;;;;;;;91800;;11450;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;1
+R_MultiAge_SportBonus20b;Tesoreria olimpica - Liv. 2;Olympic Treasury - Lv. 2;R_MultiAge_SportBonus20b-11eed28e0;;19;4x5;2;1;7414;10630;;;;;;;5;;;;;;;91800;;11450;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;1
+W_MultiAge_SportBonus20c;Tesoreria olimpica - Liv. 3;Olympic Treasury - Lv. 3;R_MultiAge_SportBonus20c-e6766fbeb;;19;4x5;2;1;7751;11370;;1;;;;;5;;;;;;;107100;;13090;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;1
+R_MultiAge_SportBonus20c;Tesoreria olimpica - Liv. 3;Olympic Treasury - Lv. 3;R_MultiAge_SportBonus20c-e6766fbeb;;19;4x5;2;1;7751;11370;;1;;;;;5;;;;;;;107100;;13090;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;1
+W_MultiAge_SportBonus20d;Tesoreria olimpica - Liv. 4;Olympic Treasury - Lv. 4;R_MultiAge_SportBonus20d-39008214b;;19;4x5;2;1;8088;11860;;2;;;;;10;;;;;;;119300;;14720;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;1
+R_MultiAge_SportBonus20d;Tesoreria olimpica - Liv. 4;Olympic Treasury - Lv. 4;R_MultiAge_SportBonus20d-39008214b;;19;4x5;2;1;8088;11860;;2;;;;;10;;;;;;;119300;;14720;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;1
+W_MultiAge_SportBonus20e;Tesoreria olimpica - Liv. 5;Olympic Treasury - Lv. 5;R_MultiAge_SportBonus20e-5e15ceebb;;19;4x5;2;1;8425;12600;;3;;;;;10;;;;;;;128500;;16360;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;1
+R_MultiAge_SportBonus20e;Tesoreria olimpica - Liv. 5;Olympic Treasury - Lv. 5;R_MultiAge_SportBonus20e-5e15ceebb;;19;4x5;2;1;8425;12600;;3;;;;;10;;;;;;;128500;;16360;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;1
+W_MultiAge_SportBonus20f;Tesoreria olimpica - Liv. 6;Olympic Treasury - Lv. 6;R_MultiAge_SportBonus20f-fef1b1c32;;19;4x5;2;1;8762;13660;;4;;;;;15;;;;;;;143800;;18000;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;1
+R_MultiAge_SportBonus20f;Tesoreria olimpica - Liv. 6;Olympic Treasury - Lv. 6;R_MultiAge_SportBonus20f-fef1b1c32;;19;4x5;2;1;8762;13660;;4;;;;;15;;;;;;;143800;;18000;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;1
+W_MultiAge_SportBonus20g;Tesoreria olimpica - Liv. 7;Olympic Treasury - Lv. 7;R_MultiAge_SportBonus20g-a5d7b0a1d;;19;4x5;2;1;9099;14070;;5;;;;;15;;;;;;;156000;;19630;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;1
+R_MultiAge_SportBonus20g;Tesoreria olimpica - Liv. 7;Olympic Treasury - Lv. 7;R_MultiAge_SportBonus20g-a5d7b0a1d;;19;4x5;2;1;9099;14070;;5;;;;;15;;;;;;;156000;;19630;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;1
+W_MultiAge_SportBonus20h;Tesoreria olimpica - Liv. 8;Olympic Treasury - Lv. 8;R_MultiAge_SportBonus20h-324f3d2b8;;19;4x5;2;1;9773;15220;;6;;;;;20;;;;;;;165200;;21270;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;1
+R_MultiAge_SportBonus20h;Tesoreria olimpica - Liv. 8;Olympic Treasury - Lv. 8;R_MultiAge_SportBonus20h-324f3d2b8;;19;4x5;2;1;9773;15220;;6;;;;;20;;;;;;;165200;;21270;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;1
+W_MultiAge_SportBonus20i;Tesoreria olimpica - Liv. 9;Olympic Treasury - Lv. 9;R_MultiAge_SportBonus20i-43b1f1e44;;19;4x5;2;1;10447;16360;;7;;;;;20;;;;;;;177400;;22900;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;1
+R_MultiAge_SportBonus20i;Tesoreria olimpica - Liv. 9;Olympic Treasury - Lv. 9;R_MultiAge_SportBonus20i-43b1f1e44;;19;4x5;2;1;10447;16360;;7;;;;;20;;;;;;;177400;;22900;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;1
+W_MultiAge_SportBonus20j;Tesoreria olimpica - Liv. 10;Olympic Treasury - Lv. 10;R_MultiAge_SportBonus20j-1571772cf;;19;4x5;2;1;11121;17510;;8;;;;;25;;;;;;;192700;;24540;;;;;;26;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+R_MultiAge_SportBonus20j;Tesoreria olimpica - Liv. 10;Olympic Treasury - Lv. 10;R_MultiAge_SportBonus20j-1571772cf;;19;4x5;2;1;11121;17510;;8;;;;;25;;;;;;;192700;;24540;;;;;;26;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 W_MultiAge_SummerBonus22Buccaneer;Rimessa delle barche del bucaniere;Buccaneer's Boathouse;81fa36aa9;;19;4x4;2;1;8088;21178;1;8;;;;;20;;;;;;;137000;;;;1555;;;;20;21;;;;;;;;;;;;;;;;;;;;;;;;;;;1;;;;
 W_MultiAge_SummerBonus22Deadman;Rimessa delle barche dell'uomo morto;Deadman's Boathouse;562b5978e;;19;4x4;2;1;8088;21178;;6;;;;;18;;;;;;25;137000;;;;1555;;;16;;;22;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 W_MultiAge_SummerBonus22a;Rimessa delle barche del corsaro - Liv. 1;Privateer's Boathouse - Lv. 1;f7723ba79;;19;4x4;2;1;7010;16500;;;;;;;;;;;;;;54300;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;

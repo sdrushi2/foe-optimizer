@@ -40,6 +40,7 @@ import SoluzioniDiplomazia from "./componenti/SoluzioniDiplomazia";
 import SoluzioniProduzione from "./componenti/SoluzioniProduzione";
 import Legenda from "./componenti/Legenda";
 import Pillole from "./componenti/Pillole";
+import PartenzaConsigliata from "./componenti/PartenzaConsigliata";
 import GuidaImport from "./componenti/GuidaImport";
 import { useOttimizzatori } from "./hook/useOttimizzatori";
 import { useNastro } from "./hook/useNastro";
@@ -81,7 +82,10 @@ const PlannerInsediamento = forwardRef<PlannerInsediamentoHandle, PlannerInsedia
   const cfg = configInsediamento(insediamento);
   // (28/11/2026, utente) Mughal: gli edifici non si spostano né si tolgono sulla mappa, lo fanno
   // gli ottimizzatori; a mano restano ostacoli ed espansioni (e il numero delle manifatture)
-  const mappaFissa = !!cfg.ottimizzatore;
+  // (30/11/2026) senza l'ottimizzatore della valuta (Polinesia: in arrivo) la mappa resta a mano
+  const mappaFissa = !!cfg.ottimizzatore && !cfg.ottimizzatore.inArrivo?.includes("produzione");
+  // (30/11/2026) pannello della partenza consigliata al posto della mappa (solo da guardare)
+  const [partenzaAperta, setPartenzaAperta] = useState(false);
   const MUNICIPIO = cfg.municipio;
   const MUNICIPIO_INITIAL_PLACEMENT = cfg.municipioIniziale;
   const INITIAL_BUILDINGS = cfg.edifici;
@@ -263,11 +267,11 @@ const PlannerInsediamento = forwardRef<PlannerInsediamentoHandle, PlannerInsedia
   // staccate danno solo popolazione, le manifatture e i diplomatici non producono.
   const scollegati = useMemo(() => nonCollegati(placements, cfg.ottimizzatore), [placements, cfg]);
 
-  const { ottimizzatoreUsato, tentativi, tentativoScelto, ottimizzando, secondiOtt, partenzaOtt, modoOtt, ambasciataBloccata, cambiaSpostaAmbasciata, tentativiDipl, sceltoDipl, partenzaDipl, livelliDipl, soglieDipl, livelliSbloccati, sogliaDipl, fermaOttimizzatore, avviaOttimizzatore, puoContinuare, applicaTentativo, avviaDiplomazia, puoRiprendereDipl, azzeraOttimizzatori, applicaDiplomazia, cambiaSogliaDipl } = useOttimizzatori({ cfg, sbloccato, buildings, gridRows, gridCols, gridMask, obstacles, MUNICIPIO, baseline, placements, saldoValuta, costiValuta, isSolving, editMode, scollegati, setBuildings, setPlacements, setStatus, lastSolvedRef, totalDiplomazia, hasImportedCity });
+  const { ottimizzatoreUsato, tentativi, tentativoScelto, ottimizzando, secondiOtt, partenzaOtt, modoOtt, ambasciataBloccata, cambiaSpostaAmbasciata, tentativiDipl, sceltoDipl, partenzaDipl, livelliDipl, soglieDipl, livelliSbloccati, sogliaDipl, fermaOttimizzatore, avviaOttimizzatore, puoContinuare, applicaTentativo, avviaDiplomazia, puoRiprendereDipl, azzeraOttimizzatori, applicaDiplomazia, cambiaSogliaDipl } = useOttimizzatori({ cfg, sbloccato, buildings, gridRows, gridCols, gridMask, obstacles, MUNICIPIO, baseline, placements, saldoValuta, costiValuta, isSolving, editMode, scollegati, setBuildings, setPlacements, setStatus, lastSolvedRef, totalDiplomazia, hasImportedCity, setImportMessage, uiLang });
   const { annulla, reset } = useImport({ isSolving, uiLang, setImportMessage, cfg, buildings, MUNICIPIO, MUNICIPIO_INITIAL_PLACEMENT, setBuildings, setExpansions, setObstacles, setPlacements, setStatus, setStats, setEditMode, setImportedExpansions, setImportedObstacleCells, setBaseline, lastSolvedRef, setHasImportedCity, azzeraOttimizzatori, setMondo, setSaldoValuta, INITIAL_BUILDINGS, setCostiValuta, setSblocchi, ref, hasChangesFromBaseline, mondo, ottimizzando, saldoValuta, costiValuta, sblocchi, placements, obstacles, expansions, importedExpansions, importedObstacleCells, baseline, hasImportedCity, stats, importMessage, INITIAL_PLACEMENTS });
   const { confronto } = useConfronto({ cfg, hasImportedCity, disposizioneCambiata, editMode, buildUnlockedBlockSet, baseline, BASE_BLOCK_ROWS, BASE_BLOCK_COLS, placements, minUnlockedBlockRow, minUnlockedBlockCol, INITIAL_BUILDINGS, uiLang, obstacles, costiValuta });
 
-  useNastro({ solve, annulla, reset, avviaOttimizzatore, fermaOttimizzatore, avviaDiplomazia, cambiaSogliaDipl, cambiaSpostaAmbasciata, status, totalArea, maxArea, totalPopRequired, totalPopProvided, editMode, isSolving, ottimizzando, modoOtt, sogliaDipl, totalDiplomazia, livelliSbloccati, ambasciataBloccata, ottimizzatoreUsato, puoContinuare, puoRiprendereDipl, autoMode, hasChangesFromBaseline, hasImportedCity, candidateExpansionBlocks, removableExpansionKeys, uiLang, onNastro, cfg, setAutoMode, soglieDipl, livelliDipl, buildings, tentativi, tentativiDipl, setEditMode });
+  useNastro({ solve, annulla, reset, avviaOttimizzatore, fermaOttimizzatore, avviaDiplomazia, cambiaSogliaDipl, cambiaSpostaAmbasciata, status, totalArea, maxArea, totalPopRequired, totalPopProvided, editMode, isSolving, ottimizzando, modoOtt, sogliaDipl, totalDiplomazia, livelliSbloccati, ambasciataBloccata, ottimizzatoreUsato, puoContinuare, puoRiprendereDipl, autoMode, hasChangesFromBaseline, hasImportedCity, candidateExpansionBlocks, removableExpansionKeys, uiLang, onNastro, cfg, setAutoMode, soglieDipl, livelliDipl, buildings, tentativi, tentativiDipl, setEditMode, partenzaAperta, apriPartenza: () => setPartenzaAperta((v) => !v) });
 
   // categorie dell'insediamento (insediamenti/registro.ts)
   // (28/11/2026) icone del gioco al posto delle emoji nei titoli delle sezioni
@@ -276,7 +280,7 @@ const PlannerInsediamento = forwardRef<PlannerInsediamentoHandle, PlannerInsedia
 
   return (
     <div className="h-full min-h-0 flex flex-col font-sans">
-      <Pillole baseline={baseline} buildings={buildings} cfg={cfg} costiValuta={costiValuta} displaySteps={displaySteps} hasImportedCity={hasImportedCity} importMessage={importMessage} isSolving={isSolving} maxArea={maxArea} obstacleArea={obstacleArea} saldoValuta={saldoValuta} stats={stats} status={status} timedOutRef={timedOutRef} totalArea={totalArea} totalDiplomazia={totalDiplomazia} totalPopProvided={totalPopProvided} totalPopRequired={totalPopRequired} uiLang={uiLang} />
+      <Pillole baseline={baseline} buildings={buildings} cfg={cfg} costiValuta={costiValuta} displaySteps={displaySteps} hasImportedCity={hasImportedCity} importMessage={importMessage} isSolving={isSolving} maxArea={maxArea} obstacleArea={obstacleArea} saldoValuta={saldoValuta} stats={stats} status={status} timedOutRef={timedOutRef} totalArea={totalArea} totalDiplomazia={totalDiplomazia} totalPopProvided={totalPopProvided} totalPopRequired={totalPopRequired} uiLang={uiLang} onPartenza={cfg.partenzaConsigliata && !partenzaAperta ? () => setPartenzaAperta(true) : undefined} />
 
       {/* Layout affiancato (colonna edifici + planner) da 'sm' in su.
           h-full/min-h-0 propagano il vincolo di altezza REALE di App.tsx
@@ -313,6 +317,9 @@ const PlannerInsediamento = forwardRef<PlannerInsediamentoHandle, PlannerInsedia
             REALMENTE residuo dopo hint/guida, che restano shrink-0) invece
             di sm:h-full fisso. */}
         <div className="order-2 min-w-0 flex flex-col sm:h-full sm:min-h-0">
+          {/* (30/11/2026) partenza consigliata: al posto delle mappe finché è aperta */}
+          {partenzaAperta && <PartenzaConsigliata cfg={cfg} uiLang={uiLang} onChiudi={() => setPartenzaAperta(false)} />}
+          <div className={partenzaAperta ? "hidden" : "contents"}>
           {/* (26/11/2026, Mughal) con il confronto: attuale | freccia (+ riepilogo su schermi
               larghi) | nuova, sempre affiancate; sugli schermi più stretti il riepilogo va sotto.
               Senza confronto, "contents" lascia il layout di prima */}
@@ -328,7 +335,7 @@ const PlannerInsediamento = forwardRef<PlannerInsediamentoHandle, PlannerInsedia
           {confronto && (
             <div className="flex shrink-0 flex-col items-center justify-center gap-2 lg:w-[190px]">
               <FrecciaConfronto />
-              <div className="hidden w-full lg:flex lg:justify-center"><RiepilogoConfronto d={confronto.riepilogo} uiLang={uiLang} /></div>
+              <div className="hidden w-full lg:flex lg:justify-center"><RiepilogoConfronto d={confronto.riepilogo} valuta={cfg.valuta ? t(cfg.valuta.etichetta, uiLang) as string : ""} uiLang={uiLang} /></div>
             </div>
           )}
           <div className={confronto ? "flex min-h-0 min-w-0 flex-1 flex-col" : "contents"}>
@@ -336,10 +343,11 @@ const PlannerInsediamento = forwardRef<PlannerInsediamentoHandle, PlannerInsedia
           <MappaPlanner ALLOWED_BLOCK_SET={ALLOWED_BLOCK_SET} MUNICIPIO={MUNICIPIO} addExpansion={addExpansion} buildings={buildings} canEditGrid={canEditGrid} canMovePlacementTo={canMovePlacementTo} canSwapPlacements={canSwapPlacements} cancelDrag={cancelDrag} candidateExpansionBlocks={candidateExpansionBlocks} statoConfronto={confronto?.statoDopo ?? null} dragTargetCell={dragTargetCell} draggedPlacement={draggedPlacement} editMode={editMode} finishDrag={finishDrag} gridCols={gridCols} gridContainerRef={gridContainerRef} gridMask={gridMask} gridRows={gridRows} gridWrapperRef={gridWrapperRef} gridWrapperSize={gridWrapperSize} handlePlacementPointerDown={handlePlacementPointerDown} handlePlacementPointerMove={handlePlacementPointerMove} hasImportedCity={hasImportedCity} importedExpansions={importedExpansions} importedObstacleCells={importedObstacleCells} isSolving={isSolving} mappaFissa={mappaFissa} minDisplayBlockCol={minDisplayBlockCol} minDisplayBlockRow={minDisplayBlockRow} minUnlockedBlockCol={minUnlockedBlockCol} minUnlockedBlockRow={minUnlockedBlockRow} municipioBlockKeys={municipioBlockKeys} nonRemovableExpansionKeys={nonRemovableExpansionKeys} obstacles={obstacles} placements={placements} removableExpansionKeys={removableExpansionKeys} removeExpansion={removeExpansion} removeObstacle={removeObstacle} removePlacement={removePlacement} rimettiOstacolo={rimettiOstacolo} scollegati={scollegati} suppressClickAfterDragRef={suppressClickAfterDragRef} toggleObstacle={toggleObstacle} uiLang={uiLang} unlockedBlocks={unlockedBlocks} />
           </div>
           </div>
-          {confronto && <div className="flex justify-center lg:hidden"><RiepilogoConfronto d={confronto.riepilogo} uiLang={uiLang} /></div>}
+          {confronto && <div className="flex justify-center lg:hidden"><RiepilogoConfronto d={confronto.riepilogo} valuta={cfg.valuta ? t(cfg.valuta.etichetta, uiLang) as string : ""} uiLang={uiLang} /></div>}
           </div>
 
           <GuidaImport cfg={cfg} editMode={editMode} hasImportedCity={hasImportedCity} uiLang={uiLang} />
+          </div>
         </div>
 
         {/* Colonna sinistra: elenco edifici, per categoria, in stile FoE Optimizer

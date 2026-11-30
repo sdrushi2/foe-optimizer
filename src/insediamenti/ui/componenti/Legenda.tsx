@@ -84,9 +84,11 @@ export default function Legenda({ buildingCategories, buildings, cambiaSblocco, 
                       // sblocchi: casella per gli edifici che si sbloccano; bloccato = riga in grigio
                       // (si può aggiungere lo stesso, per pianificare; l'ottimizzatore no)
                       const id = building.cityentityId;
-                      const diplomazia = !!cfg.ottimizzatore?.soloDiplomazia.includes(building.id);
+                      // (30/11/2026) ottimizzatore della valuta in arrivo: − / + e caselle su tutto, come senza ottimizzatori
+                      const opt = cfg.ottimizzatore?.inArrivo?.includes("produzione") ? undefined : cfg.ottimizzatore;
+                      const diplomazia = !!opt?.soloDiplomazia.includes(building.id);
                       // (28/11/2026) Mughal: − / + solo sulle manifatture (quante ne vuole Ottimizza)
-                      const soloNumero = diplomazia || !!cfg.ottimizzatore?.residenze.includes(building.id);
+                      const soloNumero = diplomazia || !!opt?.residenze.includes(building.id);
                       const conCasella = !!cfg.sblocchi && !!id && !cfg.sblocchi.senzaCasella.includes(id) && !diplomazia;
                       const diPartenza = !!cfg.sblocchi && !!id && cfg.sblocchi.partenza.includes(id);
                       const spento = !sbloccato(id);
