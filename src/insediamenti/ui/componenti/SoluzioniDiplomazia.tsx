@@ -40,7 +40,7 @@ export default function SoluzioniDiplomazia({ applicaDiplomazia, buildings, cfg,
           .filter((x): x is { id: string; n: (tt: TentativoDipl) => number } => !!x.id);
         const candidati = [...opt.residenze.filter((id) => !pesi[id]), "manif", ...opt.soloDiplomazia];
         const tipi = candidati.filter((id) => tentativiDipl.some((tt) => conta(tt.conti, id) !== conta(partenzaDipl?.perTipo, id)));
-        const titolo = (id: string) => (id === "manif" ? (t("mughalColManifTitle", uiLang) as string) : (t("mughalColTipoTitle", uiLang, nomi.get(id) ?? id) as string));
+        const titolo = (id: string) => (id === "manif" ? (t("mughalColManifTitle", uiLang) as string) : (t("mughalColTipoTitle", uiLang, nomi.get(id) ?? id, t("r2PiOttimizzaDipl", uiLang) as string) as string));
         const testa = (id: string) => (id === "manif" ? (t("mughalColManif", uiLang) as string) : corti.get(id) ?? id);
         const segno = (d: number) => (d > 0 ? "+" + d : d < 0 ? "−" + -d : "0");
         const soglia = partenzaDipl?.soglia ?? sogliaDipl;

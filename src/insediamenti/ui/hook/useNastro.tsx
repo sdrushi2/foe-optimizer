@@ -97,7 +97,9 @@ export function useNastro({ solve, annulla, reset, avviaOttimizzatore, fermaOtti
           ? b("ottimizza", Pause, L("r2PlPause"), () => a().fermaOttimizzatore(), { active: true, title: L("r2PiPausaTitle") })
           : b("ottimizza", Sparkles, t("r2PiOttimizza", uiLang, valuta) as string, () => a().avviaOttimizzatore(),
             { img: iconaInsediamento(cfg.contenuto, "valuta"), disabled: arrivoProd || ottimizzando || isSolving || editMode !== "obstacle" || ottimizzatoreUsato === "diplomazia",
-              title: L(arrivoProd ? "r2PiOttimizzatoreInArrivo" : ottimizzatoreUsato === "diplomazia" ? "r2PiUnoAllaVolta" : puoContinuare ? "r2PiRiprendiTitle" : "r2PiOttimizzaTitle") })]),
+              title: arrivoProd || ottimizzatoreUsato === "diplomazia" || puoContinuare || cfg.ottimizzatore.strada
+                ? L(arrivoProd ? "r2PiOttimizzatoreInArrivo" : ottimizzatoreUsato === "diplomazia" ? "r2PiUnoAllaVolta" : puoContinuare ? "r2PiRiprendiTitle" : "r2PiOttimizzaTitle")
+                : t("r2PiOttimizzaTitleSenzaStrade", uiLang, valuta) as string })]),
         // (28/11/2026, utente) Mughal: niente Annulla (le mappe le cambiano solo gli ottimizzatori,
         // Reset riporta alla disposizione del gioco) e l'ottimizzatore della diplomazia sta qui
         ...(cfg.ottimizzatore && !arrivoProd ? [] : [b("annulla", Undo2, L("r2PiUndo"), () => a().annulla(), { disabled: !hasChangesFromBaseline || isSolving || ottimizzando, title: L("piratiUndoTitle") })]),

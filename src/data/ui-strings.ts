@@ -780,6 +780,11 @@ const UI_STRINGS = {
     it: "Cerca la disposizione con più rupie e meno strade: scegli prima nella legenda quante manifatture mettere, le residenze le aggiunge lui (solo quelle sbloccate). Propone una soluzione per ogni numero di strade e continua finché non premi Pausa",
     en: "Looks for the layout with the most rupees and the fewest roads: first choose in the legend how many factories to place, it adds the residences itself (unlocked ones only). It suggests one solution for each number of roads and keeps going until you press Pause",
   },
+  // (30/11/2026) insediamenti senza strade (Polinesia)
+  r2PiOttimizzaTitleSenzaStrade: {
+    it: (v: string) => `Cerca la disposizione con più ${v.toLowerCase()}: scegli prima nella legenda quante manifatture mettere, le residenze e i produttori li aggiunge lui (solo quelli sbloccati). Tiene la migliore trovata e continua finché non premi Pausa`,
+    en: (v: string) => `Looks for the layout with the most ${v.toLowerCase()}: first choose in the legend how many factories to place, it adds the residences and producers itself (unlocked ones only). It keeps the best one found and goes on until you press Pause`,
+  },
   mughalParcheggiate: {
     it: (n: number) => `${n} strade già costruite in più, parcheggiate in caselle vuote (le strade non si eliminano)`,
     en: (n: number) => `${n} roads already built and not needed, parked in empty cells (roads are never removed)`,
@@ -870,15 +875,15 @@ const UI_STRINGS = {
   confrontoLegNuovo: { it: "nuovo", en: "new" },
   mughalTentativiTitolo: { it: "Soluzioni", en: "Solutions" },
   mughalInCorso: { it: (s: number) => `Ricerca in corso… ${s} s (Pausa per fermare)`, en: (s: number) => `Searching… ${s} s (Pause to stop)` },
-  mughalInPausa: { it: "In pausa: clicca una soluzione per vederla, Ottimizza rupie riprende", en: "Paused: click a solution to see it, Optimize rupees resumes" },
-  mughalInPausaNiente: { it: "In pausa: nessuna soluzione trovata, Ottimizza rupie riprende", en: "Paused: no solution found, Optimize rupees resumes" },
+  mughalInPausa: { it: (v: string) => `In pausa: clicca una soluzione per vederla, Ottimizza ${v.toLowerCase()} riprende`, en: (v: string) => `Paused: click a solution to see it, Optimize ${v.toLowerCase()} resumes` },
+  mughalInPausaNiente: { it: (v: string) => `In pausa: nessuna soluzione trovata, Ottimizza ${v.toLowerCase()} riprende`, en: (v: string) => `Paused: no solution found, Optimize ${v.toLowerCase()} resumes` },
   mughalInPausaNienteDipl: { it: "In pausa: nessuna soluzione trovata, Ottimizza diplomazia riprende", en: "Paused: no solution found, Optimize diplomacy resumes" },
   mughalInPausaDipl: { it: "In pausa: clicca una soluzione per vederla, Ottimizza diplomazia riprende", en: "Paused: click a solution to see it, Optimize diplomacy resumes" },
   mughalTentativiClicca: { it: "Clicca una soluzione per vederla sulla mappa", en: "Click a solution to see it on the map" },
   mughalTentativiAttesa: { it: "Prime soluzioni tra qualche secondo…", en: "First solutions in a few seconds…" },
   mughalTentativiNessunoMeglio: {
-    it: "Nessuna soluzione produce più rupie della disposizione di adesso (con le rupie che hai): lascialo girare più a lungo o aggiungi un'espansione",
-    en: "No solution produces more rupees than the current layout (with the rupees you have): let it run longer or add an expansion",
+    it: (v: string) => `Nessuna soluzione produce più ${v.toLowerCase()} della disposizione di adesso: lascialo girare più a lungo o aggiungi un'espansione`,
+    en: (v: string) => `No solution produces more ${v.toLowerCase()} than the current layout: let it run longer or add an expansion`,
   },
   mughalTentativiNessuno: {
     it: "Nessuna disposizione trovata: le manifatture non entrano nell'area o la popolazione non basta",
@@ -892,14 +897,14 @@ const UI_STRINGS = {
     en: (n: number, c: string, resto: string | null) => `${n} new roads × ${c} rupees${resto === null ? "" : `, ${resto} rupees left`}`,
   },
   mughalColTipoTitle: {
-    it: (n: string) => `${n}: differenza con la mappa di quando hai premuto Ottimizza rupie, collegati e staccati dalla strada (i numeri sono nel suggerimento della riga)`,
-    en: (n: string) => `${n}: difference from the map when you pressed Optimize rupees, connected and not connected to a road (the numbers are in the row's tooltip)`,
+    it: (n: string, cmd: string) => `${n}: differenza con la mappa di quando hai premuto ${cmd} (i numeri sono nel suggerimento della riga)`,
+    en: (n: string, cmd: string) => `${n}: difference from the map when you pressed ${cmd} (the numbers are in the row's tooltip)`,
   },
   mughalTipoCollegati: {
     it: (nome: string, n: number, c: number) => `${nome}: ${n}${c < n ? ` (${c} collegati)` : ""}`,
     en: (nome: string, n: number, c: number) => `${nome}: ${n}${c < n ? ` (${c} connected)` : ""}`,
   },
-  mughalColProduzioneTitle: { it: "Rupie prodotte ogni 5 ore, tra parentesi la differenza con la mappa di partenza", en: "Rupees produced every 5 hours, in brackets the difference from the starting map" },
+  mughalColProduzioneTitle: { it: (v: string) => `${v} prodotte ogni 5 ore, tra parentesi la differenza con la mappa di partenza`, en: (v: string) => `${v} produced every 5 hours, in brackets the difference from the starting map` },
   mughalColProduzione: { it: "Prod. /5h", en: "Prod. /5h" },
   insediamentoInSviluppoMughal: {
     it: "Il planner dei Mughal è ancora in sviluppo ed è incompleto.",

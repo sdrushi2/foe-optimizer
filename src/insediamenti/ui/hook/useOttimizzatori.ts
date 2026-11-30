@@ -144,6 +144,8 @@ export function useOttimizzatori({ cfg, sbloccato, buildings, gridRows, gridCols
       // (27/11/2026) Chhatri & co.: quanti metterne lo sceglie l'ottimizzatore
       produttori: buildings.filter((b) => opt.produttori.includes(b.id) && sbloccato(b.cityentityId) && valutaOraDi(b) > 0).map(tipo),
       tempoMs: 1e12,
+      // (30/11/2026) Polinesia: niente strade, tutti collegati
+      ...(opt.strada ? {} : { senzaStrade: true }),
       // strade già costruite nel gioco (import): non si eliminano, al massimo si parcheggiano,
       // prima dove sono adesso
       stradeEsistenti: baseline.buildings.find((b) => b.id === opt.strada)?.count ?? 0,

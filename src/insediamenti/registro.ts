@@ -367,10 +367,9 @@ const POLINESIA: DefInsediamento = {
   },
   solver: false,
   // (30/11/2026) stessa barra della diplomazia dei Mughal, con le soglie e gli edifici degli
-  // advancements del gioco (cattura del beta). Ottimizza diplomazia: come nei Mughal (stesso motore,
-  // stesse regole); Ottimizza conchiglie ancora in arrivo
+  // advancements del gioco (cattura del beta). Ottimizza diplomazia e Ottimizza conchiglie: come nei
+  // Mughal (stessi motori, stesse regole); le conchiglie senza strade (motore in modo senzaStrade)
   ottimizzatore: {
-    inArrivo: ["produzione"],
     residenze: ["capanna", "palafitta", "famiglia"], produttori: ["danza", "cucina", "magazzino"], senzaStrada: [],
     soloDiplomazia: ["totem", "statua_v", "statua_o", "natura", "danza", "cucina", "magazzino"],
     diplomazia: {

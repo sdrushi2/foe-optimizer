@@ -2,7 +2,7 @@
 
 ## Version 2.033 (30/11/2026)
 ### New
-- Settlements › Polynesia: new planner, with import from the game and Optimize diplomacy (Optimize shells coming soon)
+- Settlements › Polynesia: new planner, with import from the game, Optimize shells and Optimize diplomacy
 - Settlements: Recommended start button, with the first layout of a newly founded settlement
 
 ### Update

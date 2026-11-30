@@ -33,6 +33,10 @@ export default function SoluzioniProduzione({ applicaTentativo, baseline, buildi
         const giaFatte = baseline.buildings.find((b) => b.id === opt.strada)?.count ?? 0;
         const costo = (opt.strada ? costiValuta[opt.strada] : undefined) ?? buildings.find((b) => b.id === opt.strada)?.currency?.cost ?? 0;
         const nomi = new Map(buildings.map((b) => [b.id, b.nome[uiLang]]));
+        // (30/11/2026) nome della valuta nei testi; senza strade (Polinesia) niente colonne Strade e Costo
+        const valuta = cfg.valuta ? t(cfg.valuta.etichetta, uiLang) as string : "";
+        const conStrade = !!opt.strada;
+        const comando = t("r2PiOttimizza", uiLang, valuta) as string;
         // soluzioni dalla produzione più alta; mai quelle che costano più rupie di quante ce ne sono
         // (il motore non le cerca nemmeno: maxStrade) né (28/11/2026, utente) quelle che non
         // producono più di adesso
@@ -65,20 +69,20 @@ export default function SoluzioniProduzione({ applicaTentativo, baseline, buildi
               <span className="font-bold uppercase tracking-wide text-violet-200">{t("mughalTentativiTitolo", uiLang)}</span>
               <span className="ml-auto text-[11px] text-slate-400">
                 {ottimizzando ? t("mughalInCorso", uiLang, secondiOtt)
-                  : t(visibili.length === 0 ? "mughalInPausaNiente" : puoContinuare ? "mughalInPausa" : "mughalTentativiClicca", uiLang)}
+                  : t(visibili.length === 0 ? "mughalInPausaNiente" : puoContinuare ? "mughalInPausa" : "mughalTentativiClicca", uiLang, valuta)}
               </span>
             </div>
             {visibili.length === 0 ? (
               <div className="py-1 text-slate-400">{ottimizzando ? t("mughalTentativiAttesa", uiLang)
-                : tentativi.length > 0 ? t("mughalTentativiNessunoMeglio", uiLang) : t("mughalTentativiNessuno", uiLang)}</div>
+                : tentativi.length > 0 ? t("mughalTentativiNessunoMeglio", uiLang, valuta) : t("mughalTentativiNessuno", uiLang)}</div>
             ) : (
               <div className="min-h-0 overflow-y-auto"><table className="w-full border-collapse font-mono text-[11px]">
                 <thead>
                   <tr className="sticky top-0 bg-slate-900 text-[10.5px] text-slate-400">
-                    <th className="px-1 py-0.5 text-right font-medium">{t("mughalColStrade", uiLang)}</th>
-                    <th className="px-1 py-0.5 text-right font-medium" title={t("mughalColRimasteTitle", uiLang)}>{t("mughalColRimaste", uiLang)}</th>
-                    {tipi.map((id) => <th key={id} className="px-1 py-0.5 text-right font-medium" title={t("mughalColTipoTitle", uiLang, nomi.get(id) ?? id)}>{corti.get(id) ?? id}</th>)}
-                    <th className="px-1 py-0.5 text-right font-medium" title={t("mughalColProduzioneTitle", uiLang)}>{t("mughalColProduzione", uiLang)}</th>
+                    {conStrade && <th className="px-1 py-0.5 text-right font-medium">{t("mughalColStrade", uiLang)}</th>}
+                    {conStrade && <th className="px-1 py-0.5 text-right font-medium" title={t("mughalColRimasteTitle", uiLang)}>{t("mughalColRimaste", uiLang)}</th>}
+                    {tipi.map((id) => <th key={id} className="px-1 py-0.5 text-right font-medium" title={t("mughalColTipoTitle", uiLang, nomi.get(id) ?? id, comando)}>{corti.get(id) ?? id}</th>)}
+                    <th className="px-1 py-0.5 text-right font-medium" title={t("mughalColProduzioneTitle", uiLang, valuta)}>{t("mughalColProduzione", uiLang)}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -99,9 +103,9 @@ export default function SoluzioniProduzione({ applicaTentativo, baseline, buildi
                         title={[Object.entries(totali(tt)).filter(([id]) => ordineTipi.includes(id))
                           .map(([id, n]) => t("mughalTipoCollegati", uiLang, nomi.get(id) ?? id, n, tt.collegate[id] ?? 0) as string).join(" · "),
                           tt.parcheggiate.length ? (t("mughalParcheggiate", uiLang, tt.parcheggiate.length) as string) : ""].filter(Boolean).join("\n")}>
-                        <td className="px-1 py-0.5 text-right text-slate-200">{tt.strade}{partenzaOtt && diff(tt.strade - partenzaOtt.strade, false)}</td>
-                        <td className={cx("px-1 py-0.5 text-right", spesa === 0 ? "text-slate-500" : "text-amber-300")}
-                          title={t("mughalCostoStrade", uiLang, nuove, formatInt(costo), saldo === null ? null : formatInt(saldo - spesa)) as string}>{formatInt(spesa)}</td>
+                        {conStrade && <td className="px-1 py-0.5 text-right text-slate-200">{tt.strade}{partenzaOtt && diff(tt.strade - partenzaOtt.strade, false)}</td>}
+                        {conStrade && <td className={cx("px-1 py-0.5 text-right", spesa === 0 ? "text-slate-500" : "text-amber-300")}
+                          title={t("mughalCostoStrade", uiLang, nuove, formatInt(costo), saldo === null ? null : formatInt(saldo - spesa)) as string}>{formatInt(spesa)}</td>}
                         {tipi.map((id) => {
                           // solo la differenza con la partenza (senza partenza: il numero)
                           const n = totali(tt)[id] ?? 0;

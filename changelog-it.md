@@ -2,7 +2,7 @@
 
 ## Versione 2.033 (30/11/2026)
 ### Novità
-- Insediamenti › Polinesia: nuovo planner, con import dal gioco e Ottimizza diplomazia (Ottimizza conchiglie in arrivo)
+- Insediamenti › Polinesia: nuovo planner, con import dal gioco, Ottimizza conchiglie e Ottimizza diplomazia
 - Insediamenti: pulsante Partenza consigliata, con la prima disposizione di un insediamento appena fondato
 
 ### Aggiornamenti

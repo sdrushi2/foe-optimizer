@@ -28,6 +28,11 @@
  * 3. ogni rete si valuta mettendo prima le manifatture (che devono toccare la strada) e poi
  *    le residenze collegate (scelta golosa pesata sulle sovrapposizioni), infine le
  *    residenze staccate che servono alla popolazione.
+ * (30/11/2026) Senza strade (Polinesia, `senzaStrade`): ogni edificio conta come collegato e
+ * c'è una sola "rete", vuota. Stesse fasi (manifatture, poi residenze e produttori golosi, poi
+ * popolazione), ma la ricerca invece di spostare strade rifà il riempimento goloso con un
+ * piccolo disturbo casuale (`rumore`) sulle posizioni delle manifatture e sulla scelta delle
+ * residenze: la migliore disposizione trovata resta, una sola (0 strade).
  * Modulo puro (nessun React): gira nel worker e nel banco di prova (node).
  */
 
@@ -73,6 +78,8 @@ export interface RichiestaOttimizzatore {
   /** (28/11/2026) Dove sono adesso le strade: quelle in più si parcheggiano prima lì (ferme, niente
    *  lavoro), poi nelle altre caselle vuote. */
   stradeOra?: Array<{ row: number; col: number }>;
+  /** (30/11/2026) Insediamento senza strade (Polinesia): tutti collegati, nessuna rete da cercare. */
+  senzaStrade?: boolean;
   /** Ripresa dalla pausa (26/11/2026): reti dei tentativi già trovati, da cui la ricerca riparte. */
   partenze?: Array<{ ambasciata: { row: number; col: number }; strade: Array<{ row: number; col: number }> }>;
 }
@@ -187,6 +194,9 @@ class Valutatore {
   private req: RichiestaOttimizzatore; private amb: { row: number; col: number };
   /** Residenze poi produttori: i candidati collegati del riempimento goloso. */
   private tipi: TipoOttimizzatore[]; private nRes: number;
+  /** (30/11/2026, senza strade) seme del disturbo del riempimento goloso; 0 = nessun disturbo.
+   *  Lo stesso seme dà sempre la stessa disposizione (anche nella bisezione dei produttori). */
+  seme = 0;
   constructor(req: RichiestaOttimizzatore, amb: { row: number; col: number }) {
     this.req = req; this.amb = amb;
     this.tipi = [...req.residenze, ...(req.produttori ?? [])]; this.nRes = req.residenze.length;
@@ -252,6 +262,10 @@ class Valutatore {
       if (c > 0 && !occ[s - 1] && !adj[s - 1]) { adj[s - 1] = 1; bordo++; }
       if (c < C - 1 && !occ[s + 1] && !adj[s + 1]) { adj[s + 1] = 1; bordo++; }
     }
+    // senza strade: ogni casella libera è "accanto alla strada" (tutti collegati)
+    if (this.req.senzaStrade) for (let i = 0; i < this.N; i++) adj[i] = occ[i] ? 0 : 1;
+    // disturbo (senza strade): stessa sequenza a ogni prova con lo stesso seme
+    const rnd = this.seme ? mulberry32(this.seme) : null;
     sAdj.carica(adj, R, C);
     sOcc.carica(occ, R, C);
     const edifici: EdificioPiazzato[] = [];
@@ -275,7 +289,7 @@ class Valutatore {
             if (r === 0 || occ[(r - 1) * C + c + j]) contatto++;
             if (r + tipo.h === R || occ[(r + tipo.h) * C + c + j]) contatto++;
           }
-          const score = coperte * 10 - contatto;
+          const score = coperte * 10 - contatto - (rnd ? rnd() * (tipo.w + tipo.h) : 0);
           if (score < bestScore) { bestScore = score; best = r * C + c; }
         }
         if (best < 0) return { valido: false, valutaOra: 0, bordo };
@@ -319,6 +333,8 @@ class Valutatore {
       }
       grado[a] = n;
     }
+    const disturbo = new Float64Array(nC).fill(1);
+    if (rnd) for (let a = 0; a < nC; a++) disturbo[a] = 0.85 + rnd() * 0.3;
     const vivo = new Uint8Array(nC).fill(1);
     const morti: number[] = [];
     let rupie = 0;
@@ -327,7 +343,7 @@ class Valutatore {
       for (let a = 0; a < nC; a++) {
         if (!vivo[a]) continue;
         if (nProd >= limite && cT[a]! >= this.nRes) continue;
-        const s = res[cT[a]!]!.valutaOra / (1 + grado[a]! * 0.5) - a * 1e-9;
+        const s = res[cT[a]!]!.valutaOra * disturbo[a]! / (1 + grado[a]! * 0.5) - a * 1e-9;
         if (s > bestS) { bestS = s; best = a; }
       }
       if (best < 0) break;
@@ -466,14 +482,14 @@ class Rete {
 const punteggio = (v: Valutazione) => (v.valido ? v.valutaOra : -1e6 + v.bordo);
 
 /** Migliore rete trovata per ogni numero di strade (solo le caselle: il resto si ricalcola). */
-type Archivio = Map<number, { valutaOra: number; amb: { row: number; col: number }; strade: number[] }>;
+type Archivio = Map<number, { valutaOra: number; amb: { row: number; col: number }; strade: number[]; seme?: number }>;
 
-function registra(archivi: Archivio[], amb: { row: number; col: number }, strade: number[], s: number) {
+function registra(archivi: Archivio[], amb: { row: number; col: number }, strade: number[], s: number, seme?: number) {
   if (s <= -1e5) return;
   const k = strade.length;
   for (const archivio of archivi) {
     const prec = archivio.get(k);
-    if (!prec || s > prec.valutaOra + 1e-9) archivio.set(k, { valutaOra: s, amb, strade: strade.slice() });
+    if (!prec || s > prec.valutaOra + 1e-9) archivio.set(k, { valutaOra: s, amb, strade: strade.slice(), ...(seme ? { seme } : {}) });
   }
 }
 
@@ -579,6 +595,7 @@ function tentativi(req: RichiestaOttimizzatore, archivio: Archivio): Tentativo[]
     if (req.maxStrade !== undefined && k > req.maxStrade) continue;   // troppe strade per le rupie
     if (out.length && a.valutaOra <= out[out.length - 1]!.valutaOra + 1e-9) continue;
     const vt = new Valutatore(req, a.amb);
+    vt.seme = a.seme ?? 0;
     const val = vt.valuta(a.strade, true);
     if (!val.valido) continue;
     // strade già costruite in più: in caselle vuote, prima dove sono adesso (restano ferme)
@@ -621,6 +638,7 @@ export function ottimizza(req: RichiestaOttimizzatore, progresso?: (t: Tentativo
     ultimoAvviso = ora;
     progresso(tentativi(req, archivio));
   };
+  if (req.senzaStrade) return senzaStrade(req, pos, rng, scadenza, archivio, avvisa);
   // 1. tutte le posizioni, veloce: quali promettono
   const perPos = new Map<{ row: number; col: number }, Archivio>();
   const qualita = pos.map((p) => {
@@ -653,6 +671,33 @@ export function ottimizza(req: RichiestaOttimizzatore, progresso?: (t: Tentativo
     for (const a of perPos.get(p)!.values()) if (a.valutaOra - lambda * a.strade.length > ps) { ps = a.valutaOra - lambda * a.strade.length; partenza = a.strade; }
     if (!partenza) { giro++; continue; }
     ricuoci(req, p, partenza, lambda, 20000, rng, scadenza, [archivio, perPos.get(p)!]);
+    giro++;
+    avvisa();
+  }
+  return tentativi(req, archivio);
+}
+
+/** (30/11/2026) Ricerca senza strade (Polinesia): stesse due fasi di `ottimizza`. 1. ogni posizione
+ *  dell'Ambasciata col riempimento goloso puro; 2. le migliori (e quelle delle soluzioni da cui si
+ *  riprende), a giri, col riempimento disturbato da semi sempre nuovi, finché c'è tempo. */
+function senzaStrade(req: RichiestaOttimizzatore, pos: Array<{ row: number; col: number }>, rng: () => number, scadenza: number, archivio: Archivio, avvisa: () => void): Tentativo[] {
+  const qualita = pos.map((p) => {
+    const s = punteggio(new Valutatore(req, p).valuta([], false));
+    registra([archivio], p, [], s);
+    avvisa();
+    return { p, q: s };
+  });
+  qualita.sort((a, b) => b.q - a.q);
+  const daPartenze = (req.partenze ?? []).map((pt) => pos.find((x) => x.row === pt.ambasciata.row && x.col === pt.ambasciata.col))
+    .filter((p): p is { row: number; col: number } => !!p);
+  const migliori = [...new Set([...daPartenze, ...qualita.slice(0, Math.max(3, Math.ceil(pos.length / 4))).map((x) => x.p)])];
+  const valutatori = new Map(migliori.map((p) => [p, new Valutatore(req, p)]));
+  let giro = 0;
+  while (Date.now() < scadenza && migliori.length) {
+    const p = migliori[giro % migliori.length]!;
+    const v = valutatori.get(p)!;
+    v.seme = 1 + Math.floor(rng() * 2147483646);
+    registra([archivio], p, [], punteggio(v.valuta([], false)), v.seme);
     giro++;
     avvisa();
   }
