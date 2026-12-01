@@ -121,10 +121,11 @@ export function useNastro({ solve, annulla, reset, avviaOttimizzatore, fermaOtti
       ...(!cfg.ottimizzatore ? [] : [{ id: "pi-opzioni", label: L("r2GrpOpzioniOtt"), icon: Lock, priority: 1, rows: [[
         // (28/11/2026, utente) spento in partenza: si accende dopo un ottimizzatore o una modifica a mano
         b("reset", Trash2, L("r2PiReset"), () => a().reset(), { disabled: (!ottimizzatoreUsato && !hasChangesFromBaseline && !tentativi.length && !tentativiDipl.length) || isSolving, title: L("piratiResetTitle"), danger: true }),
-        // (28/11/2026, utente) spento e non cliccabile senza un insediamento importato
-        b("blocca-ambasciata", ambasciataBloccata ? Lock : LockOpen, L("r2PiBloccaAmbasciata"), () => a().cambiaSpostaAmbasciata(),
+        // (28/11/2026, utente) spento e non cliccabile senza un insediamento importato.
+        // (01/12/2026, utente) solo dove ci sono strade: senza (Polinesia) spostarla è facile
+        ...(!cfg.ottimizzatore.strada ? [] : [b("blocca-ambasciata", ambasciataBloccata ? Lock : LockOpen, L("r2PiBloccaAmbasciata"), () => a().cambiaSpostaAmbasciata(),
           { active: ambasciataBloccata, disabled: ottimizzando || !hasImportedCity,
-            title: L(!hasImportedCity ? "r2PiBloccaAmbasciataVuoto" : ambasciataBloccata ? "r2PiBloccaAmbasciataSi" : "r2PiBloccaAmbasciataNo") }),
+            title: L(!hasImportedCity ? "r2PiBloccaAmbasciataVuoto" : ambasciataBloccata ? "r2PiBloccaAmbasciataSi" : "r2PiBloccaAmbasciataNo") })]),
       ]] } satisfies RibbonGroup]),
       { id: "pi-espansioni", label: L("r2GrpExpansions"), icon: SquarePlus, priority: 2, rows: [[
         b("piu", SquarePlus, L("r2PiAddExp"), () => setEditMode(c => (c === "add-expansion" ? "obstacle" : "add-expansion")),

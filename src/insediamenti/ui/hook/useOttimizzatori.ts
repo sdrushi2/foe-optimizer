@@ -88,7 +88,8 @@ export function useOttimizzatori({ cfg, sbloccato, escluso, buildings, gridRows,
   // (28/11/2026, utente) senza un insediamento importato (configurazione vuota di partenza)
   // l'Ambasciata si sposta liberamente: il blocco vale solo per quella vera del gioco. Regola di
   // tutti gli insediamenti; la scelta salvata resta per il prossimo import
-  const ambasciataBloccata = !spostaAmbasciata && hasImportedCity;
+  // (01/12/2026, utente) senza strade (Polinesia) l'Ambasciata si sposta sempre: niente pulsante
+  const ambasciataBloccata = !!cfg.ottimizzatore?.strada && !spostaAmbasciata && hasImportedCity;
   const cambiaSpostaAmbasciata = () => setSpostaAmbasciata((v) => {
     try { localStorage.setItem(CHIAVE_SPOSTA_AMBASCIATA, v ? "0" : "1"); } catch { /* storage pieno o bloccato */ }
     return !v;
