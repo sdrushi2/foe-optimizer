@@ -36,10 +36,18 @@ export default function SoluzioniDiplomazia({ applicaDiplomazia, buildings, cfg,
         // in almeno una soluzione: residenze senza peso, manifatture, diplomazia
         const pesi = opt.diplomazia.pesi;
         const idPeso = (n: 1 | 2) => Object.keys(pesi).find((id) => pesi[id] === n);
+        // (01/12/2026, utente) solo se ce ne sono (sulla mappa di partenza o in una soluzione): una
+        // Haveli non ancora sbloccata dava una colonna sempre a 0
+        const presente = (id: string) => conta(partenzaDipl?.perTipo, id) > 0 || tentativiDipl.some((tt) => conta(tt.conti, id) > 0);
         const pesate = [{ id: idPeso(2), n: (tt: TentativoDipl) => tt.pesantiTolti }, { id: idPeso(1), n: (tt: TentativoDipl) => tt.mediTolti }]
-          .filter((x): x is { id: string; n: (tt: TentativoDipl) => number } => !!x.id);
-        const candidati = [...opt.residenze.filter((id) => !pesi[id]), "manif", ...opt.soloDiplomazia];
-        const tipi = candidati.filter((id) => tentativiDipl.some((tt) => conta(tt.conti, id) !== conta(partenzaDipl?.perTipo, id)));
+          .filter((x): x is { id: string; n: (tt: TentativoDipl) => number } => !!x.id && presente(x.id));
+        // (01/12/2026, utente) niente colonne per gli edifici di sola diplomazia senza valuta (Canale,
+        // Vialetto, Totem…): si vedono nelle Variazioni e non servono a scegliere la soluzione
+        const candidati = [...opt.residenze.filter((id) => !pesi[id]), "manif", ...opt.soloDiplomazia.filter((id) => opt.produttori.includes(id))];
+        // (01/12/2026, utente) i diplomatici che producono la valuta (Chhatri & co.) sempre, se ci
+        // sono: si vede che non vengono demoliti; gli altri tipi solo se cambiano
+        const tipi = candidati.filter((id) => (opt.produttori.includes(id) && presente(id))
+          || tentativiDipl.some((tt) => conta(tt.conti, id) !== conta(partenzaDipl?.perTipo, id)));
         const titolo = (id: string) => (id === "manif" ? (t("mughalColManifTitle", uiLang) as string) : (t("mughalColTipoTitle", uiLang, nomi.get(id) ?? id, t("r2PiOttimizzaDipl", uiLang) as string) as string));
         const testa = (id: string) => (id === "manif" ? (t("mughalColManif", uiLang) as string) : corti.get(id) ?? id);
         const segno = (d: number) => (d > 0 ? "+" + d : d < 0 ? "−" + -d : "0");
