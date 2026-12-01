@@ -23,7 +23,7 @@ Per provare l'estensione mentre la sviluppi non serve uno zip: in Chrome
 (`chrome://extensions`, modalità sviluppatore) "Carica estensione non pacchettizzata" e scegli
 la cartella `foe-bridge/`. Quella versione accede anche al sito su localhost. Per controllare
 il pacchetto Firefox: `npx addons-linter build/foe-optimizer-bridge-<ver>-amo.zip` (0 errori,
-0 avvisi alla 1.0.0).
+0 avvisi alla 1.0.1).
 
 ## Pubblicare un aggiornamento
 

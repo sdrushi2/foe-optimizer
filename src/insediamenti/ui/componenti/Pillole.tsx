@@ -26,13 +26,17 @@ export interface PropsPillole {
   totalDiplomazia: number;
   totalPopProvided: number;
   totalPopRequired: number;
+  /** (30/11/2026) Nomi degli edifici contati ma senza posto sulla mappa (solo con gli ottimizzatori). */
+  nonPiazzati: string[];
   uiLang: UiLang;
   /** (30/11/2026) Apre la partenza consigliata; assente = niente suggerimento (pannello già aperto
    *  o insediamento senza partenza consigliata). */
   onPartenza?: () => void;
 }
 
-export default function Pillole({ baseline, buildings, cfg, costiValuta, displaySteps, hasImportedCity, importMessage, isSolving, maxArea, obstacleArea, saldoValuta, stats, status, timedOutRef, totalArea, totalDiplomazia, totalPopProvided, totalPopRequired, uiLang, onPartenza }: PropsPillole) {
+export default function Pillole({ baseline, buildings, cfg, costiValuta, displaySteps, hasImportedCity, importMessage, isSolving, maxArea, obstacleArea, saldoValuta, stats, status, timedOutRef, totalArea, totalDiplomazia, totalPopProvided, totalPopRequired, nonPiazzati, uiLang, onPartenza }: PropsPillole) {
+  const ottValuta = cfg.ottimizzatore && cfg.valuta && !cfg.ottimizzatore.inArrivo?.includes("produzione")
+    ? t("r2PiOttimizza", uiLang, t(cfg.valuta.etichetta, uiLang) as string) as string : null;
   return (
     <>
       {/* Riga statistiche compatta: pulsanti azione (Risolvi/Reset/Bacchetta),
@@ -177,12 +181,19 @@ export default function Pillole({ baseline, buildings, cfg, costiValuta, display
             {timedOutRef.current ? t("piratiTimedOutMessage", uiLang) : t("piratiInterruptedMessage", uiLang)}
           </div>
         )}
-        {totalArea > maxArea && (
+        {/* (30/11/2026) con l'ottimizzatore della valuta basta "Disposizione cambiata" qui sotto */}
+        {totalArea > maxArea && !ottValuta && (
           <div className="flex h-7 items-center gap-1.5 rounded border border-orange-500/30 bg-orange-500/10 px-2.5 text-orange-400 font-semibold">
             <IconAlertCircle size={12} /> {t("piratiAreaExcessiveMessage", uiLang)}
           </div>
         )}
-        {totalPopRequired > totalPopProvided && (
+        {/* (30/11/2026, utente) con l'ottimizzatore della valuta un solo avviso breve: edifici senza
+            posto o popolazione insufficiente vogliono dire che la disposizione va ricalcolata */}
+        {ottValuta && (nonPiazzati.length > 0 || totalPopRequired > totalPopProvided) ? (
+          <div className="flex h-7 items-center gap-1.5 rounded border border-red-500/30 bg-red-500/10 px-2.5 text-red-400 font-semibold">
+            <IconAlertCircle size={12} /> {t("insPremiOttimizza", uiLang, ottValuta)}
+          </div>
+        ) : totalPopRequired > totalPopProvided && (
           <div className="flex h-7 items-center gap-1.5 rounded border border-red-500/30 bg-red-500/10 px-2.5 text-red-400 font-semibold">
             <IconAlertCircle size={12} /> {t("piratiPopInsufficientMessage", uiLang)}
           </div>

@@ -1,6 +1,6 @@
 // Modifiche a mano della disposizione: − / + nella legenda, togli, trascina, sposta e scambia (28/11/2026, tolte da PlannerInsediamento.tsx)
 import { type BuildingType, type Placement, cellKey, displayCell, displayToStorageCell, layoutStatus, storageCell } from "../../griglia";
-import { type SolvedSnapshot, bestFreePlacement } from "../../disposizione";
+import { type SolvedSnapshot, bestFreePlacement, nonCollegati } from "../../disposizione";
 import { type Dispatch, type PointerEvent as ReactPointerEvent, type RefObject, type SetStateAction, useRef, useState } from "react";
 
 
@@ -24,13 +24,16 @@ export interface DipendenzeModificheMano {
   obstacles: Set<string>;
   gridContainerRef: RefObject<HTMLDivElement | null>;
   mappaFissa: boolean;
+  /** (30/11/2026) Strada e edifici senza strada dell'ottimizzatore: il + mette gli edifici che
+   *  vogliono la strada dove toccano una strada collegata, se c'è posto. */
+  opt?: { strada?: string; senzaStrada: string[] };
   minDisplayBlockRow: number;
   minDisplayBlockCol: number;
   minUnlockedBlockRow: number;
   minUnlockedBlockCol: number;
 }
 
-export function useModificheMano({ isSolving, buildings, placements, setBuildings, setPlacements, setStatus, lastSolvedRef, canEditGrid, municipioArea, maxArea, autoMode, solve, MUNICIPIO, gridRows, gridCols, gridMask, obstacles, gridContainerRef, mappaFissa, minDisplayBlockRow, minDisplayBlockCol, minUnlockedBlockRow, minUnlockedBlockCol }: DipendenzeModificheMano) {
+export function useModificheMano({ isSolving, buildings, placements, setBuildings, setPlacements, setStatus, lastSolvedRef, canEditGrid, municipioArea, maxArea, autoMode, solve, MUNICIPIO, gridRows, gridCols, gridMask, obstacles, gridContainerRef, mappaFissa, opt, minDisplayBlockRow, minDisplayBlockCol, minUnlockedBlockRow, minUnlockedBlockCol }: DipendenzeModificheMano) {
   const [draggedPlacement, setDraggedPlacement] = useState<Placement | null>(null);
   const [dragOffset, setDragOffset] = useState<{ row: number; col: number }>({ row: 0, col: 0 });
   const [dragTargetCell, setDragTargetCell] = useState<{ row: number; col: number } | null>(null);
@@ -388,14 +391,18 @@ export function useModificheMano({ isSolving, buildings, placements, setBuilding
     // false fuori griglia, quindi "vicino non sbloccato" copre già i vecchi
     // controlli espliciti sul bordo della griglia (verificato con un test
     // differenziale vecchio/nuovo).
-    const best = bestFreePlacement(
-      building.width,
-      building.height,
-      gridRows,
-      gridCols,
-      (row, col) => !!gridMask[row]?.[col],
-      (row, col) => !occupied[row * gridCols + col],
-    );
+    const usabile = (row: number, col: number) => !!gridMask[row]?.[col];
+    const libera = (row: number, col: number) => !occupied[row * gridCols + col];
+    // (30/11/2026, utente: Manifattura di sari tolta e rimessa, finita staccata dalla strada)
+    // prima le posizioni che toccano una strada collegata all'Ambasciata; se non ce ne sono,
+    // la regola di sempre (l'edificio si vedrà staccato)
+    const vuoleStrada = !!opt?.strada && building.id !== opt.strada && !opt.senzaStrada.includes(building.id);
+    const collegata = (row: number, col: number) => {
+      const p: Placement = { buildingId: building.id, row, col, w: building.width, h: building.height };
+      return !nonCollegati([...placements, p], opt).has(p);
+    };
+    const best = (vuoleStrada ? bestFreePlacement(building.width, building.height, gridRows, gridCols, usabile, libera, collegata) : null)
+      ?? bestFreePlacement(building.width, building.height, gridRows, gridCols, usabile, libera);
     return best ? { buildingId: building.id, row: best.row, col: best.col, w: building.width, h: building.height } : null;
   };
 

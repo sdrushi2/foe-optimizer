@@ -177,6 +177,8 @@ export interface DatiRiepilogo {
   /** edifici (non strade) da spostare, Ambasciata compresa */
   daSpostare: number;
   ambasciataSpostata: boolean;
+  /** (30/11/2026, utente) popolazione libera della disposizione nuova */
+  popolazioneDopo: number;
   /** ostacoli (pezzi 2×1 / 1×2) da togliere */
   ostacoliTolti: number;
   rupiePrima: number;
@@ -223,6 +225,10 @@ export function RiepilogoConfronto({ d, valuta, uiLang }: { d: DatiRiepilogo; va
           <li className="flex justify-between gap-2">
             <span>{L("confrontoAmbasciata")}</span>
             <span className={`font-mono font-bold ${d.ambasciataSpostata ? "text-amber-300" : "text-slate-400"}`}>{L(d.ambasciataSpostata ? "confrontoSi" : "confrontoNo")}</span>
+          </li>
+          <li className="flex justify-between gap-2">
+            <span>{L("confrontoPopLibera")}</span>
+            <span className="font-mono font-bold text-sky-300">{formatInt(d.popolazioneDopo)}</span>
           </li>
         </ul>
         <div className="mt-1.5 border-t border-violet-400/30 pt-1.5">

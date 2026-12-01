@@ -29,6 +29,7 @@ const TEXT = {
     noSignature: "Città non utilizzabile dal tool",
     noSignatureTip: "L'helper non indica più il file delle definizioni degli edifici del gioco (forse un suo aggiornamento): la città arriva ma FoE Optimizer non la può importare. Usa la bacchetta e manda a Sdrushi il Copy debug report del Monitor",
     notRunning: "Bridge non attivo qui · ricarica il gioco",
+    asleep: "Scheda in pausa · aprila per aggiornare",
     oldScript: (v) => `Script del bridge vecchio (${v}) · ricarica il gioco`,
     conflictShort: "Due helper attivi: tienine uno",
     conflictTip: "FoE Helper e Forge Hammer sono attivi insieme e non possono funzionare insieme. Disattivane uno in chrome://extensions e ricarica il gioco",
@@ -64,6 +65,7 @@ const TEXT = {
     noSignature: "City not usable by the tool",
     noSignatureTip: "The helper no longer points to the game's building definitions file (maybe one of its updates): the city arrives but FoE Optimizer cannot import it. Use the wand and send Sdrushi the Copy debug report from the Monitor",
     notRunning: "Bridge not running here · reload the game",
+    asleep: "Tab paused · open it to update",
     oldScript: (v) => `Old bridge script (${v}) · reload the game`,
     conflictShort: "Two helpers on: keep only one",
     conflictTip: "FoE Helper and Forge Hammer are both active and cannot work together. Disable one in chrome://extensions and reload the game",
@@ -165,7 +167,8 @@ async function toBackground(m) {
 /** State of one open game tab → class (live / wait / no), second line or tooltip. */
 function tabLine(t, VERSION) {
   if (!t) return { cls: "wait", l2: T.checking };
-  if (!t.version) return { cls: "wait", l2: T.notRunning };
+  // (1.0.1) a tab put to sleep by Chrome (discarded/frozen) answers only when it is opened
+  if (!t.version) return { cls: "wait", l2: t.asleep ? T.asleep : T.notRunning };
   if (t.version !== VERSION) return { cls: "wait", l2: T.oldScript(t.version) };
   if (t.conflict) return { cls: "no", l2: T.conflictShort, tip: T.conflictTip };
   if (!t.helper) return { cls: "wait", l2: T.waitHelper };

@@ -241,6 +241,10 @@ definizioni salvate, mondi, interruttori, città, log) da incollare in una segna
 
 ## Versioni
 
+- **1.0.1** – il menu non dice più "Bridge non attivo qui · ricarica il gioco" per un gioco
+  lasciato a lungo in secondo piano: lo stato delle schede resta anche quando Chrome ferma il
+  service worker, e una scheda messa in pausa da Chrome mostra "Scheda in pausa · aprila per
+  aggiornare". Nuova descrizione breve negli store.
 - **1.0.0** – prima versione stabile: la 0.11 dopo la revisione completa e le prove sul
   gioco vero, senza altre modifiche.
 - **0.11.1** – una pagina di FoE Optimizer che torna con Indietro/Avanti del browser si

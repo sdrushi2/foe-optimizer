@@ -6,10 +6,12 @@
 - Settlements: Recommended start button, with the first layout of a newly founded settlement
 
 ### Update
+- Settlements: the legend checkboxes choose the buildings the optimizers use; the padlock unlocks by hand. The solutions have a Pop column with the free population
 - Help › About: Discord contact
 
 ### Bug Fixes
 - Settlements › Optimize diplomacy: changing level it starts again from the starting map and warns at once if the level can't be reached
+- Settlements › Optimize rupees: more factories can be added (the optimizer checks room and population), solutions show even if they produce less than now and + places factories next to a connected road
 - Planner: when the search ends on its own the buttons no longer all stay disabled
 
 ---

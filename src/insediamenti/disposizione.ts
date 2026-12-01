@@ -58,6 +58,8 @@ export function bestFreePlacement(
   cols: number,
   isUsable: (row: number, col: number) => boolean,
   isFree: (row: number, col: number) => boolean,
+  /** (30/11/2026) Facoltativo: solo le posizioni che soddisfano anche questo (es. collegate alla strada). */
+  accetta?: (row: number, col: number) => boolean,
 ): { row: number; col: number } | null {
   let best: { row: number; col: number } | null = null;
   let bestScore = -1;
@@ -80,7 +82,7 @@ export function bestFreePlacement(
       }
       // `>` stretto: a parità di punteggio resta la prima trovata in ordine
       // riga/colonna, come faceva l'ordinamento stabile dell'auto-piazzamento.
-      if (fits && edgeTouches > bestScore) {
+      if (fits && edgeTouches > bestScore && (!accetta || accetta(row, col))) {
         best = { row, col };
         bestScore = edgeTouches;
       }

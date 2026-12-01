@@ -15,7 +15,7 @@ export interface PropsSoluzioniProduzione {
   costiValuta: Record<string, number>;
   modoOtt: "produzione" | "diplomazia";
   ottimizzando: boolean;
-  partenzaOtt: { strade: number; collegate: number; valutaOra: number; perTipo: Record<string, number>; } | null;
+  partenzaOtt: { strade: number; collegate: number; valutaOra: number; perTipo: Record<string, number>; confrontabile: boolean } | null;
   puoContinuare: boolean;
   saldoValuta: number | null;
   secondiOtt: number;
@@ -27,7 +27,8 @@ export interface PropsSoluzioniProduzione {
 export default function SoluzioniProduzione({ applicaTentativo, baseline, buildings, cfg, costiValuta, modoOtt, ottimizzando, partenzaOtt, puoContinuare, saldoValuta, secondiOtt, tentativi, tentativoScelto, uiLang }: PropsSoluzioniProduzione) {
   return (
     <>
-      {cfg.ottimizzatore && modoOtt === "produzione" && (ottimizzando || tentativi.length > 0) && (() => {
+      {/* (30/11/2026) anche dopo una ricerca senza risultati (partenzaOtt): "Nessuna disposizione trovata" */}
+      {cfg.ottimizzatore && modoOtt === "produzione" && (ottimizzando || tentativi.length > 0 || !!partenzaOtt) && (() => {
         const opt = cfg.ottimizzatore;
         const saldo = saldoValuta ?? cfg.valuta?.iniziale ?? null;
         const giaFatte = baseline.buildings.find((b) => b.id === opt.strada)?.count ?? 0;
@@ -45,7 +46,8 @@ export default function SoluzioniProduzione({ applicaTentativo, baseline, buildi
           .filter((tt) => (saldo === null || saldo - Math.max(0, tt.strade - giaFatte) * costo >= 0)
             // (28/11/2026, utente) solo quelle che producono DI PIÙ: a parità di produzione
             // una strada in più (o spostare tutto) non serve
-            && (!partenzaOtt || prod5(tt.valutaOra) > prod5(partenzaOtt.valutaOra)))
+            // (30/11/2026) non se la mappa di adesso non è confrontabile (manifatture aggiunte col +)
+            && (!partenzaOtt?.confrontabile || prod5(tt.valutaOra) > prod5(partenzaOtt.valutaOra)))
           .sort((x, y) => y.valutaOra - x.valutaOra || x.strade - y.strade);
         // (28/11/2026, utente) tutte, non più le 10 migliori: con Continua sparivano quelle con
         // poche strade (spesso le più comode); il riquadro Soluzioni ha la sua barra di scorrimento
@@ -82,6 +84,7 @@ export default function SoluzioniProduzione({ applicaTentativo, baseline, buildi
                     {conStrade && <th className="px-1 py-0.5 text-right font-medium">{t("mughalColStrade", uiLang)}</th>}
                     {conStrade && <th className="px-1 py-0.5 text-right font-medium" title={t("mughalColRimasteTitle", uiLang)}>{t("mughalColRimaste", uiLang)}</th>}
                     {tipi.map((id) => <th key={id} className="px-1 py-0.5 text-right font-medium" title={t("mughalColTipoTitle", uiLang, nomi.get(id) ?? id, comando)}>{corti.get(id) ?? id}</th>)}
+                    <th className="px-1 py-0.5 text-right font-medium" title={t("mughalColPopTitle", uiLang)}>{t("piratiColPop", uiLang)}</th>
                     <th className="px-1 py-0.5 text-right font-medium" title={t("mughalColProduzioneTitle", uiLang, valuta)}>{t("mughalColProduzione", uiLang)}</th>
                   </tr>
                 </thead>
@@ -113,6 +116,8 @@ export default function SoluzioniProduzione({ applicaTentativo, baseline, buildi
                           const d = n - (partenzaOtt.perTipo[id] ?? 0);
                           return <td key={id} className={cx("px-1 py-0.5 text-right", d === 0 ? "text-slate-500" : "text-slate-200")}>{d > 0 ? "+" + d : d < 0 ? "−" + -d : "0"}</td>;
                         })}
+                        {/* (30/11/2026, utente) popolazione libera della soluzione */}
+                        <td className="px-1 py-0.5 text-right text-sky-300">{formatInt(tt.popolazione)}</td>
                         <td className="px-1 py-0.5 text-right text-amber-300">{formatInt(Math.round(tt.valutaOra * 5))}{partenzaOtt && diff(Math.round(tt.valutaOra * 5) - Math.round(partenzaOtt.valutaOra * 5), true)}</td>
                       </tr>
                     );

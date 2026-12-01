@@ -134,6 +134,35 @@ async function clearStored() {
 const gameState = new Map();
 async function gameTabs() { return chrome.tabs.query({ url: GAME }); }
 
+/** (1.0.1) The state of the game tabs survives the service worker's restarts: Chrome stops it
+ *  after ~30 s without work, and the menu opened later found every tab without a state. The
+ *  game tabs left in the background (throttled or frozen by Chrome) answered too late to the
+ *  snapshot asked then, and the menu said "Bridge not running here · reload the game" until the
+ *  tab was looked at again. Kept in storage.session (emptied when the browser closes or the
+ *  extension is updated), without `last` (the city message: too big, and in memory anyway). */
+const TABS_KEY = "gameTabs";
+let saveTabsTimer = null;
+function saveTabs() {
+  clearTimeout(saveTabsTimer);
+  saveTabsTimer = setTimeout(() => {
+    const o = {};
+    for (const [id, st] of gameState) { const { last, ...rest } = st; o[id] = rest; }
+    chrome.storage.session.set({ [TABS_KEY]: o }).catch(() => {});
+  }, 500);
+}
+const tabsRestored = (async () => {
+  try {
+    const { [TABS_KEY]: o } = await chrome.storage.session.get(TABS_KEY);
+    if (!o || typeof o !== "object") return;
+    const open = new Set((await gameTabs()).map(t => t.id));
+    for (const [id, st] of Object.entries(o)) {
+      const n = Number(id);
+      // a message from the tab arrived first: its state is newer
+      if (open.has(n) && !gameState.has(n) && st && typeof st === "object") gameState.set(n, st);
+    }
+  } catch { /* not important: the tabs send their state again at the next change */ }
+})();
+
 /** (0.11.0) tabId → time a snapshot was last asked to that game. Every page that connects or
  *  comes back to its tab asks for one, and each costs the game page ~20 ms (the city read
  *  and turned into text): asks close together (the tool sends two when it starts, two tool
@@ -169,6 +198,7 @@ function tabInfo(tab, m) {
   if (m.type === "map") { st.map = map ?? st.map; if (m.map !== "OtherPlayer") st.visiting = null; }
   if (m.type === "status") { st.status = String(m.status).slice(0, 500); st.statusTs = Date.now(); st.conflict = !!m.conflict; }
   gameState.set(tab.id, st);
+  saveTabs();
   sendTabs();
   if (st.signature && st.gameVersion) noteGameVersion(st.signature, st.gameVersion);
   return st;
@@ -212,10 +242,14 @@ function sendTabs() {
   }, 300);
 }
 async function tabsReport() {
+  await tabsRestored;
   const open = await gameTabs();
   const ids = new Set(open.map(t => t.id));
-  for (const id of [...gameState.keys()]) if (!ids.has(id)) gameState.delete(id);
-  return open.map(t => { const { last, ...st } = gameState.get(t.id) || {}; return { tab: t.id, url: t.url, incognito: t.incognito, ...st }; });
+  let gone = false;
+  for (const id of [...gameState.keys()]) if (!ids.has(id)) { gameState.delete(id); gone = true; }
+  if (gone) saveTabs();
+  // (1.0.1) discarded / frozen by Chrome: the menu says to open the tab, not to reload the game
+  return open.map(t => { const { last, ...st } = gameState.get(t.id) || {}; return { tab: t.id, url: t.url, incognito: t.incognito, asleep: !!(t.discarded || t.frozen), ...st }; });
 }
 function pagesReport() {
   const c = { tool: 0, monitor: 0, other: 0 };
@@ -227,7 +261,7 @@ chrome.tabs.onRemoved.addListener((id) => {
   // definitions on their way from that tab: never complete now (their parts free the memory,
   // and another game of the same version can be asked at once)
   for (const a of incoming.values()) if (a.tab === id) { a.parts = null; a.arrived = 0; a.askedAt = 0; }
-  if (gameState.delete(id)) sendTabs();
+  if (gameState.delete(id)) { saveTabs(); sendTabs(); }
 });
 
 /** Cuts at about every PART characters, never between the two halves of a surrogate pair

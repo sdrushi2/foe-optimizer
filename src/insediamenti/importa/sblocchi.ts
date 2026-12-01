@@ -34,6 +34,8 @@ export interface StatoSblocchi {
   sbloccati: string[];
   /** Advancements dell'ultimo import che li aveva (ordine del gioco), per l'ottimizzatore. */
   sblocchi?: Sblocco[];
+  /** (30/11/2026, utente) cityentity_id esclusi dagli ottimizzatori (caselle della legenda tolte). */
+  esclusi?: string[];
 }
 
 import { chiaveGlobale } from "../../utils/storage";
@@ -74,7 +76,8 @@ export function caricaSblocchi(insediamento: string, mondo?: string | null): { m
     if (!raw) return { mondo: m, stato: null };
     const p = JSON.parse(raw) as StatoSblocchi;
     if (!p || !Array.isArray(p.sbloccati) || !p.sbloccati.every((x) => typeof x === "string")) return { mondo: m, stato: null };
-    return { mondo: m, stato: { sbloccati: p.sbloccati, sblocchi: Array.isArray(p.sblocchi) ? p.sblocchi : undefined } };
+    const esclusi = Array.isArray(p.esclusi) ? p.esclusi.filter((x) => typeof x === "string") : [];
+    return { mondo: m, stato: { sbloccati: p.sbloccati, sblocchi: Array.isArray(p.sblocchi) ? p.sblocchi : undefined, ...(esclusi.length ? { esclusi } : {}) } };
   } catch {
     return { mondo: null, stato: null };
   }
@@ -96,5 +99,5 @@ export function salvaSblocchi(insediamento: string, mondo: string | null, stato:
 export function statoDopoImport(salvato: StatoSblocchi | null, sblocchi: Sblocco[] | null, presenti: Iterable<string>): StatoSblocchi {
   const s = new Set<string>(sblocchi ? sblocchi.filter((x) => x.sbloccato).map((x) => x.entita) : salvato?.sbloccati ?? []);
   for (const p of presenti) s.add(p);
-  return { sbloccati: [...s].sort(), sblocchi: sblocchi ?? salvato?.sblocchi };
+  return { sbloccati: [...s].sort(), sblocchi: sblocchi ?? salvato?.sblocchi, ...(salvato?.esclusi?.length ? { esclusi: salvato.esclusi } : {}) };
 }

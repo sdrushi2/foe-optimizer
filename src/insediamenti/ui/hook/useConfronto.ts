@@ -80,6 +80,7 @@ export function useConfronto({ cfg, hasImportedCity, disposizioneCambiata, editM
       numeri, ostacoliTolti: pezziTolti,
       stradeNuove: opt.strada ? Math.max(0, (cD.get(opt.strada) ?? 0) - (cP.get(opt.strada) ?? 0)) : 0,
       stradeSpostate, daSpostare, ambasciataSpostata,
+      popolazioneDopo: placements.reduce((s, p) => s + (INITIAL_BUILDINGS.find((b) => b.id === p.buildingId)?.pop ?? 0), 0),
       costoStrada: (opt.strada ? costiValuta[opt.strada] : undefined) ?? INITIAL_BUILDINGS.find((b) => b.id === opt.strada)?.currency?.cost ?? 0,
       rupiePrima: rupie5h(baseline.placements), rupieDopo: rupie5h(placements),
     };

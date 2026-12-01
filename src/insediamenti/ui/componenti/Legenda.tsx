@@ -5,11 +5,15 @@ import type { ConfigInsediamento } from "../../registro";
 import { type UiLang, t } from "../../../data/ui-strings";
 import { cx } from "../comuni";
 import { formatInt } from "../../../utils/format";
+import { Lock, LockOpen } from "lucide-react";
 
 export interface PropsLegenda {
   buildingCategories: { title: string; ids: string[]; icona: string; }[];
   buildings: BuildingType[];
   cambiaSblocco: (cityentityId: string, si: boolean) => void;
+  /** (30/11/2026) Casella tolta: escluso dagli ottimizzatori. */
+  escluso: (cityentityId: string | undefined) => boolean;
+  cambiaEscluso: (cityentityId: string, si: boolean) => void;
   canEditGrid: boolean;
   cfg: ConfigInsediamento;
   costiValuta: Record<string, number>;
@@ -22,7 +26,7 @@ export interface PropsLegenda {
   updateCount: (id: string, delta: number) => Promise<void>;
 }
 
-export default function Legenda({ buildingCategories, buildings, cambiaSblocco, canEditGrid, cfg, costiValuta, hasStatsWarning, isSolving, maxArea, sbloccato, totalArea, uiLang, updateCount }: PropsLegenda) {
+export default function Legenda({ buildingCategories, buildings, cambiaSblocco, escluso, cambiaEscluso, canEditGrid, cfg, costiValuta, hasStatsWarning, isSolving, maxArea, sbloccato, totalArea, uiLang, updateCount }: PropsLegenda) {
   return (
     <>
       <section
@@ -73,9 +77,16 @@ export default function Legenda({ buildingCategories, buildings, cambiaSblocco, 
                       // innescare l'auto-piazzamento (findAutoPlacement), che legge la
                       // griglia in coordinate storage — va quindi bloccato fuori da
                       // editMode 'obstacle' esattamente come le altre azioni sulla griglia.
+                      // (30/11/2026, utente) con l'ottimizzatore della valuta le residenze le rimette lui:
+                      // conta solo lo spazio di Ambasciata e manifatture (posto e popolazione li verifica
+                      // l'ottimizzatore)
+                      const ottValuta = !!cfg.ottimizzatore && !cfg.ottimizzatore.inArrivo?.includes("produzione");
+                      const areaFisse = ottValuta
+                        ? cfg.municipio.width * cfg.municipio.height + buildings.reduce((s, b) => s + (cfg.ottimizzatore!.residenze.includes(b.id) || cfg.ottimizzatore!.produttori.includes(b.id) || b.id === cfg.ottimizzatore!.strada ? 0 : b.width * b.height * b.count), 0)
+                        : totalArea;
                       const canAddAnother =
                         canEditGrid &&
-                        totalArea + building.width * building.height <= maxArea;
+                        areaFisse + building.width * building.height <= maxArea;
                       const prod = building.currency?.prod;
                       const costo = costiValuta[building.id] ?? building.currency?.cost;
                       // (28/11/2026, utente) di più produzioni si mostra quella da 5 ore, la più usata (la
@@ -89,27 +100,39 @@ export default function Legenda({ buildingCategories, buildings, cambiaSblocco, 
                       const diplomazia = !!opt?.soloDiplomazia.includes(building.id);
                       // (28/11/2026) Mughal: − / + solo sulle manifatture (quante ne vuole Ottimizza)
                       const soloNumero = diplomazia || !!opt?.residenze.includes(building.id);
-                      const conCasella = !!cfg.sblocchi && !!id && !cfg.sblocchi.senzaCasella.includes(id) && !diplomazia;
+                      // (30/11/2026, utente) casella su tutti gli edifici = usato dagli ottimizzatori
+                      // (tolta: escluso); spenta solo se bloccato. Lo sblocco a mano è il lucchetto
+                      const conCasella = !!cfg.sblocchi && !!id && !cfg.sblocchi.senzaCasella.includes(id);
                       const diPartenza = !!cfg.sblocchi && !!id && cfg.sblocchi.partenza.includes(id);
                       const spento = !sbloccato(id);
+                      const fuori = !spento && escluso(id);
                       return (
-                        <tr key={building.id} className={cx("border-t border-slate-700/50", spento && "[&>td:not(:first-child)]:opacity-45")}>
+                        <tr key={building.id} className={cx("border-t border-slate-700/50", (spento || fuori) && "[&>td:not(:first-child)]:opacity-45")}>
                           <td className="px-1 py-1">
                             <div className="flex min-w-0 items-center gap-1.5">
                               {cfg.sblocchi && (conCasella
                                 ? <input type="checkbox" className="h-3.5 w-3.5 shrink-0 cursor-pointer accent-emerald-500 disabled:cursor-default disabled:opacity-60"
-                                    checked={!spento} disabled={diPartenza}
-                                    onChange={(e) => cambiaSblocco(id, e.currentTarget.checked)}
-                                    title={t(diPartenza ? "sbloccoPartenzaTitle" : spento ? "sbloccoBloccatoTitle" : "sbloccoSbloccatoTitle", uiLang) as string}
-                                    aria-label={t("sbloccoAria", uiLang, building.nome[uiLang]) as string} />
+                                    checked={!spento && !fuori} disabled={spento}
+                                    onChange={(e) => cambiaEscluso(id, !e.currentTarget.checked)}
+                                    title={t(spento ? "usoOttBloccatoTitle" : fuori ? "usoOttEsclusoTitle" : "usoOttUsatoTitle", uiLang) as string}
+                                    aria-label={t("usoOttAria", uiLang, building.nome[uiLang]) as string} />
                                 : <span className="inline-block h-3.5 w-3.5 shrink-0" aria-hidden="true" />)}
-                              <span className={cx("flex min-w-0 items-center gap-1.5", spento && "opacity-45")}>
+                              <span className={cx("flex min-w-0 items-center gap-1.5", (spento || fuori) && "opacity-45")}>
                               {building.icon
                                 ? <span className="shrink-0 text-sm">{building.icon}</span>
                                 // senza icona: un quadratino del colore dell'edificio, come sulla mappa
                                 : <span className="ml-0.5 mr-0.5 inline-block h-3 w-3 shrink-0 rounded-sm border" style={buildingColorStyle(building)} aria-hidden="true" />}
                               <span className="truncate font-medium text-white" title={building.nome[uiLang]}>{building.nome[uiLang]}</span>
                               </span>
+                              {/* lucchetto: sblocco a mano (con FoE Helper si aggiorna da solo all'import) */}
+                              {conCasella && !diPartenza && (
+                                <button type="button" onClick={() => cambiaSblocco(id, spento)}
+                                  className={cx("ml-auto shrink-0 rounded p-0.5", spento ? "text-amber-400 hover:bg-slate-700" : "text-slate-600 hover:bg-slate-700 hover:text-slate-300")}
+                                  title={t(spento ? "sbloccoBloccatoTitle" : "sbloccoSbloccatoTitle", uiLang) as string}
+                                  aria-label={t("sbloccoAria", uiLang, building.nome[uiLang]) as string}>
+                                  {spento ? <Lock size={12} aria-hidden="true" /> : <LockOpen size={12} aria-hidden="true" />}
+                                </button>
+                              )}
                             </div>
                           </td>
                           <td className="px-1 py-1 text-right font-mono text-[11px] text-slate-400">{building.width}×{building.height}</td>

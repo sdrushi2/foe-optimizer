@@ -6,10 +6,12 @@
 - Insediamenti: pulsante Partenza consigliata, con la prima disposizione di un insediamento appena fondato
 
 ### Aggiornamenti
+- Insediamenti: le caselle della legenda scelgono gli edifici che usano gli ottimizzatori; il lucchetto sblocca a mano. Nelle soluzioni c'è la colonna Pop con la popolazione libera
 - Guida › Informazioni: contatto Discord
 
 ### Correzioni
 - Insediamenti › Ottimizza diplomazia: cambiando livello riparte dalla mappa di partenza e avvisa subito se il livello è irraggiungibile
+- Insediamenti › Ottimizza rupie: si possono aggiungere più manifatture (spazio e popolazione li verifica l'ottimizzatore), le soluzioni si vedono anche se producono meno di adesso e il + mette le manifatture accanto a una strada collegata
 - Planner: quando la ricerca si conclude da sola i pulsanti non restano più tutti spenti
 
 ---

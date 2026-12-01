@@ -237,6 +237,10 @@ definitions, worlds, switches, cities, log) to paste into a bug report.
 
 ## Versions
 
+- **1.0.1** – the menu no longer says "Bridge not running here · reload the game" for a game
+  left in the background for a long time: the state of the tabs stays when Chrome stops the
+  service worker, and a tab put to sleep by Chrome shows "Tab paused · open it to update".
+  New short description in the stores.
 - **1.0.0** – first stable version: 0.11 after the full review and the tests on the real
   game, with no other changes.
 - **0.11.1** – a FoE Optimizer page coming back with the browser's Back/Forward reconnects at

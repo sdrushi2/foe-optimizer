@@ -770,9 +770,13 @@ const UI_STRINGS = {
     it: (saldo: string, spesa: string, resto: string) => `Rupie di partenza dell'insediamento: ${saldo}. I Sentieri aggiunti costano ${spesa}: ne restano ${resto}. Con l'import della bacchetta qui compaiono le rupie che hai davvero.`,
     en: (saldo: string, spesa: string, resto: string) => `Starting Rupees of the settlement: ${saldo}. The added Groomed Paths cost ${spesa}: ${resto} left. With the wand import your real Rupees appear here.`,
   },
-  sbloccoPartenzaTitle: { it: "Sbloccato dall'inizio dell'insediamento", en: "Unlocked from the start of the settlement" },
-  sbloccoSbloccatoTitle: { it: "Sbloccato. Togli la spunta se nel gioco è ancora bloccato", en: "Unlocked. Untick it if it is still locked in the game" },
-  sbloccoBloccatoTitle: { it: "Ancora bloccato. Spunta quando lo sblocchi nel gioco (con la bacchetta o l'estensione si aggiorna da solo, se c'è FoE Helper)", en: "Still locked. Tick it when you unlock it in the game (with the wand or the extension it updates by itself, if FoE Helper is installed)" },
+  sbloccoSbloccatoTitle: { it: "Sbloccato. Clic se nel gioco è ancora bloccato", en: "Unlocked. Click if it is still locked in the game" },
+  sbloccoBloccatoTitle: { it: "Ancora bloccato. Clic quando lo sblocchi nel gioco (con la bacchetta o l'estensione si aggiorna da solo, se c'è FoE Helper)", en: "Still locked. Click when you unlock it in the game (with the wand or the extension it updates by itself, if FoE Helper is installed)" },
+  // (30/11/2026) caselle della legenda: edifici usati dagli ottimizzatori
+  usoOttUsatoTitle: { it: "Usato dagli ottimizzatori. Togli la spunta per escluderlo", en: "Used by the optimizers. Untick it to leave it out" },
+  usoOttEsclusoTitle: { it: "Escluso dagli ottimizzatori. Spunta per usarlo di nuovo", en: "Left out of the optimizers. Tick it to use it again" },
+  usoOttBloccatoTitle: { it: "Ancora bloccato: gli ottimizzatori non lo usano (il lucchetto lo sblocca a mano)", en: "Still locked: the optimizers don't use it (the padlock unlocks it by hand)" },
+  usoOttAria: { it: (n: string) => `${n} usato dagli ottimizzatori`, en: (n: string) => `${n} used by the optimizers` },
   sbloccoAria: { it: (n: string) => `${n} sbloccato`, en: (n: string) => `${n} unlocked` },
   r2PiOttimizza: { it: (v: string) => `Ottimizza ${v.toLowerCase()}`, en: (v: string) => `Optimize ${v.toLowerCase()}` },
   r2PiOttimizzatoreInArrivo: { it: "In arrivo: l'ottimizzatore di questo insediamento è in sviluppo", en: "Coming soon: the optimizer of this settlement is in development" },
@@ -866,6 +870,7 @@ const UI_STRINGS = {
   confrontoStradeSpostate: { it: "Strade spostate", en: "Roads moved" },
   confrontoDaSpostare: { it: "Edifici da spostare", en: "Buildings to move" },
   confrontoAmbasciata: { it: "Ambasciata spostata", en: "Embassy moved" },
+  confrontoPopLibera: { it: "Popolazione libera finale", en: "Final free population" },
   confrontoSi: { it: "SÌ", en: "YES" },
   confrontoOstacoliTolti: { it: "Ostacoli da togliere", en: "Obstacles to remove" },
   confrontoLegOstacolo: { it: "ostacolo da togliere", en: "obstacle to remove" },
@@ -906,6 +911,7 @@ const UI_STRINGS = {
   },
   mughalColProduzioneTitle: { it: (v: string) => `${v} prodotte ogni 5 ore, tra parentesi la differenza con la mappa di partenza`, en: (v: string) => `${v} produced every 5 hours, in brackets the difference from the starting map` },
   mughalColProduzione: { it: "Prod. /5h", en: "Prod. /5h" },
+  mughalColPopTitle: { it: "Popolazione libera della soluzione", en: "Free population of the solution" },
   insediamentoInSviluppoMughal: {
     it: "Il planner dei Mughal è ancora in sviluppo ed è incompleto.",
     en: "The Mughal planner is still in development and incomplete.",
@@ -2864,6 +2870,7 @@ const UI_STRINGS = {
   },
   piratiAreaExcessiveMessage: { it: "Area eccessiva", en: "Area exceeded" },
   piratiPopInsufficientMessage: { it: "Popolazione insufficiente", en: "Insufficient population" },
+  insPremiOttimizza: { it: (cmd: string) => `Disposizione cambiata: premi ${cmd}`, en: (cmd: string) => `Layout changed: press ${cmd}` },
 
   // ── Tab Pirati: import (bacchetta magica, esiti runImport) ───────────
   piratiImportInvalidJson: {

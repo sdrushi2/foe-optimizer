@@ -20,6 +20,8 @@ interface MappaPartenza { placements: Placement[]; buildings: BuildingType[] }
 export interface DipendenzeOttimizzatori {
   cfg: ConfigInsediamento;
   sbloccato: (cityentityId: string | undefined) => boolean;
+  /** (30/11/2026) Edificio escluso dagli ottimizzatori (casella della legenda tolta). */
+  escluso: (cityentityId: string | undefined) => boolean;
   buildings: BuildingType[];
   gridRows: number;
   gridCols: number;
@@ -60,14 +62,14 @@ export function diplomaziaMassima(req: RichiestaDiplomazia): number {
   return Math.floor(Math.max(0, celle) * densita) + esistenti + catene;
 }
 
-export function useOttimizzatori({ cfg, sbloccato, buildings, gridRows, gridCols, gridMask, obstacles, MUNICIPIO, baseline, placements, saldoValuta, costiValuta, isSolving, editMode, scollegati, setBuildings, setPlacements, setStatus, lastSolvedRef, totalDiplomazia, hasImportedCity, setImportMessage, uiLang }: DipendenzeOttimizzatori) {
+export function useOttimizzatori({ cfg, sbloccato, escluso, buildings, gridRows, gridCols, gridMask, obstacles, MUNICIPIO, baseline, placements, saldoValuta, costiValuta, isSolving, editMode, scollegati, setBuildings, setPlacements, setStatus, lastSolvedRef, totalDiplomazia, hasImportedCity, setImportMessage, uiLang }: DipendenzeOttimizzatori) {
   // (25/11/2026) ottimizzatore della disposizione (solo se cfg.ottimizzatore): tentativi, uno
   // per numero di strade; quello mostrato sulla mappa; ricerca in corso e secondi passati
   const [tentativi, setTentativi] = useState<Tentativo[]>([]);
   const [tentativoScelto, setTentativoScelto] = useState<number | null>(null);
   const [ottimizzando, setOttimizzando] = useState(false);
   const [secondiOtt, setSecondiOtt] = useState(0);
-  const [partenzaOtt, setPartenzaOtt] = useState<{ strade: number; collegate: number; valutaOra: number; perTipo: Record<string, number> } | null>(null);
+  const [partenzaOtt, setPartenzaOtt] = useState<{ strade: number; collegate: number; valutaOra: number; perTipo: Record<string, number>; confrontabile: boolean } | null>(null);
   // ultima ricerca lanciata (richiesta e firma): in pausa Ottimizza rupie la riprende se la firma
   // della richiesta di adesso è la stessa
   const ultimaRichiestaRef = useRef<{ req: RichiestaOttimizzatore; firma: string } | null>(null);
@@ -138,11 +140,12 @@ export function useOttimizzatori({ cfg, sbloccato, buildings, gridRows, gridCols
     const req: RichiestaOttimizzatore = {
       righe: gridRows, colonne: gridCols, libere, ambasciata: { w: MUNICIPIO.width, h: MUNICIPIO.height },
       fisse: buildings
-        .filter((b) => b.count > 0 && !opt.residenze.includes(b.id) && b.id !== opt.strada && !opt.soloDiplomazia.includes(b.id))
+        // (30/11/2026) manifattura esclusa (casella tolta): come se fosse a 0, il numero resta
+        .filter((b) => b.count > 0 && !opt.residenze.includes(b.id) && b.id !== opt.strada && !opt.soloDiplomazia.includes(b.id) && !escluso(b.cityentityId))
         .map((b) => ({ tipo: tipo(b), quante: b.count, senzaStrada: opt.senzaStrada.includes(b.id) })),
-      residenze: buildings.filter((b) => opt.residenze.includes(b.id) && sbloccato(b.cityentityId)).map(tipo),
+      residenze: buildings.filter((b) => opt.residenze.includes(b.id) && sbloccato(b.cityentityId) && !escluso(b.cityentityId)).map(tipo),
       // (27/11/2026) Chhatri & co.: quanti metterne lo sceglie l'ottimizzatore
-      produttori: buildings.filter((b) => opt.produttori.includes(b.id) && sbloccato(b.cityentityId) && valutaOraDi(b) > 0).map(tipo),
+      produttori: buildings.filter((b) => opt.produttori.includes(b.id) && sbloccato(b.cityentityId) && !escluso(b.cityentityId) && valutaOraDi(b) > 0).map(tipo),
       tempoMs: 1e12,
       // (30/11/2026) Polinesia: niente strade, tutti collegati
       ...(opt.strada ? {} : { senzaStrade: true }),
@@ -207,7 +210,17 @@ export function useOttimizzatori({ cfg, sbloccato, buildings, gridRows, gridCols
       collegatePartenza++;
       valutaOraPartenza += valutaOraDi(buildings.find((b) => b.id === p.buildingId));
     }
-    setPartenzaOtt({ strade: placements.filter((p) => p.buildingId === opt.strada).length, collegate: collegatePartenza, valutaOra: valutaOraPartenza, perTipo });
+    // (30/11/2026, utente) la mappa di adesso fa da termine di paragone solo se è già la
+    // disposizione richiesta: tutte le manifatture scelte piazzate e popolazione non negativa.
+    // Con una manifattura in più aggiunta col + (non piazzata, popolazione insufficiente) ogni
+    // soluzione produce meno di adesso e il filtro "solo quelle che producono di più" le
+    // nascondeva tutte
+    const popOra = placements.reduce((s, p) => s + (buildings.find((b) => b.id === p.buildingId)?.pop ?? 0), 0);
+    // (30/11/2026) e senza edifici esclusi dalla legenda sulla mappa (senza di loro si produce meno)
+    const usati = new Set([...req.residenze, ...(req.produttori ?? [])].map((r) => r.id));
+    const confrontabile = popOra >= 0 && req.fisse.every((f) => placements.filter((p) => p.buildingId === f.tipo.id).length === f.quante)
+      && placements.every((p) => !(opt.residenze.includes(p.buildingId) || opt.produttori.includes(p.buildingId)) || usati.has(p.buildingId));
+    setPartenzaOtt({ strade: placements.filter((p) => p.buildingId === opt.strada).length, collegate: collegatePartenza, valutaOra: valutaOraPartenza, perTipo, confrontabile });
     ultimaRichiestaRef.current = { req, firma: firmaRichiesta(req) };
     setModoOtt("produzione");
     setTentativi([]);
@@ -252,7 +265,8 @@ export function useOttimizzatori({ cfg, sbloccato, buildings, gridRows, gridCols
     const posizioniDi = (id: string) => pl.filter((p) => p.buildingId === id).map((p) => ({ row: p.row, col: p.col }));
     const tipo = (b: BuildingType): TipoDipl => ({ id: b.id, w: b.width, h: b.height, pop: b.pop, dipl: b.diplomacy ?? 0 });
     const presente = (id: string) => pl.some((p) => p.buildingId === id);
-    const usabile = (b: BuildingType) => presente(b.id) || sbloccato(b.cityentityId);
+    // (30/11/2026) escluso dalla legenda: niente nuovi (quelli già sulla mappa restano nel conto)
+    const usabile = (b: BuildingType) => presente(b.id) || (sbloccato(b.cityentityId) && !escluso(b.cityentityId));
     const dc = opt.diplomazia;
     const peso = (id: string): 0 | 1 | 2 => dc.pesi[id] ?? 0;
     const amb = pl.find((p) => p.buildingId === ID_MUNICIPIO);
