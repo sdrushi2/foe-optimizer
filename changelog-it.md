@@ -6,7 +6,7 @@
 - Insediamenti: pulsante Partenza consigliata, con la prima disposizione di un insediamento appena fondato
 
 ### Aggiornamenti
-- Insediamenti: le caselle della legenda scelgono gli edifici che usano gli ottimizzatori; il lucchetto sblocca a mano. Nelle soluzioni c'è la colonna Pop con la popolazione libera
+- Insediamenti: le caselle della legenda scelgono gli edifici che usano gli ottimizzatori; il lucchetto sblocca a mano. Nelle soluzioni di Ottimizza rupie le colonne Lavori e Pop, e niente scambi inutili fra edifici della stessa misura
 - Guida › Informazioni: contatto Discord
 
 ### Correzioni

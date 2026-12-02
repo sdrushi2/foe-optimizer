@@ -707,7 +707,8 @@
     },
     "golden_upgrade_kit_WILD27A": {
       "names": {
-        "en": "Majestic Lion Kingdom Golden Upgrade Kit"
+        "en": "Majestic Lion Kingdom Golden Upgrade Kit",
+        "it": "Kit di Aggiornamento Oro Regno del Leone Maestoso"
       },
       "steps": [
         "W_MultiAge_WILD27A9",
@@ -1098,7 +1099,8 @@
     },
     "platinum_upgrade_kit_WILD23A": {
       "names": {
-        "en": "Zhulin Panda Shrine Platinum Upgrade Kit"
+        "en": "Zhulin Panda Shrine Platinum Upgrade Kit",
+        "it": "Kit di Aggiornamento Platino del Santuario del Panda Zhulin"
       },
       "steps": [
         "W_MultiAge_WILD23A10",
@@ -1646,7 +1648,8 @@
     },
     "silver_upgrade_kit_WILD27A": {
       "names": {
-        "en": "Noble Lion Territory Silver Upgrade Kit"
+        "en": "Noble Lion Territory Silver Upgrade Kit",
+        "it": "Kit di Aggiornamento Argento Territorio del Leone Nobile"
       },
       "steps": [
         "W_MultiAge_WILD27A8",
@@ -3254,7 +3257,8 @@
     },
     "upgrade_kit_WILD23B": {
       "names": {
-        "en": "Bamboo Crossing Upgrade Kit"
+        "en": "Bamboo Crossing Upgrade Kit",
+        "it": "Kit di Aggiornamento Attraversamento di Bambù"
       },
       "steps": [
         "W_MultiAge_WILD23B1",
@@ -3263,7 +3267,8 @@
     },
     "upgrade_kit_WILD23C": {
       "names": {
-        "en": "Purple Bamboo Garden Upgrade Kit"
+        "en": "Purple Bamboo Garden Upgrade Kit",
+        "it": "Kit di aggiornamento Giardino di bambù viola"
       },
       "steps": [
         "W_MultiAge_WILD23C1",
@@ -3272,7 +3277,8 @@
     },
     "upgrade_kit_WILD23D": {
       "names": {
-        "en": "Lotus Flower Lagoon Upgrade Kit"
+        "en": "Lotus Flower Lagoon Upgrade Kit",
+        "it": "Kit di aggiornamento Laguna del fiore di loto"
       },
       "steps": [
         "W_MultiAge_WILD23D1",
@@ -3376,7 +3382,8 @@
     },
     "upgrade_kit_WILD27A": {
       "names": {
-        "en": "Lion Grounds Upgrade Kit"
+        "en": "Lion Grounds Upgrade Kit",
+        "it": "Kit di aggiornamento Terreni del leone"
       },
       "steps": [
         "W_MultiAge_WILD27A1",
@@ -3391,7 +3398,8 @@
     },
     "upgrade_kit_WILD27E": {
       "names": {
-        "en": "Aardvark Mound Upgrade Kit"
+        "en": "Aardvark Mound Upgrade Kit",
+        "it": "Kit di Aggiornamento Tumulo dell'Aardvark"
       },
       "steps": [
         "W_MultiAge_WILD27E1",
@@ -4265,7 +4273,8 @@
     },
     "upgrade_kit_ascended_WILD23A": {
       "names": {
-        "en": "Ascended Zhulin Panda Shrine Upgrade Kit"
+        "en": "Ascended Zhulin Panda Shrine Upgrade Kit",
+        "it": "Kit di aggiornamento Santuario del panda Zhulin asceso"
       },
       "steps": [
         "W_MultiAge_WILD23A11",
@@ -4326,7 +4335,8 @@
     },
     "upgrade_kit_ascended_WILD27B": {
       "names": {
-        "en": "Ascended Acacia Canopy Upgrade Kit"
+        "en": "Ascended Acacia Canopy Upgrade Kit",
+        "it": "Kit di Aggiornamento Canopia di Acacia Ascesa"
       },
       "steps": [
         "W_MultiAge_WILD27B1",
@@ -4335,7 +4345,8 @@
     },
     "upgrade_kit_ascended_WILD27C": {
       "names": {
-        "en": "Ascended Meerkat Watch Upgrade Kit"
+        "en": "Ascended Meerkat Watch Upgrade Kit",
+        "it": "Kit di aggiornamento Guardia del suricato ascesa"
       },
       "steps": [
         "W_MultiAge_WILD27C1",
@@ -5557,8 +5568,8 @@
         "it": "Aggiornamento Santuario della conoscenza"
       },
       "steps": [
-        "R_MultiAge_EasterBonus5",
-        "R_MultiAge_EasterBonus5b"
+        "W_MultiAge_EasterBonus5",
+        "W_MultiAge_EasterBonus5b"
       ]
     },
     "upgrade_kit_silver_terrace_farm": {
@@ -11848,7 +11859,8 @@
     },
     "selection_kit_WILD27A": {
       "names": {
-        "en": "Lion Grounds Selection Kit"
+        "en": "Lion Grounds Selection Kit",
+        "it": "Kit di Selezione Terreni del Leone"
       },
       "options": [
         "W_MultiAge_WILD27A1",
@@ -11857,7 +11869,8 @@
     },
     "silver_selection_kit_WILD27A": {
       "names": {
-        "en": "Noble Lion Territory Silver Selection Kit"
+        "en": "Noble Lion Territory Silver Selection Kit",
+        "it": "Kit di Selezione Argento Territorio del Leone Nobile"
       },
       "options": [
         "W_MultiAge_WILD27A1",
@@ -11867,7 +11880,8 @@
     },
     "golden_selection_kit_WILD27A": {
       "names": {
-        "en": "Majestic Lion Kingdom Golden Selection Kit"
+        "en": "Majestic Lion Kingdom Golden Selection Kit",
+        "it": "Kit di Selezione Oro Regno del leone maestoso"
       },
       "options": [
         "W_MultiAge_WILD27A1",
@@ -11879,7 +11893,8 @@
     },
     "selection_kit_WILD27BC": {
       "names": {
-        "en": "Savannah Lookout Selection Kit"
+        "en": "Savannah Lookout Selection Kit",
+        "it": "Kit di selezione Sentinella della savana"
       },
       "options": [
         "W_MultiAge_WILD27B1",
@@ -11889,7 +11904,8 @@
     },
     "selection_kit_WILD27E": {
       "names": {
-        "en": "Aardvark Mound Selection Kit"
+        "en": "Aardvark Mound Selection Kit",
+        "it": "Kit di Selezione Tumulo dell'Aardvark"
       },
       "options": [
         "W_MultiAge_WILD27E1",
@@ -11898,7 +11914,8 @@
     },
     "platinum_selection_kit_WILD23A": {
       "names": {
-        "en": "Zhulin Panda Shrine Platinum Selection Kit"
+        "en": "Zhulin Panda Shrine Platinum Selection Kit",
+        "it": "Kit di Selezione Platino Santuario del panda Zhulin"
       },
       "options": [
         "W_MultiAge_WILD23A1",
@@ -11909,7 +11926,8 @@
     },
     "selection_kit_WILD23BCD2": {
       "names": {
-        "en": "Panda Pathway Upgrade Selection Kit"
+        "en": "Panda Pathway Upgrade Selection Kit",
+        "it": "Kit di selezione aggiornamento Sentiero del panda"
       },
       "options": [
         "W_MultiAge_WILD23B1",
@@ -11922,7 +11940,8 @@
     },
     "selection_kit_epic_WILD27": {
       "names": {
-        "en": "Epic Wildlife 2027 Selection Kit"
+        "en": "Epic Wildlife 2027 Selection Kit",
+        "it": "Kit di Selezione Epico Natura Selvaggia 2027"
       },
       "options": [
         "W_MultiAge_WILD26A1",

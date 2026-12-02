@@ -848,6 +848,10 @@ const UI_STRINGS = {
     it: "Lavori da fare rispetto a ora: edifici da togliere, da costruire e da spostare (strade e Ambasciata comprese). Passa sul numero per il dettaglio",
     en: "Work to do compared with now: buildings to remove, to build and to move (roads and Embassy included). Hover the number for details",
   },
+  mughalColLavoriProdTitle: {
+    it: "Lavori da fare rispetto a ora: edifici da togliere, da costruire e da spostare (Ambasciata compresa, strade nella loro colonna). Passa sul numero per il dettaglio",
+    en: "Work to do compared with now: buildings to remove, to build and to move (Embassy included, roads in their own column). Hover the number for details",
+  },
   mughalLavoriDettaglio: {
     it: (t: number, n: number, s: number) => `${t} da togliere, ${n} da costruire, ${s} da spostare`,
     en: (t: number, n: number, s: number) => `${t} to remove, ${n} to build, ${s} to move`,

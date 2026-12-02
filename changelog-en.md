@@ -6,7 +6,7 @@
 - Settlements: Recommended start button, with the first layout of a newly founded settlement
 
 ### Update
-- Settlements: the legend checkboxes choose the buildings the optimizers use; the padlock unlocks by hand. The solutions have a Pop column with the free population
+- Settlements: the legend checkboxes choose the buildings the optimizers use; the padlock unlocks by hand. Optimize rupees solutions have Work and Pop columns, and no needless swaps between buildings of the same size
 - Help › About: Discord contact
 
 ### Bug Fixes

@@ -78,13 +78,17 @@ export interface RichiestaOttimizzatore {
   /** (28/11/2026) Dove sono adesso le strade: quelle in più si parcheggiano prima lì (ferme, niente
    *  lavoro), poi nelle altre caselle vuote. */
   stradeOra?: Array<{ row: number; col: number }>;
+  /** (02/12/2026, utente) Edifici sulla mappa adesso (strade escluse): il riempimento preferisce
+   *  i loro posti a parità di resa e ogni soluzione rimette al posto di prima gli edifici della
+   *  stessa misura scambiati (`rimettiAlPosto`): meno lavori, stesse rupie. */
+  edificiOra?: Array<{ id: string; row: number; col: number }>;
   /** (30/11/2026) Insediamento senza strade (Polinesia): tutti collegati, nessuna rete da cercare. */
   senzaStrade?: boolean;
   /** Ripresa dalla pausa (26/11/2026): reti dei tentativi già trovati, da cui la ricerca riparte. */
   partenze?: Array<{ ambasciata: { row: number; col: number }; strade: Array<{ row: number; col: number }> }>;
 }
 
-interface EdificioPiazzato {
+export interface EdificioPiazzato {
   id: string;
   row: number;
   col: number;
@@ -197,8 +201,11 @@ class Valutatore {
   /** (30/11/2026, senza strade) seme del disturbo del riempimento goloso; 0 = nessun disturbo.
    *  Lo stesso seme dà sempre la stessa disposizione (anche nella bisezione dei produttori). */
   seme = 0;
+  /** (02/12/2026) "id:casella" degli edifici di adesso (`edificiOra`). */
+  private ora: Set<string>;
   constructor(req: RichiestaOttimizzatore, amb: { row: number; col: number }) {
     this.req = req; this.amb = amb;
+    this.ora = new Set((req.edificiOra ?? []).map((e) => e.id + ":" + (e.row * req.colonne + e.col)));
     this.tipi = [...req.residenze, ...(req.produttori ?? [])]; this.nRes = req.residenze.length;
     this.R = req.righe; this.C = req.colonne; this.N = this.R * this.C;
     this.base = new Uint8Array(this.N);
@@ -289,7 +296,8 @@ class Valutatore {
             if (r === 0 || occ[(r - 1) * C + c + j]) contatto++;
             if (r + tipo.h === R || occ[(r + tipo.h) * C + c + j]) contatto++;
           }
-          const score = coperte * 10 - contatto - (rnd ? rnd() * (tipo.w + tipo.h) : 0);
+          // (02/12/2026) a parità (meno di una casella coperta) vince il posto di adesso
+          const score = coperte * 10 - contatto - (rnd ? rnd() * (tipo.w + tipo.h) : 0) - (this.ora.has(tipo.id + ":" + (r * C + c)) ? 3 : 0);
           if (score < bestScore) { bestScore = score; best = r * C + c; }
         }
         if (best < 0) return { valido: false, valutaOra: 0, bordo };
@@ -335,6 +343,8 @@ class Valutatore {
     }
     const disturbo = new Float64Array(nC).fill(1);
     if (rnd) for (let a = 0; a < nC; a++) disturbo[a] = 0.85 + rnd() * 0.3;
+    // (02/12/2026) spinta minima (+0,5%) per i posti di adesso: decide solo i casi quasi alla pari
+    if (this.ora.size) for (let a = 0; a < nC; a++) if (this.ora.has(res[cT[a]!]!.id + ":" + (cR[a]! * C + cC[a]!))) disturbo[a] *= 1.005;
     const vivo = new Uint8Array(nC).fill(1);
     const morti: number[] = [];
     let rupie = 0;
@@ -482,6 +492,29 @@ class Rete {
 const punteggio = (v: Valutazione) => (v.valido ? v.valutaOra : -1e6 + v.bordo);
 
 /** Migliore rete trovata per ogni numero di strade (solo le caselle: il resto si ricalcola). */
+/** (02/12/2026, utente) Rimette al posto di adesso gli edifici della stessa misura che il
+ *  riempimento ha scambiato (es. un Baldacchino e uno Shanti 3×3 invertiti): due lavori inutili.
+ *  Si scambiano solo edifici con lo stesso stato di collegamento, quindi valuta e popolazione
+ *  restano identiche. Si ripete finché serve (giri a tre o più edifici). */
+export function rimettiAlPosto(edifici: EdificioPiazzato[], ora: Array<{ id: string; row: number; col: number }> | undefined): void {
+  if (!ora?.length) return;
+  const qui = new Map(ora.map((o) => [o.row + ":" + o.col, o.id]));
+  const giusto = (e: EdificioPiazzato) => qui.get(e.row + ":" + e.col) === e.id;
+  for (let giro = 0, cambiato = true; cambiato && giro < 50; giro++) {
+    cambiato = false;
+    for (const a of edifici) {
+      if (giusto(a)) continue;
+      const voluto = qui.get(a.row + ":" + a.col);
+      if (!voluto) continue;
+      const b = edifici.find((x) => x !== a && x.id === voluto && x.w === a.w && x.h === a.h && x.collegato === a.collegato && !giusto(x));
+      if (!b) continue;
+      [a.row, b.row] = [b.row, a.row];
+      [a.col, b.col] = [b.col, a.col];
+      cambiato = true;
+    }
+  }
+}
+
 type Archivio = Map<number, { valutaOra: number; amb: { row: number; col: number }; strade: number[]; seme?: number }>;
 
 function registra(archivi: Archivio[], amb: { row: number; col: number }, strade: number[], s: number, seme?: number) {
@@ -598,6 +631,7 @@ function tentativi(req: RichiestaOttimizzatore, archivio: Archivio): Tentativo[]
     vt.seme = a.seme ?? 0;
     const val = vt.valuta(a.strade, true);
     if (!val.valido) continue;
+    rimettiAlPosto(val.edifici!, req.edificiOra);
     // strade già costruite in più: in caselle vuote, prima dove sono adesso (restano ferme)
     const daParcheggiare = Math.max(0, (req.stradeEsistenti ?? 0) - k);
     const vuote = vt.vuote();

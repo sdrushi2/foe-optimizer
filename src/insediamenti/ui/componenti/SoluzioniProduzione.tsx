@@ -6,6 +6,7 @@ import { type UiLang, t } from "../../../data/ui-strings";
 import { cx } from "../comuni";
 import type { ConfigInsediamento } from "../../registro";
 import { formatInt } from "../../../utils/format";
+import { ID_MUNICIPIO } from "../../disposizione";
 
 export interface PropsSoluzioniProduzione {
   applicaTentativo: (tt: Tentativo) => void;
@@ -15,7 +16,7 @@ export interface PropsSoluzioniProduzione {
   costiValuta: Record<string, number>;
   modoOtt: "produzione" | "diplomazia";
   ottimizzando: boolean;
-  partenzaOtt: { strade: number; collegate: number; valutaOra: number; perTipo: Record<string, number>; confrontabile: boolean } | null;
+  partenzaOtt: { strade: number; collegate: number; valutaOra: number; perTipo: Record<string, number>; confrontabile: boolean; posizioni: Array<{ id: string; row: number; col: number }> } | null;
   puoContinuare: boolean;
   saldoValuta: number | null;
   secondiOtt: number;
@@ -38,6 +39,26 @@ export default function SoluzioniProduzione({ applicaTentativo, baseline, buildi
         const valuta = cfg.valuta ? t(cfg.valuta.etichetta, uiLang) as string : "";
         const conStrade = !!opt.strada;
         const comando = t("r2PiOttimizza", uiLang, valuta) as string;
+        // (02/12/2026, utente) lavori rispetto alla mappa di partenza, strade escluse (hanno la
+        // loro colonna): per tipo, edifici rimasti fermi, spostati, nuovi e da togliere
+        const lavori = (tt: Tentativo) => {
+          const posti = (l: Array<{ id: string; row: number; col: number }>) => {
+            const m = new Map<string, Set<string>>();
+            for (const p of l) { if (!m.has(p.id)) m.set(p.id, new Set()); m.get(p.id)!.add(p.row + ":" + p.col); }
+            return m;
+          };
+          const prima = posti(partenzaOtt?.posizioni ?? []);
+          const dopo = posti([{ id: ID_MUNICIPIO, ...tt.ambasciata }, ...tt.edifici]);
+          let tolti = 0, nuovi = 0, spostati = 0;
+          for (const id of new Set([...prima.keys(), ...dopo.keys()])) {
+            const a = prima.get(id) ?? new Set<string>(), b = dopo.get(id) ?? new Set<string>();
+            const fermi = [...b].filter((k) => a.has(k)).length;
+            spostati += Math.min(a.size, b.size) - fermi;
+            nuovi += Math.max(0, b.size - a.size);
+            tolti += Math.max(0, a.size - b.size);
+          }
+          return { tolti, nuovi, spostati, totale: tolti + nuovi + spostati };
+        };
         // soluzioni dalla produzione più alta; mai quelle che costano più rupie di quante ce ne sono
         // (il motore non le cerca nemmeno: maxStrade) né (28/11/2026, utente) quelle che non
         // producono più di adesso
@@ -84,6 +105,7 @@ export default function SoluzioniProduzione({ applicaTentativo, baseline, buildi
                     {conStrade && <th className="px-1 py-0.5 text-right font-medium">{t("mughalColStrade", uiLang)}</th>}
                     {conStrade && <th className="px-1 py-0.5 text-right font-medium" title={t("mughalColRimasteTitle", uiLang)}>{t("mughalColRimaste", uiLang)}</th>}
                     {tipi.map((id) => <th key={id} className="px-1 py-0.5 text-right font-medium" title={t("mughalColTipoTitle", uiLang, nomi.get(id) ?? id, comando)}>{corti.get(id) ?? id}</th>)}
+                    {partenzaOtt && <th className="px-1 py-0.5 text-right font-medium" title={t("mughalColLavoriProdTitle", uiLang)}>{t("mughalColLavori", uiLang)}</th>}
                     <th className="px-1 py-0.5 text-right font-medium" title={t("mughalColPopTitle", uiLang)}>{t("piratiColPop", uiLang)}</th>
                     <th className="px-1 py-0.5 text-right font-medium" title={t("mughalColProduzioneTitle", uiLang, valuta)}>{t("mughalColProduzione", uiLang)}</th>
                   </tr>
@@ -117,6 +139,10 @@ export default function SoluzioniProduzione({ applicaTentativo, baseline, buildi
                           return <td key={id} className={cx("px-1 py-0.5 text-right", d === 0 ? "text-slate-500" : "text-slate-200")}>{d > 0 ? "+" + d : d < 0 ? "−" + -d : "0"}</td>;
                         })}
                         {/* (30/11/2026, utente) popolazione libera della soluzione */}
+                        {partenzaOtt && (() => {
+                          const l = lavori(tt);
+                          return <td className="px-1 py-0.5 text-right text-amber-200" title={t("mughalLavoriDettaglio", uiLang, l.tolti, l.nuovi, l.spostati) as string}>{l.totale}</td>;
+                        })()}
                         <td className="px-1 py-0.5 text-right text-sky-300">{formatInt(tt.popolazione)}</td>
                         <td className="px-1 py-0.5 text-right text-amber-300">{formatInt(Math.round(tt.valutaOra * 5))}{partenzaOtt && diff(Math.round(tt.valutaOra * 5) - Math.round(partenzaOtt.valutaOra * 5), true)}</td>
                       </tr>

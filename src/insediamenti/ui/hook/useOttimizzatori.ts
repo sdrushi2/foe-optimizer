@@ -69,7 +69,7 @@ export function useOttimizzatori({ cfg, sbloccato, escluso, buildings, gridRows,
   const [tentativoScelto, setTentativoScelto] = useState<number | null>(null);
   const [ottimizzando, setOttimizzando] = useState(false);
   const [secondiOtt, setSecondiOtt] = useState(0);
-  const [partenzaOtt, setPartenzaOtt] = useState<{ strade: number; collegate: number; valutaOra: number; perTipo: Record<string, number>; confrontabile: boolean } | null>(null);
+  const [partenzaOtt, setPartenzaOtt] = useState<{ strade: number; collegate: number; valutaOra: number; perTipo: Record<string, number>; confrontabile: boolean; posizioni: Array<{ id: string; row: number; col: number }> } | null>(null);
   // ultima ricerca lanciata (richiesta e firma): in pausa Ottimizza rupie la riprende se la firma
   // della richiesta di adesso è la stessa
   const ultimaRichiestaRef = useRef<{ req: RichiestaOttimizzatore; firma: string } | null>(null);
@@ -154,6 +154,8 @@ export function useOttimizzatori({ cfg, sbloccato, escluso, buildings, gridRows,
       // prima dove sono adesso
       stradeEsistenti: baseline.buildings.find((b) => b.id === opt.strada)?.count ?? 0,
       stradeOra: placements.filter((p) => p.buildingId === opt.strada).map((p) => ({ row: p.row, col: p.col })),
+      // (02/12/2026, utente) gli edifici di adesso: meno lavori (niente scambi inutili)
+      edificiOra: placements.filter((p) => p.buildingId !== opt.strada && p.buildingId !== ID_MUNICIPIO).map((p) => ({ id: p.buildingId, row: p.row, col: p.col })),
     };
     const amb = placements.find((p) => p.buildingId === ID_MUNICIPIO);
     if (ambasciataBloccata && amb) req.ambasciataFissa = { row: amb.row, col: amb.col };
@@ -221,7 +223,9 @@ export function useOttimizzatori({ cfg, sbloccato, escluso, buildings, gridRows,
     const usati = new Set([...req.residenze, ...(req.produttori ?? [])].map((r) => r.id));
     const confrontabile = popOra >= 0 && req.fisse.every((f) => placements.filter((p) => p.buildingId === f.tipo.id).length === f.quante)
       && placements.every((p) => !(opt.residenze.includes(p.buildingId) || opt.produttori.includes(p.buildingId)) || usati.has(p.buildingId));
-    setPartenzaOtt({ strade: placements.filter((p) => p.buildingId === opt.strada).length, collegate: collegatePartenza, valutaOra: valutaOraPartenza, perTipo, confrontabile });
+    setPartenzaOtt({ strade: placements.filter((p) => p.buildingId === opt.strada).length, collegate: collegatePartenza, valutaOra: valutaOraPartenza, perTipo, confrontabile,
+      // (02/12/2026) per la colonna Lavori delle soluzioni (Ambasciata compresa, strade escluse)
+      posizioni: placements.filter((p) => p.buildingId !== opt.strada).map((p) => ({ id: p.buildingId, row: p.row, col: p.col })) });
     ultimaRichiestaRef.current = { req, firma: firmaRichiesta(req) };
     setModoOtt("produzione");
     setTentativi([]);
