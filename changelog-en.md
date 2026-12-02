@@ -8,6 +8,7 @@
 ### Update
 - Settlements: the legend checkboxes choose the buildings the optimizers use; the padlock unlocks by hand. Optimize rupees solutions have Work and Pop columns, and no needless swaps between buildings of the same size
 - Help › About: Discord contact
+- FoE Optimizer Bridge: now also on Firefox Add-ons
 
 ### Bug Fixes
 - Settlements › Optimize diplomacy: changing level it starts again from the starting map and warns at once if the level can't be reached

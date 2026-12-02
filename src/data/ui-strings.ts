@@ -112,9 +112,6 @@ const UI_STRINGS = {
     en: "Chrome with enhanced protection may say the extension is «not trusted»: it happens to every new extension and goes away after a few months.",
   },
   r2PonteStoreChromeNote: { it: "Anche per Edge, Brave e Opera", en: "Also for Edge, Brave and Opera" },
-  r2PonteStoreSoon: { it: "in arrivo", en: "coming soon" },
-  r2PonteStoreSoonTitle: { it: "In revisione su Firefox Add-ons: il link arriva appena è approvata", en: "Under review on Firefox Add-ons: the link comes as soon as it is approved" },
-  r2NoCitiesBridgeLink: { it: "installala", en: "install it" },
   exportNoProfiles: {
     it: "Nessun profilo da salvare",
     en: "No profiles to save",

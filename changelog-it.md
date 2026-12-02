@@ -8,6 +8,7 @@
 ### Aggiornamenti
 - Insediamenti: le caselle della legenda scelgono gli edifici che usano gli ottimizzatori; il lucchetto sblocca a mano. Nelle soluzioni di Ottimizza rupie le colonne Lavori e Pop, e niente scambi inutili fra edifici della stessa misura
 - Guida › Informazioni: contatto Discord
+- FoE Optimizer Bridge: ora anche su Firefox Add-ons
 
 ### Correzioni
 - Insediamenti › Ottimizza diplomazia: cambiando livello riparte dalla mappa di partenza e avvisa subito se il livello è irraggiungibile

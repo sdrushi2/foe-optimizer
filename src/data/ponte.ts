@@ -37,14 +37,14 @@ import { chiaveGlobale } from "../utils/storage";
 /** Impronta dell'ultimo pacchetto importato, per mondo e giocatore. */
 export const chiavePonteUltimo = (mondo: string, giocatore: string) => chiaveGlobale("ponte_ultimo", mondo, giocatore);
 
-/** (27/11/2026) Pagine dell'estensione negli store. Firefox vuoto = ancora in
- *  revisione su AMO: i link mostrano "in arrivo" (ui/StorePonte.tsx). */
+/** (27/11/2026) Pagine dell'estensione negli store. (02/12/2026) Approvata anche su Firefox
+ *  Add-ons: link senza lingua, AMO apre la pagina nella lingua del browser. */
 export const STORE_PONTE = {
   chrome: "https://chromewebstore.google.com/detail/eedhjnglkiejoklcpnmgdbklblojhmgn",
-  firefox: "",
+  firefox: "https://addons.mozilla.org/firefox/addon/foe-optimizer-bridge/",
 };
 
-/** (29/11/2026) Punto del sito da cui parte il link al Chrome Web Store (utm_content). */
+/** (29/11/2026) Punto del sito da cui parte il link allo store (utm_content). */
 export type DaDoveStore = "indicatore" | "lista-citta" | "guida-app";
 
 /** Link al Chrome Web Store con i parametri UTM: la scheda dello store ha Google Analytics
@@ -53,6 +53,11 @@ export type DaDoveStore = "indicatore" | "lista-citta" | "guida-app";
  *  utm_content guida-it / guida-en. */
 export const linkStoreChrome = (da: DaDoveStore) =>
   `${STORE_PONTE.chrome}?utm_source=foe-optimizer&utm_medium=sito&utm_content=${da}`;
+
+/** (02/12/2026) Firefox Add-ons: stessi parametri UTM (le statistiche di AMO li mostrano tra le
+ *  fonti delle visite). */
+export const linkStoreFirefox = (da: DaDoveStore) =>
+  `${STORE_PONTE.firefox}?utm_source=foe-optimizer&utm_medium=sito&utm_content=${da}`;
 
 /** Oltre questo tempo senza segnali il ponte è spento (3 segnali persi). */
 const PRESENZA_MS = 45_000;
