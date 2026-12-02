@@ -28,6 +28,11 @@ export interface CandidatoPlanner {
   level?: number;
   /** Inventario: copie disponibili. */
   qty?: number;
+  /** (02/12/2026) Massimizza produzioni: cosa consuma UNA copia, come risorse condivise
+   *  ("b:<edificio in inventario>", "k:<kit>"); vedi `CandidatiPlanner.scorte`. */
+  consumo?: Readonly<Record<string, number>>;
+  /** Si fabbrica o si migliora con i kit (badge KIT). */
+  daKit?: boolean;
 }
 
 /** Famiglia del database: un edificio con tutti i suoi livelli (catena di upgrade). */
@@ -53,7 +58,20 @@ export interface CandidatiPlanner {
   alleati?: ReadonlyMap<string, number>;
   /** Il giocatore è all'era massima del catalogo (i valori del database sono giusti)? */
   eraMassima?: boolean;
+  /** (02/12/2026) Massimizza produzioni: righe dell'inventario divise per era delle copie. */
+  inventarioEre?: readonly CandidatoEra[];
+  /** Era del giocatore (codice, es. "SpaceAgeTitan"): segna le copie di un'era inferiore. */
+  eraGiocatore?: string;
+  /** Popolazione libera della città oggi (Massimizza produzioni: Applica spento se va sotto zero). */
+  popolazioneLibera?: number;
+  /** Scorte delle risorse di `consumo` (edifici in inventario e kit): usare un kit per un
+   *  edificio lo toglie a tutti gli altri che ne hanno bisogno. */
+  scorte?: Readonly<Record<string, number>>;
 }
+
+/** Riga dell'inventario a una certa era: `c.qty` = copie di quell'era; `era` assente =
+ *  copie senza era nota (o costruibili dai kit), valori della riga dell'inventario. */
+export interface CandidatoEra { key: string; c: CandidatoPlanner; era?: string }
 
 type FonteValori = "citta" | "inv" | "db";
 /** eraMassima: valori del catalogo (era massima), quelli all'era del giocatore non ci sono. */
@@ -73,7 +91,7 @@ export type CampoDelta = typeof CAMPI_DELTA[number];
 /** Campi in percentuale (boost: frazioni, 0,05 = 5%). */
 export const CAMPI_PERCENTUALI: ReadonlySet<CampoDelta> = new Set(["iqMonB", "iqMatB", "monb", "matb", "fpb", "medb", "benib", "benispb"]);
 
-const valoreCampo = (b: Building, k: CampoDelta): number => {
+export const valoreCampo = (b: Building, k: CampoDelta): number => {
   const m = /^(general|gbg|sped|iq)(\d)$/.exec(k);
   if (m) return b[m[1] as "general" | "gbg" | "sped" | "iq"][Number(m[2])] ?? 0;
   return Number((b as unknown as Record<string, unknown>)[k]) || 0;
@@ -90,11 +108,12 @@ export function deltaModifiche(citta: readonly CityMapBuilding[], m: Modifiche, 
     for (const k of CAMPI_DELTA) if (k !== "area") delta[k] += segno * valoreCampo(v.b, k);
   };
   for (const b of citta) if (m.tolti.has(b.mapEntityId)) somma(valori(b.entityId, "citta", b.era), b.w, b.h, -1);
-  for (const a of m.aggiunti) somma(valori(a.c.entityId, a.fonte), a.c.w, a.c.h, 1);
+  for (const a of m.aggiunti) somma(valori(a.c.entityId, a.fonte, a.era), a.c.w, a.c.h, 1);
   return { delta, senzaDati, eraMassima };
 }
 
-export interface Aggiunto { uid: string; c: CandidatoPlanner; fonte: "inv" | "db" }
+/** `era`: copia dell'inventario di quell'era (Massimizza produzioni), assente = valori della riga. */
+export interface Aggiunto { uid: string; c: CandidatoPlanner; fonte: "inv" | "db"; era?: string; /** riga di Massimizza produzioni */ riga?: string }
 
 export interface Modifiche {
   /** mapEntityId degli edifici della città tolti. */
@@ -120,7 +139,7 @@ export function applicaModifiche(citta: readonly CityMapBuilding[], m: Modifiche
       entityId: a.c.entityId, mapEntityId: PREFISSO_NUOVO + a.uid, name: a.c.name,
       x: 0, y: 0, w: a.c.w, h: a.c.h, type: "planner_new",
       isGreatBuilding: a.c.isGreatBuilding, isMilitary: a.c.isMilitary, isNeedlessRoad: false,
-      isInactive: false, isSuppliesProducer: false, roadLevel: a.c.roadLevel,
+      isInactive: false, isSuppliesProducer: false, roadLevel: a.c.roadLevel, ...(a.era ? { era: a.era } : {}),
     })),
   ];
 }

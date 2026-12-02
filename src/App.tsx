@@ -60,7 +60,7 @@ const NESSUN_EDIFICIO: CityMapBuilding[] = [];
 const NESSUNA_CELLA = new Set<string>();
 import type { Categoria, OpzioneProduzione } from "./ui/FiltriEdifici";
 import { useModalDismiss } from "./utils/useModalDismiss";
-import { dimensioniDaSize, senzaLivello, type CandidatiPlanner, type CandidatoPlanner, type FamigliaPlanner } from "./planner/modificheCitta";
+import { dimensioniDaSize, senzaLivello, type CandidatiPlanner, type CandidatoEra, type CandidatoPlanner, type FamigliaPlanner } from "./planner/modificheCitta";
 import type { FotoPlanner, PlannerInsediamentoHandle } from "./insediamenti/ui/PlannerInsediamento";
 import type PlannerInsediamentoModulo from "./insediamenti/ui/PlannerInsediamento";
 import { initKitData, computeAllFamilies, type FamilyResult, type KitDataRaw } from "./data/inventoryOptimizer";
@@ -5168,6 +5168,38 @@ export default function App() {
 
   // Lista "raw": edifici così come sono nell'inventario, senza ottimizzazione kit.
   // Usata quando "SOLO EDIFICI PRONTI" è attivo.
+  const processedInventoryRawBuildings = useMemo<ProcessedBuilding[]>(() => {
+    const rows: InventoryRowBuilding[] = [];
+    const addRaw = (entry: InventoryEntry) => {
+      const bldId = entry.cityEntityId;
+      const name = entry.name ?? (ITALIAN_NAMES.get(bldId) ?? bldId);
+      const b: InventoryRowBuilding = resolveInventoryBase(bldId, name);
+      b.id = `raw-${bldId}`;
+      b.isFromKit = false;
+      b.kitCount = entry.inStock;
+      // Nessuno _invBadge: l'edificio appare normalmente senza evidenziazione verde
+      rows.push(b);
+    };
+    inventoryMatched.forEach(addRaw);
+    inventoryUnmatched.forEach(addRaw);
+    return rows;
+  }, [inventoryMatched, inventoryUnmatched, resolveInventoryBase]);
+
+  // Inventario › filtri Era e Beni dell'era: le copie possedute per edificio
+  // (InventoryEntry.ere da item.level, con le statistiche alla loro era).
+  // (era 1 = Età del bronzo esclusa: sono edifici di tutte le ere, utente 07/11)
+  const copieInventario = useMemo(() => {
+    const m = new Map<string, CopiaEra[]>();
+    const aggiungi = (e: InventoryEntry) => {
+      const c = Object.entries(e.ere ?? {}).map(([k, n]) => ({ era: Number(k), n, stats: e.statsEra?.[Number(k)] })).filter(x => x.era !== 1);
+      if (c.length) m.set(e.cityEntityId, c);
+    };
+    inventoryMatched.forEach(aggiungi);
+    inventoryUnmatched.forEach(aggiungi);
+    return m;
+  }, [inventoryMatched, inventoryUnmatched]);
+  const ereInventario = useMemo(() => [...new Set([...copieInventario.values()].flatMap(c => c.map(x => x.era)))].sort((a, b) => a - b), [copieInventario]);
+
   // ── Planner, "Modifica città": edifici aggiungibili ────────────────────────
   // Inventario: le righe della tab Inventario (edifici posseduti e costruibili
   // dai kit, al livello calcolato dall'ottimizzatore), una per edificio con le
@@ -5224,7 +5256,13 @@ export default function App() {
     const geDi = new Map(processedGreatBuildings.map(g => [g.cityEntityId, g] as const));
     const eraMassima = currentEra === FALLBACK_ERA;
     const valori: NonNullable<CandidatiPlanner["valori"]> = (id, fonte, era) => {
-      if (fonte === "inv") { const r = rigaInv.get(id); if (r) return { b: r }; }
+      if (fonte === "inv") {
+        // (02/12/2026) copia di un'era precisa (Massimizza produzioni): statistiche di quell'era
+        const st = era ? copieInventario.get(id)?.find(x => AGES_BY_ID.get(x.era)?.age === era)?.stats : undefined;
+        const r = rigaInv.get(id);
+        if (st) { const base = r ?? BUILDING_BY_ID.get(id); if (base) return { b: conStatsEra(base, st) }; }
+        if (r) return { b: r };
+      }
       const ge = fonte === "citta" ? geDi.get(id) : undefined;
       if (ge) return { b: ge };
       const csv = BUILDING_BY_ID.get(id);
@@ -5238,44 +5276,74 @@ export default function App() {
     };
     const alleati = new Map<string, number>();
     for (const a of importedAllies) if (a.isPlaced && !a.isFragment && a.placedInMapEntityId) alleati.set(a.placedInMapEntityId, (alleati.get(a.placedInMapEntityId) ?? 0) + 1);
+    // Massimizza produzioni (02/12/2026): una riga per riga della tab Inventario (non sommate
+    // per edificio), con cosa consuma una copia: l'edificio in inventario ("b:") e i kit ("k:").
+    // Le scorte sono condivise: un kit usato per un edificio non c'è più per le alternative
+    // (es. Neo Lunara / Neo Solara Emporio dallo stesso kit). Le copie già in inventario senza
+    // kit sono divise per era (le altre, migliorate o fabbricate, hanno i valori della riga).
+    const scorte: Record<string, number> = {};
+    const aggiungiScorta = (k: string, n: number) => { scorte[k] = (scorte[k] ?? 0) + n; };
+    inventoryMatched.forEach(e => aggiungiScorta(`b:${e.cityEntityId}`, e.inStock));
+    inventoryUnmatched.forEach(e => aggiungiScorta(`b:${e.cityEntityId}`, e.inStock));
+    inventoryUpgradeKits.forEach(e => aggiungiScorta(`k:${e.kitId}`, e.inStock));
+    inventorySelectionKits.forEach(e => aggiungiScorta(`k:${e.kitId}`, e.inStock));
+    const inventarioEre: CandidatoEra[] = [];
+    /** Edifici in inventario con la riga "così com'è" (senza kit). */
+    const puri = new Set<string>();
+    for (const b of processedInventoryKitBuildings as InventoryRowBuilding[]) {
+      const d = dimensioniDaSize(b.size);
+      const puro = b._invBadge !== "FAB" && b._invBadge !== "INV_UPGRADED" && (b._fabSourceId ?? b.cityEntityId) === b.cityEntityId;
+      // riga senza kit: tutte le copie in inventario (l'ottimizzatore dell'inventario ne "migliora"
+      // alcune coi kit, ma si possono anche mettere come sono: le scorte condivise fanno il resto)
+      const qty = puro ? Math.max(b.kitCount ?? 1, scorte[`b:${b.cityEntityId}`] ?? 0) : b.kitCount ?? 1;
+      if (!d || !b.cityEntityId || b.isUnresolved || qty <= 0) continue;
+      const kit = b._invBadge === "FAB" || b._invBadge === "INV_UPGRADED";
+      const consumo: Record<string, number> = {};
+      // FAB: kitsUsed è il totale delle `qty` copie; righe dell'inventario: è quello di UNA copia
+      const kits = b._fabKitsUsed ?? [], perCopia = b._invBadge === "FAB" ? 1 / qty : 1;
+      for (const k of kits) consumo[`k:${k}`] = (consumo[`k:${k}`] ?? 0) + perCopia;
+      if (b._invBadge !== "FAB") consumo[`b:${b._fabSourceId ?? b.cityEntityId}`] = 1;
+      const c: CandidatoPlanner = {
+        entityId: b.cityEntityId, name: displayName(b.cityEntityId, b.name, gameLang), ...d, roadLevel: roadDi(b.cityEntityId, b.road),
+        isGreatBuilding: !!b.isGreatBuilding, isMilitary: militare(b.cityEntityId, b.isMilitary), qty, consumo,
+        ...(kit ? { daKit: true } : {}), ...(b._invLevel ? { level: b._invLevel } : {}),
+      };
+      let resto = qty;
+      if (puro) {
+        puri.add(b.cityEntityId);
+        for (const x of copieInventario.get(b.cityEntityId) ?? []) {
+          const era = AGES_BY_ID.get(x.era)?.age, k = Math.min(x.n, resto);
+          if (!era || !x.stats || k <= 0) continue;
+          inventarioEre.push({ key: `${b.id}|${era}`, c: { ...c, qty: k }, era });
+          resto -= k;
+        }
+      }
+      if (resto > 0) inventarioEre.push({ key: b.id, c: { ...c, qty: resto } });
+    }
+    // edifici in inventario di cui l'ottimizzatore ha "migliorato" tutte le copie: anche la riga
+    // così com'è (si possono mettere senza usare i kit)
+    for (const [r, n] of Object.entries(scorte)) {
+      const id = r.slice(2), csv = BUILDING_BY_ID.get(id), d = csv && dimensioniDaSize(csv.size);
+      if (!r.startsWith("b:") || puri.has(id) || !csv || !d || n <= 0) continue;
+      inventarioEre.push({ key: `puro|${id}`, c: {
+        entityId: id, name: displayName(id, csv.name, gameLang), ...d, roadLevel: roadDi(id, csv.road),
+        isGreatBuilding: !!csv.isGreatBuilding, isMilitary: militare(id, csv.isMilitary), qty: n, consumo: { [r]: 1 },
+      } });
+    }
+    // popolazione libera di oggi: dal magazzino risorse (bacchetta v6, ponte), altrimenti somma della città
+    let popolazioneLibera: number | undefined = playerResources?.population;
+    if (popolazioneLibera === undefined && cityMapBuildings.length) {
+      popolazioneLibera = 0;
+      for (const b of cityMapBuildings) if (b.type !== "street") popolazioneLibera += valori(b.entityId, "citta", b.era)?.b.pop ?? 0;
+    }
     return {
+      inventarioEre, scorte, eraGiocatore: currentEra || FALLBACK_ERA, ...(popolazioneLibera !== undefined ? { popolazioneLibera } : {}),
       inventario: [...inv.values()].sort((a, b) => a.name.localeCompare(b.name)),
       database: [...famiglie.values()].sort((a, b) => a.name.localeCompare(b.name)),
       efficienza, valori, alleati, eraMassima,
     };
-  }, [cityMapBuildings, processedInventoryKitBuildings, processedBuildings, processedGreatBuildings, gameLang, uiLang, currentEra, fallbackBuildings, entityInstanceEraStats, applyEraStats, importedAllies]);
+  }, [cityMapBuildings, processedInventoryKitBuildings, processedBuildings, processedGreatBuildings, gameLang, uiLang, currentEra, fallbackBuildings, entityInstanceEraStats, applyEraStats, importedAllies, copieInventario, playerResources, inventoryMatched, inventoryUnmatched, inventoryUpgradeKits, inventorySelectionKits]);
 
-  const processedInventoryRawBuildings = useMemo<ProcessedBuilding[]>(() => {
-    const rows: InventoryRowBuilding[] = [];
-    const addRaw = (entry: InventoryEntry) => {
-      const bldId = entry.cityEntityId;
-      const name = entry.name ?? (ITALIAN_NAMES.get(bldId) ?? bldId);
-      const b: InventoryRowBuilding = resolveInventoryBase(bldId, name);
-      b.id = `raw-${bldId}`;
-      b.isFromKit = false;
-      b.kitCount = entry.inStock;
-      // Nessuno _invBadge: l'edificio appare normalmente senza evidenziazione verde
-      rows.push(b);
-    };
-    inventoryMatched.forEach(addRaw);
-    inventoryUnmatched.forEach(addRaw);
-    return rows;
-  }, [inventoryMatched, inventoryUnmatched, resolveInventoryBase]);
-
-  // Inventario › filtri Era e Beni dell'era: le copie possedute per edificio
-  // (InventoryEntry.ere da item.level, con le statistiche alla loro era).
-  // (era 1 = Età del bronzo esclusa: sono edifici di tutte le ere, utente 07/11)
-  const copieInventario = useMemo(() => {
-    const m = new Map<string, CopiaEra[]>();
-    const aggiungi = (e: InventoryEntry) => {
-      const c = Object.entries(e.ere ?? {}).map(([k, n]) => ({ era: Number(k), n, stats: e.statsEra?.[Number(k)] })).filter(x => x.era !== 1);
-      if (c.length) m.set(e.cityEntityId, c);
-    };
-    inventoryMatched.forEach(aggiungi);
-    inventoryUnmatched.forEach(aggiungi);
-    return m;
-  }, [inventoryMatched, inventoryUnmatched]);
-  const ereInventario = useMemo(() => [...new Set([...copieInventario.values()].flatMap(c => c.map(x => x.era)))].sort((a, b) => a - b), [copieInventario]);
   /** Colonna di beni di una copia (all'era `era`) che dà beni dell'era `x`, o null. */
   const colonnaBeniEra = (s0: Pick<EraStats, "beni" | "benip" | "benis"> | undefined, era: number, x: number): "beni" | "benip" | "benis" | null =>
     !s0 ? null : era === x && s0.beni > 0 ? "beni" : era === x + 1 && s0.benip > 0 ? "benip" : era === x - 1 && s0.benis > 0 ? "benis" : null;

@@ -11,13 +11,13 @@
 
 import { useMemo, useState } from "react";
 import type { CityMapBuilding } from "../data/cityMap";
-import { t, type UiKey, type UiLang } from "../data/ui-strings";
+import { t, type UiLang } from "../data/ui-strings";
 import { FALLBACK_ERA, ageName } from "../data/ages";
-import { formatDecimal, formatInt } from "../utils/format";
-import * as I from "../assets/icons";
 import { MAP_COLOR_GREAT_BUILDING, MAP_COLOR_MILITARY, MAP_COLOR_MILITARY2, MAP_COLOR_NO_ROAD_REQUIRED, MAP_COLOR_ROAD2_REQUIRED, MAP_COLOR_ROAD_REQUIRED } from "../components/cityMapPng";
 import { anelliSenzaInizio } from "./catene";
-import { CAMPI_PERCENTUALI, contaModifiche, deltaModifiche, NESSUNA_MODIFICA, riepilogoCelle, type Aggiunto, type CampoDelta, type CandidatiPlanner, type CandidatoPlanner, type FamigliaPlanner, type Modifiche } from "./modificheCitta";
+import TabellaDifferenze from "./TabellaDifferenze";
+import { contaModifiche, deltaModifiche, NESSUNA_MODIFICA, riepilogoCelle, type Aggiunto, type CandidatiPlanner, type CandidatoEra, type CandidatoPlanner, type FamigliaPlanner, type Modifiche } from "./modificheCitta";
+import { chiaveAggiunto, copieDisponibili, eraInferiore, risorseUsate } from "./massimizza";
 
 interface Props {
   /** Città vera (senza modifiche). */
@@ -41,45 +41,6 @@ function Colore({ c }: { c: Pick<CandidatoPlanner, "roadLevel" | "isGreatBuildin
   const col = c.isGreatBuilding ? MAP_COLOR_GREAT_BUILDING : c.isMilitary ? (c.roadLevel >= 2 ? MAP_COLOR_MILITARY2 : MAP_COLOR_MILITARY)
     : c.roadLevel >= 2 ? MAP_COLOR_ROAD2_REQUIRED : c.roadLevel > 0 ? MAP_COLOR_ROAD_REQUIRED : MAP_COLOR_NO_ROAD_REQUIRED;
   return <span className="inline-block h-2.5 w-2.5 shrink-0 rounded-sm" style={{ background: col }} />;
-}
-
-/** Colonne della tabella delle differenze: icona ed etichetta (quelle dei confronti fra ere);
- *  `gruppo` = prima colonna di un gruppo (bordo a sinistra, come nella tabella degli edifici). */
-const COLONNE_DELTA: ReadonlyArray<{ k: CampoDelta; icon: string; label: UiKey; gruppo?: true }> = [
-  { k: "area", icon: I.iconSize, label: "plannerEditDeltaArea" }, { k: "road", icon: I.iconRoad, label: "colRoad" },
-  { k: "pop", icon: I.iconPop, label: "diffPopulation", gruppo: true }, { k: "fel", icon: I.iconFel, label: "diffHappiness" },
-  { k: "general0", icon: I.iconGenAtk_A, label: "diffGenAtkAtk", gruppo: true }, { k: "general1", icon: I.iconGenDef_A, label: "diffGenDefAtk" },
-  { k: "general2", icon: I.iconGenAtk_D, label: "diffGenAtkDef" }, { k: "general3", icon: I.iconGenDef_D, label: "diffGenDefDef" },
-  { k: "gbg0", icon: I.iconCampiAtk_A, label: "diffGbgAtkAtk", gruppo: true }, { k: "gbg1", icon: I.iconCampiDef_A, label: "diffGbgDefAtk" },
-  { k: "gbg2", icon: I.iconCampiAtk_D, label: "diffGbgAtkDef" }, { k: "gbg3", icon: I.iconCampiDef_D, label: "diffGbgDefDef" },
-  { k: "sped0", icon: I.iconSpedAtk_A, label: "diffGeAtkAtk", gruppo: true }, { k: "sped1", icon: I.iconSpedDef_A, label: "diffGeDefAtk" },
-  { k: "sped2", icon: I.iconSpedAtk_D, label: "diffGeAtkDef" }, { k: "sped3", icon: I.iconSpedDef_D, label: "diffGeDefDef" },
-  { k: "iq0", icon: I.iconIQAtk_A, label: "diffIqAtkAtk", gruppo: true }, { k: "iq1", icon: I.iconIQDef_A, label: "diffIqDefAtk" },
-  { k: "iq2", icon: I.iconIQAtk_D, label: "diffIqAtkDef" }, { k: "iq3", icon: I.iconIQDef_D, label: "diffIqDefDef" },
-  { k: "iqMon", icon: I.iconIQMon, label: "diffIqCoins" }, { k: "iqMonB", icon: I.iconIQMonB, label: "diffIqCoinsBoost" },
-  { k: "iqMat", icon: I.iconIQMat, label: "diffIqMaterials" }, { k: "iqMatB", icon: I.iconIQMatB, label: "diffIqMaterialsBoost" },
-  { k: "iqBeni", icon: I.iconIQBeni, label: "diffIqGoods" }, { k: "iqTruppe", icon: I.iconIQTruppe, label: "diffIqUnits" },
-  { k: "iqAzioni", icon: I.iconIQAzioni, label: "diffIqActions" }, { k: "iqCap", icon: I.iconIQCap, label: "diffIqCapacity" },
-  { k: "mon", icon: I.iconMon, label: "diffCoins", gruppo: true }, { k: "monb", icon: I.iconMonB, label: "prodCoinsBoost" },
-  { k: "mat", icon: I.iconMat, label: "diffMaterials" }, { k: "matb", icon: I.iconMatB, label: "prodMaterialsBoost" },
-  { k: "fp", icon: I.iconFP, label: "diffForgePoints" }, { k: "fpb", icon: I.iconFPB, label: "diffForgePointsBoost" },
-  { k: "med", icon: I.iconMed, label: "diffMedals" }, { k: "medb", icon: I.iconMedB, label: "prodMedalsBoost" },
-  { k: "beni", icon: I.iconBeni, label: "diffGoods" }, { k: "benib", icon: I.iconBeniB, label: "diffGoodsBoost" },
-  { k: "benip", icon: I.iconBeniP, label: "diffGoodsPreviousEra" }, { k: "benis", icon: I.iconBeniS, label: "diffGoodsNextEra" },
-  { k: "benisp", icon: I.iconBeniSp, label: "diffGoodsSpecial" }, { k: "benispb", icon: I.iconBeniSpB, label: "diffGoodsSpecialBoost" },
-  { k: "benig", icon: I.iconBeniG, label: "diffTreasuryGoods" }, { k: "fur", icon: I.iconFUR, label: "diffRogues" },
-  { k: "tr", icon: I.iconTR, label: "diffUnits" }, { k: "trne", icon: I.iconTRNE, label: "diffUnitsNextEra" },
-  { k: "bp", icon: I.iconBP, label: "diffBlueprints" }, { k: "fsp", icon: I.iconFSP, label: "prodRushSpecial" },
-  { k: "tpm", icon: I.iconTPM, label: "prodRushMaterials" }, { k: "tpb", icon: I.iconTPB, label: "prodRushGoods" },
-  { k: "adm", icon: I.iconAiuto, label: "diffMassAid" }, { k: "mod", icon: I.iconOneUp, label: "diffOneUpKit" },
-  { k: "rin", icon: I.iconRinn, label: "diffRenovationKit" }, { k: "imm", icon: I.iconImm, label: "diffStoreBuilding" },
-];
-/** Differenza con il segno: "+1.250", "−0,5", "+5%"; 0 = "–". */
-function formatDelta(k: CampoDelta, v: number): string {
-  if (CAMPI_PERCENTUALI.has(k)) { const p = Math.round(v * 100); return p ? `${p > 0 ? "+" : "−"}${Math.abs(p)}%` : "–"; }
-  const r = Math.round(v * 10) / 10;
-  if (!r) return "–";
-  return `${r > 0 ? "+" : "−"}${Number.isInteger(r) ? formatInt(Math.abs(r)) : formatDecimal(Math.abs(r), 1)}`;
 }
 
 const norm = (s: string) => s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
@@ -124,14 +85,19 @@ export default function ModificaCitta({ citta, cittaModificata, modifiche, setMo
     const tolti = new Set(modifiche.tolti); tolti.delete(id);
     setModifiche({ ...modifiche, tolti });
   };
-  const aggiungi = (c: CandidatoPlanner, fonte: Aggiunto["fonte"]) =>
-    setModifiche({ ...modifiche, aggiunti: [...modifiche.aggiunti, { uid: `${Date.now().toString(36)}-${++contatoreUid}`, c, fonte }] });
+  const aggiungi = (c: CandidatoPlanner, fonte: Aggiunto["fonte"], r?: CandidatoEra) =>
+    setModifiche({ ...modifiche, aggiunti: [...modifiche.aggiunti, { uid: `${Date.now().toString(36)}-${++contatoreUid}`, c, fonte, ...(r ? { riga: r.key } : {}), ...(r?.era ? { era: r.era } : {}) }] });
   const togliAggiunto = (uid: string) => setModifiche({ ...modifiche, aggiunti: modifiche.aggiunti.filter(a => a.uid !== uid) });
 
   // ── Colonna "Aggiungi"
+  // (03/12/2026, bug) Inventario: le righe della tab Inventario (non più sommate per edificio,
+  // che contava più volte i kit condivisi), con le scorte di edifici e kit in comune: usare un kit
+  // toglie le copie a tutte le righe che ne hanno bisogno (come Massimizza produzioni).
+  const righeInv: readonly CandidatoEra[] = useMemo(() => candidati.inventarioEre ?? candidati.inventario.map(c => ({ key: c.entityId, c })), [candidati.inventarioEre, candidati.inventario]);
+  const usate = useMemo(() => risorseUsate(modifiche.aggiunti), [modifiche.aggiunti]);
   const usatiInv = useMemo(() => {
     const m = new Map<string, number>();
-    for (const a of modifiche.aggiunti) if (a.fonte === "inv") m.set(a.c.entityId, (m.get(a.c.entityId) ?? 0) + 1);
+    for (const a of modifiche.aggiunti) if (a.fonte === "inv") m.set(chiaveAggiunto(a), (m.get(chiaveAggiunto(a)) ?? 0) + 1);
     return m;
   }, [modifiche.aggiunti]);
   const q = norm(cercaAgg.trim());
@@ -139,9 +105,12 @@ export default function ModificaCitta({ citta, cittaModificata, modifiche, setMo
   const effAgg = (id: string) => candidati.efficienza.get(id) ?? -Infinity;
   const livelloDi = (f: FamigliaPlanner) => Math.min(livelloScelto.get(f.key) ?? f.livelli.length - 1, f.livelli.length - 1);
   const inventario = useMemo(() => {
-    const l = candidati.inventario.filter(c => !q || norm(c.name).includes(q));
-    return ordineAgg === "eff" ? [...l].sort((a, b) => effAgg(b.entityId) - effAgg(a.entityId) || a.name.localeCompare(b.name)) : l;
-  }, [candidati.inventario, q, ordineAgg]); // eslint-disable-line react-hooks/exhaustive-deps
+    // righe senza copie possibili (kit o edifici usati altrove) nascoste, se non ne hai messe
+    const l = righeInv.filter(r => (!q || norm(r.c.name).includes(q))
+      && ((usatiInv.get(r.key) ?? 0) > 0 || copieDisponibili(r.c, 0, usate, candidati.scorte) > 0));
+    return ordineAgg === "eff" ? [...l].sort((a, b) => effAgg(b.c.entityId) - effAgg(a.c.entityId) || a.c.name.localeCompare(b.c.name))
+      : [...l].sort((a, b) => a.c.name.localeCompare(b.c.name));
+  }, [righeInv, q, ordineAgg, usatiInv, usate, candidati.scorte]); // eslint-disable-line react-hooks/exhaustive-deps
   const database = useMemo(() => {
     if (q.length < 2) return [];
     const l = candidati.database.filter(f => norm(f.name).includes(q) || f.livelli.some(x => norm(x.name).includes(q)));
@@ -221,32 +190,7 @@ export default function ModificaCitta({ citta, cittaModificata, modifiche, setMo
       )}
 
       {/* Cosa cambia: una riga di icone e una di differenze (verde = di più, rosso = di meno) */}
-      {differenze && (
-        <div className="mb-2 rounded border border-slate-800">
-          <div className="border-b border-slate-800 px-2 py-1 font-bold text-slate-200">{t("plannerEditDeltaTitle", uiLang)}</div>
-          <div className="overflow-x-auto">
-            <table className="border-collapse text-[12px]">
-              <thead><tr>
-                {COLONNE_DELTA.map(c => (
-                  <th key={c.k} title={t(c.label, uiLang)} className={`px-1.5 pb-0.5 pt-1 ${c.gruppo ? "border-l border-slate-700" : ""}`}>
-                    <img src={c.icon} alt={t(c.label, uiLang)} className="mx-auto h-5 w-5 max-w-none object-contain" />
-                  </th>
-                ))}
-              </tr></thead>
-              <tbody><tr>
-                {COLONNE_DELTA.map(c => {
-                  const v = differenze.delta[c.k], neutro = c.k === "area" || c.k === "road";
-                  const testo = formatDelta(c.k, v);
-                  return (
-                    <td key={c.k} title={t(c.label, uiLang)} className={`whitespace-nowrap px-1.5 pb-1 text-center font-mono ${c.gruppo ? "border-l border-slate-700" : ""} ${
-                      testo === "–" ? "text-slate-600" : neutro ? "text-slate-200" : v > 0 ? "text-emerald-400" : "text-red-400"}`}>{testo}</td>
-                  );
-                })}
-              </tr></tbody>
-            </table>
-          </div>
-        </div>
-      )}
+      {differenze && <TabellaDifferenze delta={differenze.delta} uiLang={uiLang} />}
 
       {/* Messaggi, tutti dopo la tabella (utente 11/11): stato del Planner, poi gli avvisi.
           Spazio (tre livelli): nessuna cella libera → impossibile; meno celle delle strade
@@ -325,17 +269,19 @@ export default function ModificaCitta({ citta, cittaModificata, modifiche, setMo
           <div className="max-h-80 overflow-y-auto p-1">
             {scheda === "inv" && (inventario.length === 0
               ? <div className="p-2 text-slate-500">{t(candidati.inventario.length ? "plannerEditNoResults" : "plannerEditNoInventory", uiLang)}</div>
-              : inventario.map(c => {
-                const usati = usatiInv.get(c.entityId) ?? 0, resta = (c.qty ?? 0) - usati;
+              : inventario.map(r => {
+                const c = r.c, usati = usatiInv.get(r.key) ?? 0, resta = copieDisponibili(c, usati, usate, candidati.scorte);
                 return (
-                  <div key={c.entityId} className={riga(usati ? "aggiunto" : undefined)}>
+                  <div key={r.key} className={riga(usati ? "aggiunto" : undefined)}>
                     <Colore c={c} />
                     <span className={`min-w-0 flex-1 truncate ${usati ? "text-emerald-300" : "text-slate-200"}`} title={c.name}>{c.name}</span>
+                    {c.daKit && <span className="shrink-0 rounded border border-teal-700 px-1 text-[10px] font-bold text-teal-300" title={t("mxKitTitle", uiLang)}>KIT</span>}
+                    {eraInferiore(r.era, candidati.eraGiocatore) && r.era && <span className="shrink-0 whitespace-nowrap rounded border border-orange-800 px-1 text-[10px] text-orange-300" title={t("mxEraInferiore", uiLang)}>▼ {ageName(r.era, uiLang)}</span>}
                     {ordineAgg === "eff" && candidati.efficienza.has(c.entityId) && <span className="text-[11px] text-amber-400">{candidati.efficienza.get(c.entityId)!.toFixed(1)}</span>}
                     <span className="text-[11px] text-slate-500">{c.w}×{c.h}</span>
                     {badgeAggiunti(usati)}
                     <span className="w-8 text-right text-slate-300" title={t("plannerEditAvailable", uiLang)}>{resta}</span>
-                    <button type="button" disabled={bloccato || resta <= 0} onClick={() => aggiungi(c, "inv")} title={t("plannerEditAddOne", uiLang)}
+                    <button type="button" disabled={bloccato || resta <= 0} onClick={() => aggiungi(c, "inv", r)} title={t("plannerEditAddOne", uiLang)}
                       className={`${pulsante} border-emerald-600 text-emerald-300 hover:bg-emerald-950`}>+</button>
                   </div>
                 );

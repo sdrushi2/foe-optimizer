@@ -1,5 +1,14 @@
 # Novità di FoE Optimizer
 
+## Versione 2.035 (02/12/2026)
+### Novità
+- Planner: Massimizza produzioni, per aumentare una produzione scegliendo cosa togliere dalla città e cosa mettere dall'inventario
+
+### Correzioni
+- Planner › Modifica città: i kit che servono a più edifici non si contano più più volte
+
+---
+
 ## Versione 2.033 (30/11/2026)
 ### Novità
 - Insediamenti › Polinesia: nuovo planner, con import dal gioco, Ottimizza conchiglie e Ottimizza diplomazia

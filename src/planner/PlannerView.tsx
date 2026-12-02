@@ -24,11 +24,12 @@ import { t, type UiLang } from "../data/ui-strings";
 import { localDateStamp, prefissoFile } from "../utils/format";
 import { POTENZA_PLANNER_KEY } from "../utils/storage";
 import { esportaCittaJson, scaricaJson, type CittaJson, type MetaExport } from "../data/cityMapJson";
-import { ChartColumn, Clapperboard, Cpu, Map as MapIcon, Pause, Pencil, Play, RotateCcw, SkipForward, Sparkles, Undo2, type LucideIcon } from "lucide-react";
+import { ChartColumn, Clapperboard, Cpu, Map as MapIcon, Pause, Pencil, Play, RotateCcw, SkipForward, Sparkles, TrendingUp, Undo2, type LucideIcon } from "lucide-react";
 import type { RibbonGroup, RibbonItem } from "../ui/ribbon/Ribbon";
 import { cittaDaEditor } from "./editorPonte";
 import VideoTutorial from "./VideoTutorial";
 import ModificaCitta from "./ModificaCitta";
+import MassimizzaProduzioni, { STATO_MASSIMIZZA_INIZIALE, type StatoMassimizza } from "./MassimizzaProduzioni";
 import { applicaModifiche, contaModifiche, eNuovo, NESSUNA_MODIFICA, type CandidatiPlanner, type Modifiche } from "./modificheCitta";
 import { celleBlocchi, richiedeDueCorsie, verificaDueCorsie, type Nucleo } from "./dueCorsie";
 
@@ -285,6 +286,10 @@ export default function PlannerView({ cityMapBuildings: cittaProfilo, cityMapUnl
   const cittaVera: readonly CityMapBuilding[] = esterna?.buildings ?? cittaProfilo;
   const [modifiche, setModifiche] = useState<Modifiche>(NESSUNA_MODIFICA);
   const [pannelloModifica, setPannelloModifica] = useState(false);
+  /** (02/12/2026) "Massimizza produzioni": pannello alternativo a Modifica città, con le sue scelte
+   *  (restano chiudendo il pannello; "Applica" le copia in Modifica città). */
+  const [pannelloMassimizza, setPannelloMassimizza] = useState(false);
+  const [statoMassimizza, setStatoMassimizza] = useState<StatoMassimizza>(STATO_MASSIMIZZA_INIZIALE);
   const cityMapBuildings = useMemo(() => applicaModifiche(cittaVera, modifiche), [cittaVera, modifiche]);
   /** Entità militari da collegare comunque alla strada con Alcatraz / Nave
    *  (interruttori nel riquadro informativo; di default nessuna). */
@@ -1071,7 +1076,7 @@ export default function PlannerView({ cityMapBuildings: cittaProfilo, cityMapUnl
     eliminatiRef.current = new Set(); setEliminati(new Set());
     dueRef.current = tutte([]);
     // città vera: via le modifiche temporanee ("Modifica città")
-    setModifiche(NESSUNA_MODIFICA); setPannelloModifica(false);
+    setModifiche(NESSUNA_MODIFICA); setPannelloModifica(false); setPannelloMassimizza(false);
   };
   /** Scenari visibili (calcolati e non eliminati). */
   const visibili = (outcome ?? []).filter(sc => !eliminati.has(sc.id));
@@ -1420,7 +1425,7 @@ export default function PlannerView({ cityMapBuildings: cittaProfilo, cityMapUnl
     return t("plannerCpuTitle", uiLang, core, n, c.semi, Math.round(lavoro * 100), Math.round((100 * n * c.semi * lavoro) / core));
   })();
   const firmaNastro = [running, paused, completando, anySearching, anyFilling, smussando, puoAnnullaCompl, puoAnnullaMan,
-    !!esterna, nModifiche, pannelloModifica, videoAperto, potenza, titoloCpu, uiLang,
+    !!esterna, nModifiche, pannelloModifica, pannelloMassimizza, videoAperto, potenza, titoloCpu, uiLang,
     mappa?.attiva ?? "-", statistiche.conStrada, statistiche.quadrati, statistiche.orizzontali, statistiche.verticali, statistiche.senzaStrada, statistiche.strade, statistiche.aCatena, statistiche.set, nomiSet].join("|");
   const mappaRef = useRef(mappa);
   mappaRef.current = mappa;
@@ -1452,8 +1457,10 @@ export default function PlannerView({ cityMapBuildings: cittaProfilo, cityMapUnl
     // 2.0: Mappa anche con la città da JSON (Modifica solo con la città selezionata)
     if (mappa || !esterna) gruppi.push({ id: "pl-citta", label: L("r2GrpCity"), icon: MapIcon, priority: 1, rows: [[
       ...(mappa ? [b("mappa", MapIcon, L("r2Map"), () => mappaRef.current?.cambia(), { active: mappa.attiva })] : []),
-      ...(!esterna ? [b("modifica", Pencil, nModifiche ? `${L("r2PlEditCity")} · ${nModifiche}` : L("r2PlEditCity"), () => setPannelloModifica(v => !v),
-        { active: pannelloModifica, disabled: bloccato, title: L(bloccato ? "plannerEditCityLocked" : "plannerEditCityTitle") })] : []),
+      ...(!esterna ? [b("modifica", Pencil, nModifiche ? `${L("r2PlEditCity")} · ${nModifiche}` : L("r2PlEditCity"), () => { setPannelloModifica(v => !v); setPannelloMassimizza(false); },
+        { active: pannelloModifica, disabled: bloccato, title: L(bloccato ? "plannerEditCityLocked" : "plannerEditCityTitle") }),
+      b("massimizza", TrendingUp, L("r2PlMaximize"), () => { setPannelloMassimizza(v => !v); setPannelloModifica(false); },
+        { active: pannelloMassimizza, title: L("r2PlMaximizeTitle") })] : []),
     ]] });
     gruppi.push(
       { id: "pl-cpu", label: L("r2GrpCpu"), icon: Cpu, rows: [[{ kind: "custom", id: "cpu", render: () => (
@@ -1507,6 +1514,13 @@ export default function PlannerView({ cityMapBuildings: cittaProfilo, cityMapUnl
         <ModificaCitta citta={cittaVera} cittaModificata={cityMapBuildings} modifiche={modifiche} setModifiche={setModifiche}
           candidati={candidati} celleSbloccate={problem.cells.size} bloccato={running && !paused} inCorsa={running}
           onChiudi={() => setPannelloModifica(false)} uiLang={uiLang} />
+      )}
+      {pannelloMassimizza && !esterna && (
+        <MassimizzaProduzioni citta={cittaVera} candidati={candidati} celleSbloccate={problem.cells.size}
+          stato={statoMassimizza} setStato={setStatoMassimizza} scollegati={scollegatiIniziali} daCollegare={scollegatiDaCollegare}
+          bloccato={running && !paused} inCorsa={running}
+          onApplica={m => { setModifiche(m); setPannelloMassimizza(false); setPannelloModifica(true); }}
+          onChiudi={() => setPannelloMassimizza(false)} uiLang={uiLang} />
       )}
       {problem.geRifornimento.length > 0 && militari > 0 && (
         // Militari da collegare comunque alla strada (solo con Alcatraz / Nave,

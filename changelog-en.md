@@ -1,5 +1,14 @@
 # FoE Optimizer Changelog
 
+## Version 2.035 (02/12/2026)
+### New
+- Planner: Maximize production, to raise a production by choosing what to remove from the city and what to place from the inventory
+
+### Bug Fixes
+- Planner › Edit city: kits that several buildings need are no longer counted more than once
+
+---
+
 ## Version 2.033 (30/11/2026)
 ### New
 - Settlements › Polynesia: new planner, with import from the game, Optimize shells and Optimize diplomacy
