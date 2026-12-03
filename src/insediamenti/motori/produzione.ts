@@ -515,6 +515,121 @@ export function rimettiAlPosto(edifici: EdificioPiazzato[], ora: Array<{ id: str
   }
 }
 
+/** (03/12/2026, utente) Potatura delle strade a fine ricerca, come fa il Planner della città: la
+ *  rete è scelta col riempimento goloso, che a volte lascia una strada servita a un solo edificio
+ *  (es. uno Shanti all'angolo) mentre spostando quell'edificio di una casella toccherebbe già
+ *  un'altra strada. Per ogni strada che si può togliere tenendo la rete collegata all'Ambasciata:
+ *  si toglie e gli edifici collegati che restano senza strada si rimettono nel posto più vicino
+ *  che tocca una strada (anche sulla casella liberata); se non c'è, si prova prima a spostare di
+ *  una casella un edificio vicino. Gli stessi edifici restano collegati, quindi valuta e
+ *  popolazione non cambiano: una strada in meno (ognuna costa 200 rupie) a parità di resa.
+ *  Si ripete finché si toglie qualcosa. Modifica `edifici` e restituisce le strade rimaste. */
+export function potaStrade(req: Pick<RichiestaOttimizzatore, "righe" | "colonne" | "libere" | "ambasciata">, amb: { row: number; col: number }, strade: number[], edifici: EdificioPiazzato[]): number[] {
+  const R = req.righe, C = req.colonne, N = R * C;
+  const VUOTA = -1, BLOCCO = -2, STRADA = -3;
+  const g = new Int32Array(N);
+  const suAmb = new Uint8Array(N);
+  const inAmb = (r: number, c: number) => r >= amb.row && r < amb.row + req.ambasciata.h && c >= amb.col && c < amb.col + req.ambasciata.w;
+  for (let i = 0; i < N; i++) {
+    const r = Math.floor(i / C), c = i % C;
+    g[i] = !req.libere[i] || inAmb(r, c) ? BLOCCO : VUOTA;
+    if (!inAmb(r, c) && ((r > 0 && inAmb(r - 1, c)) || (r < R - 1 && inAmb(r + 1, c)) || (c > 0 && inAmb(r, c - 1)) || (c < C - 1 && inAmb(r, c + 1)))) suAmb[i] = 1;
+  }
+  const rete = strade.slice();
+  for (const x of rete) g[x] = STRADA;
+  const metti = (k: number, v: number) => { const e = edifici[k]!; for (let i = 0; i < e.h; i++) for (let j = 0; j < e.w; j++) g[(e.row + i) * C + e.col + j] = v; };
+  edifici.forEach((_, k) => metti(k, k));
+  /** Il rettangolo w×h in (r, c) è tutto vuoto? */
+  const vuoto = (r: number, c: number, w: number, h: number) => {
+    if (r < 0 || c < 0 || r + h > R || c + w > C) return false;
+    for (let i = 0; i < h; i++) for (let j = 0; j < w; j++) if (g[(r + i) * C + c + j] !== VUOTA) return false;
+    return true;
+  };
+  /** Il rettangolo tocca (di lato) una strada? */
+  const tocca = (r: number, c: number, w: number, h: number) => {
+    for (let i = 0; i < h; i++) {
+      if (c > 0 && g[(r + i) * C + c - 1] === STRADA) return true;
+      if (c + w < C && g[(r + i) * C + c + w] === STRADA) return true;
+    }
+    for (let j = 0; j < w; j++) {
+      if (r > 0 && g[(r - 1) * C + c + j] === STRADA) return true;
+      if (r + h < R && g[(r + h) * C + c + j] === STRADA) return true;
+    }
+    return false;
+  };
+  /** Le strade restano tutte collegate all'Ambasciata senza `via`? */
+  const collegataSenza = (via: number) => {
+    const visto = new Uint8Array(N), coda: number[] = [];
+    for (const x of rete) if (x !== via && suAmb[x]) { visto[x] = 1; coda.push(x); }
+    let n = coda.length;
+    while (coda.length) {
+      const x = coda.pop()!, r = Math.floor(x / C), c = x % C;
+      for (const y of [r > 0 ? x - C : -1, r < R - 1 ? x + C : -1, c > 0 ? x - 1 : -1, c < C - 1 ? x + 1 : -1]) {
+        if (y >= 0 && y !== via && !visto[y] && g[y] === STRADA) { visto[y] = 1; n++; coda.push(y); }
+      }
+    }
+    return n === rete.length - 1;
+  };
+  /** Rimette gli edifici `k` (già tolti dalla griglia) nel posto vuoto più vicino che tocca una
+   *  strada; se uno non trova posto annulla tutto e restituisce false. */
+  const rimetti = (ks: number[]): boolean => {
+    const fatti: Array<{ k: number; row: number; col: number }> = [];
+    for (const k of [...ks].sort((a, b) => edifici[b]!.w * edifici[b]!.h - edifici[a]!.w * edifici[a]!.h)) {
+      const e = edifici[k]!;
+      let best = -1, bestD = Infinity;
+      for (let r = 0; r + e.h <= R; r++) for (let c = 0; c + e.w <= C; c++) {
+        const d = Math.abs(r - e.row) + Math.abs(c - e.col);
+        if (d >= bestD || !vuoto(r, c, e.w, e.h) || !tocca(r, c, e.w, e.h)) continue;
+        best = r * C + c; bestD = d;
+      }
+      if (best < 0) {
+        for (const f of fatti.reverse()) { metti(f.k, VUOTA); edifici[f.k]!.row = f.row; edifici[f.k]!.col = f.col; }
+        return false;
+      }
+      fatti.push({ k, row: e.row, col: e.col });
+      e.row = Math.floor(best / C); e.col = best % C;
+      metti(k, k);
+    }
+    return true;
+  };
+  for (let giro = 0, tolta = true; tolta && giro < 200; giro++) {
+    tolta = false;
+    // prima le punte (una sola strada vicina): sono quelle che di solito servono a un edificio solo
+    const vicine = (x: number) => { const r = Math.floor(x / C), c = x % C; let n = 0;
+      if (r > 0 && g[x - C] === STRADA) n++; if (r < R - 1 && g[x + C] === STRADA) n++;
+      if (c > 0 && g[x - 1] === STRADA) n++; if (c < C - 1 && g[x + 1] === STRADA) n++; return n; };
+    for (const via of [...rete].sort((a, b) => vicine(a) - vicine(b))) {
+      if (!collegataSenza(via)) continue;
+      g[via] = VUOTA;
+      const orfani = edifici.map((e, k) => (e.collegato && !tocca(e.row, e.col, e.w, e.h) ? k : -1)).filter((k) => k >= 0);
+      let ok = !orfani.length;
+      if (!ok) {
+        for (const k of orfani) metti(k, VUOTA);
+        ok = rimetti(orfani);
+        if (!ok) {
+          // spostare di una casella un edificio vicino alla strada tolta per fare posto
+          const vr = Math.floor(via / C), vc = via % C;
+          for (let k = 0; k < edifici.length && !ok; k++) {
+            const e = edifici[k]!;
+            if (orfani.includes(k) || e.row > vr + 4 || e.row + e.h < vr - 4 || e.col > vc + 4 || e.col + e.w < vc - 4) continue;
+            for (const [dr, dc] of [[0, 1], [0, -1], [1, 0], [-1, 0]] as const) {
+              metti(k, VUOTA);
+              if (!vuoto(e.row + dr, e.col + dc, e.w, e.h) || (e.collegato && !tocca(e.row + dr, e.col + dc, e.w, e.h))) { metti(k, k); continue; }
+              e.row += dr; e.col += dc; metti(k, k);
+              if (rimetti(orfani)) { ok = true; break; }
+              metti(k, VUOTA); e.row -= dr; e.col -= dc; metti(k, k);
+            }
+          }
+        }
+        if (!ok) for (const k of orfani) metti(k, k);
+      }
+      if (ok) { rete.splice(rete.indexOf(via), 1); tolta = true; break; }
+      g[via] = STRADA;
+    }
+  }
+  return rete;
+}
+
 type Archivio = Map<number, { valutaOra: number; amb: { row: number; col: number }; strade: number[]; seme?: number }>;
 
 function registra(archivi: Archivio[], amb: { row: number; col: number }, strade: number[], s: number, seme?: number) {
@@ -620,21 +735,38 @@ function ricuoci(req: RichiestaOttimizzatore, amb: { row: number; col: number },
   void curS;
 }
 
-/** Dall'archivio ai tentativi completi (edifici ricalcolati), solo quelli utili. */
+/** Dall'archivio ai tentativi completi (edifici ricalcolati), solo quelli utili.
+ *  (03/12/2026) Ogni rete passa da `potaStrade`: un tentativo può scendere di numero di strade a
+ *  parità di resa, quindi prima si potano tutti, poi per ogni numero di strade si tiene il
+ *  migliore e infine solo quelli che producono più di tutti i tentativi con meno strade. */
 function tentativi(req: RichiestaOttimizzatore, archivio: Archivio): Tentativo[] {
-  const ord = [...archivio.entries()].sort((a, b) => a[0] - b[0]);
-  const out: Tentativo[] = [];
-  for (const [k, a] of ord) {
+  const potati = new Map<number, { amb: { row: number; col: number }; strade: number[]; val: Valutazione; vuote: number[] }>();
+  for (const [k, a] of archivio) {
     if (req.maxStrade !== undefined && k > req.maxStrade) continue;   // troppe strade per le rupie
-    if (out.length && a.valutaOra <= out[out.length - 1]!.valutaOra + 1e-9) continue;
     const vt = new Valutatore(req, a.amb);
     vt.seme = a.seme ?? 0;
     const val = vt.valuta(a.strade, true);
     if (!val.valido) continue;
+    const strade = req.senzaStrade ? a.strade : potaStrade(req, a.amb, a.strade, val.edifici!);
+    const prec = potati.get(strade.length);
+    if (prec && prec.val.valutaOra >= val.valutaOra - 1e-9) continue;
+    // caselle vuote: né edifici né strade (né Ambasciata, né bloccate)
+    const pieno = new Uint8Array(req.righe * req.colonne);
+    for (const s of strade) pieno[s] = 1;
+    for (const e of val.edifici!) for (let i = 0; i < e.h; i++) for (let j = 0; j < e.w; j++) pieno[(e.row + i) * req.colonne + e.col + j] = 1;
+    const vuote: number[] = [];
+    for (let i = 0; i < pieno.length; i++) {
+      const r = Math.floor(i / req.colonne), c = i % req.colonne;
+      if (!pieno[i] && req.libere[i] && !(r >= a.amb.row && r < a.amb.row + req.ambasciata.h && c >= a.amb.col && c < a.amb.col + req.ambasciata.w)) vuote.push(i);
+    }
+    potati.set(strade.length, { amb: a.amb, strade, val, vuote });
+  }
+  const out: Tentativo[] = [];
+  for (const [k, { amb, strade, val, vuote }] of [...potati.entries()].sort((x, y) => x[0] - y[0])) {
+    if (out.length && val.valutaOra <= out[out.length - 1]!.valutaOra + 1e-9) continue;
     rimettiAlPosto(val.edifici!, req.edificiOra);
     // strade già costruite in più: in caselle vuote, prima dove sono adesso (restano ferme)
     const daParcheggiare = Math.max(0, (req.stradeEsistenti ?? 0) - k);
-    const vuote = vt.vuote();
     if (vuote.length < daParcheggiare) continue;
     const libera = new Set(vuote);
     const ferme = (req.stradeOra ?? []).map((s) => s.row * req.colonne + s.col).filter((s) => libera.has(s));
@@ -645,8 +777,8 @@ function tentativi(req: RichiestaOttimizzatore, archivio: Archivio): Tentativo[]
     const conRupie = [...req.residenze, ...(req.produttori ?? [])];
     for (const e of val.edifici!) if (e.collegato && conRupie.some((r) => r.id === e.id)) collegate[e.id] = (collegate[e.id] ?? 0) + 1;
     out.push({
-      strade: k, valutaOra: val.valutaOra, ambasciata: a.amb,
-      celleStrada: a.strade.map((s) => ({ row: Math.floor(s / req.colonne), col: s % req.colonne })),
+      strade: k, valutaOra: val.valutaOra, ambasciata: amb,
+      celleStrada: strade.map((s) => ({ row: Math.floor(s / req.colonne), col: s % req.colonne })),
       edifici: val.edifici!, popolazione: val.popolazione!, collegate, parcheggiate,
     });
   }

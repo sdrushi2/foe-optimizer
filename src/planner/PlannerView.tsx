@@ -30,6 +30,7 @@ import { cittaDaEditor } from "./editorPonte";
 import VideoTutorial from "./VideoTutorial";
 import ModificaCitta from "./ModificaCitta";
 import MassimizzaProduzioni, { STATO_MASSIMIZZA_INIZIALE, type StatoMassimizza } from "./MassimizzaProduzioni";
+import { popolazioneDopo } from "./massimizza";
 import { applicaModifiche, contaModifiche, eNuovo, NESSUNA_MODIFICA, type CandidatiPlanner, type Modifiche } from "./modificheCitta";
 import { celleBlocchi, richiedeDueCorsie, verificaDueCorsie, type Nucleo } from "./dueCorsie";
 
@@ -1405,6 +1406,11 @@ export default function PlannerView({ cityMapBuildings: cittaProfilo, cityMapUnl
   const puoAnnullaCompl = completando && visibili.some(sc => primaRef.current[sc.id]);
   const puoAnnullaMan = (paused || !running) && !smussando && visibili.some(sc => manuali[sc.id]);
   const nModifiche = contaModifiche(modifiche);
+  // (03/12/2026, utente) Modifica città: con la popolazione libera sotto zero gli edifici non si
+  // possono posizionare, quindi Ottimizza resta spento (come Applica di Massimizza produzioni)
+  const popInsufficiente = useMemo(() => !esterna && nModifiche > 0 && !!candidati.valori && candidati.popolazioneLibera !== undefined
+    && popolazioneDopo(cittaVera, modifiche, candidati.valori, candidati.popolazioneLibera, b => b.isInactive || !!scollegatiIniziali?.has(b.mapEntityId)) < 0,
+  [esterna, nModifiche, candidati, cittaVera, modifiche, scollegatiIniziali]);
   // "Statistiche attuali" (gruppo del nastro, in fondo): la città com'è ora.
   // Stessi conteggi delle righe degli scenari ("Con strada x/N", "Senza
   // strada x/N"): edifici del problema, municipio escluso, militari che
@@ -1425,7 +1431,7 @@ export default function PlannerView({ cityMapBuildings: cittaProfilo, cityMapUnl
     return t("plannerCpuTitle", uiLang, core, n, c.semi, Math.round(lavoro * 100), Math.round((100 * n * c.semi * lavoro) / core));
   })();
   const firmaNastro = [running, paused, completando, anySearching, anyFilling, smussando, puoAnnullaCompl, puoAnnullaMan,
-    !!esterna, nModifiche, pannelloModifica, pannelloMassimizza, videoAperto, potenza, titoloCpu, uiLang,
+    !!esterna, nModifiche, popInsufficiente, pannelloModifica, pannelloMassimizza, videoAperto, potenza, titoloCpu, uiLang,
     mappa?.attiva ?? "-", statistiche.conStrada, statistiche.quadrati, statistiche.orizzontali, statistiche.verticali, statistiche.senzaStrada, statistiche.strade, statistiche.aCatena, statistiche.set, nomiSet].join("|");
   const mappaRef = useRef(mappa);
   mappaRef.current = mappa;
@@ -1438,7 +1444,7 @@ export default function PlannerView({ cityMapBuildings: cittaProfilo, cityMapUnl
     const bloccato = running && !paused;
     const b = (id: string, icon: LucideIcon, label: string, onClick: () => void, extra: Partial<Extract<RibbonItem, { kind: "button" }>> = {}): RibbonItem =>
       ({ kind: "button", id, icon, label, onClick, ...extra });
-    const ottimizza = !running ? b("ottimizza", Play, L("r2PlOptimize"), () => void a().start())
+    const ottimizza = !running ? b("ottimizza", Play, L("r2PlOptimize"), () => void a().start(), popInsufficiente ? { disabled: true, title: `${L("mxPop")}: ${L("mxPopNota").toLowerCase()}` } : {})
       : paused && !completando ? b("ottimizza", Play, L("r2PlOptimize"), () => a().riprendi(), { disabled: smussando, title: L("plannerResumeTitle") })
       : b("ottimizza", Pause, L("r2PlPause"), () => a().pausa(), { disabled: completando || !anySearching, title: L("plannerPauseTitle"), active: true });
     const smussaB = smussando ? b("smussa", Pause, L("r2PlPause"), () => { stopSmussaRef.current = true; }, { active: true })
@@ -1512,7 +1518,7 @@ export default function PlannerView({ cityMapBuildings: cittaProfilo, cityMapUnl
       {videoAperto && <div className="px-3 pt-2"><VideoTutorial uiLang={uiLang} /></div>}
       {pannelloModifica && !esterna && (
         <ModificaCitta citta={cittaVera} cittaModificata={cityMapBuildings} modifiche={modifiche} setModifiche={setModifiche}
-          candidati={candidati} celleSbloccate={problem.cells.size} bloccato={running && !paused} inCorsa={running}
+          candidati={candidati} celleSbloccate={problem.cells.size} scollegati={scollegatiIniziali} bloccato={running && !paused} inCorsa={running}
           onChiudi={() => setPannelloModifica(false)} uiLang={uiLang} />
       )}
       {pannelloMassimizza && !esterna && (

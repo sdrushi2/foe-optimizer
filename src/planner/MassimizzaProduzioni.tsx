@@ -18,9 +18,9 @@ import { ageName } from "../data/ages";
 import { formatDecimal, formatInt } from "../utils/format";
 import * as I from "../assets/icons";
 import { SET_DI_EDIFICI } from "./catene";
-import TabellaDifferenze from "./TabellaDifferenze";
+import TabellaDifferenze, { Pop } from "./TabellaDifferenze";
 import { applicaModifiche, contaModifiche, deltaModifiche, NESSUNA_MODIFICA, riepilogoCelle, type CandidatiPlanner, type CandidatoEra, type Modifiche } from "./modificheCitta";
-import { boostObiettivo, chiaveAggiunto, chiaveInv, copieDisponibili, eraInferiore, risorseUsate, obiettivo, OBIETTIVI, produce, totaleObiettivo, valoreObiettivo, vociCitta, type IdObiettivo } from "./massimizza";
+import { popolazioneDopo, boostObiettivo, chiaveAggiunto, chiaveInv, copieDisponibili, eraInferiore, risorseUsate, obiettivo, OBIETTIVI, produce, totaleObiettivo, valoreObiettivo, vociCitta, type IdObiettivo } from "./massimizza";
 
 export interface StatoMassimizza { ob: IdObiettivo; m: Modifiche }
 export const STATO_MASSIMIZZA_INIZIALE: StatoMassimizza = { ob: "fsp", m: NESSUNA_MODIFICA };
@@ -63,8 +63,6 @@ const ASPETTO: Record<IdObiettivo, { icon: string; label: UiKey; title?: UiKey }
   imm: { icon: I.iconImm, label: "diffStoreBuilding" },
 };
 
-/** Popolazione di una copia come nella tabella degli edifici: verde se la dà, rossa se la consuma, vuota se 0. */
-const Pop = ({ v }: { v?: number }) => (v ? <span className={`badge-value justify-self-start ${v < 0 ? "badge-value-red" : "badge-value-green"}`}>{formatInt(v)}</span> : <span />);
 
 /** Numero senza segno: intero se lo è, altrimenti un decimale. */
 const num = (v: number) => { const r = Math.round(v * 10) / 10; return Number.isInteger(r) ? formatInt(r) : formatDecimal(r, 1); };
@@ -163,17 +161,8 @@ export default function MassimizzaProduzioni({ citta, candidati, celleSbloccate,
   const mancanoCelle = n ? Math.max(0, celle0.stradeAttuali - celle1.libere) : 0;
   // popolazione libera dopo: come la tabella delle differenze, ma togliere una casa scollegata o
   // inattiva non costa abitanti (oggi non li dà); chi consuma popolazione la libera comunque
-  const popDopo = useMemo(() => {
-    if (candidati.popolazioneLibera === undefined || !valori) return undefined;
-    let p = candidati.popolazioneLibera;
-    for (const b of citta) {
-      if (!m.tolti.has(b.mapEntityId)) continue;
-      const v = valori(b.entityId, "citta", b.era)?.b.pop ?? 0;
-      if (!(v > 0 && spentaOra(b))) p -= v;
-    }
-    for (const a of m.aggiunti) p += valori(a.c.entityId, a.fonte, a.era)?.b.pop ?? 0;
-    return p;
-  }, [candidati.popolazioneLibera, valori, citta, m, scollegati]); // eslint-disable-line react-hooks/exhaustive-deps
+  const popDopo = useMemo(() => (candidati.popolazioneLibera === undefined || !valori ? undefined
+    : popolazioneDopo(citta, m, valori, candidati.popolazioneLibera, spentaOra)), [candidati.popolazioneLibera, valori, citta, m, scollegati]); // eslint-disable-line react-hooks/exhaustive-deps
   const mancaPop = popDopo !== undefined && popDopo < 0 ? -popDopo : 0;
 
   // ── Ordinamento

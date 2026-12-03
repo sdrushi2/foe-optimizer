@@ -4,8 +4,12 @@
 ### Novità
 - Planner: Massimizza produzioni, per aumentare una produzione scegliendo cosa togliere dalla città e cosa mettere dall'inventario
 
+### Aggiornamenti
+- Planner › Modifica città: colonna Pop. e popolazione libera; se non basta Ottimizza resta spento
+
 ### Correzioni
 - Planner › Modifica città: i kit che servono a più edifici non si contano più più volte
+- Ottimizza rupie: niente strade in più quando basta spostare un edificio di una casella
 
 ---
 

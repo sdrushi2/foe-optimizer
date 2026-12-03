@@ -15,9 +15,11 @@ import { t, type UiLang } from "../data/ui-strings";
 import { FALLBACK_ERA, ageName } from "../data/ages";
 import { MAP_COLOR_GREAT_BUILDING, MAP_COLOR_MILITARY, MAP_COLOR_MILITARY2, MAP_COLOR_NO_ROAD_REQUIRED, MAP_COLOR_ROAD2_REQUIRED, MAP_COLOR_ROAD_REQUIRED } from "../components/cityMapPng";
 import { anelliSenzaInizio } from "./catene";
-import TabellaDifferenze from "./TabellaDifferenze";
+import TabellaDifferenze, { Pop } from "./TabellaDifferenze";
+import { formatInt } from "../utils/format";
+import { iconPop } from "../assets/icons";
 import { contaModifiche, deltaModifiche, NESSUNA_MODIFICA, riepilogoCelle, type Aggiunto, type CandidatiPlanner, type CandidatoEra, type CandidatoPlanner, type FamigliaPlanner, type Modifiche } from "./modificheCitta";
-import { chiaveAggiunto, copieDisponibili, eraInferiore, risorseUsate } from "./massimizza";
+import { chiaveAggiunto, copieDisponibili, eraInferiore, popolazioneDopo, risorseUsate } from "./massimizza";
 
 interface Props {
   /** Città vera (senza modifiche). */
@@ -28,6 +30,8 @@ interface Props {
   setModifiche: (m: Modifiche) => void;
   candidati: CandidatiPlanner;
   celleSbloccate: number;
+  /** Copie scollegate dalla strada in città (mapEntityId): togliere una casa scollegata non costa abitanti. */
+  scollegati?: ReadonlySet<string>;
   /** Ricerca in corso (non in pausa): niente modifiche. */
   bloccato: boolean;
   /** Planner avviato (anche in pausa): cambiare la città lo riavvia. */
@@ -47,7 +51,7 @@ const norm = (s: string) => s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g,
 const LIMITE_RISULTATI = 60;
 let contatoreUid = 0;
 
-export default function ModificaCitta({ citta, cittaModificata, modifiche, setModifiche, candidati, celleSbloccate, bloccato, inCorsa, onChiudi, uiLang }: Props) {
+export default function ModificaCitta({ citta, cittaModificata, modifiche, setModifiche, candidati, celleSbloccate, scollegati, bloccato, inCorsa, onChiudi, uiLang }: Props) {
   const [cercaCitta, setCercaCitta] = useState("");
   const [ordine, setOrdine] = useState<"nome" | "eff">("eff");
   const [scheda, setScheda] = useState<"inv" | "db">("inv");
@@ -59,12 +63,12 @@ export default function ModificaCitta({ citta, cittaModificata, modifiche, setMo
 
   // ── Colonna "In città": edifici raggruppati per tipo (municipio e strade esclusi)
   const gruppi = useMemo(() => {
-    const m = new Map<string, { entityId: string; name: string; w: number; h: number; ids: string[]; c: Pick<CandidatoPlanner, "roadLevel" | "isGreatBuilding" | "isMilitary"> }>();
+    const m = new Map<string, { entityId: string; name: string; w: number; h: number; ids: string[]; era?: string; c: Pick<CandidatoPlanner, "roadLevel" | "isGreatBuilding" | "isMilitary"> }>();
     for (const b of citta) {
       if (b.type === "street" || b.type === "main_building") continue;
       const g = m.get(b.entityId);
       if (g) g.ids.push(b.mapEntityId);
-      else m.set(b.entityId, { entityId: b.entityId, name: b.name, w: b.w, h: b.h, ids: [b.mapEntityId], c: { roadLevel: b.roadLevel ?? 1, isGreatBuilding: b.isGreatBuilding, isMilitary: b.isMilitary } });
+      else m.set(b.entityId, { entityId: b.entityId, name: b.name, w: b.w, h: b.h, ids: [b.mapEntityId], era: b.era, c: { roadLevel: b.roadLevel ?? 1, isGreatBuilding: b.isGreatBuilding, isMilitary: b.isMilitary } });
     }
     return [...m.values()];
   }, [citta]);
@@ -132,6 +136,13 @@ export default function ModificaCitta({ citta, cittaModificata, modifiche, setMo
   // Tabella delle differenze (11/11/2026, utente): aggiunti − tolti, colonna per colonna
   const differenze = useMemo(() => (n && candidati.valori ? deltaModifiche(citta, modifiche, candidati.valori) : null), [n, citta, modifiche, candidati.valori]);
   const alleatiTolti = tolti.reduce((s, b) => s + (candidati.alleati?.get(b.mapEntityId) ?? 0), 0);
+  // (03/12/2026, utente) Popolazione libera dopo le modifiche: sotto zero gli edifici non si possono posizionare
+  const popOggi = candidati.popolazioneLibera, valori = candidati.valori;
+  const popDopo = useMemo(() => (popOggi === undefined || !valori ? undefined
+    : popolazioneDopo(citta, modifiche, valori, popOggi, b => b.isInactive || !!scollegati?.has(b.mapEntityId))), [popOggi, valori, citta, modifiche, scollegati]);
+  /** Popolazione di una copia (colonna Pop.). */
+  const popDi = (id: string, fonte: "citta" | "inv" | "db", era?: string) => valori?.(id, fonte, era)?.b.pop;
+  const cellaPop = (v?: number) => <span className="w-16 shrink-0 text-right"><Pop v={v} className="" /></span>;
 
   const etichettaLivello = (c: CandidatoPlanner) => (c.level ? t("plannerLevel", uiLang, c.level) : "");
   /** Riga delle liste: con modifiche, sfondo tinto e barra a sinistra (rosso = tolti, verde = aggiunti). */
@@ -164,6 +175,10 @@ export default function ModificaCitta({ citta, cittaModificata, modifiche, setMo
         <span>{t("plannerEditAdded", uiLang)} <b className="text-emerald-300">{modifiche.aggiunti.length}</b> ({celleAggiunte ? `+${celleAggiunte}` : "0"} {t("plannerEditCells", uiLang)})</span>
         <span>{t("plannerEditFree", uiLang)} <b className={dopo.libere < prima.stradeAttuali ? "text-amber-300" : "text-slate-100"}>{dopo.libere}</b>
           <span className="text-slate-500"> {t("plannerEditFreeNow", uiLang, prima.libere, prima.stradeAttuali)}</span></span>
+        {popOggi !== undefined && popDopo !== undefined && (
+          <span className="flex items-center gap-1"><img src={iconPop} alt="" className="h-4 w-4 object-contain" />{t("mxPopLibera", uiLang)}
+            <b className={`font-mono ${popDopo < 0 ? "text-red-400" : "text-sky-300"}`}>{formatInt(Math.round(popOggi))}{n > 0 ? ` → ${formatInt(Math.round(popDopo))}` : ""}</b></span>
+        )}
       </div>
 
       {/* Elenco delle modifiche, ognuna annullabile */}
@@ -196,6 +211,7 @@ export default function ModificaCitta({ citta, cittaModificata, modifiche, setMo
           Spazio (tre livelli): nessuna cella libera → impossibile; meno celle delle strade
           di oggi → il Planner deve risparmiare strade, non è detto che ci riesca; città più
           piena → c'è spazio sulla carta, ma non è garantito (dipende dal Planner). */}
+      {popDopo !== undefined && popDopo < 0 && <div className="mb-2 font-bold text-red-300">⛔ {t("mxPop", uiLang)}: {t("mxPopNota", uiLang).toLowerCase()}</div>}
       {bloccato && <div className="mb-2 text-amber-300">{t("plannerEditCityLocked", uiLang)}</div>}
       {!bloccato && inCorsa && <div className="mb-2 text-sky-300">{t("plannerEditCityRestarts", uiLang)}</div>}
       {(geTolti || anelliSoli.length > 0 || celleAggiunte > celleTolte || (differenze && (differenze.eraMassima > 0 || differenze.senzaDati > 0)) || alleatiTolti > 0) && (
@@ -232,6 +248,7 @@ export default function ModificaCitta({ citta, cittaModificata, modifiche, setMo
                 <div key={g.entityId} className={riga(k ? "tolto" : undefined)}>
                   <Colore c={g.c} />
                   <span className={`min-w-0 flex-1 truncate ${!k ? "text-slate-200" : restano ? "text-red-300" : "text-red-400/70 line-through"}`} title={g.name}>{g.name}</span>
+                  {cellaPop(popDi(g.entityId, "citta", g.era))}
                   {ordine === "eff" && eff !== undefined && <span className="text-[11px] text-amber-400">{eff.toFixed(1)}</span>}
                   <span className="text-[11px] text-slate-500">{g.w}×{g.h}</span>
                   {k > 0 && <span className="rounded bg-red-700 px-1 text-[11px] font-bold text-white">−{k}</span>}
@@ -274,9 +291,13 @@ export default function ModificaCitta({ citta, cittaModificata, modifiche, setMo
                 return (
                   <div key={r.key} className={riga(usati ? "aggiunto" : undefined)}>
                     <Colore c={c} />
-                    <span className={`min-w-0 flex-1 truncate ${usati ? "text-emerald-300" : "text-slate-200"}`} title={c.name}>{c.name}</span>
-                    {c.daKit && <span className="shrink-0 rounded border border-teal-700 px-1 text-[10px] font-bold text-teal-300" title={t("mxKitTitle", uiLang)}>KIT</span>}
-                    {eraInferiore(r.era, candidati.eraGiocatore) && r.era && <span className="shrink-0 whitespace-nowrap rounded border border-orange-800 px-1 text-[10px] text-orange-300" title={t("mxEraInferiore", uiLang)}>▼ {ageName(r.era, uiLang)}</span>}
+                    {/* nome e badge KIT / era inferiore subito dopo (come in Massimizza produzioni) */}
+                    <span className="flex min-w-0 flex-1 items-center gap-1.5">
+                      <span className={`truncate ${usati ? "text-emerald-300" : "text-slate-200"}`} title={c.name}>{c.name}</span>
+                      {c.daKit && <span className="shrink-0 rounded border border-teal-700 px-1 text-[10px] font-bold text-teal-300" title={t("mxKitTitle", uiLang)}>KIT</span>}
+                      {eraInferiore(r.era, candidati.eraGiocatore) && r.era && <span className="shrink-0 whitespace-nowrap rounded border border-orange-800 px-1 text-[10px] text-orange-300" title={t("mxEraInferiore", uiLang)}>▼ {ageName(r.era, uiLang)}</span>}
+                    </span>
+                    {cellaPop(popDi(c.entityId, "inv", r.era))}
                     {ordineAgg === "eff" && candidati.efficienza.has(c.entityId) && <span className="text-[11px] text-amber-400">{candidati.efficienza.get(c.entityId)!.toFixed(1)}</span>}
                     <span className="text-[11px] text-slate-500">{c.w}×{c.h}</span>
                     {badgeAggiunti(usati)}
@@ -300,6 +321,7 @@ export default function ModificaCitta({ citta, cittaModificata, modifiche, setMo
                       <Colore c={c} />
                       <span className={`min-w-0 flex-1 truncate ${k ? "text-emerald-300" : "text-slate-200"}`} title={c.name}>{f.name}</span>
                       {badgeAggiunti(k)}
+                      {cellaPop(popDi(c.entityId, "db"))}
                       {ordineAgg === "eff" && candidati.efficienza.has(c.entityId) && <span className="text-[11px] text-amber-400">{candidati.efficienza.get(c.entityId)!.toFixed(1)}</span>}
                       {f.livelli.length > 1 && (
                         <select value={i} onChange={e => setLivelloScelto(new Map(livelloScelto).set(f.key, Number(e.currentTarget.value)))} aria-label={`${t("plannerEditLevelLabel", uiLang)} · ${f.name}`}

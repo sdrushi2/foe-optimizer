@@ -50,6 +50,11 @@ function formatDelta(k: CampoDelta, v: number): string {
   return `${r > 0 ? "+" : "−"}${Number.isInteger(r) ? formatInt(Math.abs(r)) : formatDecimal(Math.abs(r), 1)}`;
 }
 
+/** Popolazione di una copia come nella tabella degli edifici: verde se la dà, rossa se la consuma,
+ *  vuota se 0 (colonne Pop. di Modifica città e Massimizza produzioni). */
+export const Pop = ({ v, className = "justify-self-start" }: { v?: number; className?: string }) =>
+  (v ? <span className={`badge-value ${className} ${v < 0 ? "badge-value-red" : "badge-value-green"}`}>{formatInt(v)}</span> : <span className={className} />);
+
 export default function TabellaDifferenze({ delta, uiLang, className = "mb-2" }: { delta: Readonly<Record<CampoDelta, number>>; uiLang: UiLang; className?: string }) {
   return (
     <div className={`${className} rounded border border-slate-800`}>

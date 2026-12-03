@@ -4,8 +4,12 @@
 ### New
 - Planner: Maximize production, to raise a production by choosing what to remove from the city and what to place from the inventory
 
+### Update
+- Planner › Edit city: Pop. column and free population; if it isn't enough Optimize stays disabled
+
 ### Bug Fixes
 - Planner › Edit city: kits that several buildings need are no longer counted more than once
+- Optimize rupees: no extra roads when moving a building by one tile is enough
 
 ---
 

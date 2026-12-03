@@ -83,6 +83,20 @@ export function vociCitta(citta: readonly CityMapBuilding[], m: Modifiche, valor
   return voci;
 }
 
+/** Popolazione libera dopo le modifiche: quella di oggi − popolazione dei tolti + quella degli
+ *  aggiunti. Togliere una casa spenta (scollegata o inattiva) non costa abitanti (oggi non li dà);
+ *  chi consuma popolazione la libera comunque. */
+export function popolazioneDopo(citta: readonly CityMapBuilding[], m: Modifiche, valori: Valori, oggi: number, spento: (b: CityMapBuilding) => boolean = () => false): number {
+  let p = oggi;
+  for (const b of citta) {
+    if (!m.tolti.has(b.mapEntityId)) continue;
+    const v = valori(b.entityId, "citta", b.era)?.b.pop ?? 0;
+    if (!(v > 0 && spento(b))) p -= v;
+  }
+  for (const a of m.aggiunti) p += valori(a.c.entityId, a.fonte, a.era)?.b.pop ?? 0;
+  return p;
+}
+
 /** Copia di un'era inferiore a quella del giocatore (le ere ≤ 1 sono "di tutte le ere"). */
 export function eraInferiore(era: string | undefined, eraGiocatore: string | undefined): boolean {
   if (!era || !eraGiocatore) return false;
