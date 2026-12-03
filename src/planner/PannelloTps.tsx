@@ -112,6 +112,9 @@ export default function PannelloTps({ citta, m, candidati, uso, setUso, bersagli
   const [cercando, setCercando] = useState(false);
   /** Anche gli edifici limitati dell'inventario (spento: rendono solo finché non scadono) */
   const [conLimitati, setConLimitati] = useState(false);
+  /** (04/12/2026, utente) Uso dei TPS prodotti (acceso di default): spento, niente colonne dei TPS e la
+   *  Differenza (e MASSIMIZZA PF & BENI) guardano solo la produzione della città. */
+  const [usaTps, setUsaTps] = useState(true);
   const [scelta, setScelta] = useState<number | null>(null);
   const lavoratori = useRef<Worker[]>([]);
   /** copie della città per unità e righe dell'inventario della ricerca in corso (per ricostruire le modifiche) */
@@ -157,7 +160,7 @@ export default function PannelloTps({ citta, m, candidati, uso, setUso, bersagli
     const celle = riepilogoCelle(citta, celleSbloccate);
     const req: Omit<RichiestaTutto, "seme"> = {
       ingresso, citta: listaCitta.map(({ ed, gr, costo, pop, ids }) => ({ ids, ed, gr, costo, pop })), inv, scorte: { ...(candidati.scorte ?? {}) },
-      bersaglio: scelto && stat ? { id: scelto.entityId, s: stat as unknown as Record<string, unknown>, age: scelto.era ?? eraGiocatore, tutteLeEre: isAllAgeBuildingId(scelto.entityId) } : null,
+      bersaglio: usaTps && scelto && stat ? { id: scelto.entityId, s: stat as unknown as Record<string, unknown>, age: scelto.era ?? eraGiocatore, tutteLeEre: isAllAgeBuildingId(scelto.entityId) } : null,
       popOggi: candidati.popolazioneLibera ?? 1e12, libere: celle.libere, strade: celle.stradeAttuali, tempoMs: DURATA_TUTTO_MS,
     };
     mappa.current = { citta: listaCitta.map(u => u.ids), inv: righe };
@@ -193,7 +196,7 @@ export default function PannelloTps({ citta, m, candidati, uso, setUso, bersagli
   const clicSol = (k: "modifiche" | "pf" | "beni" | "punteggio") => setOrdSol(o => cambiaOrdine(o, k, x => (x === "modifiche" ? 1 : -1)));
   const ordinate = useMemo(() => ordina(diradate, ordSol.dir, x => x[ordSol.k], x => String(x.modifiche).padStart(5, "0")), [diradate, ordSol]);
   /** Colonne della tabella delle soluzioni (intestazione e righe uguali). */
-  const colonneSol = "grid grid-cols-[minmax(0,1fr)_4.5rem_4.5rem_5rem] gap-x-2";
+  const colonneSol = "grid grid-cols-[minmax(0,1fr)_3.75rem_3.75rem_4rem] gap-x-1.5";
   /** Carica una soluzione nelle liste (copie tolte e messe). */
   const scegli = (sol: SoluzioneTutto) => {
     const mp = mappa.current;
@@ -253,14 +256,14 @@ export default function PannelloTps({ citta, m, candidati, uso, setUso, bersagli
             <tr className="border-b border-slate-800 align-bottom text-slate-400">
               <th className="px-2 py-1 text-left">{t("prodColumnLabel", uiLang)}</th>
               {/* Bersaglio: uso, edificio (proposti o cercati nel database), provenienza */}
-              <th className="w-[16rem] min-w-[16rem] border-x border-amber-900/60 bg-amber-950/20 px-2 py-1 text-left font-normal">
+              <th className={`w-[16rem] min-w-[16rem] border-x border-amber-900/60 bg-amber-950/20 px-2 py-1 text-left font-normal ${usaTps ? "" : "opacity-40"}`}>
                 <div className="mb-1 cursor-help font-bold text-amber-300" title={t("tpsColBersaglioTitle", uiLang)}>{t("tpsColBersaglio", uiLang)}</div>
                 <div className="flex flex-col gap-1">
-                  <select value={uso} onChange={e => { setUso(e.currentTarget.value as UsoTps); setBersaglio(null); }} aria-label={t("tpsUso", uiLang)}
+                  <select value={uso} disabled={!usaTps} onChange={e => { setUso(e.currentTarget.value as UsoTps); setBersaglio(null); }} aria-label={t("tpsUso", uiLang)}
                     className="rounded border border-slate-700 bg-slate-900 px-1 py-0.5 text-slate-200">
                     {USI.map(u => <option key={u.id} value={u.id}>{t(u.label, uiLang)}</option>)}
                   </select>
-                  <select value={scelto ? `${scelto.fonte}|${scelto.entityId}|${scelto.era ?? ""}` : ""} aria-label={t("tpsColBersaglio", uiLang)}
+                  <select value={scelto ? `${scelto.fonte}|${scelto.entityId}|${scelto.era ?? ""}` : ""} aria-label={t("tpsColBersaglio", uiLang)} disabled={!usaTps}
                     onChange={e => { const [f, id, era] = e.currentTarget.value.split("|"); const x = [...possibili.map(p => p.b), ...(scelto ? [scelto] : [])].find(p => p.fonte === f && p.entityId === id && (p.era ?? "") === era); if (x) setBersaglio(x); }}
                     className="w-full rounded border border-slate-700 bg-slate-900 px-1 py-0.5 text-slate-200">
                     {!scelto && <option value="">{t("tpsNessunBersaglio", uiLang)}</option>}
@@ -273,7 +276,7 @@ export default function PannelloTps({ citta, m, candidati, uso, setUso, bersagli
                     ))}
                   </select>
                   <div className="relative">
-                    <input type="search" value={cerca} onInput={e => setCerca(e.currentTarget.value)} placeholder={t("tpsCercaDb", uiLang)}
+                    <input type="search" value={cerca} disabled={!usaTps} onInput={e => setCerca(e.currentTarget.value)} placeholder={t("tpsCercaDb", uiLang)}
                       className="w-full rounded border border-slate-700 bg-slate-900 px-1 py-0.5 text-slate-100" />
                     {trovati.length > 0 && (
                       <div className="absolute left-0 right-0 top-full z-10 max-h-48 overflow-y-auto rounded border border-slate-700 bg-slate-950 shadow-lg">
@@ -287,10 +290,10 @@ export default function PannelloTps({ citta, m, candidati, uso, setUso, bersagli
                 </div>
               </th>
               <th className="px-2 py-1 text-right">{t("tpsColOggi", uiLang)}</th>
-              {colonnaTps(tpsOggi, "tpsColRendOggi")}
-              <th className="px-2 py-1 text-right" title={t("tpsColOggiTpsTitle", uiLang)}>{t("tpsColOggiTps", uiLang)}</th>
+              {usaTps && colonnaTps(tpsOggi, "tpsColRendOggi")}
+              {usaTps && <th className="px-2 py-1 text-right" title={t("tpsColOggiTpsTitle", uiLang)}>{t("tpsColOggiTps", uiLang)}</th>}
               <th className="px-2 py-1 text-right">{t("tpsColDopo", uiLang)}</th>
-              {colonnaTps(tpsDopo, "tpsColRendDopo", tpsDopo - tpsOggi)}
+              {usaTps && colonnaTps(tpsDopo, "tpsColRendDopo", tpsDopo - tpsOggi)}
               <th className="px-2 py-1 text-right" title={t("tpsColFinaleTitle", uiLang)}>{t("tpsColFinale", uiLang)}</th>
               {/* la colonna più importante: guadagno o perdita finale rispetto a "Oggi con TPS" */}
               <th className="border-l-2 border-emerald-700 bg-emerald-950/30 px-3 py-1 text-right text-[13px] font-bold uppercase tracking-wider text-emerald-200" title={t("tpsColDiffTitle", uiLang)}>{t("tpsColDiff", uiLang)}</th>
@@ -298,7 +301,7 @@ export default function PannelloTps({ citta, m, candidati, uso, setUso, bersagli
           </thead>
           <tbody>
             {righe.map(r => {
-              const rendOggi = tpsOggi * r.val(raccoltaOggi), rendDopo = tpsDopo * r.val(raccoltaDopo);
+              const rendOggi = usaTps ? tpsOggi * r.val(raccoltaOggi) : 0, rendDopo = usaTps ? tpsDopo * r.val(raccoltaDopo) : 0;
               const oggiTps = r.val(oggi) + rendOggi, fin = r.val(dopo) + rendDopo;
               const evid = r.evid ? "font-bold text-amber-200" : "text-amber-300";
               return (
@@ -309,12 +312,12 @@ export default function PannelloTps({ citta, m, candidati, uso, setUso, bersagli
                       <span className={r.evid ? "font-bold text-slate-100" : "text-slate-300"}>{r.nome}</span>
                     </span>
                   </td>
-                  <td className={`${cella} border-x border-amber-900/60 bg-amber-950/20 text-violet-300`}>{raccoltaDopo && r.val(raccoltaDopo) ? formatInt(r.val(raccoltaDopo)) : "–"}</td>
+                  <td className={`${cella} border-x border-amber-900/60 bg-amber-950/20 text-violet-300 ${usaTps ? "" : "opacity-40"}`}>{raccoltaDopo && r.val(raccoltaDopo) ? formatInt(r.val(raccoltaDopo)) : "–"}</td>
                   <td className={`${cella} ${evid}`}>{formatInt(r.val(oggi))}</td>
-                  <td className={`${cella} ${tpsCella} text-sky-300`}>{rendOggi ? `+${formatInt(rendOggi)}` : "–"}</td>
-                  <td className={`${cella} ${evid}`}>{formatInt(oggiTps)}</td>
+                  {usaTps && <td className={`${cella} ${tpsCella} text-sky-300`}>{rendOggi ? `+${formatInt(rendOggi)}` : "–"}</td>}
+                  {usaTps && <td className={`${cella} ${evid}`}>{formatInt(oggiTps)}</td>}
                   <td className={`${cella} ${evid}`}>{formatInt(r.val(dopo))}{delta(r.val(dopo) - r.val(oggi))}</td>
-                  <td className={`${cella} ${tpsCella} text-sky-300`}>{rendDopo ? `+${formatInt(rendDopo)}` : "–"}{delta(rendDopo - rendOggi)}</td>
+                  {usaTps && <td className={`${cella} ${tpsCella} text-sky-300`}>{rendDopo ? `+${formatInt(rendDopo)}` : "–"}{delta(rendDopo - rendOggi)}</td>}
                   <td className={`${cella} ${evid}`}>{formatInt(fin)}</td>
                   <td className={`border-l-2 border-emerald-700 bg-emerald-950/30 px-3 py-1 text-right font-mono text-base font-bold ${Math.round(fin - oggiTps) > 0 ? "text-emerald-300" : Math.round(fin - oggiTps) < 0 ? "text-red-400" : "text-slate-500"}`}>
                     {Math.round(fin - oggiTps) === 0 ? "0" : `${fin > oggiTps ? "+" : "−"}${formatInt(Math.abs(Math.round(fin - oggiTps)))}`}
@@ -327,12 +330,20 @@ export default function PannelloTps({ citta, m, candidati, uso, setUso, bersagli
       </div>
       {/* MASSIMIZZA TUTTO: pulsantone e soluzioni trovate */}
       <div className="w-72 shrink-0 p-2">
-        <button type="button" onClick={cercando ? fermaTutto : avviaTutto} disabled={!scelto || !candidati.ingressoProduzione}
+        <button type="button" onClick={cercando ? fermaTutto : avviaTutto} disabled={(usaTps && !scelto) || !candidati.ingressoProduzione}
           title={t("tpsTuttoTitle", uiLang)}
           className={`w-full rounded-lg border-2 px-3 py-4 text-lg font-extrabold uppercase tracking-wider disabled:cursor-not-allowed disabled:opacity-40 ${cercando
             ? "border-amber-500 bg-amber-900/60 text-amber-100 hover:bg-amber-800/60" : "border-emerald-400 bg-emerald-700 text-white shadow-lg shadow-emerald-900/50 hover:bg-emerald-600"}`}>
           {cercando ? t("tpsTuttoFerma", uiLang) : t("tpsTutto", uiLang)}
         </button>
+        {/* uso dei TPS prodotti: acceso di default; cambiarlo invalida le soluzioni trovate */}
+        <label className={`mt-2 flex cursor-pointer items-center gap-2 text-[12px] ${usaTps ? "text-sky-200" : "text-slate-300"}`} title={t("tpsUsaTpsTitle", uiLang)}>
+          <button type="button" role="switch" aria-checked={usaTps} disabled={cercando} onClick={() => { setUsaTps(v => !v); setSoluzioni([]); setScelta(null); }}
+            className={`relative h-5 w-9 shrink-0 rounded-full transition-colors disabled:opacity-40 ${usaTps ? "bg-sky-600" : "bg-slate-600"}`}>
+            <span className={`absolute top-0.5 h-4 w-4 rounded-full bg-white transition-all ${usaTps ? "left-[18px]" : "left-0.5"}`} />
+          </button>
+          {t("tpsUsaTps", uiLang)}
+        </label>
         {/* edifici limitati: spenti di default */}
         <label className={`mt-2 flex cursor-pointer items-center gap-2 text-[12px] ${conLimitati ? "text-amber-200" : "text-slate-300"}`} title={t("tpsLimitatiTitle", uiLang)}>
           <button type="button" role="switch" aria-checked={conLimitati} disabled={cercando} onClick={() => setConLimitati(v => !v)}
@@ -376,7 +387,7 @@ export default function PannelloTps({ citta, m, candidati, uso, setUso, bersagli
         <p className="font-bold text-red-300">{t("tpsAttenzione3", uiLang)}</p>
       </div>
       </div>
-      {!scelto && <div className="px-2 py-1.5 text-[12px] text-amber-300">{t("tpsNessunBersaglioNota", uiLang)}</div>}
+      {usaTps && !scelto && <div className="px-2 py-1.5 text-[12px] text-amber-300">{t("tpsNessunBersaglioNota", uiLang)}</div>}
     </div>
   );
 }

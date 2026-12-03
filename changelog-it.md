@@ -3,7 +3,7 @@
 ## Versione 2.035 (02/12/2026)
 ### Novità
 - Planner: Incrementa, per aumentare una produzione scegliendo cosa togliere dalla città e cosa mettere dall'inventario
-- Planner › Modifica diventa Modifica & Massimizza: quanto valgono i TPS in PF e beni usati su un edificio a scelta, e Massimizza PF & beni per trovare le combinazioni migliori
+- Planner › Modifica diventa Modifica & Massimizza: quanto valgono i TPS in PF e beni usati su un edificio a scelta, e Massimizza PF & beni per trovare le combinazioni migliori, con o senza l'uso dei TPS
 
 ### Aggiornamenti
 - Planner › Modifica: elenchi come in Incrementa (colonne Area, Pop., Eff. e Copie ordinabili), popolazione libera; se non basta Ottimizza resta spento

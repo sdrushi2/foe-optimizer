@@ -3174,6 +3174,11 @@ const UI_STRINGS = {
     en: "Off: limited buildings from the inventory are not placed. They produce a lot but only for a few days, then they expire and production drops: a structural city shouldn't count on them.",
   },
   tpsTutto: { it: "Massimizza PF & beni", en: "Maximize FP & goods" },
+  tpsUsaTps: { it: "Includi l'uso dei TPS prodotti", en: "Include using the FSPs produced" },
+  tpsUsaTpsTitle: {
+    it: "Acceso: la Differenza e Massimizza PF & beni contano anche i PF e i beni dei TPS prodotti usati sul bersaglio. Spento: solo la produzione della città.",
+    en: "On: the Difference and Maximize FP & goods also count the FP and goods from using the FSPs produced on the target. Off: city production only.",
+  },
   tpsTuttoFerma: { it: "Ferma", en: "Stop" },
   tpsTuttoTitle: {
     it: "Prova moltissime combinazioni fra edifici da togliere dalla città e da mettere dall'inventario per avere la Differenza più alta (PF + Totale beni), con popolazione e spazio che bastano",

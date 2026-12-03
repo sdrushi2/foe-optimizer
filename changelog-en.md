@@ -3,7 +3,7 @@
 ## Version 2.035 (02/12/2026)
 ### New
 - Planner: Boost, to raise a production by choosing what to remove from the city and what to place from the inventory
-- Planner › Edit becomes Edit & Maximize: what FSPs are worth in FP and goods when used on a building of your choice, and Maximize FP & goods to find the best combinations
+- Planner › Edit becomes Edit & Maximize: what FSPs are worth in FP and goods when used on a building of your choice, and Maximize FP & goods to find the best combinations, with or without using the FSPs
 
 ### Update
 - Planner › Edit: lists like in Boost (sortable Area, Pop., Eff. and Copies columns), free population; if it isn't enough Optimize stays disabled
