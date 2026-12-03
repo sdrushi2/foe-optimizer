@@ -5,7 +5,7 @@
 - Planner: Maximize production, to raise a production by choosing what to remove from the city and what to place from the inventory
 
 ### Update
-- Planner › Edit city: Pop. column and free population; if it isn't enough Optimize stays disabled
+- Planner › Edit city: lists like in Maximize production (sortable Area, Pop., Eff. and Copies columns), free population; if it isn't enough Optimize stays disabled
 
 ### Bug Fixes
 - Planner › Edit city: kits that several buildings need are no longer counted more than once

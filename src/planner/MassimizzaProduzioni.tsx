@@ -19,7 +19,8 @@ import { formatDecimal, formatInt } from "../utils/format";
 import * as I from "../assets/icons";
 import { SET_DI_EDIFICI } from "./catene";
 import TabellaDifferenze, { Pop } from "./TabellaDifferenze";
-import { applicaModifiche, contaModifiche, deltaModifiche, NESSUNA_MODIFICA, riepilogoCelle, type CandidatiPlanner, type CandidatoEra, type Modifiche } from "./modificheCitta";
+import { Area, cambiaOrdine, Colore, Eff, Intestazione, Num, ordina, type Ordine } from "./elenchi";
+import { applicaModifiche, contaModifiche, deltaModifiche, NESSUNA_MODIFICA, riepilogoCelle, type CandidatiPlanner, type CandidatoEra, type CandidatoPlanner, type Modifiche } from "./modificheCitta";
 import { popolazioneDopo, boostObiettivo, chiaveAggiunto, chiaveInv, copieDisponibili, eraInferiore, risorseUsate, obiettivo, OBIETTIVI, produce, totaleObiettivo, valoreObiettivo, vociCitta, type IdObiettivo } from "./massimizza";
 
 export interface StatoMassimizza { ob: IdObiettivo; m: Modifiche }
@@ -68,9 +69,8 @@ const ASPETTO: Record<IdObiettivo, { icon: string; label: UiKey; title?: UiKey }
 const num = (v: number) => { const r = Math.round(v * 10) / 10; return Number.isInteger(r) ? formatInt(r) : formatDecimal(r, 1); };
 const conSegno = (v: number) => { const r = Math.round(v * 10) / 10; return r > 0 ? `+${num(r)}` : r < 0 ? `−${num(-r)}` : "0"; };
 
-type ChiaveL = "nome" | "caselle" | "pop" | "eff" | "copie";
-type ChiaveR = "nome" | "caselle" | "pop" | "perCas" | "val" | "copie";
-interface Ordine<K> { k: K; dir: 1 | -1 }
+type ChiaveL = "nome" | "area" | "pop" | "eff" | "copie";
+type ChiaveR = "nome" | "area" | "pop" | "perCas" | "val" | "copie";
 let contatoreUid = 0;
 
 export default function MassimizzaProduzioni({ citta, candidati, celleSbloccate, stato, setStato, scollegati, daCollegare, bloccato, inCorsa, onApplica, onChiudi, uiLang }: Props) {
@@ -90,7 +90,7 @@ export default function MassimizzaProduzioni({ citta, candidati, celleSbloccate,
   // ── Sacrificabili: copie della città per edificio ed era (municipio, strade, GE e produttori
   //    esclusi; un inattivo non produce, quindi resta anche se il suo tipo produrrebbe l'obiettivo)
   const gruppi = useMemo(() => {
-    const g = new Map<string, { key: string; entityId: string; name: string; area: number; ids: string[]; era?: string; inferiore: boolean; alleato: boolean; set: boolean; inattivo: boolean; scollegato: boolean; eff?: number; pop?: number }>();
+    const g = new Map<string, { key: string; entityId: string; name: string; w: number; h: number; area: number; ids: string[]; era?: string; inferiore: boolean; alleato: boolean; set: boolean; inattivo: boolean; scollegato: boolean; eff?: number; pop?: number; c: Pick<CandidatoPlanner, "roadLevel" | "isGreatBuilding" | "isMilitary"> }>();
     for (const b of citta) {
       if (b.type === "street" || b.type === "main_building" || b.isGreatBuilding) continue;
       const v = valori?.(b.entityId, "citta", b.era)?.b;
@@ -99,8 +99,9 @@ export default function MassimizzaProduzioni({ citta, candidati, celleSbloccate,
       const alleato = (candidati.alleati?.get(b.mapEntityId) ?? 0) > 0, scollegato = !!scollegati?.has(b.mapEntityId);
       const x = g.get(key);
       if (x) { x.ids.push(b.mapEntityId); x.alleato ||= alleato; x.scollegato ||= scollegato; continue; }
-      g.set(key, { key, entityId: b.entityId, name: b.name, area: b.w * b.h, ids: [b.mapEntityId], era: b.era, inferiore: eraInferiore(b.era, candidati.eraGiocatore),
-        alleato, set: SET_DI_EDIFICI.has(b.entityId), inattivo: b.isInactive, scollegato, eff: b.isInactive ? 0 : candidati.efficienza.get(b.entityId), pop: v?.pop });
+      g.set(key, { key, entityId: b.entityId, name: b.name, w: b.w, h: b.h, area: b.w * b.h, ids: [b.mapEntityId], era: b.era, inferiore: eraInferiore(b.era, candidati.eraGiocatore),
+        alleato, set: SET_DI_EDIFICI.has(b.entityId), inattivo: b.isInactive, scollegato, eff: b.isInactive ? 0 : candidati.efficienza.get(b.entityId), pop: v?.pop,
+        c: { roadLevel: b.roadLevel ?? 1, isGreatBuilding: b.isGreatBuilding, isMilitary: b.isMilitary } });
     }
     // togliendo una copia: prima le scollegate, per ultime quelle che ospitano alleati
     const peso = (id: string) => ((candidati.alleati?.get(id) ?? 0) > 0 ? 2 : 0) - (scollegati?.has(id) ? 1 : 0);
@@ -166,16 +167,11 @@ export default function MassimizzaProduzioni({ citta, candidati, celleSbloccate,
   const mancaPop = popDopo !== undefined && popDopo < 0 ? -popDopo : 0;
 
   // ── Ordinamento
-  const ordina = <T,>(l: T[], dir: 1 | -1, val: (x: T) => number | string, nome: (x: T) => string) =>
-    [...l].sort((a, b) => {
-      const va = val(a), vb = val(b);
-      const c = typeof va === "string" ? va.localeCompare(vb as string) : va - (vb as number);
-      return c * dir || nome(a).localeCompare(nome(b));
-    });
+  // ── Ordinamento (intestazioni cliccabili, pezzi comuni in elenchi.tsx)
   const sinistra = ordina(gruppi, ordL.dir, g => {
     switch (ordL.k) {
       case "nome": return g.name;
-      case "caselle": return g.area;
+      case "area": return g.area;
       case "pop": return g.pop ?? 0;
       case "eff": return g.eff ?? (ordL.dir > 0 ? Infinity : -Infinity);
       case "copie": return g.ids.length - g.ids.filter(i => m.tolti.has(i)).length;
@@ -187,30 +183,21 @@ export default function MassimizzaProduzioni({ citta, candidati, celleSbloccate,
   const destra = ordina(righeInv.produttori.filter(visibile), ordR.dir, x => {
     switch (ordR.k) {
       case "nome": return x.r.c.name;
-      case "caselle": return x.r.c.w * x.r.c.h;
+      case "area": return x.r.c.w * x.r.c.h;
       case "pop": return x.pop;
       case "perCas": return x.v / (x.r.c.w * x.r.c.h);
       case "val": return x.v;
       case "copie": return copieDisponibili(x.r.c, usati.get(x.key) ?? 0, usate, candidati.scorte);
     }
   }, x => x.r.c.name);
-  const clicL = (k: ChiaveL) => setOrdL(o => (o.k === k ? { k, dir: o.dir === 1 ? -1 : 1 } : { k, dir: k === "nome" || k === "eff" ? 1 : -1 }));
-  const clicR = (k: ChiaveR) => setOrdR(o => (o.k === k ? { k, dir: o.dir === 1 ? -1 : 1 } : { k, dir: k === "nome" ? 1 : -1 }));
-  /** Intestazione cliccabile; `icona`: al posto del testo (che resta nel suggerimento e per i lettori di schermo). */
-  const intest = <K extends string,>(o: Ordine<K>, clic: (k: K) => void, k: K, testo: string, icona?: { src: string; dopo?: string }) => (
-    <button type="button" onClick={() => clic(k)} title={icona ? `${testo} · ${t("mxOrdina", uiLang)}` : t("mxOrdina", uiLang)} aria-label={icona ? testo : undefined}
-      className={`flex items-center gap-0.5 whitespace-nowrap text-left text-[11px] ${o.k === k ? "font-bold text-slate-100" : "text-slate-400 hover:text-slate-200"}`}>
-      {icona ? <><img src={icona.src} alt="" className="h-4 w-4 object-contain" />{icona.dopo}</> : testo}
-      <span className={`ml-0.5 ${o.k === k ? "text-amber-400" : "text-slate-600"}`}>{o.k === k ? (o.dir > 0 ? "▲" : "▼") : "↕"}</span>
-    </button>
-  );
-
+  const clicL = (k: ChiaveL) => setOrdL(o => cambiaOrdine(o, k, x => (x === "nome" || x === "eff" ? 1 : -1)));
+  const clicR = (k: ChiaveR) => setOrdR(o => cambiaOrdine(o, k, x => (x === "nome" ? 1 : -1)));
   const etichettaEra = (era: string | undefined, inferiore: boolean) => inferiore && era
     ? <span className="shrink-0 whitespace-nowrap rounded border border-orange-800 px-1 text-[10px] text-orange-300" title={t("mxEraInferiore", uiLang)}>▼ {ageName(era, uiLang)}</span>
     : null;
   const pulsante = "h-6 w-6 shrink-0 rounded border text-[13px] font-bold leading-none disabled:opacity-30";
-  const colonneL = "grid grid-cols-[minmax(0,1fr)_52px_64px_52px_52px_116px] items-center gap-x-2";
-  const colonneR = "grid grid-cols-[minmax(0,1fr)_52px_64px_64px_52px_52px_88px] items-center gap-x-2";
+  const colonneL = "grid grid-cols-[minmax(0,1fr)_56px_76px_52px_52px_116px] items-center gap-x-2";
+  const colonneR = "grid grid-cols-[minmax(0,1fr)_56px_76px_64px_52px_52px_88px] items-center gap-x-2";
 
   return (
     <div className="mx-3 mt-3 rounded border-2 border-emerald-600/70 bg-slate-950/70 p-3 text-[13px]">
@@ -239,6 +226,9 @@ export default function MassimizzaProduzioni({ citta, candidati, celleSbloccate,
         })}
       </div>
 
+      {/* Cosa cambia: in alto, come in Modifica città */}
+      {differenze && <TabellaDifferenze delta={differenze.delta} uiLang={uiLang} className="mb-3" />}
+
       <div className="grid items-start gap-3 md:grid-cols-2">
         {/* Sacrificabili */}
         <div className="min-w-0 rounded border border-slate-800">
@@ -247,11 +237,11 @@ export default function MassimizzaProduzioni({ citta, candidati, celleSbloccate,
             <span className="text-[12px] text-slate-500">{t("mxSacrificabiliNota", uiLang, nomeOb)}</span>
           </div>
           <div className={`${colonneL} px-2 py-1`}>
-            {intest(ordL, clicL, "nome", t("mxColEdificio", uiLang) as string)}
-            {intest(ordL, clicL, "caselle", t("mxColCaselle", uiLang) as string)}
-            {intest(ordL, clicL, "pop", t("mxColPop", uiLang) as string)}
-            {intest(ordL, clicL, "eff", t("mxColEff", uiLang) as string)}
-            {intest(ordL, clicL, "copie", t("mxColCopie", uiLang) as string)}
+            <Intestazione o={ordL} k="nome" testo={t("mxColEdificio", uiLang) as string} onClic={clicL} uiLang={uiLang} />
+            <Intestazione o={ordL} k="area" testo={t("mxColArea", uiLang) as string} onClic={clicL} uiLang={uiLang} centro />
+            <Intestazione o={ordL} k="pop" testo={t("mxColPop", uiLang) as string} onClic={clicL} uiLang={uiLang} centro />
+            <Intestazione o={ordL} k="eff" testo={t("mxColEff", uiLang) as string} onClic={clicL} uiLang={uiLang} centro />
+            <Intestazione o={ordL} k="copie" testo={t("mxColCopie", uiLang) as string} onClic={clicL} uiLang={uiLang} centro />
             <span />
           </div>
           <div className="max-h-96 overflow-y-auto">
@@ -261,6 +251,7 @@ export default function MassimizzaProduzioni({ citta, candidati, celleSbloccate,
               return (
                 <div key={g.key} className={`${colonneL} border-t border-slate-800 px-2 py-1 ${k ? "bg-red-950/40" : "hover:bg-slate-900"}`}>
                   <span className="flex min-w-0 items-center gap-1.5">
+                    <Colore c={g.c} />
                     <span className={`truncate ${!k ? "text-slate-200" : restano ? "text-red-300" : "text-red-400/70 line-through"}`} title={g.name}>{g.name}</span>
                     {g.alleato && <span className="shrink-0 text-[11px] text-amber-400" title={t("mxAlleatoTitle", uiLang)}>· {t("mxAlleato", uiLang)}</span>}
                     {g.set && <span className="shrink-0 text-[11px] text-amber-400" title={t("mxSetTitle", uiLang)}>· set</span>}
@@ -268,10 +259,10 @@ export default function MassimizzaProduzioni({ citta, candidati, celleSbloccate,
                     {g.scollegato && <span className="shrink-0 text-[11px] text-slate-400" title={t("mxScollegatoTitle", uiLang)}>· {t("mxScollegato", uiLang)}</span>}
                     {etichettaEra(g.era, g.inferiore)}
                   </span>
-                  <span className="font-mono text-slate-300">{g.area}</span>
-                  <Pop v={g.pop} />
-                  <span className="font-mono text-slate-400">{g.eff !== undefined ? formatDecimal(g.eff, 1) : "–"}</span>
-                  <span className="font-mono text-slate-200">{restano}</span>
+                  <Area w={g.w} h={g.h} />
+                  <Pop v={g.pop} className="justify-self-center" />
+                  <Eff v={g.eff} />
+                  <Num className="text-slate-200">{restano}</Num>
                   <span className="flex items-center justify-end gap-1">
                     {k > 0 && <span className="rounded bg-red-700 px-1 font-mono text-[11px] font-bold text-white">−{k}</span>}
                     {k > 0 && <button type="button" onClick={() => rimetti(g.ids)} title={t("mxRimetti", uiLang)}
@@ -301,12 +292,12 @@ export default function MassimizzaProduzioni({ citta, candidati, celleSbloccate,
             </div>
           ) : (<>
             <div className={`${colonneR} px-2 py-1`}>
-              {intest(ordR, clicR, "nome", t("mxColEdificio", uiLang) as string)}
-              {intest(ordR, clicR, "caselle", t("mxColCaselle", uiLang) as string)}
-              {intest(ordR, clicR, "pop", t("mxColPop", uiLang) as string)}
-              {intest(ordR, clicR, "perCas", t("mxColPerCasella", uiLang, nomeOb) as string, { src: ASPETTO[ob.id].icon, dopo: t("mxPerCas", uiLang) as string })}
-              {intest(ordR, clicR, "val", nomeOb, { src: ASPETTO[ob.id].icon })}
-              {intest(ordR, clicR, "copie", t("mxColCopie", uiLang) as string)}
+              <Intestazione o={ordR} k="nome" testo={t("mxColEdificio", uiLang) as string} onClic={clicR} uiLang={uiLang} />
+              <Intestazione o={ordR} k="area" testo={t("mxColArea", uiLang) as string} onClic={clicR} uiLang={uiLang} centro />
+              <Intestazione o={ordR} k="pop" testo={t("mxColPop", uiLang) as string} onClic={clicR} uiLang={uiLang} centro />
+              <Intestazione o={ordR} k="perCas" testo={t("mxColPerCasella", uiLang, nomeOb) as string} onClic={clicR} uiLang={uiLang} centro icona={{ src: ASPETTO[ob.id].icon, dopo: t("mxPerCas", uiLang) as string }} />
+              <Intestazione o={ordR} k="val" testo={nomeOb} onClic={clicR} uiLang={uiLang} centro icona={{ src: ASPETTO[ob.id].icon }} />
+              <Intestazione o={ordR} k="copie" testo={t("mxColCopie", uiLang) as string} onClic={clicR} uiLang={uiLang} centro />
               <span />
             </div>
             <div className="max-h-96 overflow-y-auto">
@@ -318,20 +309,21 @@ export default function MassimizzaProduzioni({ citta, candidati, celleSbloccate,
                   {i === destra.length && <div className="border-t border-slate-700 px-2 py-1.5 font-bold text-violet-300">{t("mxMoltiplicatori", uiLang)}</div>}
                   <div className={`${colonneR} border-t border-slate-800 px-2 py-1 ${messi ? "bg-emerald-950/40" : "hover:bg-slate-900"}`}>
                     <span className="flex min-w-0 items-center gap-1.5">
+                      <Colore c={x.r.c} />
                       <span className={`truncate ${messi ? "text-emerald-300" : "text-slate-200"}`} title={x.r.c.name}>{x.r.c.name}</span>
                       {x.r.c.daKit && <span className="shrink-0 rounded border border-teal-700 px-1 text-[10px] font-bold text-teal-300" title={t("mxKitTitle", uiLang)}>KIT</span>}
                       {etichettaEra(x.r.era, x.inferiore)}
                     </span>
-                    <span className="font-mono text-slate-300">{area}</span>
-                    <Pop v={x.pop} />
+                    <Area w={x.r.c.w} h={x.r.c.h} />
+                    <Pop v={x.pop} className="justify-self-center" />
                     {molt ? <>
-                      <span className="font-mono text-violet-300">+{num(x.boost * 100)}%</span>
-                      <span className="font-mono text-violet-200" title="≈">{dopo ? `+${num(x.boost * dopo.base)}` : "–"}</span>
+                      <Num className="text-violet-300">+{num(x.boost * 100)}%</Num>
+                      <Num className="text-violet-200">{dopo ? `+${num(x.boost * dopo.base)}` : "–"}</Num>
                     </> : <>
-                      <span className="font-mono text-amber-400">{formatDecimal(x.v / area, 2)}</span>
-                      <span className="font-mono text-amber-200">{num(x.v)}</span>
+                      <Num className="text-amber-400">{formatDecimal(x.v / area, 2)}</Num>
+                      <Num className="text-amber-200">{num(x.v)}</Num>
                     </>}
-                    <span className="font-mono text-slate-200">{resta}</span>
+                    <Num className="text-slate-200">{resta}</Num>
                     <span className="flex items-center justify-end gap-1">
                       {messi > 0 && <span className="rounded bg-emerald-700 px-1 font-mono text-[11px] font-bold text-white">+{messi}</span>}
                       {messi > 0 && <button type="button" onClick={() => togliAggiunto(x.key)} title={t("mxTogliAggiunta", uiLang)} aria-label={t("mxTogliAggiunta", uiLang)}
@@ -403,7 +395,6 @@ export default function MassimizzaProduzioni({ citta, candidati, celleSbloccate,
         </span>
       </div>
 
-      {differenze && <TabellaDifferenze delta={differenze.delta} uiLang={uiLang} className="mt-3" />}
     </div>
   );
 }

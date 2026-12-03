@@ -13,9 +13,9 @@ import { useMemo, useState } from "react";
 import type { CityMapBuilding } from "../data/cityMap";
 import { t, type UiLang } from "../data/ui-strings";
 import { FALLBACK_ERA, ageName } from "../data/ages";
-import { MAP_COLOR_GREAT_BUILDING, MAP_COLOR_MILITARY, MAP_COLOR_MILITARY2, MAP_COLOR_NO_ROAD_REQUIRED, MAP_COLOR_ROAD2_REQUIRED, MAP_COLOR_ROAD_REQUIRED } from "../components/cityMapPng";
 import { anelliSenzaInizio } from "./catene";
 import TabellaDifferenze, { Pop } from "./TabellaDifferenze";
+import { Area, cambiaOrdine, Colore, Eff, Intestazione, Num, ordina, type Ordine } from "./elenchi";
 import { formatInt } from "../utils/format";
 import { iconPop } from "../assets/icons";
 import { contaModifiche, deltaModifiche, NESSUNA_MODIFICA, riepilogoCelle, type Aggiunto, type CandidatiPlanner, type CandidatoEra, type CandidatoPlanner, type FamigliaPlanner, type Modifiche } from "./modificheCitta";
@@ -40,48 +40,58 @@ interface Props {
   uiLang: UiLang;
 }
 
-/** Quadratino col colore della mappa (strada / due corsie / senza strada / GE / militare). */
-function Colore({ c }: { c: Pick<CandidatoPlanner, "roadLevel" | "isGreatBuilding" | "isMilitary"> }) {
-  const col = c.isGreatBuilding ? MAP_COLOR_GREAT_BUILDING : c.isMilitary ? (c.roadLevel >= 2 ? MAP_COLOR_MILITARY2 : MAP_COLOR_MILITARY)
-    : c.roadLevel >= 2 ? MAP_COLOR_ROAD2_REQUIRED : c.roadLevel > 0 ? MAP_COLOR_ROAD_REQUIRED : MAP_COLOR_NO_ROAD_REQUIRED;
-  return <span className="inline-block h-2.5 w-2.5 shrink-0 rounded-sm" style={{ background: col }} />;
-}
-
 const norm = (s: string) => s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
 const LIMITE_RISULTATI = 60;
+
+type ChiaveElenco = "nome" | "area" | "pop" | "eff" | "copie";
+/** Valore di una riga per la colonna `k`; l'efficienza mancante va sempre in fondo. */
+const valoreOrdine = (k: ChiaveElenco, nome: string, w: number, h: number, pop: number | undefined, eff: number | undefined, dir: 1 | -1, copie: number): number | string => {
+  switch (k) {
+    case "nome": return nome;
+    case "area": return w * h;
+    case "pop": return pop ?? 0;
+    case "eff": return eff ?? (dir > 0 ? Infinity : -Infinity);
+    case "copie": return copie;
+  }
+};
 let contatoreUid = 0;
 
 export default function ModificaCitta({ citta, cittaModificata, modifiche, setModifiche, candidati, celleSbloccate, scollegati, bloccato, inCorsa, onChiudi, uiLang }: Props) {
   const [cercaCitta, setCercaCitta] = useState("");
-  const [ordine, setOrdine] = useState<"nome" | "eff">("eff");
+  /** (03/12/2026) Ordinamento dalle intestazioni (come Massimizza produzioni): in città i meno
+   *  efficienti prima, da aggiungere i più efficienti prima. */
+  const [ordine, setOrdine] = useState<Ordine<ChiaveElenco>>({ k: "eff", dir: 1 });
   const [scheda, setScheda] = useState<"inv" | "db">("inv");
   const [cercaAgg, setCercaAgg] = useState("");
-  /** Ordine della colonna "Aggiungi": per nome o più efficienti prima. */
-  const [ordineAgg, setOrdineAgg] = useState<"nome" | "eff">("eff");
+  const [ordineAgg, setOrdineAgg] = useState<Ordine<ChiaveElenco>>({ k: "eff", dir: -1 });
+  const clicCitta = (k: ChiaveElenco) => setOrdine(o => cambiaOrdine(o, k, x => (x === "nome" || x === "eff" ? 1 : -1)));
+  const clicAgg = (k: ChiaveElenco) => setOrdineAgg(o => cambiaOrdine(o, k, x => (x === "nome" ? 1 : -1)));
   /** Livello scelto per famiglia del database (indice in `livelli`; default l'ultimo). */
   const [livelloScelto, setLivelloScelto] = useState<ReadonlyMap<string, number>>(new Map());
 
+  /** Popolazione di una copia (colonna Pop.). */
+  const popDi = (id: string, fonte: "citta" | "inv" | "db", era?: string) => candidati.valori?.(id, fonte, era)?.b.pop;
+
   // ── Colonna "In città": edifici raggruppati per tipo (municipio e strade esclusi)
   const gruppi = useMemo(() => {
-    const m = new Map<string, { entityId: string; name: string; w: number; h: number; ids: string[]; era?: string; c: Pick<CandidatoPlanner, "roadLevel" | "isGreatBuilding" | "isMilitary"> }>();
+    const m = new Map<string, { entityId: string; name: string; w: number; h: number; ids: string[]; era?: string; pop?: number; c: Pick<CandidatoPlanner, "roadLevel" | "isGreatBuilding" | "isMilitary"> }>();
     for (const b of citta) {
       if (b.type === "street" || b.type === "main_building") continue;
       const g = m.get(b.entityId);
       if (g) g.ids.push(b.mapEntityId);
-      else m.set(b.entityId, { entityId: b.entityId, name: b.name, w: b.w, h: b.h, ids: [b.mapEntityId], era: b.era, c: { roadLevel: b.roadLevel ?? 1, isGreatBuilding: b.isGreatBuilding, isMilitary: b.isMilitary } });
+      else m.set(b.entityId, { entityId: b.entityId, name: b.name, w: b.w, h: b.h, ids: [b.mapEntityId], era: b.era, pop: popDi(b.entityId, "citta", b.era), c: { roadLevel: b.roadLevel ?? 1, isGreatBuilding: b.isGreatBuilding, isMilitary: b.isMilitary } });
     }
     return [...m.values()];
-  }, [citta]);
+  }, [citta, candidati.valori]); // eslint-disable-line react-hooks/exhaustive-deps
   const gruppiVisibili = useMemo(() => {
     const q = norm(cercaCitta.trim());
-    const eff = (id: string) => candidati.efficienza.get(id) ?? Infinity;
-    return gruppi.filter(g => !q || norm(g.name).includes(q))
-      .sort((a, b) => (ordine === "eff" ? eff(a.entityId) - eff(b.entityId) : 0) || a.name.localeCompare(b.name));
-  }, [gruppi, cercaCitta, ordine, candidati.efficienza]);
+    return ordina(gruppi.filter(g => !q || norm(g.name).includes(q)), ordine.dir, g => valoreOrdine(ordine.k, g.name, g.w, g.h, g.pop, candidati.efficienza.get(g.entityId), ordine.dir,
+      g.ids.length - g.ids.filter(i => modifiche.tolti.has(i)).length), g => g.name);
+  }, [gruppi, cercaCitta, ordine, candidati.efficienza, modifiche.tolti]);
 
-  const togli = (ids: string[]) => {
-    const id = ids.find(i => !modifiche.tolti.has(i));
-    if (id) setModifiche({ ...modifiche, tolti: new Set([...modifiche.tolti, id]) });
+  const togli = (ids: string[], tutte = false) => {
+    const liberi = ids.filter(i => !modifiche.tolti.has(i));
+    if (liberi.length) setModifiche({ ...modifiche, tolti: new Set([...modifiche.tolti, ...(tutte ? liberi : liberi.slice(0, 1))]) });
   };
   const rimetti = (ids: string[]) => {
     const id = ids.find(i => modifiche.tolti.has(i));
@@ -91,7 +101,11 @@ export default function ModificaCitta({ citta, cittaModificata, modifiche, setMo
   };
   const aggiungi = (c: CandidatoPlanner, fonte: Aggiunto["fonte"], r?: CandidatoEra) =>
     setModifiche({ ...modifiche, aggiunti: [...modifiche.aggiunti, { uid: `${Date.now().toString(36)}-${++contatoreUid}`, c, fonte, ...(r ? { riga: r.key } : {}), ...(r?.era ? { era: r.era } : {}) }] });
-  const togliAggiunto = (uid: string) => setModifiche({ ...modifiche, aggiunti: modifiche.aggiunti.filter(a => a.uid !== uid) });
+  /** Toglie l'ultimo aggiunto che soddisfa `cond` (pulsante − delle righe da aggiungere). */
+  const togliUltimo = (cond: (a: Aggiunto) => boolean) => {
+    const i = modifiche.aggiunti.map(cond).lastIndexOf(true);
+    if (i >= 0) setModifiche({ ...modifiche, aggiunti: modifiche.aggiunti.filter((_, j) => j !== i) });
+  };
 
   // ── Colonna "Aggiungi"
   // (03/12/2026, bug) Inventario: le righe della tab Inventario (non più sommate per edificio,
@@ -105,21 +119,19 @@ export default function ModificaCitta({ citta, cittaModificata, modifiche, setMo
     return m;
   }, [modifiche.aggiunti]);
   const q = norm(cercaAgg.trim());
-  /** Efficienza per l'aggiunta: più efficienti prima (senza dato in fondo). */
-  const effAgg = (id: string) => candidati.efficienza.get(id) ?? -Infinity;
   const livelloDi = (f: FamigliaPlanner) => Math.min(livelloScelto.get(f.key) ?? f.livelli.length - 1, f.livelli.length - 1);
   const inventario = useMemo(() => {
     // righe senza copie possibili (kit o edifici usati altrove) nascoste, se non ne hai messe
     const l = righeInv.filter(r => (!q || norm(r.c.name).includes(q))
       && ((usatiInv.get(r.key) ?? 0) > 0 || copieDisponibili(r.c, 0, usate, candidati.scorte) > 0));
-    return ordineAgg === "eff" ? [...l].sort((a, b) => effAgg(b.c.entityId) - effAgg(a.c.entityId) || a.c.name.localeCompare(b.c.name))
-      : [...l].sort((a, b) => a.c.name.localeCompare(b.c.name));
+    return ordina(l, ordineAgg.dir, r => valoreOrdine(ordineAgg.k, r.c.name, r.c.w, r.c.h, popDi(r.c.entityId, "inv", r.era), candidati.efficienza.get(r.c.entityId), ordineAgg.dir,
+      copieDisponibili(r.c, usatiInv.get(r.key) ?? 0, usate, candidati.scorte)), r => r.c.name);
   }, [righeInv, q, ordineAgg, usatiInv, usate, candidati.scorte]); // eslint-disable-line react-hooks/exhaustive-deps
   const database = useMemo(() => {
     if (q.length < 2) return [];
     const l = candidati.database.filter(f => norm(f.name).includes(q) || f.livelli.some(x => norm(x.name).includes(q)));
-    const e = (f: FamigliaPlanner) => effAgg(f.livelli[livelloDi(f)]!.entityId);
-    return ordineAgg === "eff" ? l.sort((a, b) => e(b) - e(a) || a.name.localeCompare(b.name)) : l;
+    return ordina(l, ordineAgg.dir, f => { const c = f.livelli[livelloDi(f)]!;
+      return valoreOrdine(ordineAgg.k, f.name, c.w, c.h, popDi(c.entityId, "db"), candidati.efficienza.get(c.entityId), ordineAgg.dir, 0); }, f => f.name);
   }, [candidati.database, q, ordineAgg, livelloScelto]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ── Riepilogo e avvisi
@@ -134,32 +146,27 @@ export default function ModificaCitta({ citta, cittaModificata, modifiche, setMo
   }, [citta, cittaModificata]);
   const n = contaModifiche(modifiche);
   // Tabella delle differenze (11/11/2026, utente): aggiunti − tolti, colonna per colonna
-  const differenze = useMemo(() => (n && candidati.valori ? deltaModifiche(citta, modifiche, candidati.valori) : null), [n, citta, modifiche, candidati.valori]);
+  // (03/12/2026, utente) sempre visibile, anche senza modifiche (tutte "–"), come in Massimizza
+  const differenze = useMemo(() => (candidati.valori ? deltaModifiche(citta, modifiche, candidati.valori) : null), [citta, modifiche, candidati.valori]);
   const alleatiTolti = tolti.reduce((s, b) => s + (candidati.alleati?.get(b.mapEntityId) ?? 0), 0);
   // (03/12/2026, utente) Popolazione libera dopo le modifiche: sotto zero gli edifici non si possono posizionare
   const popOggi = candidati.popolazioneLibera, valori = candidati.valori;
   const popDopo = useMemo(() => (popOggi === undefined || !valori ? undefined
     : popolazioneDopo(citta, modifiche, valori, popOggi, b => b.isInactive || !!scollegati?.has(b.mapEntityId))), [popOggi, valori, citta, modifiche, scollegati]);
   /** Popolazione di una copia (colonna Pop.). */
-  const popDi = (id: string, fonte: "citta" | "inv" | "db", era?: string) => valori?.(id, fonte, era)?.b.pop;
-  const cellaPop = (v?: number) => <span className="w-16 shrink-0 text-right"><Pop v={v} className="" /></span>;
 
   const etichettaLivello = (c: CandidatoPlanner) => (c.level ? t("plannerLevel", uiLang, c.level) : "");
-  /** Riga delle liste: con modifiche, sfondo tinto e barra a sinistra (rosso = tolti, verde = aggiunti). */
-  const riga = (stato?: "tolto" | "aggiunto") => `flex items-center gap-2 rounded border-l-4 px-2 py-1 ${
-    stato === "tolto" ? "border-red-500 bg-red-950/40 hover:bg-red-950/60"
-    : stato === "aggiunto" ? "border-emerald-500 bg-emerald-950/40 hover:bg-emerald-950/60"
-    : "border-transparent hover:bg-slate-800/60"}`;
   /** Edifici aggiunti per entityId (da inventario e database). */
   const aggiuntiPer = new Map<string, number>();
   for (const a of modifiche.aggiunti) aggiuntiPer.set(a.c.entityId, (aggiuntiPer.get(a.c.entityId) ?? 0) + 1);
-  const badgeAggiunti = (k: number) => (k ? <span className="rounded bg-emerald-700 px-1 text-[11px] font-bold text-white">+{k}</span> : null);
-  const pulsante = "rounded border px-2 leading-5 font-bold disabled:opacity-30";
+  const pulsante = "h-6 w-6 shrink-0 rounded border text-[13px] font-bold leading-none disabled:opacity-30";
+  const colonneCitta = "grid grid-cols-[minmax(0,1fr)_56px_76px_52px_52px_116px] items-center gap-x-2";
+  const colonneAgg = "grid grid-cols-[minmax(0,1fr)_56px_76px_52px_52px_88px] items-center gap-x-2";
 
   return (
     <div className="mx-3 mt-3 rounded border-2 border-teal-600/70 bg-slate-950/70 p-3 text-[13px]">
       <div className="mb-2 flex flex-wrap items-center gap-2">
-        <b className="text-teal-300">{t("plannerEditCity", uiLang)}</b>
+        <b className="uppercase tracking-wider text-teal-300">{t("plannerEditCity", uiLang)}</b>
         <span className="text-slate-400">{t("plannerEditCityIntro", uiLang)}</span>
         <span className="ml-auto flex gap-2">
           <button type="button" disabled={!n || bloccato} onClick={() => setModifiche(NESSUNA_MODIFICA)}
@@ -181,30 +188,6 @@ export default function ModificaCitta({ citta, cittaModificata, modifiche, setMo
         )}
       </div>
 
-      {/* Elenco delle modifiche, ognuna annullabile */}
-      {n > 0 && (
-        <div className="mb-2 flex flex-wrap gap-1.5">
-          {[...new Map(tolti.map(b => [b.entityId, b])).values()].map(b => {
-            const k = tolti.filter(x => x.entityId === b.entityId).length;
-            return (
-              <span key={`t-${b.entityId}`} className="inline-flex items-center gap-1 rounded border border-red-800 bg-red-950/50 px-1.5 text-red-200">
-                − {b.name}{k > 1 ? ` ×${k}` : ""}
-                <button type="button" disabled={bloccato} onClick={() => rimetti(tolti.filter(x => x.entityId === b.entityId).map(x => x.mapEntityId))}
-                  title={t("plannerEditUndo", uiLang)} className="px-0.5 text-red-300 hover:text-white disabled:opacity-30">×</button>
-              </span>
-            );
-          })}
-          {modifiche.aggiunti.map(a => (
-            <span key={a.uid} className="inline-flex items-center gap-1 rounded border border-emerald-800 bg-emerald-950/50 px-1.5 text-emerald-200">
-              + {a.c.name}
-              <button type="button" disabled={bloccato} onClick={() => togliAggiunto(a.uid)}
-                title={t("plannerEditUndo", uiLang)} className="px-0.5 text-emerald-300 hover:text-white disabled:opacity-30">×</button>
-            </span>
-          ))}
-        </div>
-      )}
-
-      {/* Cosa cambia: una riga di icone e una di differenze (verde = di più, rosso = di meno) */}
       {differenze && <TabellaDifferenze delta={differenze.delta} uiLang={uiLang} />}
 
       {/* Messaggi, tutti dopo la tabella (utente 11/11): stato del Planner, poi gli avvisi.
@@ -227,36 +210,44 @@ export default function ModificaCitta({ citta, cittaModificata, modifiche, setMo
         </ul>
       )}
 
-      <div className="grid gap-3 md:grid-cols-2">
-        {/* In città */}
+      <div className="grid items-start gap-3 md:grid-cols-2">
+        {/* In città (03/12/2026: stessa grafica di Massimizza produzioni, intestazioni per ordinare) */}
         <div className="min-w-0 rounded border border-slate-800">
           <div className="flex flex-wrap items-center gap-2 border-b border-slate-800 px-2 py-1.5">
             <b className="text-slate-200">{t("plannerEditInCity", uiLang)}</b>
             <input type="search" value={cercaCitta} onInput={e => setCercaCitta(e.currentTarget.value)} placeholder={t("plannerEditSearch", uiLang)}
               className="min-w-0 flex-1 rounded border border-slate-700 bg-slate-900 px-2 py-0.5 text-slate-100" />
-            <select value={ordine} onChange={e => setOrdine(e.currentTarget.value as "nome" | "eff")} aria-label={t("plannerEditSortLabel", uiLang)}
-              className="rounded border border-slate-700 bg-slate-900 px-1 py-0.5 text-slate-200">
-              <option value="nome">{t("plannerEditSortName", uiLang)}</option>
-              <option value="eff">{t("plannerEditSortEff", uiLang)}</option>
-            </select>
           </div>
-          <div className="max-h-80 overflow-y-auto p-1">
+          <div className={`${colonneCitta} px-2 py-1`}>
+            <Intestazione o={ordine} k="nome" testo={t("mxColEdificio", uiLang) as string} onClic={clicCitta} uiLang={uiLang} />
+            <Intestazione o={ordine} k="area" testo={t("mxColArea", uiLang) as string} onClic={clicCitta} uiLang={uiLang} centro />
+            <Intestazione o={ordine} k="pop" testo={t("mxColPop", uiLang) as string} onClic={clicCitta} uiLang={uiLang} centro />
+            <Intestazione o={ordine} k="eff" testo={t("mxColEff", uiLang) as string} onClic={clicCitta} uiLang={uiLang} centro />
+            <Intestazione o={ordine} k="copie" testo={t("mxColCopie", uiLang) as string} onClic={clicCitta} uiLang={uiLang} centro />
+            <span />
+          </div>
+          <div className="max-h-80 overflow-y-auto">
             {gruppiVisibili.map(g => {
               const k = g.ids.filter(i => modifiche.tolti.has(i)).length, restano = g.ids.length - k;
-              const eff = candidati.efficienza.get(g.entityId);
               return (
-                <div key={g.entityId} className={riga(k ? "tolto" : undefined)}>
-                  <Colore c={g.c} />
-                  <span className={`min-w-0 flex-1 truncate ${!k ? "text-slate-200" : restano ? "text-red-300" : "text-red-400/70 line-through"}`} title={g.name}>{g.name}</span>
-                  {cellaPop(popDi(g.entityId, "citta", g.era))}
-                  {ordine === "eff" && eff !== undefined && <span className="text-[11px] text-amber-400">{eff.toFixed(1)}</span>}
-                  <span className="text-[11px] text-slate-500">{g.w}×{g.h}</span>
-                  {k > 0 && <span className="rounded bg-red-700 px-1 text-[11px] font-bold text-white">−{k}</span>}
-                  <span className="w-8 text-right text-slate-300" title={t("plannerEditLeft", uiLang)}>{restano}</span>
-                  <button type="button" disabled={bloccato || !restano} onClick={() => togli(g.ids)} title={t("plannerEditRemove", uiLang)}
-                    className={`${pulsante} border-red-700 text-red-300 hover:bg-red-950`}>−</button>
-                  <button type="button" disabled={bloccato || !k} onClick={() => rimetti(g.ids)} title={t("plannerEditUndo", uiLang)}
-                    className={`${pulsante} border-slate-600 text-slate-300 hover:bg-slate-800`}>↺</button>
+                <div key={g.entityId} className={`${colonneCitta} border-t border-slate-800 px-2 py-1 ${k ? "bg-red-950/40" : "hover:bg-slate-900"}`}>
+                  <span className="flex min-w-0 items-center gap-1.5">
+                    <Colore c={g.c} />
+                    <span className={`truncate ${!k ? "text-slate-200" : restano ? "text-red-300" : "text-red-400/70 line-through"}`} title={g.name}>{g.name}</span>
+                  </span>
+                  <Area w={g.w} h={g.h} />
+                  <Pop v={g.pop} className="justify-self-center" />
+                  <Eff v={candidati.efficienza.get(g.entityId)} />
+                  <Num className="text-slate-200">{restano}</Num>
+                  <span className="flex items-center justify-end gap-1">
+                    {k > 0 && <span className="rounded bg-red-700 px-1 font-mono text-[11px] font-bold text-white">−{k}</span>}
+                    {k > 0 && <button type="button" disabled={bloccato} onClick={() => rimetti(g.ids)} title={t("plannerEditUndo", uiLang)}
+                      className={`${pulsante} border-slate-600 text-slate-300 hover:bg-slate-800`}>↺</button>}
+                    <button type="button" disabled={bloccato || !restano} onClick={() => togli(g.ids, true)} title={t("mxTogliTutte", uiLang)} aria-label={t("mxTogliTutte", uiLang)}
+                      className={`${pulsante} border-red-800 text-red-300 hover:bg-red-950`}>«</button>
+                    <button type="button" disabled={bloccato || !restano} onClick={() => togli(g.ids)} title={t("plannerEditRemove", uiLang)} aria-label={t("plannerEditRemove", uiLang)}
+                      className={`${pulsante} border-red-800 text-red-300 hover:bg-red-950`}>−</button>
+                  </span>
                 </div>
               );
             })}
@@ -277,33 +268,40 @@ export default function ModificaCitta({ citta, cittaModificata, modifiche, setMo
             </span>
             <input type="search" value={cercaAgg} onInput={e => setCercaAgg(e.currentTarget.value)} placeholder={t("plannerEditSearch", uiLang)}
               className="min-w-0 flex-1 rounded border border-slate-700 bg-slate-900 px-2 py-0.5 text-slate-100" />
-            <select value={ordineAgg} onChange={e => setOrdineAgg(e.currentTarget.value as "nome" | "eff")} aria-label={t("plannerEditSortLabel", uiLang)}
-              className="rounded border border-slate-700 bg-slate-900 px-1 py-0.5 text-slate-200">
-              <option value="nome">{t("plannerEditSortName", uiLang)}</option>
-              <option value="eff">{t("plannerEditSortEffBest", uiLang)}</option>
-            </select>
           </div>
-          <div className="max-h-80 overflow-y-auto p-1">
+          <div className={`${colonneAgg} px-2 py-1`}>
+            <Intestazione o={ordineAgg} k="nome" testo={t("mxColEdificio", uiLang) as string} onClic={clicAgg} uiLang={uiLang} />
+            <Intestazione o={ordineAgg} k="area" testo={t("mxColArea", uiLang) as string} onClic={clicAgg} uiLang={uiLang} centro />
+            <Intestazione o={ordineAgg} k="pop" testo={t("mxColPop", uiLang) as string} onClic={clicAgg} uiLang={uiLang} centro />
+            <Intestazione o={ordineAgg} k="eff" testo={t("mxColEff", uiLang) as string} onClic={clicAgg} uiLang={uiLang} centro />
+            {scheda === "inv" ? <Intestazione o={ordineAgg} k="copie" testo={t("mxColCopie", uiLang) as string} onClic={clicAgg} uiLang={uiLang} centro /> : <span />}
+            <span />
+          </div>
+          <div className="max-h-80 overflow-y-auto">
             {scheda === "inv" && (inventario.length === 0
               ? <div className="p-2 text-slate-500">{t(candidati.inventario.length ? "plannerEditNoResults" : "plannerEditNoInventory", uiLang)}</div>
               : inventario.map(r => {
                 const c = r.c, usati = usatiInv.get(r.key) ?? 0, resta = copieDisponibili(c, usati, usate, candidati.scorte);
                 return (
-                  <div key={r.key} className={riga(usati ? "aggiunto" : undefined)}>
-                    <Colore c={c} />
+                  <div key={r.key} className={`${colonneAgg} border-t border-slate-800 px-2 py-1 ${usati ? "bg-emerald-950/40" : "hover:bg-slate-900"}`}>
                     {/* nome e badge KIT / era inferiore subito dopo (come in Massimizza produzioni) */}
-                    <span className="flex min-w-0 flex-1 items-center gap-1.5">
+                    <span className="flex min-w-0 items-center gap-1.5">
+                      <Colore c={c} />
                       <span className={`truncate ${usati ? "text-emerald-300" : "text-slate-200"}`} title={c.name}>{c.name}</span>
                       {c.daKit && <span className="shrink-0 rounded border border-teal-700 px-1 text-[10px] font-bold text-teal-300" title={t("mxKitTitle", uiLang)}>KIT</span>}
                       {eraInferiore(r.era, candidati.eraGiocatore) && r.era && <span className="shrink-0 whitespace-nowrap rounded border border-orange-800 px-1 text-[10px] text-orange-300" title={t("mxEraInferiore", uiLang)}>▼ {ageName(r.era, uiLang)}</span>}
                     </span>
-                    {cellaPop(popDi(c.entityId, "inv", r.era))}
-                    {ordineAgg === "eff" && candidati.efficienza.has(c.entityId) && <span className="text-[11px] text-amber-400">{candidati.efficienza.get(c.entityId)!.toFixed(1)}</span>}
-                    <span className="text-[11px] text-slate-500">{c.w}×{c.h}</span>
-                    {badgeAggiunti(usati)}
-                    <span className="w-8 text-right text-slate-300" title={t("plannerEditAvailable", uiLang)}>{resta}</span>
-                    <button type="button" disabled={bloccato || resta <= 0} onClick={() => aggiungi(c, "inv", r)} title={t("plannerEditAddOne", uiLang)}
-                      className={`${pulsante} border-emerald-600 text-emerald-300 hover:bg-emerald-950`}>+</button>
+                    <Area w={c.w} h={c.h} />
+                    <Pop v={popDi(c.entityId, "inv", r.era)} className="justify-self-center" />
+                    <Eff v={candidati.efficienza.get(c.entityId)} />
+                    <Num className="text-slate-200">{resta}</Num>
+                    <span className="flex items-center justify-end gap-1">
+                      {usati > 0 && <span className="rounded bg-emerald-700 px-1 font-mono text-[11px] font-bold text-white">+{usati}</span>}
+                      {usati > 0 && <button type="button" disabled={bloccato} onClick={() => togliUltimo(a => a.fonte === "inv" && chiaveAggiunto(a) === r.key)}
+                        title={t("mxTogliAggiunta", uiLang)} aria-label={t("mxTogliAggiunta", uiLang)} className={`${pulsante} border-slate-600 text-slate-300 hover:bg-slate-800`}>−</button>}
+                      <button type="button" disabled={bloccato || resta <= 0} onClick={() => aggiungi(c, "inv", r)} title={t("plannerEditAddOne", uiLang)} aria-label={t("plannerEditAddOne", uiLang)}
+                        className={`${pulsante} border-emerald-700 text-emerald-300 hover:bg-emerald-950`}>+</button>
+                    </span>
                   </div>
                 );
               }))}
@@ -315,23 +313,31 @@ export default function ModificaCitta({ citta, cittaModificata, modifiche, setMo
                   const i = livelloDi(f);
                   const c = f.livelli[i]!;
                   // aggiunti di questa famiglia (qualunque livello)
+                  const ids = new Set(f.livelli.map(l => l.entityId));
                   const k = f.livelli.reduce((s, l) => s + (aggiuntiPer.get(l.entityId) ?? 0), 0);
                   return (
-                    <div key={f.key} className={riga(k ? "aggiunto" : undefined)}>
-                      <Colore c={c} />
-                      <span className={`min-w-0 flex-1 truncate ${k ? "text-emerald-300" : "text-slate-200"}`} title={c.name}>{f.name}</span>
-                      {badgeAggiunti(k)}
-                      {cellaPop(popDi(c.entityId, "db"))}
-                      {ordineAgg === "eff" && candidati.efficienza.has(c.entityId) && <span className="text-[11px] text-amber-400">{candidati.efficienza.get(c.entityId)!.toFixed(1)}</span>}
-                      {f.livelli.length > 1 && (
-                        <select value={i} onChange={e => setLivelloScelto(new Map(livelloScelto).set(f.key, Number(e.currentTarget.value)))} aria-label={`${t("plannerEditLevelLabel", uiLang)} · ${f.name}`}
-                          className="max-w-[9rem] rounded border border-slate-700 bg-slate-900 px-1 text-[12px] text-slate-200">
-                          {f.livelli.map((l, j) => <option key={l.entityId} value={j}>{l.level ? etichettaLivello(l) : l.name}{f.livelli.filter(x => x.level === l.level).length > 1 ? ` · ${l.name}` : ""}</option>)}
-                        </select>
-                      )}
-                      <span className="text-[11px] text-slate-500">{c.w}×{c.h}</span>
-                      <button type="button" disabled={bloccato} onClick={() => aggiungi(c, "db")} title={t("plannerEditAddOne", uiLang)}
-                        className={`${pulsante} border-emerald-600 text-emerald-300 hover:bg-emerald-950`}>+</button>
+                    <div key={f.key} className={`${colonneAgg} border-t border-slate-800 px-2 py-1 ${k ? "bg-emerald-950/40" : "hover:bg-slate-900"}`}>
+                      <span className="flex min-w-0 items-center gap-1.5">
+                        <Colore c={c} />
+                        <span className={`truncate ${k ? "text-emerald-300" : "text-slate-200"}`} title={c.name}>{f.name}</span>
+                        {f.livelli.length > 1 && (
+                          <select value={i} onChange={e => setLivelloScelto(new Map(livelloScelto).set(f.key, Number(e.currentTarget.value)))} aria-label={`${t("plannerEditLevelLabel", uiLang)} · ${f.name}`}
+                            className="max-w-[9rem] shrink-0 rounded border border-slate-700 bg-slate-900 px-1 text-[12px] text-slate-200">
+                            {f.livelli.map((l, j) => <option key={l.entityId} value={j}>{l.level ? etichettaLivello(l) : l.name}{f.livelli.filter(x => x.level === l.level).length > 1 ? ` · ${l.name}` : ""}</option>)}
+                          </select>
+                        )}
+                      </span>
+                      <Area w={c.w} h={c.h} />
+                      <Pop v={popDi(c.entityId, "db")} className="justify-self-center" />
+                      <Eff v={candidati.efficienza.get(c.entityId)} />
+                      <span />
+                      <span className="flex items-center justify-end gap-1">
+                        {k > 0 && <span className="rounded bg-emerald-700 px-1 font-mono text-[11px] font-bold text-white">+{k}</span>}
+                        {k > 0 && <button type="button" disabled={bloccato} onClick={() => togliUltimo(a => a.fonte === "db" && ids.has(a.c.entityId))}
+                          title={t("mxTogliAggiunta", uiLang)} aria-label={t("mxTogliAggiunta", uiLang)} className={`${pulsante} border-slate-600 text-slate-300 hover:bg-slate-800`}>−</button>}
+                        <button type="button" disabled={bloccato} onClick={() => aggiungi(c, "db")} title={t("plannerEditAddOne", uiLang)} aria-label={t("plannerEditAddOne", uiLang)}
+                          className={`${pulsante} border-emerald-700 text-emerald-300 hover:bg-emerald-950`}>+</button>
+                      </span>
                     </div>
                   );
                 })}

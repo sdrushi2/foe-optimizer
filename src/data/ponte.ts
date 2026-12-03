@@ -39,7 +39,7 @@ export const chiavePonteUltimo = (mondo: string, giocatore: string) => chiaveGlo
 
 /** (27/11/2026) Pagine dell'estensione negli store. (02/12/2026) Approvata anche su Firefox
  *  Add-ons: link senza lingua, AMO apre la pagina nella lingua del browser. */
-export const STORE_PONTE = {
+const STORE_PONTE = {
   chrome: "https://chromewebstore.google.com/detail/eedhjnglkiejoklcpnmgdbklblojhmgn",
   firefox: "https://addons.mozilla.org/firefox/addon/foe-optimizer-bridge/",
 };

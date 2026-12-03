@@ -88,7 +88,7 @@ export interface RichiestaOttimizzatore {
   partenze?: Array<{ ambasciata: { row: number; col: number }; strade: Array<{ row: number; col: number }> }>;
 }
 
-export interface EdificioPiazzato {
+interface EdificioPiazzato {
   id: string;
   row: number;
   col: number;
@@ -496,7 +496,7 @@ const punteggio = (v: Valutazione) => (v.valido ? v.valutaOra : -1e6 + v.bordo);
  *  riempimento ha scambiato (es. un Baldacchino e uno Shanti 3×3 invertiti): due lavori inutili.
  *  Si scambiano solo edifici con lo stesso stato di collegamento, quindi valuta e popolazione
  *  restano identiche. Si ripete finché serve (giri a tre o più edifici). */
-export function rimettiAlPosto(edifici: EdificioPiazzato[], ora: Array<{ id: string; row: number; col: number }> | undefined): void {
+function rimettiAlPosto(edifici: EdificioPiazzato[], ora: Array<{ id: string; row: number; col: number }> | undefined): void {
   if (!ora?.length) return;
   const qui = new Map(ora.map((o) => [o.row + ":" + o.col, o.id]));
   const giusto = (e: EdificioPiazzato) => qui.get(e.row + ":" + e.col) === e.id;
@@ -524,7 +524,7 @@ export function rimettiAlPosto(edifici: EdificioPiazzato[], ora: Array<{ id: str
  *  una casella un edificio vicino. Gli stessi edifici restano collegati, quindi valuta e
  *  popolazione non cambiano: una strada in meno (ognuna costa 200 rupie) a parità di resa.
  *  Si ripete finché si toglie qualcosa. Modifica `edifici` e restituisce le strade rimaste. */
-export function potaStrade(req: Pick<RichiestaOttimizzatore, "righe" | "colonne" | "libere" | "ambasciata">, amb: { row: number; col: number }, strade: number[], edifici: EdificioPiazzato[]): number[] {
+function potaStrade(req: Pick<RichiestaOttimizzatore, "righe" | "colonne" | "libere" | "ambasciata">, amb: { row: number; col: number }, strade: number[], edifici: EdificioPiazzato[]): number[] {
   const R = req.righe, C = req.colonne, N = R * C;
   const VUOTA = -1, BLOCCO = -2, STRADA = -3;
   const g = new Int32Array(N);

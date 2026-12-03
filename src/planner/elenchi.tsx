@@ -1,0 +1,58 @@
+// ─────────────────────────────────────────────────────────────────────────────
+//  planner/elenchi.tsx — Pezzi comuni degli elenchi di edifici di "Modifica città"
+//  e "Massimizza produzioni" (03/12/2026): intestazioni cliccabili per ordinare,
+//  ordinamento stabile e celle numeriche centrate (Area, Pop., Eff., Copie).
+// ─────────────────────────────────────────────────────────────────────────────
+
+import type { ReactNode } from "react";
+import { t, type UiLang } from "../data/ui-strings";
+import { formatDecimal } from "../utils/format";
+import { MAP_COLOR_GREAT_BUILDING, MAP_COLOR_MILITARY, MAP_COLOR_MILITARY2, MAP_COLOR_NO_ROAD_REQUIRED, MAP_COLOR_ROAD2_REQUIRED, MAP_COLOR_ROAD_REQUIRED } from "../components/cityMapPng";
+import type { CandidatoPlanner } from "./modificheCitta";
+
+export interface Ordine<K extends string> { k: K; dir: 1 | -1 }
+
+/** Ordina per `val` nella direzione data; a parità, per nome. Le stringhe con localeCompare. */
+export function ordina<T>(l: readonly T[], dir: 1 | -1, val: (x: T) => number | string, nome: (x: T) => string): T[] {
+  return [...l].sort((a, b) => {
+    const va = val(a), vb = val(b);
+    const c = typeof va === "string" ? va.localeCompare(vb as string) : va === vb ? 0 : va - (vb as number);
+    return (Number.isNaN(c) ? 0 : c * dir) || nome(a).localeCompare(nome(b));
+  });
+}
+
+/** Clic su un'intestazione: stessa colonna = inverte, nuova colonna = la sua direzione di partenza. */
+export const cambiaOrdine = <K extends string>(o: Ordine<K>, k: K, partenza: (k: K) => 1 | -1): Ordine<K> =>
+  (o.k === k ? { k, dir: o.dir === 1 ? -1 : 1 } : { k, dir: partenza(k) });
+
+/** Intestazione cliccabile. `icona`: al posto del testo (che resta nel suggerimento e per i
+ *  lettori di schermo). `centro`: centrata, come le colonne numeriche. */
+export function Intestazione<K extends string>({ o, k, testo, onClic, uiLang, icona, centro = false }: {
+  o: Ordine<K>; k: K; testo: string; onClic: (k: K) => void; uiLang: UiLang; icona?: { src: string; dopo?: string }; centro?: boolean;
+}) {
+  const attiva = o.k === k;
+  return (
+    <button type="button" onClick={() => onClic(k)} title={icona ? `${testo} · ${t("mxOrdina", uiLang)}` : t("mxOrdina", uiLang)} aria-label={icona ? testo : undefined}
+      className={`flex items-center gap-0.5 whitespace-nowrap text-[11px] ${centro ? "justify-center" : "text-left"} ${attiva ? "font-bold text-slate-100" : "text-slate-400 hover:text-slate-200"}`}>
+      {icona ? <><img src={icona.src} alt="" className="h-4 w-4 object-contain" />{icona.dopo}</> : testo}
+      <span className={`ml-0.5 ${attiva ? "text-amber-400" : "text-slate-600"}`}>{attiva ? (o.dir > 0 ? "▲" : "▼") : "↕"}</span>
+    </button>
+  );
+}
+
+/** Cella numerica centrata. */
+export const Num = ({ children, className = "text-slate-300" }: { children?: ReactNode; className?: string }) =>
+  <span className={`text-center font-mono ${className}`}>{children}</span>;
+
+/** Area "L×A" centrata. */
+export const Area = ({ w, h }: { w: number; h: number }) => <Num>{w}×{h}</Num>;
+
+/** Efficienza in giallo, "–" se manca. */
+export const Eff = ({ v }: { v?: number }) => <Num className="text-amber-400">{v !== undefined && Number.isFinite(v) ? formatDecimal(v, 1) : "–"}</Num>;
+
+/** Quadratino col colore della mappa (strada / due corsie / senza strada / GE / militare). */
+export function Colore({ c }: { c: Pick<CandidatoPlanner, "roadLevel" | "isGreatBuilding" | "isMilitary"> }) {
+  const col = c.isGreatBuilding ? MAP_COLOR_GREAT_BUILDING : c.isMilitary ? (c.roadLevel >= 2 ? MAP_COLOR_MILITARY2 : MAP_COLOR_MILITARY)
+    : c.roadLevel >= 2 ? MAP_COLOR_ROAD2_REQUIRED : c.roadLevel > 0 ? MAP_COLOR_ROAD_REQUIRED : MAP_COLOR_NO_ROAD_REQUIRED;
+  return <span className="inline-block h-2.5 w-2.5 shrink-0 rounded-sm" style={{ background: col }} />;
+}

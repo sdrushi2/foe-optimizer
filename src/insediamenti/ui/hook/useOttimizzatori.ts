@@ -52,7 +52,7 @@ export interface DipendenzeOttimizzatori {
  * la diplomazia degli edifici che ci sono e non si costruiscono, più tutti i bonus delle catene.
  * Sotto la soglia la ricerca girerebbe all'infinito senza trovare niente.
  */
-export function diplomaziaMassima(req: RichiestaDiplomazia): number {
+function diplomaziaMassima(req: RichiestaDiplomazia): number {
   let celle = -req.ambasciata.w * req.ambasciata.h - req.strade;
   for (const x of req.libere) celle += x ? 1 : 0;
   const densita = Math.max(0, ...req.costruibili.map((t) => t.dipl / (t.w * t.h)));
