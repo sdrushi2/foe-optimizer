@@ -56,6 +56,9 @@ interface Props {
    *  interruttori "Edifici scollegati in città" (09/11/2026, utente), di default
    *  restano senza strada anche nella nuova disposizione. */
   scollegatiIniziali?: ReadonlySet<string>;
+  /** (03/12/2026, utente) Città visitata: inventario sconosciuto, il pulsante resta "Modifica"
+   *  e Modifica città non ha il pannello TPS / MASSIMIZZA PF & BENI. */
+  visitata?: boolean;
   /** 2.0: mappa della città (la stessa della scheda Città, mostrata da App
    *  sopra il Planner): pulsante "Mappa" nel gruppo Città del nastro. */
   mappa?: { attiva: boolean; cambia: () => void };
@@ -279,7 +282,7 @@ export interface CittaEsterna extends CittaJson { nome: string }
  *  svuota il nastro solo se i gruppi mostrati sono ancora i suoi. */
 let proprietarioNastro: object | null = null;
 
-export default function PlannerView({ cityMapBuildings: cittaProfilo, cityMapUnlockedCells: celleProfilo, candidati, uiLang, esterna: esternaProp, nomePerFile, onNastro, militariCollegatiIniziali, scollegatiIniziali, mappa }: Props) {
+export default function PlannerView({ cityMapBuildings: cittaProfilo, cityMapUnlockedCells: celleProfilo, candidati, uiLang, esterna: esternaProp, nomePerFile, onNastro, militariCollegatiIniziali, scollegatiIniziali, mappa, visitata }: Props) {
   // 2.0: la città da JSON arriva dal nastro (App), non più da un pulsante qui.
   const esterna = esternaProp ?? null;
   /** Città vera (profilo o JSON esterno) e modifiche temporanee ("Modifica città"):
@@ -1463,7 +1466,7 @@ export default function PlannerView({ cityMapBuildings: cittaProfilo, cityMapUnl
     // 2.0: Mappa anche con la città da JSON (Modifica solo con la città selezionata)
     if (mappa || !esterna) gruppi.push({ id: "pl-citta", label: L("r2GrpCity"), icon: MapIcon, priority: 1, rows: [[
       ...(mappa ? [b("mappa", MapIcon, L("r2Map"), () => mappaRef.current?.cambia(), { active: mappa.attiva })] : []),
-      ...(!esterna ? [b("modifica", Pencil, nModifiche ? `${L("r2PlEditCity")} · ${nModifiche}` : L("r2PlEditCity"), () => { setPannelloModifica(v => !v); setPannelloMassimizza(false); },
+      ...(!esterna ? [b("modifica", Pencil, nModifiche ? `${L(visitata ? "r2PlEditCity" : "r2PlEditMax")} · ${nModifiche}` : L(visitata ? "r2PlEditCity" : "r2PlEditMax"), () => { setPannelloModifica(v => !v); setPannelloMassimizza(false); },
         { active: pannelloModifica, disabled: bloccato, title: L(bloccato ? "plannerEditCityLocked" : "plannerEditCityTitle") }),
       b("massimizza", TrendingUp, L("r2PlMaximize"), () => { setPannelloMassimizza(v => !v); setPannelloModifica(false); },
         { active: pannelloMassimizza, title: L("r2PlMaximizeTitle") })] : []),
@@ -1519,7 +1522,7 @@ export default function PlannerView({ cityMapBuildings: cittaProfilo, cityMapUnl
       {pannelloModifica && !esterna && (
         <ModificaCitta citta={cittaVera} cittaModificata={cityMapBuildings} modifiche={modifiche} setModifiche={setModifiche}
           candidati={candidati} celleSbloccate={problem.cells.size} scollegati={scollegatiIniziali} bloccato={running && !paused} inCorsa={running}
-          onChiudi={() => setPannelloModifica(false)} uiLang={uiLang} />
+          onChiudi={() => setPannelloModifica(false)} visitata={visitata} uiLang={uiLang} />
       )}
       {pannelloMassimizza && !esterna && (
         <MassimizzaProduzioni citta={cittaVera} candidati={candidati} celleSbloccate={problem.cells.size}

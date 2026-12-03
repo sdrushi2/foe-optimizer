@@ -2,13 +2,14 @@
 
 ## Versione 2.035 (02/12/2026)
 ### Novità
-- Planner: Massimizza produzioni, per aumentare una produzione scegliendo cosa togliere dalla città e cosa mettere dall'inventario
+- Planner: Incrementa, per aumentare una produzione scegliendo cosa togliere dalla città e cosa mettere dall'inventario
+- Planner › Modifica diventa Modifica & Massimizza: quanto valgono i TPS in PF e beni usati su un edificio a scelta, e Massimizza PF & beni per trovare le combinazioni migliori
 
 ### Aggiornamenti
-- Planner › Modifica città: elenchi come in Massimizza produzioni (colonne Area, Pop., Eff. e Copie ordinabili), popolazione libera; se non basta Ottimizza resta spento
+- Planner › Modifica: elenchi come in Incrementa (colonne Area, Pop., Eff. e Copie ordinabili), popolazione libera; se non basta Ottimizza resta spento
 
 ### Correzioni
-- Planner › Modifica città: i kit che servono a più edifici non si contano più più volte
+- Planner › Modifica: i kit che servono a più edifici non si contano più più volte
 - Ottimizza rupie: niente strade in più quando basta spostare un edificio di una casella
 
 ---

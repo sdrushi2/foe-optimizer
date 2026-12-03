@@ -15,6 +15,7 @@ import { t, type UiLang } from "../data/ui-strings";
 import { FALLBACK_ERA, ageName } from "../data/ages";
 import { anelliSenzaInizio } from "./catene";
 import TabellaDifferenze, { Pop } from "./TabellaDifferenze";
+import PannelloTps, { type Bersaglio, type UsoTps } from "./PannelloTps";
 import { Area, cambiaOrdine, Colore, Eff, Intestazione, Num, ordina, type Ordine } from "./elenchi";
 import { formatInt } from "../utils/format";
 import { iconPop } from "../assets/icons";
@@ -37,6 +38,9 @@ interface Props {
   /** Planner avviato (anche in pausa): cambiare la città lo riavvia. */
   inCorsa: boolean;
   onChiudi: () => void;
+  /** (03/12/2026, utente) Città visitata: l'inventario non si conosce, quindi niente pannello
+   *  TPS / MASSIMIZZA PF & BENI e il titolo resta "Modifica città". */
+  visitata?: boolean;
   uiLang: UiLang;
 }
 
@@ -44,6 +48,9 @@ const norm = (s: string) => s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g,
 const LIMITE_RISULTATI = 60;
 
 type ChiaveElenco = "nome" | "area" | "pop" | "eff" | "copie";
+/** (03/12/2026, utente) Le righe modificate (tolte o aggiunte) in cima, nell'ordine scelto: con migliaia
+ *  di edifici, dopo una soluzione di Massimizza tutto si vede subito cosa cambia. */
+const primaModificati = <T,>(l: T[], modificata: (x: T) => boolean): T[] => [...l.filter(modificata), ...l.filter(x => !modificata(x))];
 /** Valore di una riga per la colonna `k`; l'efficienza mancante va sempre in fondo. */
 const valoreOrdine = (k: ChiaveElenco, nome: string, w: number, h: number, pop: number | undefined, eff: number | undefined, dir: 1 | -1, copie: number): number | string => {
   switch (k) {
@@ -56,7 +63,7 @@ const valoreOrdine = (k: ChiaveElenco, nome: string, w: number, h: number, pop: 
 };
 let contatoreUid = 0;
 
-export default function ModificaCitta({ citta, cittaModificata, modifiche, setModifiche, candidati, celleSbloccate, scollegati, bloccato, inCorsa, onChiudi, uiLang }: Props) {
+export default function ModificaCitta({ citta, cittaModificata, modifiche, setModifiche, candidati, celleSbloccate, scollegati, bloccato, inCorsa, onChiudi, visitata, uiLang }: Props) {
   const [cercaCitta, setCercaCitta] = useState("");
   /** (03/12/2026) Ordinamento dalle intestazioni (come Massimizza produzioni): in città i meno
    *  efficienti prima, da aggiungere i più efficienti prima. */
@@ -64,6 +71,9 @@ export default function ModificaCitta({ citta, cittaModificata, modifiche, setMo
   const [scheda, setScheda] = useState<"inv" | "db">("inv");
   const [cercaAgg, setCercaAgg] = useState("");
   const [ordineAgg, setOrdineAgg] = useState<Ordine<ChiaveElenco>>({ k: "eff", dir: -1 });
+  /** Quanto valgono i TPS: uso e bersaglio scelti */
+  const [usoTps, setUsoTps] = useState<UsoTps>("pf");
+  const [bersaglio, setBersaglio] = useState<Bersaglio | null>(null);
   const clicCitta = (k: ChiaveElenco) => setOrdine(o => cambiaOrdine(o, k, x => (x === "nome" || x === "eff" ? 1 : -1)));
   const clicAgg = (k: ChiaveElenco) => setOrdineAgg(o => cambiaOrdine(o, k, x => (x === "nome" ? 1 : -1)));
   /** Livello scelto per famiglia del database (indice in `livelli`; default l'ultimo). */
@@ -85,8 +95,8 @@ export default function ModificaCitta({ citta, cittaModificata, modifiche, setMo
   }, [citta, candidati.valori]); // eslint-disable-line react-hooks/exhaustive-deps
   const gruppiVisibili = useMemo(() => {
     const q = norm(cercaCitta.trim());
-    return ordina(gruppi.filter(g => !q || norm(g.name).includes(q)), ordine.dir, g => valoreOrdine(ordine.k, g.name, g.w, g.h, g.pop, candidati.efficienza.get(g.entityId), ordine.dir,
-      g.ids.length - g.ids.filter(i => modifiche.tolti.has(i)).length), g => g.name);
+    return primaModificati(ordina(gruppi.filter(g => !q || norm(g.name).includes(q)), ordine.dir, g => valoreOrdine(ordine.k, g.name, g.w, g.h, g.pop, candidati.efficienza.get(g.entityId), ordine.dir,
+      g.ids.length - g.ids.filter(i => modifiche.tolti.has(i)).length), g => g.name), g => g.ids.some(i => modifiche.tolti.has(i)));
   }, [gruppi, cercaCitta, ordine, candidati.efficienza, modifiche.tolti]);
 
   const togli = (ids: string[], tutte = false) => {
@@ -124,15 +134,16 @@ export default function ModificaCitta({ citta, cittaModificata, modifiche, setMo
     // righe senza copie possibili (kit o edifici usati altrove) nascoste, se non ne hai messe
     const l = righeInv.filter(r => (!q || norm(r.c.name).includes(q))
       && ((usatiInv.get(r.key) ?? 0) > 0 || copieDisponibili(r.c, 0, usate, candidati.scorte) > 0));
-    return ordina(l, ordineAgg.dir, r => valoreOrdine(ordineAgg.k, r.c.name, r.c.w, r.c.h, popDi(r.c.entityId, "inv", r.era), candidati.efficienza.get(r.c.entityId), ordineAgg.dir,
-      copieDisponibili(r.c, usatiInv.get(r.key) ?? 0, usate, candidati.scorte)), r => r.c.name);
+    return primaModificati(ordina(l, ordineAgg.dir, r => valoreOrdine(ordineAgg.k, r.c.name, r.c.w, r.c.h, popDi(r.c.entityId, "inv", r.era), candidati.efficienza.get(r.c.entityId), ordineAgg.dir,
+      copieDisponibili(r.c, usatiInv.get(r.key) ?? 0, usate, candidati.scorte)), r => r.c.name), r => (usatiInv.get(r.key) ?? 0) > 0);
   }, [righeInv, q, ordineAgg, usatiInv, usate, candidati.scorte]); // eslint-disable-line react-hooks/exhaustive-deps
   const database = useMemo(() => {
     if (q.length < 2) return [];
     const l = candidati.database.filter(f => norm(f.name).includes(q) || f.livelli.some(x => norm(x.name).includes(q)));
-    return ordina(l, ordineAgg.dir, f => { const c = f.livelli[livelloDi(f)]!;
-      return valoreOrdine(ordineAgg.k, f.name, c.w, c.h, popDi(c.entityId, "db"), candidati.efficienza.get(c.entityId), ordineAgg.dir, 0); }, f => f.name);
-  }, [candidati.database, q, ordineAgg, livelloScelto]); // eslint-disable-line react-hooks/exhaustive-deps
+    const messi = new Set(modifiche.aggiunti.filter(a => a.fonte === "db").map(a => a.c.entityId));
+    return primaModificati(ordina(l, ordineAgg.dir, f => { const c = f.livelli[livelloDi(f)]!;
+      return valoreOrdine(ordineAgg.k, f.name, c.w, c.h, popDi(c.entityId, "db"), candidati.efficienza.get(c.entityId), ordineAgg.dir, 0); }, f => f.name), f => f.livelli.some(x => messi.has(x.entityId)));
+  }, [candidati.database, q, ordineAgg, livelloScelto, modifiche.aggiunti]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ── Riepilogo e avvisi
   const prima = riepilogoCelle(citta, celleSbloccate), dopo = riepilogoCelle(cittaModificata, celleSbloccate);
@@ -166,7 +177,7 @@ export default function ModificaCitta({ citta, cittaModificata, modifiche, setMo
   return (
     <div className="mx-3 mt-3 rounded border-2 border-teal-600/70 bg-slate-950/70 p-3 text-[13px]">
       <div className="mb-2 flex flex-wrap items-center gap-2">
-        <b className="uppercase tracking-wider text-teal-300">{t("plannerEditCity", uiLang)}</b>
+        <b className="uppercase tracking-wider text-teal-300">{t(visitata ? "plannerEditCity" : "r2PlEditMax", uiLang)}</b>
         <span className="text-slate-400">{t("plannerEditCityIntro", uiLang)}</span>
         <span className="ml-auto flex gap-2">
           <button type="button" disabled={!n || bloccato} onClick={() => setModifiche(NESSUNA_MODIFICA)}
@@ -346,6 +357,11 @@ export default function ModificaCitta({ citta, cittaModificata, modifiche, setMo
           </div>
         </div>
       </div>
+
+      {/* (03/12/2026, utente) Quanto valgono i TPS e MASSIMIZZA TUTTO: con le modifiche vere del Planner,
+          sempre insieme alle liste (prima stava in Massimizza produzioni, obiettivo TPS) */}
+      {!visitata && <PannelloTps citta={citta} m={modifiche} candidati={candidati} uso={usoTps} setUso={setUsoTps} bersaglio={bersaglio} setBersaglio={setBersaglio}
+        celleSbloccate={celleSbloccate} onSoluzione={setModifiche} bloccato={bloccato} uiLang={uiLang} />}
     </div>
   );
 }

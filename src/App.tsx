@@ -32,6 +32,7 @@ import { caricaBuildingsExtra, caricaBuildingsEra, caricaGe, datiGioco, caricaCa
 import { leggiGe, statisticheGe, type DatiGe } from "./data/geBonus";
 import { FALLBACK_ERA, ageName, AGES_BY_ID, AGE_BY_CODE } from "./data/ages";
 import { BuildingModel, countSpecialGoodEras, type GreatBuilding, type EraStats } from "./models/BuildingModel";
+import { calcolaProduzione, conBoost, beniConBonus, type IngressoProduzione, type Produzione } from "./utils/produzioneCitta";
 import type { CityMapDragState } from "./components/CityMapView";
 import { PERGAMENE_RESOURCE, VALOR_RESOURCE } from "./data/allyAdvisor";
 import { setEdificio } from "./data/setEdifici";
@@ -60,7 +61,7 @@ const NESSUN_EDIFICIO: CityMapBuilding[] = [];
 const NESSUNA_CELLA = new Set<string>();
 import type { Categoria, OpzioneProduzione } from "./ui/FiltriEdifici";
 import { useModalDismiss } from "./utils/useModalDismiss";
-import { dimensioniDaSize, senzaLivello, type CandidatiPlanner, type CandidatoEra, type CandidatoPlanner, type FamigliaPlanner } from "./planner/modificheCitta";
+import { dimensioniDaSize, senzaLivello, type CandidatiPlanner, type CandidatoEra, type CandidatoPlanner, type FamigliaPlanner, type Modifiche } from "./planner/modificheCitta";
 import type { FotoPlanner, PlannerInsediamentoHandle } from "./insediamenti/ui/PlannerInsediamento";
 import type PlannerInsediamentoModulo from "./insediamenti/ui/PlannerInsediamento";
 import { initKitData, computeAllFamilies, type FamilyResult, type KitDataRaw } from "./data/inventoryOptimizer";
@@ -6423,6 +6424,106 @@ export default function App() {
     [cityEntityIds, applyEraStats],
   );
 
+  // Calcola il totale esatto di un campo di produzione per un edificio,
+  // tenendo conto delle copie in ere diverse (se presenti).
+  // Per gli edifici con tutte le copie alla stessa era usa count × valore
+  // corrente (come prima). Per quelli con copie in ere diverse usa la
+  // somma dei (count_per_era × valore_per_era) precalcolata all'import.
+  // (09/11/2026, utente) Le copie scollegate dalla strada non producono: ogni
+  // gruppo per era si divide in copie collegate (on) e scollegate (off). L'era delle
+  // scollegate viene da istanzeScollegate; nei profili importati prima si sa solo
+  // quante sono, e si tolgono prima dall'era attuale, poi dalle altre.
+  // (03/12/2026: a livello di App, per il pannello Produzione e per Massimizza produzioni)
+  const scollegatePerEra = useMemo(() => {
+    const per = new Map<string, Map<string, number>>();
+    for (const [, id, lvl] of istanzeScollegate ?? []) {
+      const age = AGES_BY_ID.get(lvl)?.age ?? (currentEra || FALLBACK_ERA);
+      const m = per.get(id) ?? new Map<string, number>();
+      per.set(id, m);
+      m.set(age, (m.get(age) ?? 0) + 1);
+    }
+    return per;
+  }, [istanzeScollegate, currentEra]);
+  type GruppoCopie = { age: string; on: number; off: number; s: Record<string, unknown> };
+  const gruppiCopie = useCallback((b: Building & { cityEntityId: string }): GruppoCopie[] => {
+    const groups: Array<[string, number, Record<string, unknown>]> = (entityInstanceEraStats.get(b.cityEntityId) as Array<[string, number, Record<string, unknown>]> | undefined)
+      // (tutte all'era attuale: le sue statistiche dall'import, con beniParti, se ci sono)
+      ?? [[currentEra || FALLBACK_ERA, cityEntityIds.get(b.cityEntityId) || 0, (eraStats.get(b.cityEntityId) ?? b) as unknown as Record<string, unknown>]];
+    const perEra = scollegatePerEra.get(b.cityEntityId);
+    let resto = istanzeScollegate ? 0 : cityEntityDisconnected.get(b.cityEntityId) ?? 0;
+    const ordinati = istanzeScollegate ? groups : [...groups].sort((x, y) => (y[0] === currentEra ? 1 : 0) - (x[0] === currentEra ? 1 : 0));
+    return ordinati.map(([age, n, s]) => {
+      let off = Math.min(n, perEra?.get(age) ?? 0);
+      if (resto > 0) { const k = Math.min(n - off, resto); off += k; resto -= k; }
+      return { age, on: n - off, off, s };
+    });
+  }, [entityInstanceEraStats, currentEra, cityEntityIds, eraStats, scollegatePerEra, istanzeScollegate, cityEntityDisconnected]);
+
+  /** Ere per utils/produzioneCitta.ts (che non legge i dati di gioco: gira anche in un worker). */
+  const TABELLA_ERE = useMemo(() => ({
+    codici: Object.fromEntries([...AGE_BY_CODE].map(([c, a]) => [c, a.id])),
+    speciali: Object.fromEntries([...AGES_BY_ID.keys()].map(id => [id, countSpecialGoodEras(id)])),
+  }), []);
+  // ── Produzione PF e beni (03/12/2026): ingresso dei totali del pannello Produzione
+  // (utils/produzioneCitta.ts), lo stesso per la statistica e per Massimizza produzioni.
+  const castelloOra = livelloCastello !== null ? livelliCastello?.find(l => l.livello === livelloCastello) ?? null : null;
+  const ingressoProduzione = useMemo<IngressoProduzione>(() => {
+    const eraAttuale = AGE_BY_CODE.get(currentEra || FALLBACK_ERA)?.id ?? -1;
+    const fabbriche = new Map<number, number>();
+    cityEntityIds.forEach((n, id) => {
+      if (!id.startsWith("G_")) return;
+      const e = AGE_BY_CODE.get(id.split("_")[1] ?? "")?.id;
+      if (e !== undefined && n > 0) fabbriche.set(e, (fabbriche.get(e) ?? 0) + n);
+    });
+    const copieMappa = new Map(cityMapBuildings.map(m => [m.mapEntityId, m]));
+    const alleati: IngressoProduzione["alleati"] = [];
+    for (const imp of importedAllies) {
+      if (!imp.isPlaced || imp.isFragment || !alleatoAttivo(imp)) continue;
+      const a = ALLIES_BY_ID_RARITY.get(`${imp.allyId}__${imp.rarity}`);
+      if (!a || a.allyType !== "S") continue;
+      const st = Allies.getComputedAllyStats(a, imp.level + boostAlleati.scienza, INHERITED_ALLIES_MAP);
+      const copia = imp.placedInMapEntityId ? copieMappa.get(imp.placedInMapEntityId) : undefined;
+      const ospite = copia?.entityId ?? imp.placedInEntityId ?? "";
+      const era = ospite && !isAllAgeBuildingId(ospite) && copia?.era ? AGE_BY_CODE.get(copia.era)?.id ?? eraAttuale : eraAttuale;
+      alleati.push({ pf: st.computedPf, beni: st.computedBeni, beniP: st.computedBeniP, era });
+    }
+    return {
+      edifici: cityBuildings.map(b => ({ id: b.cityEntityId, tutteLeEre: isAllAgeBuildingId(b.cityEntityId), gruppi: gruppiCopie(b) })),
+      ge: processedGreatBuildings.filter(geCollegato),
+      eraAttuale, fabbriche, ere: TABELLA_ERE,
+      castello: castelloOra ? { pf: castelloOra.pf, beni: castelloOra.beni, beniPrec: castelloOra.beniPrec } : null,
+      alleati,
+    };
+  }, [currentEra, cityEntityIds, cityMapBuildings, importedAllies, alleatoAttivo, boostAlleati, cityBuildings, gruppiCopie, processedGreatBuildings, geCollegato, castelloOra, TABELLA_ERE]);
+  const produzioneOggi = useMemo(() => calcolaProduzione(ingressoProduzione), [ingressoProduzione]);
+
+  // Massimizza produzioni › TPS: la stessa produzione con le modifiche del Planner. Una copia tolta
+  // esce dal suo gruppo (edificio + era; se era scollegata non produceva); un edificio aggiunto
+  // entra come copia collegata con i valori di Modifica città (GE: senza boost).
+  const scollegateMappa = useMemo(() => new Set((istanzeScollegate ?? []).map(([m]) => m)), [istanzeScollegate]);
+  const produzioneConModifiche = useCallback((m: Modifiche, valori: NonNullable<CandidatiPlanner["valori"]>): Produzione => {
+    if (!m.tolti.size && !m.aggiunti.length) return produzioneOggi;
+    const edifici = ingressoProduzione.edifici.map(e => ({ ...e, gruppi: e.gruppi.map(g => ({ ...g })) }));
+    const perId = new Map(edifici.map(e => [e.id, e]));
+    for (const b of cityMapBuildings) {
+      if (!m.tolti.has(b.mapEntityId) || b.isGreatBuilding || scollegateMappa.has(b.mapEntityId)) continue;
+      const e = perId.get(b.entityId);
+      const g = e?.gruppi.find(x => x.age === b.era && x.on > 0) ?? e?.gruppi.find(x => x.on > 0);
+      if (g) g.on--;
+    }
+    const ge = [...ingressoProduzione.ge];
+    for (const a of m.aggiunti) {
+      const v = valori(a.c.entityId, a.fonte, a.era)?.b;
+      if (!v) continue;
+      if (a.c.isGreatBuilding) ge.push(v);
+      else edifici.push({ id: a.c.entityId, tutteLeEre: isAllAgeBuildingId(a.c.entityId), gruppi: [{ age: a.era ?? (currentEra || FALLBACK_ERA), on: 1, s: v as unknown as Record<string, unknown> }] });
+    }
+    return calcolaProduzione({ ...ingressoProduzione, edifici, ge });
+  }, [produzioneOggi, ingressoProduzione, cityMapBuildings, scollegateMappa, currentEra]);
+  const plannerCandidatiConProduzione = useMemo<CandidatiPlanner>(() => ({
+    ...plannerCandidati, produzioneOggi, produzioneConModifiche, ingressoProduzione, copieScollegate: scollegateMappa,
+  }), [plannerCandidati, produzioneOggi, produzioneConModifiche, ingressoProduzione, scollegateMappa]);
+
   // Sezione "MAX" del panel +ERA: a differenza di outdatedSummary (solo gli
   // edifici OBSOLETI rispetto all'era del giocatore), qui interessa TUTTA la
   // città — richiesta esplicita dell'utente: anche un edificio già
@@ -6831,94 +6932,17 @@ export default function App() {
     return (
       <>
         {isProdSummaryOpen && (() => {
-          // Calcola il totale esatto di un campo di produzione per un edificio,
-          // tenendo conto delle copie in ere diverse (se presenti).
-          // Per gli edifici con tutte le copie alla stessa era usa count × valore
-          // corrente (come prima). Per quelli con copie in ere diverse usa la
-          // somma dei (count_per_era × valore_per_era) precalcolata all'import.
-          // (09/11/2026, utente) Le copie scollegate dalla strada non producono: ogni
-          // gruppo per era si divide in copie collegate (on) e scollegate (off). L'era delle
-          // scollegate viene da istanzeScollegate; nei profili importati prima si sa solo
-          // quante sono, e si tolgono prima dall'era attuale, poi dalle altre.
-          const scollegatePerEra = new Map<string, Map<string, number>>();
-          for (const [, id, lvl] of istanzeScollegate ?? []) {
-            const age = AGES_BY_ID.get(lvl)?.age ?? (currentEra || FALLBACK_ERA);
-            const m = scollegatePerEra.get(id) ?? new Map<string, number>();
-            scollegatePerEra.set(id, m);
-            m.set(age, (m.get(age) ?? 0) + 1);
-          }
-          type GruppoCopie = { age: string; on: number; off: number; s: Record<string, unknown> };
-          const gruppiCopie = (b: Building & { cityEntityId: string }): GruppoCopie[] => {
-            const groups: Array<[string, number, Record<string, unknown>]> = (entityInstanceEraStats.get(b.cityEntityId) as Array<[string, number, Record<string, unknown>]> | undefined)
-              // (tutte all'era attuale: le sue statistiche dall'import, con beniParti, se ci sono)
-              ?? [[currentEra || FALLBACK_ERA, cityEntityIds.get(b.cityEntityId) || 0, (eraStats.get(b.cityEntityId) ?? b) as unknown as Record<string, unknown>]];
-            const perEra = scollegatePerEra.get(b.cityEntityId);
-            let resto = istanzeScollegate ? 0 : cityEntityDisconnected.get(b.cityEntityId) ?? 0;
-            const ordinati = istanzeScollegate ? groups : [...groups].sort((x, y) => (y[0] === currentEra ? 1 : 0) - (x[0] === currentEra ? 1 : 0));
-            return ordinati.map(([age, n, s]) => {
-              let off = Math.min(n, perEra?.get(age) ?? 0);
-              if (resto > 0) { const k = Math.min(n - off, resto); off += k; resto -= k; }
-              return { age, on: n - off, off, s };
-            });
-          };
-          // Beni con il bonus % (09/11/2026, utente: Excalibur 1.410 + 25% × 6.970 = 3.152,5 e non
-          // 3.154): il gioco applica il bonus e arrotonda per singolo bene di ogni produzione
-          // (all_goods_of_age 850 = 5 × 170 → 5 × round(170 × 1,66) = 1.410), poi la
-          // probabilità. Con EraStats.beniParti (import dal 09/11) si fa così; se mancano, o non
-          // tornano col totale, come prima: arrotondato per eccesso sul totale della copia.
-          const beniConBonus = (s: Record<string, unknown>, field: "beni" | "benip" | "benis", boost: number): number => {
-            const tot = (s[field] as number) || 0, i = field === "beni" ? 0 : field === "benip" ? 1 : 2;
-            const parti = (s.beniParti as EraStats["beniParti"])?.filter(p => p[0] === i);
-            if (parti?.length && Math.abs(parti.reduce((a, p) => a + p[1] * p[2], 0) - tot) < 1e-6) {
-              return parti.reduce((a, [, v, prob, n]) => a + Math.round((v / n) * (1 + boost)) * n * prob, 0);
-            }
-            return Math.ceil(tot * (1 + boost));
-          };
           const exactBuildingSum = (b: Building & { cityEntityId: string }, field: keyof EraStats & keyof Building, quali: "on" | "off" = "on"): number =>
             gruppiCopie(b).reduce((s, g) => s + ((g.s[field] as number) || 0) * g[quali], 0);
 
-          // Unico edificio noto (agosto 2026) che usa each_special_goods_up_to_age:
-          // il suo campo `benisp` NON è un valore-per-bene ma un totale già
-          // pre-moltiplicato per countSpecialGoodEras(era) dentro BuildingModel.ts/
-          // buildings.py (vedi goodsValue()/_goods_value()) — il gioco arrotonda
-          // (ceil) la produzione boostata per SINGOLO bene speciale, non sul
-          // totale ×9 già assemblato. Per applicare il ceil nel punto giusto va
-          // scomposto: valore_unitario = benisp / countSpecialGoodEras(era), poi
-          // ceil(valore_unitario × (1+boost)) × countSpecialGoodEras(era). Hardcoded
-          // (non generalizzato ad "ogni edificio each + ogni boost"): è l'unico
-          // incrocio noto tra un edificio "each" (LTE24A11) e un boost
-          // special_goods_production (SUM25E1) — se in futuro comparisse un secondo
-          // caso, va rivisto qui.
-          const EACH_SPECIAL_GOOD_BUILDING_ID = "W_MultiAge_LTE24A11";
-
-          // Somma "boostata" di un campo produzione, con ceil applicato PER
-          // GRUPPO (istanza/copia a una data era) prima di sommare — non sul
-          // totale aggregato. Il gioco arrotonda per singola produzione, non
-          // sul totale città: con boost 5% e 2 copie di un edificio da 90,
-          // il valore reale è ceil(90×1.05)×2 = 95×2 = 190, NON
-          // ceil(90×2×1.05) = ceil(189) = 189. Stessa struttura di
-          // exactBuildingSum (gruppi per era mista vs count×valore corrente),
-          // ma con Math.ceil(valore × (1+boost)) applicato a ogni gruppo — o,
-          // per EACH_SPECIAL_GOOD_BUILDING_ID, scomposto prima in valore
-          // unitario × countSpecialGoodEras (vedi commento sopra).
-          const boostedExactBuildingSum = (b: Building & { cityEntityId: string }, field: keyof EraStats & keyof Building, boost: number, quali: "on" | "off" = "on"): number => {
-            const ceilBoosted = (value: number, era: string): number => {
-              if (b.cityEntityId === EACH_SPECIAL_GOOD_BUILDING_ID && field === "benisp") {
-                const eraId = AGE_BY_CODE.get(era)?.id;
-                const mult = eraId !== undefined ? countSpecialGoodEras(eraId) : 0;
-                if (mult > 0) return Math.ceil((value / mult) * (1 + boost)) * mult;
-              }
-              return Math.ceil(value * (1 + boost));
-            };
-            return gruppiCopie(b).reduce((s, g) => s + (field === "beni" || field === "benip" || field === "benis"
-              ? beniConBonus(g.s, field, boost) : ceilBoosted((g.s[field] as number) || 0, g.age)) * g[quali], 0);
-          };
+          // Somma "boostata" di un campo, con il ceil per gruppo (copie a una data era) e i beni per
+          // singolo bene: regole in utils/produzioneCitta.ts (conBoost), usate anche per i totali.
+          const boostedExactBuildingSum = (b: Building & { cityEntityId: string }, field: keyof EraStats & keyof Building, boost: number, quali: "on" | "off" = "on"): number =>
+            gruppiCopie(b).reduce((s, g) => s + conBoost(b.cityEntityId, field, g.s, g.age, boost, TABELLA_ERE) * g[quali], 0);
           // (GE scollegati: non producono; restano nei dettagli in rosso)
           const geProd = processedGreatBuildings.filter(geCollegato);
           const geSpenti = processedGreatBuildings.filter(g => cityEntityIds.has(g.cityEntityId) && !geCollegato(g));
 
-          const totalPFNormal = cityBuildings.reduce((sum, b) => sum + exactBuildingSum(b, "fp"), 0);
-          const totalPFGB = geProd.reduce((sum, b) => sum + b.fp, 0);
           const totalPFB = cityBuildings.reduce((sum, b) => sum + exactBuildingSum(b, "fpb"), 0);
           // (senza le riserve della Royal Albert Hall: vanno alle ere delle fabbriche, vedi sotto)
           const totalBeniGB = geProd.reduce((sum, b) => sum + b.beni - (b.gbRiserve ?? 0), 0);
@@ -6927,7 +6951,6 @@ export default function App() {
           // BeniSp (Beni Speciali): boost applicato tramite totalBeniSpB
           // (special_goods_production, agosto 2026) — separato da totalBeniB
           // (goods_production), che boosta solo Beni/BeniP/BeniS "normali".
-          const totalBeniSpGB = geProd.reduce((sum, b) => sum + b.benisp, 0);
           const totalBeniSpB = cityBuildings.reduce((sum, b) => sum + exactBuildingSum(b, "benispb"), 0);
           const totalBeniB = cityBuildings.reduce((sum, b) => sum + exactBuildingSum(b, "benib"), 0);
           // Beni/BeniP/BeniS/BeniSp "boostati": ceil per-gruppo (vedi
@@ -6937,9 +6960,6 @@ export default function App() {
           const totalBeniBoosted = cityBuildings.reduce((sum, b) => sum + boostedExactBuildingSum(b, "beni", totalBeniB), 0) + totalBeniGB;
           const totalBeniPBoosted = cityBuildings.reduce((sum, b) => sum + boostedExactBuildingSum(b, "benip", totalBeniB), 0) + totalBeniPGB;
           const totalBeniSBoosted = cityBuildings.reduce((sum, b) => sum + boostedExactBuildingSum(b, "benis", totalBeniB), 0) + totalBeniSGB;
-          const totalBeniSpBoosted = cityBuildings.reduce((sum, b) => sum + boostedExactBuildingSum(b, "benisp", totalBeniSpB), 0) + totalBeniSpGB;
-          const totalBeniG = cityBuildings.reduce((sum, b) => sum + exactBuildingSum(b, "benig"), 0)
-            + geProd.reduce((sum, b) => sum + b.benig, 0);
 
           // Beni per era (08/11/2026): ogni copia dà beni della sua era (beni),
           // dell'era prima (benip) e dell'era dopo (benis), con il bonus % dei beni
@@ -7030,8 +7050,9 @@ export default function App() {
             if (!spento) { pfAlleati += st.computedPf; beniAlleati += st.computedBeni + st.computedBeniP; }
             if (st.computedPf > 0) vociPfAlleati.push({ nome, copie: 1, v: st.computedPf, spento, nonEdificio: true });
           }
-          const ereBeni = [...beniPerEra].filter(([, v]) => v > 0).sort((x, y) => y[0] - x[0]);
-          const totaleBeniEre = ereBeni.reduce((s, [, v]) => s + v, 0);
+          // (totali da utils/produzioneCitta.ts, gli stessi di Massimizza produzioni; qui sopra solo i dettagli)
+          const ereBeni = [...produzioneOggi.beniPerEra].filter(([, v]) => v > 0).sort((x, y) => y[0] - x[0]);
+          const totaleBeniEre = produzioneOggi.totaleBeni;
           const nomeBeniEra = (id: number) => {
             const a = AGES_BY_ID.get(id), n = a ? ageName(a.age, uiLang as Lang) : String(id);
             return uiLang === "en" ? `${n} goods` : `Beni ${n}`;
@@ -7117,7 +7138,7 @@ export default function App() {
                 <tbody>
                   {prodTypes.map(pt => {
                     const campo = pt.key as keyof EraStats & keyof Building;
-                    const totalFrPerDay = cityBuildings.reduce((sum, b) => sum + exactBuildingSum(b, campo), 0);
+                    const totalFrPerDay = produzioneOggi.frammenti[pt.key] ?? cityBuildings.reduce((sum, b) => sum + exactBuildingSum(b, campo), 0);
                     const kitsPerYear = totalFrPerDay / pt.cost * 365;
                     const kitsPerMonth = kitsPerYear / 12;
                     const qty = (specialKits[pt.invKey] as number) ?? 0;
@@ -7154,11 +7175,11 @@ export default function App() {
                 </thead>
                 <tbody>
                   {/* (dettagli: stessi calcoli dei totali, edificio per edificio) */}
-                  {rigaGiornaliera("fp", iconFP, t("prodForgePoints", uiLang), (totalPFNormal * (1 + totalPFB)) + totalPFGB + (castello?.pf ?? 0) + pfAlleati,
+                  {rigaGiornaliera("fp", iconFP, t("prodForgePoints", uiLang), produzioneOggi.pf,
                     { dettaglio: perEdificio((b, q) => exactBuildingSum(b, "fp", q) * (1 + totalPFB), g => g.fp, [...(castello && voceCastello ? [{ nome: voceCastello.nome, copie: 1, v: castello.pf, nonEdificio: true }] : []), ...vociPfAlleati]) })}
-                  {rigaGiornaliera("benig", iconBeniG, t("prodGuildGoods", uiLang), totalBeniG,
+                  {rigaGiornaliera("benig", iconBeniG, t("prodGuildGoods", uiLang), produzioneOggi.benig,
                     { dettaglio: perEdificio((b, q) => exactBuildingSum(b, "benig", q), g => g.benig) })}
-                  {rigaGiornaliera("benisp", iconBeniSp, t("prodGoodsSpecial", uiLang), totalBeniSpBoosted,
+                  {rigaGiornaliera("benisp", iconBeniSp, t("prodGoodsSpecial", uiLang), produzioneOggi.benisp,
                     { dettaglio: perEdificio((b, q) => boostedExactBuildingSum(b, "benisp", totalBeniSpB, q), g => g.benisp) })}
                   {/* beni divisi per era, dalla più recente (con il dettaglio delle copie a quell'era); in fondo il totale */}
                   {ereBeni.map(([id, v]) => rigaGiornaliera(`era-${id}`, id === eraAttuale ? iconBeni : id < eraAttuale ? iconBeniP : iconBeniS, nomeBeniEra(id), v,
@@ -8115,11 +8136,12 @@ export default function App() {
                   cityMapUnlockedCells={usaJson ? NESSUNA_CELLA : cityMapUnlockedCells}
                   esterna={usaJson ? plannerJson!.citta : null}
                   nomePerFile={usaJson ? (plannerJson!.citta.giocatore ? nomeCitta(plannerJson!.citta.giocatore.nome, plannerJson!.citta.mondo ?? null) : plannerJson!.citta.nome) : profiles.find(x => x.id === activeProfileId)?.name}
-                  candidati={plannerCandidati}
+                  candidati={plannerCandidatiConProduzione}
                   uiLang={uiLang}
                   onNastro={setGruppiPlanner}
                   militariCollegatiIniziali={usaJson ? undefined : militariCollegatiOra}
                   scollegatiIniziali={usaJson ? undefined : scollegatiOra}
+                  visitata={!usaJson && tipoAttiva === "visitata"}
                   mappa={{ attiva: showCityMap, cambia: () => { const v = !showCityMap; setShowCityMap(v); localStorage.setItem(SHOW_CITY_MAP_KEY, String(v)); } }}
                 />
               </Suspense>

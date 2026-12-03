@@ -27,13 +27,13 @@ export const cambiaOrdine = <K extends string>(o: Ordine<K>, k: K, partenza: (k:
 
 /** Intestazione cliccabile. `icona`: al posto del testo (che resta nel suggerimento e per i
  *  lettori di schermo). `centro`: centrata, come le colonne numeriche. */
-export function Intestazione<K extends string>({ o, k, testo, onClic, uiLang, icona, centro = false }: {
-  o: Ordine<K>; k: K; testo: string; onClic: (k: K) => void; uiLang: UiLang; icona?: { src: string; dopo?: string }; centro?: boolean;
+export function Intestazione<K extends string>({ o, k, testo, onClic, uiLang, icona, centro = false, destra = false }: {
+  o: Ordine<K>; k: K; testo: string; onClic: (k: K) => void; uiLang: UiLang; icona?: { src: string; dopo?: string }; centro?: boolean; destra?: boolean;
 }) {
   const attiva = o.k === k;
   return (
     <button type="button" onClick={() => onClic(k)} title={icona ? `${testo} · ${t("mxOrdina", uiLang)}` : t("mxOrdina", uiLang)} aria-label={icona ? testo : undefined}
-      className={`flex items-center gap-0.5 whitespace-nowrap text-[11px] ${centro ? "justify-center" : "text-left"} ${attiva ? "font-bold text-slate-100" : "text-slate-400 hover:text-slate-200"}`}>
+      className={`flex items-center gap-0.5 whitespace-nowrap text-[11px] ${centro ? "justify-center" : destra ? "justify-end" : "text-left"} ${attiva ? "font-bold text-slate-100" : "text-slate-400 hover:text-slate-200"}`}>
       {icona ? <><img src={icona.src} alt="" className="h-4 w-4 object-contain" />{icona.dopo}</> : testo}
       <span className={`ml-0.5 ${attiva ? "text-amber-400" : "text-slate-600"}`}>{attiva ? (o.dir > 0 ? "▲" : "▼") : "↕"}</span>
     </button>

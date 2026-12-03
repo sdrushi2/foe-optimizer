@@ -12,6 +12,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 import type { Building } from "../data/buildings";
+import type { IngressoProduzione, Produzione } from "../utils/produzioneCitta";
 import type { CityMapBuilding } from "../data/cityMap";
 
 /** Edificio che si può aggiungere (una riga dell'inventario o un livello del database). */
@@ -67,6 +68,14 @@ export interface CandidatiPlanner {
   /** Scorte delle risorse di `consumo` (edifici in inventario e kit): usare un kit per un
    *  edificio lo toglie a tutti gli altri che ne hanno bisogno. */
   scorte?: Readonly<Record<string, number>>;
+  /** (03/12/2026) Massimizza produzioni › TPS: la produzione PF e beni del pannello Produzione
+   *  della tab Città, oggi e con le modifiche (stesse regole, utils/produzioneCitta.ts). */
+  produzioneOggi?: Produzione;
+  produzioneConModifiche?: (m: Modifiche, valori: NonNullable<CandidatiPlanner["valori"]>) => Produzione;
+  /** Ingresso di quei totali (per MASSIMIZZA TUTTO, che li ricalcola migliaia di volte in un worker)
+   *  e copie scollegate dalla strada (mapEntityId: non producono). */
+  ingressoProduzione?: IngressoProduzione;
+  copieScollegate?: ReadonlySet<string>;
 }
 
 /** Riga dell'inventario a una certa era: `c.qty` = copie di quell'era; `era` assente =

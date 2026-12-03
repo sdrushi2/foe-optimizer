@@ -203,7 +203,7 @@ export default function MassimizzaProduzioni({ citta, candidati, celleSbloccate,
     <div className="mx-3 mt-3 rounded border-2 border-emerald-600/70 bg-slate-950/70 p-3 text-[13px]">
       {/* Intestazione e obiettivi */}
       <div className="mb-2 flex flex-wrap items-center gap-x-3 gap-y-1">
-        <b className="uppercase tracking-wider text-emerald-300">{t("r2PlMaximize", uiLang)}</b>
+        <b className="uppercase tracking-wider text-emerald-300">{t("mxTitolo", uiLang)}</b>
         <span className="text-slate-400">{t("mxIntro", uiLang)}</span>
         <span className="ml-auto flex items-center gap-2">
           <span className="text-[12px] text-slate-500">{t("mxRegola", uiLang)}</span>
@@ -394,6 +394,7 @@ export default function MassimizzaProduzioni({ citta, candidati, celleSbloccate,
           </span>
         </span>
       </div>
+
 
     </div>
   );
