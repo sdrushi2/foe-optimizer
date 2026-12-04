@@ -5,7 +5,7 @@
 - Insediamenti › Mughal: Ultima missione, per arrivare a 1500 di diplomazia ricostruendo la città da zero: una soluzione per ogni numero di Chahar bagh
 
 ### Aggiornamenti
-- Planner › Modifica & Massimizza: interruttore "Includi l'uso dei TPS prodotti" e statistiche dei Campi prima e dopo le modifiche, alleati compresi; un solo Massimizza, che cerca finché non lo fermi, con lo slider fra PF & beni e Campi (bilanciati fra rosso e blu) un secondo slider fra PF e beni e un limite di modifiche, che protegge azioni e statistiche delle IQ, gli edifici militari, le produzioni a frammenti scelte e, col lucchetto, i beni delle ere passate
+- Planner › Modifica & Massimizza: interruttore "Includi l'uso dei TPS prodotti" e statistiche dei Campi prima e dopo le modifiche, alleati compresi; un solo Massimizza, che cerca finché non lo fermi, con lo slider fra PF & beni e Campi (bilanciati fra rosso e blu) un secondo slider fra PF e beni, un limite di modifiche e l'opzione dei soli edifici senza strada, che protegge azioni e statistiche delle IQ, gli edifici militari, le produzioni a frammenti scelte e, col lucchetto, i beni delle ere passate
 - Planner › Modifica & Massimizza e Incrementa: le differenze militari mostrano Generale + Campi e Generale + Spedizioni, o separati con l'interruttore Somma %
 - Planner: le modifiche alla città restano cambiando scheda e premendo Reset (si tolgono con Ripristina città); con modifiche il pulsante Modifica & Massimizza è verde
 

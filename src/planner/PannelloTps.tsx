@@ -130,6 +130,9 @@ export default function PannelloTps({ citta, m, candidati, uso, setUso, bersagli
   const [cercando, setCercando] = useState(false);
   /** Anche gli edifici limitati dell'inventario (spento: rendono solo finché non scadono) */
   const [conLimitati, setConLimitati] = useState(false);
+  // (05/12/2026, utente) solo edifici senza strada dall'inventario: nelle città dense quelli con strada
+  // sono difficili da piazzare davvero (spenti di default)
+  const [soloSenzaStrada, setSoloSenzaStrada] = useState(false);
   /** (04/12/2026, utente) Uso dei TPS prodotti (spento di default, utente 04/12): spento, niente colonne dei TPS e la
    *  Differenza (e MASSIMIZZA PF & BENI) guardano solo la produzione della città. */
   const [usaTps, setUsaTps] = useState(false);
@@ -238,7 +241,7 @@ export default function PannelloTps({ citta, m, candidati, uso, setUso, bersagli
     // (03/12/2026, utente) senza i limitati, se non chiesti: una città "strutturale" non conta su chi scade
     const righe = (candidati.inventarioEre ?? []).filter(r => {
       const st = !r.c.isGreatBuilding && (r.c.qty ?? 0) > 0 ? valori(r.c.entityId, "inv", r.era)?.b : undefined;
-      return !!st && (conLimitati || !(st.time > 0));
+      return !!st && (conLimitati || !(st.time > 0)) && !(soloSenzaStrada && r.c.roadLevel > 0);
     });
     const inv = righe.map(r => {
       const st = valori(r.c.entityId, "inv", r.era)!.b;
@@ -616,7 +619,14 @@ export default function PannelloTps({ citta, m, candidati, uso, setUso, bersagli
           </button>
           {t("tpsLimitati", uiLang)}
         </label>
-        <div className="mt-1.5 text-[11px] text-slate-400">{cercando ? t("tpsTuttoCerca", uiLang) : t("tpsTuttoNota", uiLang)}</div>
+        {/* (05/12/2026, utente) solo edifici senza strada dall'inventario: spento di default */}
+        <label className={`mt-2 flex cursor-pointer items-center gap-2 text-[12px] ${soloSenzaStrada ? "text-sky-200" : "text-slate-300"}`} title={t("mmSenzaStradaTitle", uiLang)}>
+          <button type="button" role="switch" aria-checked={soloSenzaStrada} disabled={cercando} onClick={() => setSoloSenzaStrada(v => !v)}
+            className={`relative h-5 w-9 shrink-0 rounded-full transition-colors disabled:opacity-40 ${soloSenzaStrada ? "bg-sky-600" : "bg-slate-600"}`}>
+            <span className={`absolute top-0.5 h-4 w-4 rounded-full bg-white transition-all ${soloSenzaStrada ? "left-[18px]" : "left-0.5"}`} />
+          </button>
+          {t("mmSenzaStrada", uiLang)}
+        </label>
         {/* Avvertenza su MASSIMIZZA TUTTO (03/12/2026, utente): chiara e schietta */}
         <div role="alert" className="mt-3 rounded-lg border-2 border-red-600 bg-red-950/60 p-3 text-[12px] leading-snug text-red-100">
           <div className="mb-2 flex items-center gap-2">

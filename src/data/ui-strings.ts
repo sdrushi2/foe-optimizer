@@ -3219,6 +3219,8 @@ const UI_STRINGS = {
   mmMaxMod: { it: "Modifiche massime:", en: "Max changes:" },
   mmMaxModZero: { it: "(nessun limite)", en: "(no limit)" },
   mmMaxModTitle: { it: "Al massimo quante modifiche (edifici tolti + edifici messi) può fare una soluzione: il motore cerca la migliore entro il limite. 0 = nessun limite", en: "At most how many changes (buildings removed + buildings placed) a solution can make: the engine looks for the best within the limit. 0 = no limit" },
+  mmSenzaStrada: { it: "Includi solo edifici senza strada", en: "Include only buildings without road" },
+  mmSenzaStradaTitle: { it: "Dall'inventario si mettono solo edifici che non richiedono strada: nelle città molto dense quelli con strada sono difficili da piazzare davvero", en: "Only buildings that don't need a road are placed from the inventory: in very dense cities those with a road are hard to actually place" },
   mmMixPf: { it: "PF", en: "FP" },
   mmMixBeni: { it: "Beni", en: "Goods" },
   mmMixTitle: { it: "Quanto contano PF e beni dentro la produzione: tutto a sinistra solo i PF, tutto a destra solo i beni, al centro metà e metà (variazioni % rispetto a oggi). Non cambia quanto conta la produzione rispetto ai Campi, che decide lo slider sopra", en: "How much FP and goods count within production: all the way left only FP, all the way right only goods, in the middle half and half (% changes from today). It doesn't change how much production counts against GBG, which the slider above decides" },
@@ -3253,14 +3255,9 @@ const UI_STRINGS = {
   },
   tpsTuttoFerma: { it: "Ferma", en: "Stop" },
   tpsTuttoTitle: {
-    it: "Prova moltissime combinazioni fra edifici da togliere dalla città e da mettere dall'inventario, con popolazione e spazio che bastano, per alzare PF e beni, i Campi o un equilibrio dei due secondo lo slider",
-    en: "Tries a great many combinations of buildings to remove from the city and to place from the inventory, with enough population and space, to raise FP and goods, GBG or a balance of the two according to the slider",
+    it: "Prova moltissime combinazioni fra edifici da togliere dalla città e da mettere dall'inventario, con popolazione e spazio che bastano, per alzare PF e beni, i Campi o un equilibrio dei due secondo lo slider. Lo spazio è una stima (area più mezza strada): la verifica vera la fa il Planner",
+    en: "Tries a great many combinations of buildings to remove from the city and to place from the inventory, with enough population and space, to raise FP and goods, GBG or a balance of the two according to the slider. Space is an estimate (area plus half a road): the Planner does the real check",
   },
-  tpsTuttoNota: {
-    it: "Cerca finché non premi Ferma, su più core. Si può togliere tutto tranne i Grandi Edifici (e gli edifici militari, se protetti); lo spazio è una stima (area più mezza strada), la verifica vera la fa il Planner.",
-    en: "Searches until you press Stop, on several cores. Anything but Great Buildings (and military buildings, if protected) can be removed; space is an estimate (area plus half a road), the Planner does the real check.",
-  },
-  tpsTuttoCerca: { it: "Sto provando le combinazioni…", en: "Trying combinations…" },
   tpsTuttoColModifiche: { it: "Modifiche", en: "Changes" },
   tpsTuttoColModificheCorto: { it: "Mod.", en: "Chg." },
   tpsTuttoColCampiTotTitle: {

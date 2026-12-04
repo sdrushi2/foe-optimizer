@@ -5,7 +5,7 @@
 - Settlements › Mughal: Last mission, to reach 1500 diplomacy rebuilding the city from scratch: one solution for each number of Chahar baghs
 
 ### Update
-- Planner › Edit & Maximize: "Include using the FSPs produced" switch and GBG stats before and after the changes, allies included; a single Maximize, searching until you stop it, with a slider between FP & goods and GBG (balanced between red and blue) a second slider between FP and goods and a limit on changes, which protects QI actions and stats, military buildings, the fragment productions you pick and, with the padlock, goods of past ages
+- Planner › Edit & Maximize: "Include using the FSPs produced" switch and GBG stats before and after the changes, allies included; a single Maximize, searching until you stop it, with a slider between FP & goods and GBG (balanced between red and blue) a second slider between FP and goods, a limit on changes and the option of buildings without road only, which protects QI actions and stats, military buildings, the fragment productions you pick and, with the padlock, goods of past ages
 - Planner › Edit & Maximize and Boost: military differences show General + GBG and General + GE, or separate with the Sum % switch
 - Planner: city changes are kept when you switch tabs and press Reset (Restore city removes them); with changes the Edit & Maximize button turns green
 
