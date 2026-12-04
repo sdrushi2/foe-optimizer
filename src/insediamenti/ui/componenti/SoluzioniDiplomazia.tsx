@@ -12,7 +12,7 @@ export interface PropsSoluzioniDiplomazia {
   applicaDiplomazia: (tt: TentativoDipl) => void;
   buildings: BuildingType[];
   cfg: ConfigInsediamento;
-  modoOtt: "produzione" | "diplomazia";
+  modoOtt: "produzione" | "diplomazia" | "ultima";
   ottimizzando: boolean;
   partenzaDipl: { perTipo: Record<string, number>; diplomazia: number; soglia: number; } | null;
   puoRiprendereDipl: boolean;

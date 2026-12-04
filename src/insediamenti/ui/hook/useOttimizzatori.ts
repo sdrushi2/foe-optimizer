@@ -3,6 +3,8 @@ import LavoratoreDiplomazia from "../../motori/lavoratoreDiplomazia?worker&inlin
 import { type Baseline, type EditMode, type BuildingType, type Placement, cellKey, layoutStatus, storageCell } from "../../griglia";
 import { type SolvedSnapshot, ID_MUNICIPIO, valutaOraDi } from "../../disposizione";
 import LavoratoreProduzione from "../../motori/lavoratoreProduzione?worker&inline";
+import LavoratoreUltima from "../../motori/lavoratoreUltima?worker&inline";
+import type { RichiestaUltima, SoluzioneUltima, TipoUltima } from "../../motori/ultimaMissione";
 import type { ConfigInsediamento } from "../../registro";
 import { type Dispatch, type RefObject, type SetStateAction, useCallback, useEffect, useRef, useState } from "react";
 import { t, type UiLang } from "../../../data/ui-strings";
@@ -13,6 +15,10 @@ import { type RichiestaOttimizzatore, type Tentativo, type TipoOttimizzatore, po
 /** (28/11/2026) Interruttore "Blocca l'Ambasciata" degli ottimizzatori, salvato al contrario:
  *  "1" = si può spostare (sbloccata). Di base bloccata. */
 const CHIAVE_SPOSTA_AMBASCIATA = "foe2_mughal_sposta_ambasciata";
+
+/** (04/12/2026) Ultima missione: durata della ricerca (passate sempre più approfondite; Pausa la ferma
+ *  prima, le soluzioni trovate restano). */
+const DURATA_ULTIMA_MS = 20000;
 
 /** Disposizione da cui parte un ottimizzatore. */
 interface MappaPartenza { placements: Placement[]; buildings: BuildingType[] }
@@ -79,7 +85,10 @@ export function useOttimizzatori({ cfg, sbloccato, escluso, buildings, gridRows,
   // riempito il riquadro Soluzioni, le sue soluzioni e la partenza (la mappa quando si è premuto
   // il pulsante)
   const [sogliaScelta, setSogliaScelta] = useState<number | null>(null);
-  const [modoOtt, setModoOtt] = useState<"produzione" | "diplomazia">("produzione");
+  const [modoOtt, setModoOtt] = useState<"produzione" | "diplomazia" | "ultima">("produzione");
+  /** (04/12/2026, utente) "Ultima missione": città rasa al suolo; le soluzioni (una per numero di
+   *  Chahar bagh), la soglia e quella mostrata sulla mappa (numero di primi grandi). */
+  const [ultima, setUltima] = useState<{ soluzioni: SoluzioneUltima[]; soglia: number; scelta: number | null } | null>(null);
   // (28/11/2026, utente) spostare l'Ambasciata nel gioco è lungo e complesso: di base gli
   // ottimizzatori la lasciano dov'è; acceso, la possono spostare (salvato)
   const [spostaAmbasciata, setSpostaAmbasciata] = useState<boolean>(() => {
@@ -375,6 +384,7 @@ export function useOttimizzatori({ cfg, sbloccato, escluso, buildings, gridRows,
     setTentativiDipl([]);
     setPartenzaOtt(null);
     setPartenzaDipl(null);
+    setUltima(null);
     setModoOtt("produzione");
     setTentativoScelto(null);
     setSceltoDipl(null);
@@ -399,13 +409,61 @@ export function useOttimizzatori({ cfg, sbloccato, escluso, buildings, gridRows,
     lastSolvedRef.current = { buildings: nb.map((b) => ({ ...b })), placements: pl.map((p) => ({ ...p })) };
     setSceltoDipl(tt.pesantiTolti + ":" + tt.mediTolti + ":" + totaleLavori(tt.lavori));
   };
+  // ── Ultima missione (04/12/2026, utente; Mughal: 1500 di diplomazia) ────────
+  // Tutto demolito, strade comprese; si può costruire ogni edificio che dà diplomazia o popolazione,
+  // anche non sbloccato (niente manifatture); funzionano senza strada, ma per costruirli serve: i
+  // sentieri collegano più edifici possibile con il margine sopra la soglia. Una soluzione per ogni
+  // numero di Chahar bagh (il minimo di Haveli); l'utente ne sceglie una dalla tabella.
+  const avviaUltima = () => {
+    const opt = cfg.ottimizzatore, um = opt?.diplomazia.ultimaMissione;
+    if (!opt || !um || ottimizzando || isSolving || editMode !== "obstacle") return;
+    const libere = new Uint8Array(gridRows * gridCols);
+    for (let r = 0; r < gridRows; r++) for (let c = 0; c < gridCols; c++) {
+      libere[r * gridCols + c] = gridMask[r]?.[c] && !obstacles.has(cellKey(storageCell(r, c))) ? 1 : 0;
+    }
+    // all'ultima missione si suppone tutto sbloccato: residenze, diplomatici e costruibili della configurazione
+    const ids = new Set([...opt.residenze, ...opt.produttori, ...opt.soloDiplomazia]);
+    const tipi: TipoUltima[] = buildings.filter((b) => ids.has(b.id) && (b.pop > 0 || (b.diplomacy ?? 0) > 0))
+      .map((b) => ({ id: b.id, w: b.width, h: b.height, pop: b.pop, dipl: b.diplomacy ?? 0, strada: !opt.senzaStrada.includes(b.id) }));
+    const req: RichiestaUltima = { righe: gridRows, colonne: gridCols, libere, ambasciata: { w: MUNICIPIO.width, h: MUNICIPIO.height },
+      soglia: um.soglia, tipi, grandi: um.grandi, catene: opt.diplomazia.catene, tempoMs: DURATA_ULTIMA_MS };
+    setImportMessage(null);
+    setModoOtt("ultima");
+    setUltima({ soluzioni: [], soglia: um.soglia, scelta: null });
+    setOttimizzando(true);
+    const w = new LavoratoreUltima();
+    lavoratoriRef.current = [w];
+    w.onmessage = (e: MessageEvent<{ tipo: "progresso" | "fine"; soluzioni: SoluzioneUltima[] }>) => {
+      setUltima((u) => (u ? { ...u, soluzioni: e.data.soluzioni } : u));
+      if (e.data.tipo === "fine") fermaOttimizzatore();
+    };
+    w.onerror = () => fermaOttimizzatore();
+    w.postMessage(req);
+  };
+  /** Mostra una soluzione dell'Ultima missione sulla mappa, sentieri compresi (Reset torna al gioco). */
+  const applicaUltima = (sol: SoluzioneUltima) => {
+    const opt = cfg.ottimizzatore;
+    if (!opt || isSolving) return;
+    const pl: Placement[] = [{ buildingId: ID_MUNICIPIO, row: sol.ambasciata.row, col: sol.ambasciata.col, w: MUNICIPIO.width, h: MUNICIPIO.height }];
+    if (opt.strada) for (const s of sol.strade) pl.push({ buildingId: opt.strada, row: s.row, col: s.col, w: 1, h: 1 });
+    for (const x of sol.edifici) pl.push({ buildingId: x.id, row: x.row, col: x.col, w: x.w, h: x.h });
+    const conti = new Map<string, number>();
+    for (const p of pl) if (p.buildingId !== ID_MUNICIPIO) conti.set(p.buildingId, (conti.get(p.buildingId) ?? 0) + 1);
+    const nb = buildings.map((b) => ({ ...b, count: conti.get(b.id) ?? 0 }));
+    setBuildings(nb);
+    setPlacements(pl);
+    setStatus(layoutStatus(nb, pl));
+    lastSolvedRef.current = { buildings: nb.map((b) => ({ ...b })), placements: pl.map((p) => ({ ...p })) };
+    setUltima((u) => (u ? { ...u, scelta: sol.primi } : u));
+  };
+
   const cambiaSogliaDipl = (n: number) => {
     setSogliaScelta(n);
   };
 
   // (28/11/2026, utente) un ottimizzatore alla volta: quello usato dall'ultimo Reset (o import);
   // l'altro resta spento finché Reset (azzeraOttimizzatori) non toglie le partenze
-  const ottimizzatoreUsato: "produzione" | "diplomazia" | null = partenzaDipl ? "diplomazia" : partenzaOtt ? "produzione" : null;
+  const ottimizzatoreUsato: "produzione" | "diplomazia" | "ultima" | null = ultima ? "ultima" : partenzaDipl ? "diplomazia" : partenzaOtt ? "produzione" : null;
 
   return {
     ottimizzatoreUsato,
@@ -433,5 +491,8 @@ export function useOttimizzatori({ cfg, sbloccato, escluso, buildings, gridRows,
     azzeraOttimizzatori,
     applicaDiplomazia,
     cambiaSogliaDipl,
+    avviaUltima,
+    ultima,
+    applicaUltima,
   };
 }

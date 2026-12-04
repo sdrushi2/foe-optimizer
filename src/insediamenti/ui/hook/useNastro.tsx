@@ -4,7 +4,7 @@ import type { BuildingType, EditMode } from "../../griglia";
 import { type UiLang, t } from "../../../data/ui-strings";
 import type { ConfigInsediamento } from "../../registro";
 import { type Dispatch, type SetStateAction, useEffect, useRef } from "react";
-import { Handshake, Lightbulb, Lock, LockOpen, type LucideIcon, Pause, Play, Repeat, Sparkles, Square, SquareMinus, SquarePlus, Trash2, Undo2 } from "lucide-react";
+import { Flag, Handshake, Lightbulb, Lock, LockOpen, type LucideIcon, Pause, Play, Repeat, Sparkles, Square, SquareMinus, SquarePlus, Trash2, Undo2 } from "lucide-react";
 import type { RibbonGroup, RibbonItem } from "../../../ui/ribbon/Ribbon";
 import type { Tentativo } from "../../motori/produzione";
 import type { TentativoDipl } from "../../motori/diplomazia";
@@ -18,6 +18,7 @@ export interface DipendenzeNastro {
   avviaOttimizzatore: () => void;
   fermaOttimizzatore: () => void;
   avviaDiplomazia: () => void;
+  avviaUltima: () => void;
   cambiaSogliaDipl: (n: number) => void;
   cambiaSpostaAmbasciata: () => void;
   status: "idle" | "solving" | "success" | "interrupted";
@@ -28,14 +29,14 @@ export interface DipendenzeNastro {
   editMode: EditMode;
   isSolving: boolean;
   ottimizzando: boolean;
-  modoOtt: "produzione" | "diplomazia";
+  modoOtt: "produzione" | "diplomazia" | "ultima";
   sogliaDipl: number;
   totalDiplomazia: number;
   livelliSbloccati: boolean[];
   /** L'Ambasciata resta ferma negli ottimizzatori (mai senza un insediamento importato). */
   ambasciataBloccata: boolean;
   /** (28/11/2026) Ottimizzatore usato dall'ultimo Reset: l'altro è spento (uno alla volta). */
-  ottimizzatoreUsato: "produzione" | "diplomazia" | null;
+  ottimizzatoreUsato: "produzione" | "diplomazia" | "ultima" | null;
   puoContinuare: boolean;
   puoRiprendereDipl: boolean;
   autoMode: boolean;
@@ -58,12 +59,12 @@ export interface DipendenzeNastro {
   apriPartenza: () => void;
 }
 
-export function useNastro({ solve, annulla, reset, avviaOttimizzatore, fermaOttimizzatore, avviaDiplomazia, cambiaSogliaDipl, cambiaSpostaAmbasciata, status, totalArea, maxArea, totalPopRequired, totalPopProvided, editMode, isSolving, ottimizzando, modoOtt, sogliaDipl, totalDiplomazia, livelliSbloccati, ambasciataBloccata, ottimizzatoreUsato, puoContinuare, puoRiprendereDipl, autoMode, hasChangesFromBaseline, hasImportedCity, candidateExpansionBlocks, removableExpansionKeys, uiLang, onNastro, cfg, setAutoMode, soglieDipl, livelliDipl, buildings, tentativi, tentativiDipl, setEditMode, partenzaAperta, apriPartenza }: DipendenzeNastro) {
+export function useNastro({ solve, annulla, reset, avviaOttimizzatore, fermaOttimizzatore, avviaDiplomazia, avviaUltima, cambiaSogliaDipl, cambiaSpostaAmbasciata, status, totalArea, maxArea, totalPopRequired, totalPopProvided, editMode, isSolving, ottimizzando, modoOtt, sogliaDipl, totalDiplomazia, livelliSbloccati, ambasciataBloccata, ottimizzatoreUsato, puoContinuare, puoRiprendereDipl, autoMode, hasChangesFromBaseline, hasImportedCity, candidateExpansionBlocks, removableExpansionKeys, uiLang, onNastro, cfg, setAutoMode, soglieDipl, livelliDipl, buildings, tentativi, tentativiDipl, setEditMode, partenzaAperta, apriPartenza }: DipendenzeNastro) {
   // ── Nastro (2.0) ────────────────────────────────────────────────────────
   // Come il Planner: i gruppi si ricostruiscono quando cambia lo stato che
   // mostrano (firma); i click passano da azioniRef (funzioni correnti).
-  const azioniRef = useRef({ solve, annulla, reset, avviaOttimizzatore, fermaOttimizzatore, avviaDiplomazia, cambiaSogliaDipl, cambiaSpostaAmbasciata, apriPartenza });
-  azioniRef.current = { solve, annulla, reset, avviaOttimizzatore, fermaOttimizzatore, avviaDiplomazia, cambiaSogliaDipl, cambiaSpostaAmbasciata, apriPartenza };
+  const azioniRef = useRef({ solve, annulla, reset, avviaOttimizzatore, fermaOttimizzatore, avviaDiplomazia, avviaUltima, cambiaSogliaDipl, cambiaSpostaAmbasciata, apriPartenza });
+  azioniRef.current = { solve, annulla, reset, avviaOttimizzatore, fermaOttimizzatore, avviaDiplomazia, avviaUltima, cambiaSogliaDipl, cambiaSpostaAmbasciata, apriPartenza };
   const risolviBloccato = (status === "success" || totalArea > maxArea || totalPopRequired > totalPopProvided || editMode !== "obstacle") && !isSolving;
   const firmaNastro = [partenzaAperta, ottimizzando, modoOtt, sogliaDipl, totalDiplomazia, livelliSbloccati.join(","), ambasciataBloccata, ottimizzatoreUsato, tentativi.length > 0, tentativiDipl.length > 0, puoContinuare, puoRiprendereDipl, isSolving, risolviBloccato, autoMode, hasChangesFromBaseline, hasImportedCity, editMode,
     candidateExpansionBlocks.length, removableExpansionKeys.size, uiLang].join("|");
@@ -79,6 +80,8 @@ export function useNastro({ solve, annulla, reset, avviaOttimizzatore, fermaOtti
     const valuta = cfg.valuta ? L(cfg.valuta.etichetta) : "";
     const arrivoProd = !!cfg.ottimizzatore?.inArrivo?.includes("produzione");
     const arrivoDipl = !!cfg.ottimizzatore?.inArrivo?.includes("diplomazia");
+    // (28/11/2026) un ottimizzatore alla volta: spento se dall'ultimo Reset ne è stato usato un altro
+    const altroUsato = (io: "produzione" | "diplomazia" | "ultima") => !!ottimizzatoreUsato && ottimizzatoreUsato !== io;
     const gruppi: RibbonGroup[] = [
       // (30/11/2026, utente) Partenza consigliata: solo dove c'è (registro.ts)
       ...(!cfg.partenzaConsigliata ? [] : [{ id: "pi-aiuto", label: L("r2GrpAiuto"), icon: Lightbulb, priority: 1, rows: [[
@@ -96,9 +99,9 @@ export function useNastro({ solve, annulla, reset, avviaOttimizzatore, fermaOtti
         ...(!cfg.ottimizzatore ? [] : [ottimizzando && modoOtt === "produzione"
           ? b("ottimizza", Pause, L("r2PlPause"), () => a().fermaOttimizzatore(), { active: true, title: L("r2PiPausaTitle") })
           : b("ottimizza", Sparkles, t("r2PiOttimizza", uiLang, valuta) as string, () => a().avviaOttimizzatore(),
-            { img: iconaInsediamento(cfg.contenuto, "valuta"), disabled: arrivoProd || ottimizzando || isSolving || editMode !== "obstacle" || ottimizzatoreUsato === "diplomazia",
-              title: arrivoProd || ottimizzatoreUsato === "diplomazia" || puoContinuare || cfg.ottimizzatore.strada
-                ? L(arrivoProd ? "r2PiOttimizzatoreInArrivo" : ottimizzatoreUsato === "diplomazia" ? "r2PiUnoAllaVolta" : puoContinuare ? "r2PiRiprendiTitle" : "r2PiOttimizzaTitle")
+            { img: iconaInsediamento(cfg.contenuto, "valuta"), disabled: arrivoProd || ottimizzando || isSolving || editMode !== "obstacle" || altroUsato("produzione"),
+              title: arrivoProd || altroUsato("produzione") || puoContinuare || cfg.ottimizzatore.strada
+                ? L(arrivoProd ? "r2PiOttimizzatoreInArrivo" : altroUsato("produzione") ? "r2PiUnoAllaVolta" : puoContinuare ? "r2PiRiprendiTitle" : "r2PiOttimizzaTitle")
                 : t("r2PiOttimizzaTitleSenzaStrade", uiLang, valuta) as string })]),
         // (28/11/2026, utente) Mughal: niente Annulla (le mappe le cambiano solo gli ottimizzatori,
         // Reset riporta alla disposizione del gioco) e l'ottimizzatore della diplomazia sta qui
@@ -106,14 +109,20 @@ export function useNastro({ solve, annulla, reset, avviaOttimizzatore, fermaOtti
         ...(!cfg.ottimizzatore ? [] : [ottimizzando && modoOtt === "diplomazia"
           ? b("ottimizza-dipl", Pause, L("r2PlPause"), () => a().fermaOttimizzatore(), { active: true, title: L("r2PiPausaTitle") })
           : b("ottimizza-dipl", Handshake, L("r2PiOttimizzaDipl"), () => a().avviaDiplomazia(),
-            { img: iconaDiplomazia, disabled: arrivoDipl || ottimizzando || isSolving || editMode !== "obstacle" || ottimizzatoreUsato === "produzione",
-              title: L(arrivoDipl ? "r2PiOttimizzatoreInArrivo" : ottimizzatoreUsato === "produzione" ? "r2PiUnoAllaVolta" : puoRiprendereDipl ? "r2PiRiprendiTitle" : cfg.ottimizzatore.diplomazia.titolo) }),
+            { img: iconaDiplomazia, disabled: arrivoDipl || ottimizzando || isSolving || editMode !== "obstacle" || altroUsato("diplomazia"),
+              title: L(arrivoDipl ? "r2PiOttimizzatoreInArrivo" : altroUsato("diplomazia") ? "r2PiUnoAllaVolta" : puoRiprendereDipl ? "r2PiRiprendiTitle" : cfg.ottimizzatore.diplomazia.titolo) }),
         // (28/11/2026) selettore nello stile della barra dell'Ambasciata del gioco
         { kind: "custom", id: "soglia-dipl", render: (modo) => (
           <SelettoreSoglia soglie={soglieDipl} scelta={sogliaDipl} diplomazia={totalDiplomazia} sbloccati={livelliSbloccati}
             nomi={livelliDipl.map((id) => { const b = buildings.find((x) => x.id === id); return b ? b.nome[uiLang] : id; })}
             disabled={ottimizzando} grande={modo === "L"} uiLang={uiLang} onScegli={(n) => a().cambiaSogliaDipl(n)} />
         ) } satisfies RibbonItem]),
+        // (04/12/2026, utente) Ultima missione: in fondo alla sezione, dove l'insediamento ce l'ha
+        ...(!cfg.ottimizzatore?.diplomazia.ultimaMissione ? [] : [ottimizzando && modoOtt === "ultima"
+          ? b("ultima", Pause, L("r2PlPause"), () => a().fermaOttimizzatore(), { active: true, title: L("r2PiPausaTitle") })
+          : b("ultima", Flag, L("r2PiUltimaMissione"), () => a().avviaUltima(),
+            { disabled: ottimizzando || isSolving || editMode !== "obstacle" || altroUsato("ultima"),
+              title: altroUsato("ultima") ? L("r2PiUnoAllaVolta") : t("r2PiUltimaMissioneTitle", uiLang, cfg.ottimizzatore.diplomazia.ultimaMissione.soglia.toLocaleString(uiLang === "it" ? "it-IT" : "en-US")) as string })]),
         ...(cfg.ottimizzatore ? [] : [b("reset", Trash2, L("r2PiReset"), () => a().reset(), { disabled: (!hasImportedCity && !hasChangesFromBaseline) || isSolving, title: L("piratiResetTitle"), danger: true })]),
       ]] },
       // (28/11/2026) Opzioni degli ottimizzatori: "Blocca l'Ambasciata" (acceso = ferma; "Sposta

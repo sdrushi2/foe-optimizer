@@ -46,6 +46,11 @@ interface ConfigDiplomazia {
   pesi: Record<string, 1 | 2>;
   /** Catene che partono dall'Ambasciata (definizioni del gioco). */
   catene: CatenaDipl[];
+  /** (04/12/2026, utente) Ultima missione dell'insediamento (Mughal: 1500 di diplomazia): pulsante
+   *  "Ultima missione", città rasa al suolo e ricostruita con residenze e diplomatici (anche non
+   *  sbloccati). `grandi`: [diplomatico, residenza] lunghi da costruire (Mughal: Chahar bagh, Haveli):
+   *  una soluzione per ogni numero del primo, col minimo del secondo. */
+  ultimaMissione?: { soglia: number; grandi: [string, string] };
 }
 
 export interface ConfigInsediamento {
@@ -268,6 +273,8 @@ const MUGHAL: DefInsediamento = {
         { id: "canale", r: 9, c: 1, dr: 2, dc: 0, bonus: [10, 20, 30] },
         { id: "vialetto", r: 3, c: 6, dr: 0, dc: 2, bonus: [5, 10, 15, 20, 25] },
       ],
+      // (04/12/2026, utente) ultima missione: 1500 di diplomazia; grandi = lunghi da costruire
+      ultimaMissione: { soglia: 1500, grandi: ["charbagh", "haveli"] },
     },
   },
   sblocchi: {

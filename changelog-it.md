@@ -1,9 +1,18 @@
 # Novità di FoE Optimizer
 
+## Versione 2.037 (04/12/2026)
+### Novità
+- Insediamenti › Mughal: Ultima missione, per arrivare a 1500 di diplomazia ricostruendo la città da zero: una soluzione per ogni numero di Chahar bagh
+
+### Aggiornamenti
+- Planner › Modifica & Massimizza: interruttore "Includi l'uso dei TPS prodotti"
+
+---
+
 ## Versione 2.035 (02/12/2026)
 ### Novità
 - Planner: Incrementa, per aumentare una produzione scegliendo cosa togliere dalla città e cosa mettere dall'inventario
-- Planner › Modifica diventa Modifica & Massimizza: quanto valgono i TPS in PF e beni usati su un edificio a scelta, e Massimizza PF & beni per trovare le combinazioni migliori, con o senza l'uso dei TPS
+- Planner › Modifica diventa Modifica & Massimizza: quanto valgono i TPS in PF e beni usati su un edificio a scelta, e Massimizza PF & beni per trovare le combinazioni migliori
 
 ### Aggiornamenti
 - Planner › Modifica: elenchi come in Incrementa (colonne Area, Pop., Eff. e Copie ordinabili), popolazione libera; se non basta Ottimizza resta spento

@@ -14,7 +14,7 @@ export interface PropsSoluzioniProduzione {
   buildings: BuildingType[];
   cfg: ConfigInsediamento;
   costiValuta: Record<string, number>;
-  modoOtt: "produzione" | "diplomazia";
+  modoOtt: "produzione" | "diplomazia" | "ultima";
   ottimizzando: boolean;
   partenzaOtt: { strade: number; collegate: number; valutaOra: number; perTipo: Record<string, number>; confrontabile: boolean; posizioni: Array<{ id: string; row: number; col: number }> } | null;
   puoContinuare: boolean;
