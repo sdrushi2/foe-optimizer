@@ -292,9 +292,11 @@ export default function PannelloTps({ citta, m, candidati, uso, setUso, bersagli
               <th className="px-2 py-1 text-right">{t("tpsColOggi", uiLang)}</th>
               {usaTps && colonnaTps(tpsOggi, "tpsColRendOggi")}
               {usaTps && <th className="px-2 py-1 text-right" title={t("tpsColOggiTpsTitle", uiLang)}>{t("tpsColOggiTps", uiLang)}</th>}
-              <th className="px-2 py-1 text-right">{t("tpsColDopo", uiLang)}</th>
+              {/* (04/12/2026, utente) senza TPS "Dopo le modifiche" e "Finale" coincidono: resta una
+                  colonna sola, col titolo più chiaro e senza il delta (c'è già Differenza) */}
+              {usaTps && <th className="px-2 py-1 text-right">{t("tpsColDopo", uiLang)}</th>}
               {usaTps && colonnaTps(tpsDopo, "tpsColRendDopo", tpsDopo - tpsOggi)}
-              <th className="px-2 py-1 text-right" title={t("tpsColFinaleTitle", uiLang)}>{t("tpsColFinale", uiLang)}</th>
+              <th className="px-2 py-1 text-right" title={usaTps ? t("tpsColFinaleTitle", uiLang) : undefined}>{t(usaTps ? "tpsColFinale" : "tpsColDopo", uiLang)}</th>
               {/* la colonna più importante: guadagno o perdita finale rispetto a "Oggi con TPS" */}
               <th className="border-l-2 border-emerald-700 bg-emerald-950/30 px-3 py-1 text-right text-[13px] font-bold uppercase tracking-wider text-emerald-200" title={t("tpsColDiffTitle", uiLang)}>{t("tpsColDiff", uiLang)}</th>
             </tr>
@@ -316,7 +318,7 @@ export default function PannelloTps({ citta, m, candidati, uso, setUso, bersagli
                   <td className={`${cella} ${evid}`}>{formatInt(r.val(oggi))}</td>
                   {usaTps && <td className={`${cella} ${tpsCella} text-sky-300`}>{rendOggi ? `+${formatInt(rendOggi)}` : "–"}</td>}
                   {usaTps && <td className={`${cella} ${evid}`}>{formatInt(oggiTps)}</td>}
-                  <td className={`${cella} ${evid}`}>{formatInt(r.val(dopo))}{delta(r.val(dopo) - r.val(oggi))}</td>
+                  {usaTps && <td className={`${cella} ${evid}`}>{formatInt(r.val(dopo))}{delta(r.val(dopo) - r.val(oggi))}</td>}
                   {usaTps && <td className={`${cella} ${tpsCella} text-sky-300`}>{rendDopo ? `+${formatInt(rendDopo)}` : "–"}{delta(rendDopo - rendOggi)}</td>}
                   <td className={`${cella} ${evid}`}>{formatInt(fin)}</td>
                   <td className={`border-l-2 border-emerald-700 bg-emerald-950/30 px-3 py-1 text-right font-mono text-base font-bold ${Math.round(fin - oggiTps) > 0 ? "text-emerald-300" : Math.round(fin - oggiTps) < 0 ? "text-red-400" : "text-slate-500"}`}>
