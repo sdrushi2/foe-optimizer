@@ -46,6 +46,8 @@ export const SIGMA_KEY = `foe_global_sigma_enabled_${V}`;
 export const PLANNER_SOMME_KEY = `foe_global_planner_delta_somme_${V}`;
 /** (04/12/2026) Massimizza › lucchetti sui beni delle ere passate: id delle ere bloccate (array JSON). */
 export const MM_ERE_BLOCCATE_KEY = `foe_global_mm_ere_bloccate_${V}`;
+/** (04/12/2026) Massimizza › secondo slider PF ↔ beni: quota dei beni da 0 a 100 (di base 50). */
+export const MM_QUOTA_BENI_KEY = `foe_global_mm_quota_beni_${V}`;
 /** (18/11/2026) "Somma beni": Beni + BeniP + BeniS in un'unica colonna. */
 export const SOMMA_BENI_KEY = `foe_global_somma_beni_${V}`;
 /** (26/11/2026) Tabelle alleati › Visualizza: colonne % militari e Produzioni (di base mostrate). */

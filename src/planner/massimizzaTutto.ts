@@ -68,6 +68,9 @@ export interface RichiestaTutto {
   militare?: MilitareTutto;
   protezioneIq?: ProtezioneIq;
   alfa?: number;
+  /** (04/12/2026, utente) secondo slider: quota dei beni nella produzione (0 = solo PF, 1 = solo beni;
+   *  assente = 0,5). La produzione è la media pesata delle variazioni % di PF e beni. */
+  quotaBeni?: number;
 }
 export interface SoluzioneTutto {
   modifiche: number;
@@ -237,6 +240,12 @@ export function massimizzaTutto(req: RichiestaTutto, avviso?: (s: SoluzioneTutto
   const valido = () => spazio >= -1e-9 && pop >= -1e-9;
   // punteggio: (1 − alfa) × Δ(PF + beni) + alfa × Δ% Campi × (PF + beni di oggi)
   const alfa = req.militare ? Math.max(0, Math.min(1, req.alfa ?? 0)) : 0;
+  // (04/12/2026, utente) produzione = media pesata (secondo slider) delle variazioni % di PF e beni:
+  // non può valere più della migliore delle due, quindi non si "gonfia" rispetto ai Campi.
+  // `prod0` resta solo la scala del punteggio (ricottura) e del Voto in percentuale.
+  const qBeni = Math.max(0, Math.min(1, req.quotaBeni ?? 0.5));
+  const pf0 = Math.max(1, zero.pf), beni0 = Math.max(1, zero.beni);
+  const deltaProd = (v: { pf: number; beni: number }) => (1 - qBeni) * (v.pf - zero.pf) / pf0 + qBeni * (v.beni - zero.beni) / beni0;
   const prod0 = Math.max(1, zero.pf + zero.beni);
   // Campi: metà variazione % del minimo delle quattro statistiche + metà variazione % del totale
   const min0 = zero.campi ? Math.max(1, Math.min(...zero.campi)) : 1;
@@ -262,7 +271,7 @@ export function massimizzaTutto(req: RichiestaTutto, avviso?: (s: SoluzioneTutto
   // oggi (stessa scala di prima per la ricottura); in elenco come percentuale (`voto`).
   const f = (x: number) => (x >= 0 ? x : PESO_PERDITE * x);
   const voto = (v: { pf: number; beni: number; campi?: number[]; iq?: number[]; azioni?: number }) =>
-    ((1 - alfa) * f((v.pf - zero.pf + v.beni - zero.beni) / prod0) + (alfa && v.campi ? alfa * f(deltaCampi(v.campi)) : 0)) * prod0
+    ((1 - alfa) * f(deltaProd(v)) + (alfa && v.campi ? alfa * f(deltaCampi(v.campi)) : 0)) * prod0
     - violazione(v) * prod0 * 2;
   const punteggio = () => { const v = valore(tolti, messi); return { ...v, p: voto(v) }; };
   const registra = (p: { pf: number; beni: number; campi?: number[]; iq?: number[]; azioni?: number; p: number }) => {

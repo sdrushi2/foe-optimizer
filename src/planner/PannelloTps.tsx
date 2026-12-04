@@ -30,11 +30,12 @@ import LavoratoreTutto from "./lavoratoreTutto?worker&inline";
 import { cambiaOrdine, Intestazione, ordina, type Ordine } from "./elenchi";
 import type { AlleatoMilitare } from "../utils/militariCitta";
 import { campiConBonus, iqConBonus } from "../utils/militariCitta";
-import { MM_ERE_BLOCCATE_KEY } from "../utils/storage";
+import { MM_ERE_BLOCCATE_KEY, MM_QUOTA_BENI_KEY } from "../utils/storage";
 
 /** Durata di una ricerca di MASSIMIZZA TUTTO (si può fermare prima). */
 /** (04/12/2026, utente) la ricerca va avanti finché non si preme Ferma. */
 const DURATA_TUTTO_MS = Infinity;
+const leggiQuotaBeni = (): number => { try { const x = localStorage.getItem(MM_QUOTA_BENI_KEY), v = Number(x); return x !== null && Number.isInteger(v) && v >= 0 && v <= 100 ? v : 50; } catch { return 50; } };
 const leggiEreBloccate = (): ReadonlySet<number> => {
   try { const v: unknown = JSON.parse(localStorage.getItem(MM_ERE_BLOCCATE_KEY) ?? "[]"); return new Set(Array.isArray(v) ? v.filter((x): x is number => typeof x === "number") : []); }
   catch { return new Set(); }
@@ -146,6 +147,9 @@ export default function PannelloTps({ citta, m, candidati, uso, setUso, bersagli
   const [protProd, setProtProd] = useState({ adm: false, mod: false, rin: false, imm: false });
   // (04/12/2026, utente) lucchetti sui beni delle ere passate: le copie che li producono non si tolgono
   // (ricordati fra una visita e l'altra)
+  // (04/12/2026, utente) secondo slider: PF ↔ beni dentro la produzione (ricordato)
+  const [quotaBeni, setQuotaBeni] = useState(leggiQuotaBeni);
+  const cambiaQuotaBeni = (v: number) => { setQuotaBeni(v); try { localStorage.setItem(MM_QUOTA_BENI_KEY, String(v)); } catch { /* storage non disponibile */ } };
   const [ereBloccate, setEreBloccate] = useState<ReadonlySet<number>>(leggiEreBloccate);
   const cambiaEra = (era: number) => setEreBloccate(x => {
     const n = new Set(x); if (n.has(era)) n.delete(era); else n.add(era);
@@ -243,7 +247,7 @@ export default function PannelloTps({ citta, m, candidati, uso, setUso, bersagli
     const celle = riepilogoCelle(citta, celleSbloccate);
     const req: Omit<RichiestaTutto, "seme"> = {
       ingresso, citta: listaCitta.map(({ ed, gr, costo, pop, ids, mil, stanze, iq, azioni }) => ({ ids, ed, gr, costo, pop, mil, stanze, iq, azioni })), inv, scorte: { ...(candidati.scorte ?? {}) },
-      militare, alfa,
+      militare, alfa, quotaBeni: quotaBeni / 100,
       protezioneIq: { soglia: sogliaIq / 100, azioni: protIq.azioni, rosse: protIq.rosse, blu: protIq.blu },
       bersaglio: alfa < 1 && usaTps && scelto && stat ? { id: scelto.entityId, s: stat as unknown as Record<string, unknown>, age: scelto.era ?? eraGiocatore, tutteLeEre: isAllAgeBuildingId(scelto.entityId) } : null,
       popOggi: candidati.popolazioneLibera ?? 1e12, libere: celle.libere, strade: celle.stradeAttuali, tempoMs: DURATA_TUTTO_MS,
@@ -530,11 +534,21 @@ export default function PannelloTps({ citta, m, candidati, uso, setUso, bersagli
         <div className="mt-2" title={t("mmSliderTitle", uiLang)}>
           <div className="flex justify-between text-[11px] font-bold uppercase tracking-wide">
             <span className={slider < 50 ? "text-emerald-300" : "text-slate-500"}>{t("mmSliderPf", uiLang)}</span>
-            <span className="text-slate-400">{slider === 0 || slider === 100 ? "" : `${100 - slider} / ${slider}`}</span>
+            <span className="text-slate-400">{`${100 - slider} / ${slider}`}</span>
             <span className={slider > 50 ? "text-red-300" : "text-slate-500"}>{t("mmSliderCampi", uiLang)}</span>
           </div>
           <input type="range" min={0} max={100} step={10} value={slider} disabled={cercando} aria-label={t("mmSliderTitle", uiLang)}
             onInput={e => setSlider(Number(e.currentTarget.value))} className="w-full accent-amber-400 disabled:opacity-40" />
+        </div>
+        {/* (04/12/2026, utente) secondo slider: quanto contano PF e beni dentro la produzione */}
+        <div className={`mt-2 ${slider === 100 ? "opacity-40" : ""}`} title={t("mmMixTitle", uiLang)}>
+          <div className="flex justify-between text-[11px] font-bold uppercase tracking-wide">
+            <span className={quotaBeni < 50 ? "text-emerald-300" : "text-slate-500"}>{t("mmMixPf", uiLang)}</span>
+            <span className="text-slate-400">{`${100 - quotaBeni} / ${quotaBeni}`}</span>
+            <span className={quotaBeni > 50 ? "text-amber-300" : "text-slate-500"}>{t("mmMixBeni", uiLang)}</span>
+          </div>
+          <input type="range" min={0} max={100} step={10} value={quotaBeni} disabled={cercando} aria-label={t("mmMixTitle", uiLang)}
+            onInput={e => cambiaQuotaBeni(Number(e.currentTarget.value))} className="w-full accent-emerald-400 disabled:opacity-40" />
         </div>
         {/* (04/12/2026, utente) IQ da proteggere: le soluzioni non le fanno scendere sotto la soglia */}
         <div className="mt-2 flex flex-wrap items-center gap-1.5 text-[12px]" title={t("iqProteggiTitle", uiLang)}>
@@ -592,10 +606,24 @@ export default function PannelloTps({ citta, m, candidati, uso, setUso, bersagli
           {t("tpsLimitati", uiLang)}
         </label>
         <div className="mt-1.5 text-[11px] text-slate-400">{cercando ? t("tpsTuttoCerca", uiLang) : t("tpsTuttoNota", uiLang)}</div>
-        {soluzioni.length > 0 && (
-          <div className="mt-2 rounded border border-slate-800">
+        {/* Avvertenza su MASSIMIZZA TUTTO (03/12/2026, utente): chiara e schietta */}
+        <div role="alert" className="mt-3 rounded-lg border-2 border-red-600 bg-red-950/60 p-3 text-[12px] leading-snug text-red-100">
+          <div className="mb-2 flex items-center gap-2">
+            <AlertTriangle size={28} strokeWidth={2.5} className="shrink-0 text-red-400" aria-hidden="true" />
+            <b className="text-lg uppercase tracking-wider text-red-300">{t("tpsAttenzione", uiLang)}</b>
+          </div>
+          <p className="mb-1.5 font-bold">{t("tpsAttenzione1", uiLang)}</p>
+          <p className="mb-1.5">{t("tpsAttenzione2", uiLang)}</p>
+          <p className="font-bold text-red-300">{t("tpsAttenzione3", uiLang)}</p>
+        </div>
+      </div>
+      {/* (04/12/2026, utente) soluzioni a destra, alte quanto la tabella a sinistra (l'avvertenza è sotto i comandi) */}
+      {/* sempre presente (anche vuota), così le colonne non si spostano quando arrivano le soluzioni */}
+      {(
+        <div className="relative my-2 min-h-[24.75rem] w-80 shrink-0 self-stretch">
+          <div className="absolute inset-0 flex flex-col rounded border border-slate-800">
             {/* intestazione dentro la zona che scorre (sticky): stesse colonne e stessa larghezza delle righe */}
-            <div className="max-h-[24.75rem] overflow-y-auto">
+            <div className="min-h-0 flex-1 overflow-y-auto">
               <div className={`${colonneSol} sticky top-0 z-10 border-b border-slate-800 bg-slate-950 px-2 py-1 text-[11px] text-slate-400`}>
                 <span title={t("tpsTuttoColModifiche", uiLang) as string}><Intestazione o={ordSol} k="modifiche" testo={t("tpsTuttoColModificheCorto", uiLang) as string} onClic={clicSol} uiLang={uiLang} /></span>
                 <Intestazione o={ordSol} k="pf" testo="PF" onClic={clicSol} uiLang={uiLang} destra />
@@ -615,18 +643,8 @@ export default function PannelloTps({ citta, m, candidati, uso, setUso, bersagli
               ))}
             </div>
           </div>
-        )}
-      </div>
-      {/* Avvertenza su MASSIMIZZA TUTTO (03/12/2026, utente): chiara e schietta */}
-      <div role="alert" className="w-72 shrink-0 self-stretch rounded-lg border-2 border-red-600 bg-red-950/60 p-3 text-[12px] leading-snug text-red-100 my-2">
-        <div className="mb-2 flex items-center gap-2">
-          <AlertTriangle size={28} strokeWidth={2.5} className="shrink-0 text-red-400" aria-hidden="true" />
-          <b className="text-lg uppercase tracking-wider text-red-300">{t("tpsAttenzione", uiLang)}</b>
         </div>
-        <p className="mb-1.5 font-bold">{t("tpsAttenzione1", uiLang)}</p>
-        <p className="mb-1.5">{t("tpsAttenzione2", uiLang)}</p>
-        <p className="font-bold text-red-300">{t("tpsAttenzione3", uiLang)}</p>
-      </div>
+      )}
       </div>
       {usaTps && !scelto && <div className="px-2 py-1.5 text-[12px] text-amber-300">{t("tpsNessunBersaglioNota", uiLang)}</div>}
     </div>

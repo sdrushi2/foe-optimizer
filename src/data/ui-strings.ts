@@ -3216,6 +3216,9 @@ const UI_STRINGS = {
   tpsTutto: { it: "Massimizza", en: "Maximize" },
   mmSliderPf: { it: "PF & beni", en: "FP & goods" },
   mmSliderCampi: { it: "Campi", en: "GBG" },
+  mmMixPf: { it: "PF", en: "FP" },
+  mmMixBeni: { it: "Beni", en: "Goods" },
+  mmMixTitle: { it: "Quanto contano PF e beni dentro la produzione: tutto a sinistra solo i PF, tutto a destra solo i beni, al centro metà e metà (variazioni % rispetto a oggi). Non cambia quanto conta la produzione rispetto ai Campi, che decide lo slider sopra", en: "How much FP and goods count within production: all the way left only FP, all the way right only goods, in the middle half and half (% changes from today). It doesn't change how much production counts against GBG, which the slider above decides" },
   mmSliderTitle: {
     it: "Cosa massimizzare: tutto a sinistra solo PF e beni (sacrificando i Campi), tutto a destra solo i Campi (sacrificando PF e beni), in mezzo un equilibrio: al centro un +1% di Campi vale quanto un +1% di PF e beni",
     en: "What to maximize: all the way left only FP and goods (sacrificing GBG), all the way right only GBG (sacrificing FP and goods), in between a balance: in the middle a +1% of GBG is worth a +1% of FP and goods",
@@ -3264,8 +3267,8 @@ const UI_STRINGS = {
   tpsTuttoColBeni: { it: "Beni", en: "Goods" },
   tpsTuttoColVoto: { it: "Voto", en: "Score" },
   tpsTuttoColVotoTitle: {
-    it: "Quanto è buona la soluzione per lo slider: variazione % di PF + beni e dei Campi rispetto a oggi, pesate come lo slider; per i Campi conta metà la statistica più bassa e metà il totale delle quattro; una perdita conta il triplo di un guadagno",
-    en: "How good the solution is for the slider: % change of FP + goods and of GBG from today, weighted like the slider; for GBG half the lowest stat and half the total of the four count; a loss counts three times a gain",
+    it: "Quanto è buona la soluzione per lo slider: variazione % della produzione (PF e beni pesati come il secondo slider) e dei Campi rispetto a oggi, pesate come lo slider; per i Campi conta metà la statistica più bassa e metà il totale delle quattro; una perdita conta il triplo di un guadagno",
+    en: "How good the solution is for the slider: % change of production (FP and goods weighted like the second slider) and of GBG from today, weighted like the slider; for GBG half the lowest stat and half the total of the four count; a loss counts three times a gain",
   },
   tpsTuttoScegli: { it: "Usa questa soluzione: sostituisce le modifiche attuali", en: "Use this solution: it replaces the current changes" },
   tpsColDiff: { it: "Differenza", en: "Difference" },
