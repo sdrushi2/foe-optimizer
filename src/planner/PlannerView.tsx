@@ -1434,7 +1434,7 @@ export default function PlannerView({ cityMapBuildings: cittaProfilo, cityMapUnl
     return t("plannerCpuTitle", uiLang, core, n, c.semi, Math.round(lavoro * 100), Math.round((100 * n * c.semi * lavoro) / core));
   })();
   const firmaNastro = [running, paused, completando, anySearching, anyFilling, smussando, puoAnnullaCompl, puoAnnullaMan,
-    !!esterna, nModifiche, popInsufficiente, pannelloModifica, pannelloMassimizza, videoAperto, potenza, titoloCpu, uiLang,
+    !!esterna, !!visitata, nModifiche, popInsufficiente, pannelloModifica, pannelloMassimizza, videoAperto, potenza, titoloCpu, uiLang,
     mappa?.attiva ?? "-", statistiche.conStrada, statistiche.quadrati, statistiche.orizzontali, statistiche.verticali, statistiche.senzaStrada, statistiche.strade, statistiche.aCatena, statistiche.set, nomiSet].join("|");
   const mappaRef = useRef(mappa);
   mappaRef.current = mappa;
@@ -1468,8 +1468,9 @@ export default function PlannerView({ cityMapBuildings: cittaProfilo, cityMapUnl
       ...(mappa ? [b("mappa", MapIcon, L("r2Map"), () => mappaRef.current?.cambia(), { active: mappa.attiva })] : []),
       ...(!esterna ? [b("modifica", Pencil, nModifiche ? `${L(visitata ? "r2PlEditCity" : "r2PlEditMax")} · ${nModifiche}` : L(visitata ? "r2PlEditCity" : "r2PlEditMax"), () => { setPannelloModifica(v => !v); setPannelloMassimizza(false); },
         { active: pannelloModifica, disabled: bloccato, title: L(bloccato ? "plannerEditCityLocked" : "plannerEditCityTitle") }),
-      b("massimizza", TrendingUp, L("r2PlMaximize"), () => { setPannelloMassimizza(v => !v); setPannelloModifica(false); },
-        { active: pannelloMassimizza, title: L("r2PlMaximizeTitle") })] : []),
+      // (04/12/2026, utente) Incrementa lavora sull'inventario: non nelle città visitate
+      ...(visitata ? [] : [b("massimizza", TrendingUp, L("r2PlMaximize"), () => { setPannelloMassimizza(v => !v); setPannelloModifica(false); },
+        { active: pannelloMassimizza, title: L("r2PlMaximizeTitle") })])] : []),
     ]] });
     gruppi.push(
       { id: "pl-cpu", label: L("r2GrpCpu"), icon: Cpu, rows: [[{ kind: "custom", id: "cpu", render: () => (
@@ -1524,7 +1525,7 @@ export default function PlannerView({ cityMapBuildings: cittaProfilo, cityMapUnl
           candidati={candidati} celleSbloccate={problem.cells.size} scollegati={scollegatiIniziali} bloccato={running && !paused} inCorsa={running}
           onChiudi={() => setPannelloModifica(false)} visitata={visitata} uiLang={uiLang} />
       )}
-      {pannelloMassimizza && !esterna && (
+      {pannelloMassimizza && !esterna && !visitata && (
         <MassimizzaProduzioni citta={cittaVera} candidati={candidati} celleSbloccate={problem.cells.size}
           stato={statoMassimizza} setStato={setStatoMassimizza} scollegati={scollegatiIniziali} daCollegare={scollegatiDaCollegare}
           bloccato={running && !paused} inCorsa={running}
