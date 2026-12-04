@@ -149,6 +149,8 @@ export default function PannelloTps({ citta, m, candidati, uso, setUso, bersagli
   // (ricordati fra una visita e l'altra)
   // (04/12/2026, utente) secondo slider: PF ↔ beni dentro la produzione (ricordato)
   const [quotaBeni, setQuotaBeni] = useState(leggiQuotaBeni);
+  // (04/12/2026, utente) "Modifiche massime" per le prove: 0 = nessun limite (riparte sempre da 0)
+  const [maxModifiche, setMaxModifiche] = useState(0);
   const cambiaQuotaBeni = (v: number) => { setQuotaBeni(v); try { localStorage.setItem(MM_QUOTA_BENI_KEY, String(v)); } catch { /* storage non disponibile */ } };
   const [ereBloccate, setEreBloccate] = useState<ReadonlySet<number>>(leggiEreBloccate);
   const cambiaEra = (era: number) => setEreBloccate(x => {
@@ -247,7 +249,7 @@ export default function PannelloTps({ citta, m, candidati, uso, setUso, bersagli
     const celle = riepilogoCelle(citta, celleSbloccate);
     const req: Omit<RichiestaTutto, "seme"> = {
       ingresso, citta: listaCitta.map(({ ed, gr, costo, pop, ids, mil, stanze, iq, azioni }) => ({ ids, ed, gr, costo, pop, mil, stanze, iq, azioni })), inv, scorte: { ...(candidati.scorte ?? {}) },
-      militare, alfa, quotaBeni: quotaBeni / 100,
+      militare, alfa, quotaBeni: quotaBeni / 100, maxModifiche,
       protezioneIq: { soglia: sogliaIq / 100, azioni: protIq.azioni, rosse: protIq.rosse, blu: protIq.blu },
       bersaglio: alfa < 1 && usaTps && scelto && stat ? { id: scelto.entityId, s: stat as unknown as Record<string, unknown>, age: scelto.era ?? eraGiocatore, tutteLeEre: isAllAgeBuildingId(scelto.entityId) } : null,
       popOggi: candidati.popolazioneLibera ?? 1e12, libere: celle.libere, strade: celle.stradeAttuali, tempoMs: DURATA_TUTTO_MS,
@@ -550,6 +552,15 @@ export default function PannelloTps({ citta, m, candidati, uso, setUso, bersagli
           <input type="range" min={0} max={100} step={10} value={quotaBeni} disabled={cercando} aria-label={t("mmMixTitle", uiLang)}
             onInput={e => cambiaQuotaBeni(Number(e.currentTarget.value))} className="w-full accent-emerald-400 disabled:opacity-40" />
         </div>
+        {/* (04/12/2026, utente) al massimo tante modifiche (0 = nessun limite) */}
+        <label className="mt-2 flex items-center gap-1.5 text-[12px] text-slate-300" title={t("mmMaxModTitle", uiLang)}>
+          {t("mmMaxMod", uiLang)}
+          {/* (utente) senza le freccette e al massimo 3 cifre */}
+          <input type="text" inputMode="numeric" maxLength={3} value={maxModifiche} disabled={cercando} aria-label={t("mmMaxModTitle", uiLang)}
+            onInput={e => { const v = Number(e.currentTarget.value.replace(/\D/g, "").slice(0, 3)); e.currentTarget.value = String(v); setMaxModifiche(v); }}
+            className="w-10 rounded border border-slate-700 bg-slate-900 px-1 py-0.5 text-right font-mono text-slate-200 disabled:opacity-40" />
+          <span className="text-slate-500">{maxModifiche === 0 ? t("mmMaxModZero", uiLang) : ""}</span>
+        </label>
         {/* (04/12/2026, utente) IQ da proteggere: le soluzioni non le fanno scendere sotto la soglia */}
         <div className="mt-2 flex flex-wrap items-center gap-1.5 text-[12px]" title={t("iqProteggiTitle", uiLang)}>
           <span className="text-slate-300">{t("iqProteggi", uiLang)}</span>

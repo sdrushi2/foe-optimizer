@@ -71,6 +71,8 @@ export interface RichiestaTutto {
   /** (04/12/2026, utente) secondo slider: quota dei beni nella produzione (0 = solo PF, 1 = solo beni;
    *  assente = 0,5). La produzione è la media pesata delle variazioni % di PF e beni. */
   quotaBeni?: number;
+  /** (04/12/2026, utente) al massimo tante modifiche (copie tolte + messe); 0 o assente = nessun limite */
+  maxModifiche?: number;
 }
 export interface SoluzioneTutto {
   modifiche: number;
@@ -210,6 +212,8 @@ export function massimizzaTutto(req: RichiestaTutto, avviso?: (s: SoluzioneTutto
 
   // ── stato corrente e vincoli
   const tolti = new Array<number>(nC).fill(0), messi = new Array<number>(nI).fill(0);
+  /** copie tolte + messe (le modifiche della soluzione), aggiornato a ogni mossa */
+  let nMod = 0;
   const usate = new Map<string, number>();
   let spazio = req.libere - req.strade, pop = req.popOggi;
   const consumi = req.inv.map((v) => Object.entries(v.consumo));
@@ -224,12 +228,12 @@ export function massimizzaTutto(req: RichiestaTutto, avviso?: (s: SoluzioneTutto
   const diario: number[] = [];
   const mettiSenzaDiario = (i: number, d: number) => {
     const v = req.inv[i]!;
-    messi[i]! += d; spazio -= d * v.costo; pop += d * v.pop;
+    messi[i]! += d; nMod += d; spazio -= d * v.costo; pop += d * v.pop;
     for (const [r, per] of consumi[i]!) usate.set(r, (usate.get(r) ?? 0) + d * per);
   };
   const togliSenzaDiario = (i: number, d: number) => {
     const u = req.citta[i]!;
-    tolti[i]! += d; spazio += d * u.costo; pop -= d * u.pop;
+    tolti[i]! += d; nMod += d; spazio += d * u.costo; pop -= d * u.pop;
   };
   const metti = (i: number, d: 1 | -1) => { mettiSenzaDiario(i, d); diario.push(1, i, d); };
   const togli = (i: number, d: 1 | -1) => { togliSenzaDiario(i, d); diario.push(0, i, d); };
@@ -237,7 +241,12 @@ export function massimizzaTutto(req: RichiestaTutto, avviso?: (s: SoluzioneTutto
     for (let k = diario.length - 3; k >= 0; k -= 3) (diario[k] ? mettiSenzaDiario : togliSenzaDiario)(diario[k + 1]!, -diario[k + 2]!);
     diario.length = 0;
   };
-  const valido = () => spazio >= -1e-9 && pop >= -1e-9;
+  /** spazio e popolazione bastano */
+  const postoOk = () => spazio >= -1e-9 && pop >= -1e-9;
+  // (04/12/2026, utente) "Modifiche massime": una disposizione oltre il limite non è valida (le mosse
+  // che lo sforano si scartano; faiPosto toglie solo per spazio e popolazione, poi si controlla il limite)
+  const maxMod = req.maxModifiche && req.maxModifiche > 0 ? req.maxModifiche : Infinity;
+  const valido = () => postoOk() && nMod <= maxMod;
   // punteggio: (1 − alfa) × Δ(PF + beni) + alfa × Δ% Campi × (PF + beni di oggi)
   const alfa = req.militare ? Math.max(0, Math.min(1, req.alfa ?? 0)) : 0;
   // (04/12/2026, utente) produzione = media pesata (secondo slider) delle variazioni % di PF e beni:
@@ -310,7 +319,7 @@ export function massimizzaTutto(req: RichiestaTutto, avviso?: (s: SoluzioneTutto
   /** Fa posto (spazio e popolazione) togliendo dalla città le copie meno utili per casella. */
   const faiPosto = (casuali: boolean): boolean => {
     let guardia = 0;
-    while (!valido() && guardia++ < 500) {
+    while (!postoOk() && guardia++ < 500) {
       const lista = casuali ? [...ordC].sort(() => rnd() - 0.5).slice(0, 8).sort((a, b) => perCasella(pesoC[a]!, req.citta[a]!.costo) - perCasella(pesoC[b]!, req.citta[b]!.costo)) : ordC;
       const i = lista.find((j) => tolti[j]! < req.citta[j]!.ids.length && (pop >= 0 || req.citta[j]!.pop <= 0) && (spazio >= 0 || req.citta[j]!.costo > 0));
       if (i === undefined) return false;
@@ -377,7 +386,7 @@ export function massimizzaTutto(req: RichiestaTutto, avviso?: (s: SoluzioneTutto
       // (04/12/2026) da una soluzione trovata a caso (più spesso quelle con più modifiche), non sempre l'ultima
       const tutte = elenco();
       const migliore = tutte.length ? tutte[Math.floor(Math.sqrt(rnd()) * tutte.length)] : undefined;
-      tolti.fill(0); messi.fill(0); usate.clear(); spazio = req.libere - req.strade; pop = req.popOggi;
+      tolti.fill(0); messi.fill(0); nMod = 0; usate.clear(); spazio = req.libere - req.strade; pop = req.popOggi;
       if (migliore && rnd() < 0.7) {
         migliore.tolti.forEach((n, i) => { for (let k = 0; k < n; k++) togli(i, 1); });
         migliore.messi.forEach((n, i) => { for (let k = 0; k < n; k++) metti(i, 1); });
