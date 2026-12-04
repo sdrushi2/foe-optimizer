@@ -6,6 +6,7 @@
 
 ### Aggiornamenti
 - Planner › Modifica & Massimizza: interruttore "Includi l'uso dei TPS prodotti"
+- Planner › Modifica & Massimizza e Incrementa: le differenze militari mostrano Generale + Campi e Generale + Spedizioni
 
 ---
 

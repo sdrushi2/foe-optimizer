@@ -3,7 +3,8 @@
 //
 //  Una riga di icone (le colonne della tabella degli edifici) e una di
 //  differenze: verde = di più, rosso = di meno, "–" = nessuna. Usata da
-//  "Modifica città" e da "Massimizza produzioni" (02/12/2026).
+//  "Modifica città" e da "Massimizza produzioni" (02/12/2026). Militari sempre
+//  sommati (Generale + Campi, Generale + Spedizioni), dal 04/12/2026.
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { t, type UiKey, type UiLang } from "../data/ui-strings";
@@ -13,15 +14,20 @@ import { CAMPI_PERCENTUALI, type CampoDelta } from "./modificheCitta";
 
 /** Colonne della tabella delle differenze: icona ed etichetta (quelle dei confronti fra ere);
  *  `gruppo` = prima colonna di un gruppo (bordo a sinistra, come nella tabella degli edifici). */
-const COLONNE_DELTA: ReadonlyArray<{ k: CampoDelta; icon: string; label: UiKey; gruppo?: true }> = [
+const COLONNE_DELTA: ReadonlyArray<{ k: CampoDelta; icon: string; label: UiKey; gruppo?: true; gen?: CampoDelta; sezione?: UiKey }> = [
   { k: "area", icon: I.iconSize, label: "plannerEditDeltaArea" }, { k: "road", icon: I.iconRoad, label: "colRoad" },
   { k: "pop", icon: I.iconPop, label: "diffPopulation", gruppo: true }, { k: "fel", icon: I.iconFel, label: "diffHappiness" },
-  { k: "general0", icon: I.iconGenAtk_A, label: "diffGenAtkAtk", gruppo: true }, { k: "general1", icon: I.iconGenDef_A, label: "diffGenDefAtk" },
-  { k: "general2", icon: I.iconGenAtk_D, label: "diffGenAtkDef" }, { k: "general3", icon: I.iconGenDef_D, label: "diffGenDefDef" },
-  { k: "gbg0", icon: I.iconCampiAtk_A, label: "diffGbgAtkAtk", gruppo: true }, { k: "gbg1", icon: I.iconCampiDef_A, label: "diffGbgDefAtk" },
-  { k: "gbg2", icon: I.iconCampiAtk_D, label: "diffGbgAtkDef" }, { k: "gbg3", icon: I.iconCampiDef_D, label: "diffGbgDefDef" },
-  { k: "sped0", icon: I.iconSpedAtk_A, label: "diffGeAtkAtk", gruppo: true }, { k: "sped1", icon: I.iconSpedDef_A, label: "diffGeDefAtk" },
-  { k: "sped2", icon: I.iconSpedAtk_D, label: "diffGeAtkDef" }, { k: "sped3", icon: I.iconSpedDef_D, label: "diffGeDefDef" },
+  // (04/12/2026, utente) militari sempre sommati come con "Somma %" in Città: il Generale vale nei
+  // Campi e nelle Spedizioni, quindi conta solo Generale + Campi e Generale + Spedizioni (il
+  // dettaglio nel suggerimento). Le Incursioni Quantiche restano a parte (il Generale lì non vale).
+  { k: "gbg0", icon: I.iconCampiAtk_A, label: "diffGbgAtkAtk", gruppo: true, gen: "general0", sezione: "sectionGbg" },
+  { k: "gbg1", icon: I.iconCampiDef_A, label: "diffGbgDefAtk", gen: "general1", sezione: "sectionGbg" },
+  { k: "gbg2", icon: I.iconCampiAtk_D, label: "diffGbgAtkDef", gen: "general2", sezione: "sectionGbg" },
+  { k: "gbg3", icon: I.iconCampiDef_D, label: "diffGbgDefDef", gen: "general3", sezione: "sectionGbg" },
+  { k: "sped0", icon: I.iconSpedAtk_A, label: "diffGeAtkAtk", gruppo: true, gen: "general0", sezione: "sectionGe" },
+  { k: "sped1", icon: I.iconSpedDef_A, label: "diffGeDefAtk", gen: "general1", sezione: "sectionGe" },
+  { k: "sped2", icon: I.iconSpedAtk_D, label: "diffGeAtkDef", gen: "general2", sezione: "sectionGe" },
+  { k: "sped3", icon: I.iconSpedDef_D, label: "diffGeDefDef", gen: "general3", sezione: "sectionGe" },
   { k: "iq0", icon: I.iconIQAtk_A, label: "diffIqAtkAtk", gruppo: true }, { k: "iq1", icon: I.iconIQDef_A, label: "diffIqDefAtk" },
   { k: "iq2", icon: I.iconIQAtk_D, label: "diffIqAtkDef" }, { k: "iq3", icon: I.iconIQDef_D, label: "diffIqDefDef" },
   { k: "iqMon", icon: I.iconIQMon, label: "diffIqCoins" }, { k: "iqMonB", icon: I.iconIQMonB, label: "diffIqCoinsBoost" },
@@ -63,17 +69,21 @@ export default function TabellaDifferenze({ delta, uiLang, className = "mb-2" }:
         <table className="border-collapse text-[12px]">
           <thead><tr>
             {COLONNE_DELTA.map(c => (
-              <th key={c.k} title={t(c.label, uiLang)} className={`px-1.5 pb-0.5 pt-1 ${c.gruppo ? "border-l border-slate-700" : ""}`}>
+              <th key={c.k} title={c.gen ? `${t(c.label, uiLang)} (${t(c.sezione === "sectionGe" ? "sectionGenPlusGe" : "sectionGenPlusGbg", uiLang)})` : t(c.label, uiLang)} className={`px-1.5 pb-0.5 pt-1 ${c.gruppo ? "border-l border-slate-700" : ""}`}>
                 <img src={c.icon} alt={t(c.label, uiLang)} className="mx-auto h-5 w-5 max-w-none object-contain" />
               </th>
             ))}
           </tr></thead>
           <tbody><tr>
             {COLONNE_DELTA.map(c => {
-              const v = delta[c.k], neutro = c.k === "area" || c.k === "road";
+              const v = delta[c.k] + (c.gen ? delta[c.gen] : 0), neutro = c.k === "area" || c.k === "road";
               const testo = formatDelta(c.k, v);
+              // suggerimento dei sommati: "Generale +631, Campi −761 → −130"
+              const titolo = c.gen && c.sezione
+                ? `${t(c.label, uiLang)}: ${t("sectionGeneral", uiLang)} ${formatDelta(c.gen, delta[c.gen])}, ${t(c.sezione, uiLang)} ${formatDelta(c.k, delta[c.k])} → ${testo}`
+                : t(c.label, uiLang);
               return (
-                <td key={c.k} title={t(c.label, uiLang)} className={`whitespace-nowrap px-1.5 pb-1 text-center font-mono ${c.gruppo ? "border-l border-slate-700" : ""} ${
+                <td key={c.k} title={titolo} className={`whitespace-nowrap px-1.5 pb-1 text-center font-mono ${c.gruppo ? "border-l border-slate-700" : ""} ${
                   testo === "–" ? "text-slate-600" : neutro ? "text-slate-200" : v > 0 ? "text-emerald-400" : "text-red-400"}`}>{testo}</td>
               );
             })}

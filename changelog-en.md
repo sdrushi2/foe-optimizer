@@ -6,6 +6,7 @@
 
 ### Update
 - Planner › Edit & Maximize: "Include using the FSPs produced" switch
+- Planner › Edit & Maximize and Boost: military differences show General + GBG and General + GE
 
 ---
 
