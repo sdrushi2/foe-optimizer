@@ -93,9 +93,27 @@ function aggiungiBeni(m: Map<number, number>, era: number, delta: number, v: num
 
 const CAMPI_FRAMMENTI = ["fsp", "tpm", "tpb", "adm", "mod", "rin", "imm"] as const;
 
+/** Boost (frazione) senza il rumore dei decimali binari. */
+export const arrotondaBoost = (x: number) => Math.round(x * 1e9) / 1e9;
+
+/** Ere dei beni che produce un gruppo di copie (stesso calcolo di `calcolaProduzione`: beni
+ *  dell'era della copia, dell'era precedente e della successiva). Per i lucchetti di MASSIMIZZA. */
+export function ereBeniGruppo(s: StatCopia, age: string, tutteLeEre: boolean, inp: Pick<IngressoProduzione, "eraAttuale" | "ere">): number[] {
+  const era = tutteLeEre ? inp.eraAttuale : inp.ere.codici[age] ?? inp.eraAttuale;
+  const out: number[] = [];
+  (["beni", "benip", "benis"] as const).forEach((k, i) => {
+    if (num(s, k) <= 0) return;
+    const d = [0, -1, 1][i]!;
+    out.push(esiste(inp.ere, era + d) ? era + d : era);
+  });
+  return out;
+}
+
 export function calcolaProduzione(inp: IngressoProduzione): Produzione {
   const somma = (k: string) => inp.edifici.reduce((t, e) => t + e.gruppi.reduce((u, g) => u + num(g.s, k) * g.on, 0), 0);
-  const boostPf = somma("fpb"), boostBeni = somma("benib"), boostBeniSp = somma("benispb");
+  // (04/12/2026) boost arrotondati a 1e-9: le somme di decimali (0,1 + 0,2…) non devono far scattare
+  // un arrotondamento diverso dei beni a seconda dell'ordine dei conti (MASSIMIZZA li calcola a pezzi)
+  const boostPf = arrotondaBoost(somma("fpb")), boostBeni = arrotondaBoost(somma("benib")), boostBeniSp = arrotondaBoost(somma("benispb"));
   const ge = (k: keyof GeProd) => inp.ge.reduce((t, g) => t + ((g[k] as number) || 0), 0);
   const pf = somma("fp") * (1 + boostPf) + ge("fp") + (inp.castello?.pf ?? 0) + inp.alleati.reduce((t, a) => t + a.pf, 0);
   const benig = somma("benig") + ge("benig");

@@ -59,6 +59,9 @@ interface Props {
   /** (03/12/2026, utente) Città visitata: inventario sconosciuto, il pulsante resta "Modifica"
    *  e Modifica città non ha il pannello TPS / MASSIMIZZA PF & BENI. */
   visitata?: boolean;
+  /** (04/12/2026, utente) chiave della città per ricordare le modifiche di "Modifica città" quando
+   *  si cambia scheda (il Planner si smonta); cambia se la città viene reimportata. */
+  chiaveModifiche?: string;
   /** 2.0: mappa della città (la stessa della scheda Città, mostrata da App
    *  sopra il Planner): pulsante "Mappa" nel gruppo Città del nastro. */
   mappa?: { attiva: boolean; cambia: () => void };
@@ -282,13 +285,21 @@ export interface CittaEsterna extends CittaJson { nome: string }
  *  svuota il nastro solo se i gruppi mostrati sono ancora i suoi. */
 let proprietarioNastro: object | null = null;
 
-export default function PlannerView({ cityMapBuildings: cittaProfilo, cityMapUnlockedCells: celleProfilo, candidati, uiLang, esterna: esternaProp, nomePerFile, onNastro, militariCollegatiIniziali, scollegatiIniziali, mappa, visitata }: Props) {
+/** (04/12/2026, utente) modifiche di "Modifica città" per città (chiaveModifiche), per la sessione. */
+const MODIFICHE_RICORDATE = new Map<string, Modifiche>();
+
+export default function PlannerView({ cityMapBuildings: cittaProfilo, cityMapUnlockedCells: celleProfilo, candidati, uiLang, esterna: esternaProp, nomePerFile, onNastro, militariCollegatiIniziali, scollegatiIniziali, mappa, visitata, chiaveModifiche }: Props) {
   // 2.0: la città da JSON arriva dal nastro (App), non più da un pulsante qui.
   const esterna = esternaProp ?? null;
   /** Città vera (profilo o JSON esterno) e modifiche temporanee ("Modifica città"):
    *  il Planner lavora sulla città modificata. */
   const cittaVera: readonly CityMapBuilding[] = esterna?.buildings ?? cittaProfilo;
-  const [modifiche, setModifiche] = useState<Modifiche>(NESSUNA_MODIFICA);
+  const [modifiche, setModifiche] = useState<Modifiche>(() => (chiaveModifiche && MODIFICHE_RICORDATE.get(chiaveModifiche)) || NESSUNA_MODIFICA);
+  // (04/12/2026, utente) le modifiche restano cambiando scheda: si tolgono solo con "Ripristina città"
+  useEffect(() => {
+    if (!chiaveModifiche) return;
+    if (contaModifiche(modifiche)) MODIFICHE_RICORDATE.set(chiaveModifiche, modifiche); else MODIFICHE_RICORDATE.delete(chiaveModifiche);
+  }, [chiaveModifiche, modifiche]);
   const [pannelloModifica, setPannelloModifica] = useState(false);
   /** (02/12/2026) "Massimizza produzioni": pannello alternativo a Modifica città, con le sue scelte
    *  (restano chiudendo il pannello; "Applica" le copia in Modifica città). */
@@ -836,12 +847,16 @@ export default function PlannerView({ cityMapBuildings: cittaProfilo, cityMapUnl
      *  strade (a parità la prima). */
     /** Edifici a due corsie che una partenza lascia fuori (non piazzati). */
     const dueFuori = (pl: ReadonlyMap<string, unknown>) => problem.buildings.filter(b => richiedeDueCorsie(b) && !pl.has(b.id)).length;
+    /** (04/12/2026, utente) la preparazione (scelta del municipio, partenze) si ferma con la pausa della
+     *  ricerca, non con quella del completamento: lì si fermano solo i riempimenti, e lo scenario
+     *  si mette in pausa quando ci arriva. */
+    const pausaPreparazione = () => pausedRef.current && !finishRef.current;
     const scegliPartenza = async (cand: Array<Pick<CompletionOptions, "initial" | "geometry" | "fissi" | "girandola" | "stradeFisse">>): Promise<number> => {
       if (cand.length < 2) return 0;
       impostaFase(id, { k: "plannerPhaseStart", n: cand.length });
       const ris = await Promise.all(cand.map(c => runCompletionParallela(problem, {
         ...c, delayMs: 0, onFrame: () => {}, shouldStop: fermato, limiteValutate: VALUTATE_SCELTA_MARGINE, soloRicerca: true, riposo: () => riposoRef.current,
-        attendiInPausa: () => pausedRef.current,
+        attendiInPausa: pausaPreparazione,
       })));
       // (19/11/2026, rebelmartin) Prima gli edifici a due corsie che la partenza
       // lascia fuori: la ricerca breve non lo vede (li prova come edifici normali,
@@ -922,7 +937,7 @@ export default function PlannerView({ cityMapBuildings: cittaProfilo, cityMapUnl
         impostaFase(id, { k: "plannerPhaseTownhall" });
         const centro = baseCentrale(problem);
         const scelte = await scegliGirandolaParallela(problem, {
-          shouldStop: fermato, attendiInPausa: () => pausedRef.current,
+          shouldStop: fermato, attendiInPausa: pausaPreparazione,
           // (17/11/2026, utente) Le prove sono divise fra più worker, anche oltre
           // la potenza scelta: per quei pochi secondi lo scenario non ha ancora
           // aiutanti al lavoro. Metà dei core, al massimo 8; con MAX almeno le
@@ -1012,7 +1027,10 @@ export default function PlannerView({ cityMapBuildings: cittaProfilo, cityMapUnl
     setSearching(s => ({ ...s, [id]: false }));
   };
 
+  /** (04/12/2026, bug dell'utente) numero della corsa: solo l'ultima rimette `running` a falso. */
+  const corsaRef = useRef(0);
   const start = async () => {
+    const miaCorsa = ++corsaRef.current;
     genRef.current++;
     stopRef.current = false;
     finishRef.current = false;
@@ -1024,6 +1042,10 @@ export default function PlannerView({ cityMapBuildings: cittaProfilo, cityMapUnl
     autoRef.current = tutte(null); setManuali(tutte(false));
     primaRef.current = tutte(null); annullaRef.current = tutte(false);
     setRunning(true);
+    // (04/12/2026, bug dell'utente) uno scenario in errore (worker interrotto) faceva fallire
+    // Promise.all: la corsa non finiva mai e il nastro restava bloccato (tutto spento, anche Reset).
+    // Ora gli altri scenari vanno avanti e alla fine `running` torna comunque falso.
+    try {
     let out = outcome;
     if (out === undefined) {
       await sleep(30); // lascia disegnare lo stato "in esecuzione" (il builder è sincrono)
@@ -1054,14 +1076,27 @@ export default function PlannerView({ cityMapBuildings: cittaProfilo, cityMapUnl
       // Tutti gli scenari procedono in parallelo (si alternano a ogni pausa).
       const genCorsa = genRef.current;
       // (a fine corsa nessun messaggio di fase resta acceso)
-      await Promise.all(out.map(sc => eseguiVariante(sc).finally(() => { if (genCorsa === genRef.current) impostaFase(sc.id, null); })));
+      const esiti = await Promise.allSettled(out.map(sc => eseguiVariante(sc).finally(() => { if (genCorsa === genRef.current) impostaFase(sc.id, null); })));
+      esiti.forEach((e, i) => {
+        if (e.status !== "rejected") return;
+        const id = out![i]!.id;
+        console.error(`[Planner] scenario ${id} interrotto da un errore:`, e.reason);
+        setSearching(s => ({ ...s, [id]: false })); setFilling(s => ({ ...s, [id]: false })); setInPausa(s => ({ ...s, [id]: false }));
+      });
     } else if (!stopRef.current) {
       await runPlaceholderPlanner(problem, { delayMs, onFrame: setSoloFrame, shouldStop: () => stopRef.current });
     }
-    setRunning(false);
+    } catch (e) {
+      console.error("[Planner] corsa interrotta da un errore:", e);
+    } finally {
+      if (miaCorsa === corsaRef.current) setRunning(false);
+    }
   };
   /** Reset: interrompe anche una corsa in pausa. */
   const reset = () => {
+    // (04/12/2026) corsa "in stallo" (niente ricerca, riempimento né Smussa ma ancora in corsa):
+    // si chiude qui, senza aspettare scenari che potrebbero non finire mai
+    if (running && !anySearching && !anyFilling && !smussando) { corsaRef.current++; setRunning(false); }
     setCompletando(false);
     stopSmussaRef.current = true;
     stopRef.current = true;
@@ -1079,8 +1114,7 @@ export default function PlannerView({ cityMapBuildings: cittaProfilo, cityMapUnl
     setOutcome(undefined);
     eliminatiRef.current = new Set(); setEliminati(new Set());
     dueRef.current = tutte([]);
-    // città vera: via le modifiche temporanee ("Modifica città")
-    setModifiche(NESSUNA_MODIFICA); setPannelloModifica(false); setPannelloMassimizza(false);
+    // (04/12/2026, utente) le modifiche di "Modifica città" restano: si tolgono solo con "Ripristina città"
   };
   /** Scenari visibili (calcolati e non eliminati). */
   const visibili = (outcome ?? []).filter(sc => !eliminati.has(sc.id));
@@ -1091,9 +1125,13 @@ export default function PlannerView({ cityMapBuildings: cittaProfilo, cityMapUnl
   // riempimento senza COMPLETA. Il nastro restava con Pausa, Smussa, Completa
   // e Reset spenti (completando falso e nessuna ricerca attiva): ora si
   // comporta come dopo COMPLETA, con Completa che diventa la Pausa del riempimento.
+  // (04/12/2026, bug dell'utente) non in pausa: dopo "Annulla completamento" (che mette in pausa) gli
+  // scenari che riempivano senza una disposizione di prima (ricerca già conclusa da sola) continuano a
+  // riempire mentre gli altri ripartono; l'effetto riaccendeva il completamento e Ottimizza restava
+  // spento (Pausa grigia) senza modo di far ripartire la ricerca.
   useEffect(() => {
-    if (running && !completando && !anySearching && anyFilling) setCompletando(true);
-  }, [running, completando, anySearching, anyFilling]);
+    if (running && !paused && !completando && !anySearching && anyFilling) setCompletando(true);
+  }, [running, paused, completando, anySearching, anyFilling]);
   /** Cestino: ferma ed elimina uno scenario (resta almeno uno). */
   /** Potenza della CPU: ricalcola ricerche e pause; si applica subito alla corsa in atto. */
   const setPotenza = (p: Potenza) => {
@@ -1433,7 +1471,13 @@ export default function PlannerView({ cityMapBuildings: cittaProfilo, cityMapUnl
     const lavoro = 1 / (1 + c.riposo);
     return t("plannerCpuTitle", uiLang, core, n, c.semi, Math.round(lavoro * 100), Math.round((100 * n * c.semi * lavoro) / core));
   })();
-  const firmaNastro = [running, paused, completando, anySearching, anyFilling, smussando, puoAnnullaCompl, puoAnnullaMan,
+  /** (04/12/2026, bug dell'utente) scenari ancora nella preparazione (es. Girandola 2 che sceglie la
+   *  posizione del municipio: può durare a lungo). COMPLETA premuto prima che finisse lasciava il
+   *  nastro tutto spento (niente ricerca né riempimento da mettere in pausa) finché non finiva. */
+  const preparando = visibili.some(sc => !!fasi[sc.id]);
+  /** In corsa ma senza niente che cerca, riempie o smussa (al più scenari in preparazione): Reset resta usabile. */
+  const stallo = running && !paused && !smussando && !anySearching && !anyFilling && visibili.length > 0;
+  const firmaNastro = [running, paused, stallo, preparando, completando, anySearching, anyFilling, smussando, puoAnnullaCompl, puoAnnullaMan,
     !!esterna, !!visitata, nModifiche, popInsufficiente, pannelloModifica, pannelloMassimizza, videoAperto, potenza, titoloCpu, uiLang,
     mappa?.attiva ?? "-", statistiche.conStrada, statistiche.quadrati, statistiche.orizzontali, statistiche.verticali, statistiche.senzaStrada, statistiche.strade, statistiche.aCatena, statistiche.set, nomiSet].join("|");
   const mappaRef = useRef(mappa);
@@ -1454,11 +1498,13 @@ export default function PlannerView({ cityMapBuildings: cittaProfilo, cityMapUnl
       : b("smussa", Sparkles, L("r2PlSmooth"), () => void a().smussa(), { disabled: !paused || completando || !anySearching, title: L("plannerSmoothTitle") });
     const completaB = !completando ? b("completa", SkipForward, L("r2PlComplete"), () => a().completa(), { disabled: !paused || !anySearching || smussando, title: L("plannerCompleteTitle") })
       : paused ? b("completa", Play, L("r2PlComplete"), () => a().riprendi(), { title: L("plannerFillResumeTitle") })
-      : b("completa", Pause, L("r2PlPause"), () => a().pausa(), { disabled: !anyFilling, title: L("plannerFillPauseTitle"), active: true });
+      : b("completa", Pause, L("r2PlPause"), () => a().pausa(), { disabled: !anyFilling && !preparando, title: L("plannerFillPauseTitle"), active: true });
     const disposizione: RibbonItem[] = [smussaB, completaB];
     if (puoAnnullaCompl) disposizione.push(b("annullaCompl", Undo2, L("r2PlUndoComplete"), () => a().annullaCompletamento(), { title: L("plannerUndoCompleteTitle") }));
     if (puoAnnullaMan) disposizione.push(b("annullaMan", Undo2, L("r2PlUndoManual"), () => a().annullaManuali(), { title: L("plannerUndoManualTitle") }));
-    disposizione.push(b("reset", RotateCcw, L("r2PlReset"), () => a().reset(), { disabled: bloccato }));
+    // (04/12/2026, bug dell'utente) in corsa ma senza niente che cerca, riempie o costruisce la
+    // partenza: Reset resta usabile, per uscire da uno stato bloccato
+    disposizione.push(b("reset", RotateCcw, L("r2PlReset"), () => a().reset(), { disabled: bloccato && !stallo }));
     const gruppi: RibbonGroup[] = [
       { id: "pl-ricerca", label: L("r2GrpSearch"), icon: Play, priority: 3, rows: [[ottimizza]] },
       { id: "pl-disposizione", label: L("r2GrpLayout"), icon: Sparkles, priority: 2, rows: [disposizione] },
@@ -1466,8 +1512,9 @@ export default function PlannerView({ cityMapBuildings: cittaProfilo, cityMapUnl
     // 2.0: Mappa anche con la città da JSON (Modifica solo con la città selezionata)
     if (mappa || !esterna) gruppi.push({ id: "pl-citta", label: L("r2GrpCity"), icon: MapIcon, priority: 1, rows: [[
       ...(mappa ? [b("mappa", MapIcon, L("r2Map"), () => mappaRef.current?.cambia(), { active: mappa.attiva })] : []),
-      ...(!esterna ? [b("modifica", Pencil, nModifiche ? `${L(visitata ? "r2PlEditCity" : "r2PlEditMax")} · ${nModifiche}` : L(visitata ? "r2PlEditCity" : "r2PlEditMax"), () => { setPannelloModifica(v => !v); setPannelloMassimizza(false); },
-        { active: pannelloModifica, disabled: bloccato, title: L(bloccato ? "plannerEditCityLocked" : "plannerEditCityTitle") }),
+      ...(!esterna ? [b("modifica", Pencil, L(visitata ? "r2PlEditCity" : "r2PlEditMax"), () => { setPannelloModifica(v => !v); setPannelloMassimizza(false); },
+        // (04/12/2026, utente) con modifiche in città il pulsante è verde (niente numero)
+        { active: pannelloModifica || nModifiche > 0, success: nModifiche > 0, disabled: bloccato, title: L(bloccato ? "plannerEditCityLocked" : "plannerEditCityTitle") }),
       // (04/12/2026, utente) Incrementa lavora sull'inventario: non nelle città visitate
       ...(visitata ? [] : [b("massimizza", TrendingUp, L("r2PlMaximize"), () => { setPannelloMassimizza(v => !v); setPannelloModifica(false); },
         { active: pannelloMassimizza, title: L("r2PlMaximizeTitle") })])] : []),

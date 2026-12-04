@@ -11,9 +11,18 @@
 //  edificio con strada anche metà del lato corto; scorte condivise di kit e copie.
 //  Si può togliere tutto tranne i GE (senza lucchetti, scelta dell'utente).
 //  Risultato: per ogni numero di modifiche la soluzione migliore trovata.
+//
+//  (04/12/2026, utente) Anche i Campi: ogni prova calcola insieme PF + beni e le
+//  quattro statistiche dei Campi (Generale + Campi, con Castello, GE e i loro
+//  moltiplicativi, e gli alleati: i più forti nelle stanze militari che restano).
+//  Punteggio regolabile con `alfa` (0 = solo PF e beni, 1 = solo Campi, in mezzo
+//  una media): (1 − alfa) × ΔPF+beni + alfa × Δ% Campi × (PF+beni di oggi), cioè
+//  un +1% di Campi vale un +1% di produzione. Variazione dei Campi (utente,
+//  04/12/2026: lo scopo è bilanciare rosso e blu): metà la variazione % della più
+//  bassa delle quattro statistiche + metà la variazione % del loro totale.
 // ─────────────────────────────────────────────────────────────────────────────
 
-import { calcolaProduzione, unaRaccolta, type EdificioProd, type IngressoProduzione, type StatCopia } from "../utils/produzioneCitta";
+import { arrotondaBoost, beniConBonus, calcolaProduzione, unaRaccolta, type IngressoProduzione, type StatCopia } from "../utils/produzioneCitta";
 
 /** Copie uguali della città (stesso edificio, era e stato): si tolgono a una a una. */
 export interface UnitaCitta {
@@ -23,12 +32,28 @@ export interface UnitaCitta {
   ed: number; gr: number;
   /** caselle "con mezza strada" liberate da una copia, popolazione di una copia (contata solo se produce) */
   costo: number; pop: number;
+  /** (04/12/2026) Campi: Generale + Campi di una copia (0 se non conta: scollegata, inattiva) e stanze militari;
+   *  IQ: le quattro statistiche e le azioni in più di una copia (0 se non conta) */
+  mil?: number[]; stanze?: number; iq?: number[]; azioni?: number;
 }
 /** Una riga dell'inventario (le copie si prendono dalle scorte condivise). */
 export interface UnitaInv {
   key: string; id: string; age: string; tutteLeEre: boolean; s: StatCopia;
   qty: number; consumo: Record<string, number>; costo: number; pop: number;
+  mil?: number[]; stanze?: number; iq?: number[]; azioni?: number;
 }
+/** (04/12/2026) Dati dei Campi della città: totale di oggi senza gli alleati militari (con
+ *  Castello, GE, Globale), % dei moltiplicativi per statistica, alleati militari (Generale +
+ *  Campi per statistica, dal più forte) e stanze militari di oggi. */
+export interface MilitareTutto {
+  base: number[]; pct: number[]; alleati: number[][]; stanze: number;
+  /** IQ: totale di oggi senza gli alleati militari, % dei GE per le IQ, statistiche IQ degli alleati
+   *  (stesso ordine di `alleati`) e azioni in più di oggi */
+  iq?: { base: number[]; pct: number[]; alleati: number[][]; azioni: number };
+}
+/** (04/12/2026, utente) IQ da proteggere: azioni, statistiche rosse (attacco e difesa dell'esercito
+ *  attaccante), blu (del difensore); ognuna non sotto `soglia` × oggi (1 = non scendere). */
+export interface ProtezioneIq { soglia: number; azioni: boolean; rosse: boolean; blu: boolean }
 export interface RichiestaTutto {
   ingresso: IngressoProduzione;
   citta: UnitaCitta[];
@@ -39,10 +64,18 @@ export interface RichiestaTutto {
   /** celle libere per le strade oggi (riepilogoCelle) e strade di oggi */
   libere: number; strade: number;
   tempoMs: number; seme: number;
+  /** (04/12/2026) Campi e peso del punteggio (assenti = solo PF e beni) */
+  militare?: MilitareTutto;
+  protezioneIq?: ProtezioneIq;
+  alfa?: number;
 }
 export interface SoluzioneTutto {
   modifiche: number;
   punteggio: number; pf: number; beni: number;
+  /** (04/12/2026) Voto in percentuale: il punteggio diviso per PF + beni di oggi, × 100 */
+  voto: number;
+  /** (04/12/2026) le quattro statistiche dei Campi con i bonus, dopo (se c'è `militare`) */
+  campi?: number[];
   /** copie tolte per unità della città, copie messe per riga dell'inventario */
   tolti: number[]; messi: number[];
 }
@@ -59,31 +92,111 @@ function casuale(seme: number) {
   };
 }
 
-/** Calcolatore: PF e beni totali (con i TPS sul bersaglio) per una scelta di tolti/messi. */
+/**
+ * Calcolatore: PF, beni totali (con i TPS sul bersaglio) e Campi per una scelta di tolti/messi.
+ *
+ * (04/12/2026) Veloce ma con gli stessi numeri di `calcolaProduzione` (verificato a caso sul banco
+ * contro il calcolo completo): tutto è lineare nelle copie tranne i beni col bonus %, che dipendono
+ * solo dal boost dei beni della città; quindi si parte dai totali di oggi e si tolgono/aggiungono le
+ * sole copie cambiate. I beni di una copia a un dato boost si tengono in memoria (i boost diversi
+ * che capitano sono pochi). GE, Castello, alleati e riserve della Royal Albert Hall non cambiano:
+ * stanno nella parte costante (totale di oggi − la parte degli edifici). Totale beni = somma su tutte
+ * le ere (spostare i beni fra le ere non cambia il totale).
+ */
 export function valutatore(req: RichiestaTutto) {
   const base = req.ingresso;
+  const n = (s: StatCopia, k: string) => (s[k] as number) || 0;
+  /** parte lineare di una copia: PF, boost PF, boost beni, frammenti dei TPS */
+  const lin = (s: StatCopia) => [n(s, "fp"), n(s, "fpb"), n(s, "benib"), n(s, "fsp")];
+  const beniCopia = (s: StatCopia, boost: number) => beniConBonus(s, "beni", boost) + beniConBonus(s, "benip", boost) + beniConBonus(s, "benis", boost);
+  // copie di oggi (gruppi che producono) e delle unità
+  const gruppi = base.edifici.flatMap((e) => e.gruppi.filter((g) => g.on > 0));
+  const statC = req.citta.map((u) => (u.ed >= 0 ? base.edifici[u.ed]!.gruppi[u.gr]!.s : null));
+  const linC = statC.map((st) => (st ? lin(st) : null)), linI = req.inv.map((v) => lin(v.s));
+  const L0 = [0, 0, 0, 0];
+  for (const g of gruppi) lin(g.s).forEach((x, k) => { L0[k]! += x * g.on; });
+  L0[1] = arrotondaBoost(L0[1]!); L0[2] = arrotondaBoost(L0[2]!);
+  /** beni con bonus a un dato boost: totale dei gruppi di oggi, per unità della città e per riga */
+  const cacheBeni = new Map<number, { tot: number; c: Float64Array; i: Float64Array }>();
+  const beniA = (boost: number) => {
+    let x = cacheBeni.get(boost);
+    if (!x) {
+      x = { tot: gruppi.reduce((t, g) => t + beniCopia(g.s, boost) * g.on, 0), c: new Float64Array(statC.length).fill(NaN), i: new Float64Array(req.inv.length).fill(NaN) };
+      if (cacheBeni.size > 64) cacheBeni.clear();
+      cacheBeni.set(boost, x);
+    }
+    return x;
+  };
+  const p0 = calcolaProduzione(base);
+  const costPf = p0.pf - L0[0]! * (1 + L0[1]!);
+  const costBeni = p0.totaleBeni - beniA(L0[2]!).tot;
+  // bersaglio dei TPS: una raccolta ai boost di dopo (pochi valori diversi)
+  const cacheRaccolta = new Map<string, { pf: number; totaleBeni: number }>();
+  const raccolta = (bPf: number, bBeni: number) => {
+    const bs = req.bersaglio!, k = `${bPf}|${bBeni}`;
+    let r = cacheRaccolta.get(k);
+    if (!r) {
+      const x = unaRaccolta(bs.id, bs.s, bs.age, bs.tutteLeEre, base.eraAttuale, { pf: bPf, beni: bBeni, beniSp: p0.boostBeniSp }, base.ere);
+      r = { pf: x.pf, totaleBeni: x.totaleBeni };
+      if (cacheRaccolta.size > 256) cacheRaccolta.clear();
+      cacheRaccolta.set(k, r);
+    }
+    return r;
+  };
   const valore = (tolti: readonly number[], messi: readonly number[]) => {
-    const edifici: EdificioProd[] = base.edifici.map((e) => ({ ...e, gruppi: e.gruppi.map((g) => ({ ...g })) }));
-    tolti.forEach((n, i) => {
-      const u = req.citta[i]!;
-      if (n > 0 && u.ed >= 0) edifici[u.ed]!.gruppi[u.gr]!.on -= n;
-    });
-    messi.forEach((n, i) => {
-      if (n <= 0) return;
-      const v = req.inv[i]!;
-      edifici.push({ id: v.id, tutteLeEre: v.tutteLeEre, gruppi: [{ age: v.age, on: n, s: v.s }] });
-    });
-    const p = calcolaProduzione({ ...base, edifici });
-    let pf = p.pf, beni = p.totaleBeni;
+    const L = [...L0];
+    for (let i = 0; i < tolti.length; i++) { const t = tolti[i]!; if (t && linC[i]) for (let k = 0; k < 4; k++) L[k]! -= t * linC[i]![k]!; }
+    for (let i = 0; i < messi.length; i++) { const m = messi[i]!; if (m) for (let k = 0; k < 4; k++) L[k]! += m * linI[i]![k]!; }
+    L[1] = arrotondaBoost(L[1]!); L[2] = arrotondaBoost(L[2]!);
+    const b = beniA(L[2]!);
+    let beni = b.tot + costBeni;
+    for (let i = 0; i < tolti.length; i++) {
+      const t = tolti[i]!;
+      if (!t || !statC[i]) continue;
+      if (Number.isNaN(b.c[i]!)) b.c[i] = beniCopia(statC[i]!, L[2]!);
+      beni -= t * b.c[i]!;
+    }
+    for (let i = 0; i < messi.length; i++) {
+      const m = messi[i]!;
+      if (!m) continue;
+      if (Number.isNaN(b.i[i]!)) b.i[i] = beniCopia(req.inv[i]!.s, L[2]!);
+      beni += m * b.i[i]!;
+    }
+    let pf = L[0]! * (1 + L[1]!) + costPf;
     if (req.bersaglio) {
-      const tps = (p.frammenti.fsp ?? 0) / 30;
-      const r = unaRaccolta(req.bersaglio.id, req.bersaglio.s, req.bersaglio.age, req.bersaglio.tutteLeEre, base.eraAttuale, { pf: p.boostPf, beni: p.boostBeni, beniSp: p.boostBeniSp }, base.ere);
+      const tps = L[3]! / 30, r = raccolta(L[1]!, L[2]!);
       pf += tps * r.pf; beni += tps * r.totaleBeni;
     }
-    return { pf, beni };
+    return { pf, beni, ...militari(tolti, messi) };
+  };
+  // Campi e IQ: base + copie tolte/messe + i migliori alleati nelle stanze che restano, poi i moltiplicativi
+  const mil = req.militare, iqM = mil?.iq;
+  const prefisso = (lista: number[][]) => { const p: number[][] = [[0, 0, 0, 0]]; for (const a of lista) { const u = p[p.length - 1]!; p.push([0, 1, 2, 3].map((i) => u[i]! + (a[i] ?? 0))); } return p; };
+  const prefissi = prefisso(mil?.alleati ?? []), prefissiIq = prefisso(iqM?.alleati ?? []);
+  const militari = (tolti: readonly number[], messi: readonly number[]): { campi?: number[]; iq?: number[]; azioni?: number } => {
+    if (!mil) return {};
+    const t = [...mil.base], q = iqM ? [...iqM.base] : null;
+    let stanze = mil.stanze, azioni = iqM?.azioni ?? 0;
+    const passa = (u: UnitaCitta | UnitaInv, x: number) => {
+      if (u.mil) for (let k = 0; k < 4; k++) t[k]! += x * (u.mil[k] ?? 0);
+      if (q && u.iq) for (let k = 0; k < 4; k++) q[k]! += x * (u.iq[k] ?? 0);
+      stanze += x * (u.stanze ?? 0); azioni += x * (u.azioni ?? 0);
+    };
+    for (let i = 0; i < tolti.length; i++) if (tolti[i]) passa(req.citta[i]!, -tolti[i]!);
+    for (let i = 0; i < messi.length; i++) if (messi[i]) passa(req.inv[i]!, messi[i]!);
+    const n = Math.max(0, Math.min(prefissi.length - 1, stanze));
+    const conBonus = (v: number[], pct: number[], al: number[]) => v.map((x, k) => { const tot = x + al[k]!; return tot + Math.round(tot * (pct[k] ?? 0) / 100); });
+    return {
+      campi: conBonus(t, mil.pct, prefissi[n]!),
+      ...(q && iqM ? { iq: conBonus(q, iqM.pct, prefissiIq[Math.min(n, prefissiIq.length - 1)]!), azioni } : {}),
+    };
   };
   return valore;
 }
+
+/** (04/12/2026, utente) Quanto pesa una perdita rispetto a un guadagno nel Voto. */
+const PESO_PERDITE = 3;
+
 
 export function massimizzaTutto(req: RichiestaTutto, avviso?: (s: SoluzioneTutto[]) => void): SoluzioneTutto[] {
   const rnd = casuale(req.seme || 1);
@@ -96,29 +209,69 @@ export function massimizzaTutto(req: RichiestaTutto, avviso?: (s: SoluzioneTutto
   const tolti = new Array<number>(nC).fill(0), messi = new Array<number>(nI).fill(0);
   const usate = new Map<string, number>();
   let spazio = req.libere - req.strade, pop = req.popOggi;
+  const consumi = req.inv.map((v) => Object.entries(v.consumo));
   const puoMettere = (i: number) => {
     const v = req.inv[i]!;
     if (messi[i]! >= v.qty) return false;
-    for (const [r, per] of Object.entries(v.consumo)) if ((usate.get(r) ?? 0) + per > (req.scorte[r] ?? 0) + 1e-9) return false;
+    for (const [r, per] of consumi[i]!) if ((usate.get(r) ?? 0) + per > (req.scorte[r] ?? 0) + 1e-9) return false;
     return true;
   };
-  const metti = (i: number, d: 1 | -1) => {
+  // (04/12/2026) diario delle mosse: una mossa rifiutata si annulla al contrario, senza copiare
+  // a ogni giro tutte le scelte (centinaia di numeri) e le scorte
+  const diario: number[] = [];
+  const mettiSenzaDiario = (i: number, d: number) => {
     const v = req.inv[i]!;
     messi[i]! += d; spazio -= d * v.costo; pop += d * v.pop;
-    for (const [r, per] of Object.entries(v.consumo)) usate.set(r, (usate.get(r) ?? 0) + d * per);
+    for (const [r, per] of consumi[i]!) usate.set(r, (usate.get(r) ?? 0) + d * per);
   };
-  const togli = (i: number, d: 1 | -1) => {
+  const togliSenzaDiario = (i: number, d: number) => {
     const u = req.citta[i]!;
     tolti[i]! += d; spazio += d * u.costo; pop -= d * u.pop;
   };
+  const metti = (i: number, d: 1 | -1) => { mettiSenzaDiario(i, d); diario.push(1, i, d); };
+  const togli = (i: number, d: 1 | -1) => { togliSenzaDiario(i, d); diario.push(0, i, d); };
+  const annulla = () => {
+    for (let k = diario.length - 3; k >= 0; k -= 3) (diario[k] ? mettiSenzaDiario : togliSenzaDiario)(diario[k + 1]!, -diario[k + 2]!);
+    diario.length = 0;
+  };
   const valido = () => spazio >= -1e-9 && pop >= -1e-9;
-  const punteggio = () => { const v = valore(tolti, messi); return { ...v, p: v.pf - zero.pf + v.beni - zero.beni }; };
-  const registra = (p: { pf: number; beni: number; p: number }) => {
+  // punteggio: (1 − alfa) × Δ(PF + beni) + alfa × Δ% Campi × (PF + beni di oggi)
+  const alfa = req.militare ? Math.max(0, Math.min(1, req.alfa ?? 0)) : 0;
+  const prod0 = Math.max(1, zero.pf + zero.beni);
+  // Campi: metà variazione % del minimo delle quattro statistiche + metà variazione % del totale
+  const min0 = zero.campi ? Math.max(1, Math.min(...zero.campi)) : 1;
+  const tot0 = zero.campi ? Math.max(1, zero.campi.reduce((s, x) => s + x, 0)) : 1;
+  const deltaCampi = (c: readonly number[]) => 0.5 * (Math.min(...c) - min0) / min0 + 0.5 * (c.reduce((s, x) => s + x, 0) - tot0) / tot0;
+  // (04/12/2026, utente) IQ protette: quanto si va sotto le soglie, in proporzione (0 = rispettate).
+  // Nel punteggio è una penalità forte (il motore può passare da stati che le violano per trovare,
+  // per esempio, un edificio IQ migliore in inventario); in elenco vanno solo le soluzioni che le rispettano.
+  const prot = req.protezioneIq;
+  const minimi = prot && zero.iq ? {
+    azioni: prot.azioni ? (zero.azioni ?? 0) * prot.soglia : -Infinity,
+    iq: zero.iq.map((x, k) => ((k < 2 ? prot.rosse : prot.blu) ? x * prot.soglia : -Infinity)),
+  } : null;
+  const violazione = (v: { iq?: number[]; azioni?: number }) => {
+    if (!minimi || !v.iq) return 0;
+    let x = minimi.azioni > 0 ? Math.max(0, minimi.azioni - (v.azioni ?? 0) - 1e-9) / minimi.azioni : 0;
+    v.iq.forEach((q, k) => { const m = minimi.iq[k]!; if (m > 0) x += Math.max(0, m - q - 1e-9) / m; });
+    return x;
+  };
+  // (04/12/2026, utente) Voto: (1 − alfa) × f(Δ% PF + beni) + alfa × f(Δ% Campi), con f(x) = x se
+  // x ≥ 0 e 3x se x < 0 (una perdita pesa il triplo di un guadagno: al centro dello slider +35% di
+  // produzione e −11% di Campi valgono +1%, non +12%). Nel motore è moltiplicato per PF + beni di
+  // oggi (stessa scala di prima per la ricottura); in elenco come percentuale (`voto`).
+  const f = (x: number) => (x >= 0 ? x : PESO_PERDITE * x);
+  const voto = (v: { pf: number; beni: number; campi?: number[]; iq?: number[]; azioni?: number }) =>
+    ((1 - alfa) * f((v.pf - zero.pf + v.beni - zero.beni) / prod0) + (alfa && v.campi ? alfa * f(deltaCampi(v.campi)) : 0)) * prod0
+    - violazione(v) * prod0 * 2;
+  const punteggio = () => { const v = valore(tolti, messi); return { ...v, p: voto(v) }; };
+  const registra = (p: { pf: number; beni: number; campi?: number[]; iq?: number[]; azioni?: number; p: number }) => {
+    if (violazione(p) > 0) return;
     const k = tolti.reduce((s, n) => s + n, 0) + messi.reduce((s, n) => s + n, 0);
     if (k === 0) return;
     const prec = archivio.get(k);
     if (prec && prec.punteggio >= p.p - 1e-9) return;
-    archivio.set(k, { modifiche: k, punteggio: p.p, pf: p.pf - zero.pf, beni: p.beni - zero.beni, tolti: [...tolti], messi: [...messi] });
+    archivio.set(k, { modifiche: k, punteggio: p.p, voto: (p.p / prod0) * 100, pf: p.pf - zero.pf, beni: p.beni - zero.beni, ...(p.campi ? { campi: p.campi } : {}), tolti: [...tolti], messi: [...messi] });
   };
   const elenco = () => {
     const out: SoluzioneTutto[] = [];
@@ -133,13 +286,13 @@ export function massimizzaTutto(req: RichiestaTutto, avviso?: (s: SoluzioneTutto
   // ── valore di una copia da sola (per la partenza golosa e per scegliere le mosse)
   const zeroC = new Array<number>(nC).fill(0), zeroI = new Array<number>(nI).fill(0);
   const pesoC = req.citta.map((u, i) => {
-    if (u.ed < 0) return 0;
+    if (u.ed < 0 && !(alfa && (u.mil?.some((x) => x) || u.stanze))) return 0;
     zeroC[i] = 1; const v = valore(zeroC, zeroI); zeroC[i] = 0;
-    return (zero.pf + zero.beni) - (v.pf + v.beni);   // quanto si perde togliendone una
+    return -voto(v);   // quanto si perde togliendone una
   });
   const pesoI = req.inv.map((_, i) => {
     zeroI[i] = 1; const v = valore(zeroC, zeroI); zeroI[i] = 0;
-    return (v.pf + v.beni) - (zero.pf + zero.beni);   // quanto si guadagna mettendone una
+    return voto(v);   // quanto si guadagna mettendone una
   });
   const perCasella = (x: number, costo: number) => x / Math.max(1, costo);
   const ordC = req.citta.map((_, i) => i).sort((a, b) => perCasella(pesoC[a]!, req.citta[a]!.costo) - perCasella(pesoC[b]!, req.citta[b]!.costo));
@@ -162,12 +315,12 @@ export function massimizzaTutto(req: RichiestaTutto, avviso?: (s: SoluzioneTutto
     let attuale = punteggio().p;
     for (const i of ordI) {
       while (puoMettere(i)) {
-        const salvaT = [...tolti], salvaM = [...messi], salvaU = new Map(usate), sS = spazio, sP = pop;
+        diario.length = 0;
         metti(i, 1);
         const ok = faiPosto(false);
         const nuovo = ok ? punteggio() : null;
         if (nuovo && nuovo.p > attuale + 1e-6) { attuale = nuovo.p; registra(nuovo); continue; }
-        tolti.splice(0, nC, ...salvaT); messi.splice(0, nI, ...salvaM); usate.clear(); salvaU.forEach((v, k) => usate.set(k, v)); spazio = sS; pop = sP;
+        annulla();
         break;
       }
     }
@@ -179,10 +332,9 @@ export function massimizzaTutto(req: RichiestaTutto, avviso?: (s: SoluzioneTutto
   let attuale = golosa();
   registra(punteggio());
   // ── ricottura: mosse piccole, accettate se migliorano (o a volte se peggiorano poco)
-  let temp = Math.max(1, Math.abs(attuale) * 0.02), giri = 0;
+  let temp = Math.max(1, Math.abs(attuale) * 0.02);
   while (Date.now() < fine) {
-    giri++;
-    const salvaT = [...tolti], salvaM = [...messi], salvaU = new Map(usate), sS = spazio, sP = pop;
+    diario.length = 0;
     const m = rnd();
     if (m < 0.4 && ordI.length) {
       // aggiungi una copia (fra le migliori, un po' a caso) e fai posto
@@ -207,14 +359,15 @@ export function massimizzaTutto(req: RichiestaTutto, avviso?: (s: SoluzioneTutto
     if (nuovo && (nuovo.p >= attuale || rnd() < Math.exp((nuovo.p - attuale) / temp))) {
       attuale = nuovo.p;
       registra(nuovo);
-    } else {
-      tolti.splice(0, nC, ...salvaT); messi.splice(0, nI, ...salvaM); usate.clear(); salvaU.forEach((v, k) => usate.set(k, v)); spazio = sS; pop = sP;
-    }
-    temp *= 0.9995;
+    } else annulla();
+    // (04/12/2026) col valutatore veloce i giri sono circa 10 volte tanti: raffreddamento più lento
+    temp *= 0.9999;
     if (temp < 0.5) {
       // ripartenza dalla migliore trovata (o da zero), con la temperatura di nuovo alta
       temp = Math.max(1, Math.abs(attuale) * 0.02);
-      const migliore = elenco().at(-1);
+      // (04/12/2026) da una soluzione trovata a caso (più spesso quelle con più modifiche), non sempre l'ultima
+      const tutte = elenco();
+      const migliore = tutte.length ? tutte[Math.floor(Math.sqrt(rnd()) * tutte.length)] : undefined;
       tolti.fill(0); messi.fill(0); usate.clear(); spazio = req.libere - req.strade; pop = req.popOggi;
       if (migliore && rnd() < 0.7) {
         migliore.tolti.forEach((n, i) => { for (let k = 0; k < n; k++) togli(i, 1); });
@@ -224,7 +377,6 @@ export function massimizzaTutto(req: RichiestaTutto, avviso?: (s: SoluzioneTutto
     }
     if (avviso && Date.now() - ultimoAvviso > 500) { ultimoAvviso = Date.now(); avviso(elenco()); }
   }
-  void giri;
   return elenco();
 }
 

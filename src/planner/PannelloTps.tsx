@@ -13,24 +13,32 @@
 //  usare (anche se viene dal database o se lo togli dalla città). Galassia esclusa.
 // ─────────────────────────────────────────────────────────────────────────────
 
-import { useEffect, useMemo, useRef, useState } from "react";
-import { AlertTriangle } from "lucide-react";
+import { Fragment, useEffect, useMemo, useRef, useState } from "react";
+import { AlertTriangle, Lock, LockOpen } from "lucide-react";
 import type { CityMapBuilding } from "../data/cityMap";
 import type { Building } from "../data/buildings";
 import { noRush } from "../data/buildings";
 import { AGE_BY_CODE, AGES_BY_ID, FALLBACK_ERA, ageName } from "../data/ages";
-import { isAllAgeBuildingId } from "../data/buildingClassification";
+import { isAllAgeBuildingId, isMilitaryBuildingId } from "../data/buildingClassification";
 import { t, type UiLang } from "../data/ui-strings";
 import { formatDecimal, formatInt } from "../utils/format";
-import { unaRaccolta, type Produzione } from "../utils/produzioneCitta";
+import { ereBeniGruppo, unaRaccolta, type Produzione } from "../utils/produzioneCitta";
 import * as I from "../assets/icons";
 import { riepilogoCelle, type Aggiunto, type CandidatiPlanner, type CandidatoEra, type Modifiche } from "./modificheCitta";
-import { unisciSoluzioni, type RichiestaTutto, type SoluzioneTutto } from "./massimizzaTutto";
+import { unisciSoluzioni, type MilitareTutto, type RichiestaTutto, type SoluzioneTutto } from "./massimizzaTutto";
 import LavoratoreTutto from "./lavoratoreTutto?worker&inline";
 import { cambiaOrdine, Intestazione, ordina, type Ordine } from "./elenchi";
+import type { AlleatoMilitare } from "../utils/militariCitta";
+import { campiConBonus, iqConBonus } from "../utils/militariCitta";
+import { MM_ERE_BLOCCATE_KEY } from "../utils/storage";
 
 /** Durata di una ricerca di MASSIMIZZA TUTTO (si può fermare prima). */
-const DURATA_TUTTO_MS = 20000;
+/** (04/12/2026, utente) la ricerca va avanti finché non si preme Ferma. */
+const DURATA_TUTTO_MS = Infinity;
+const leggiEreBloccate = (): ReadonlySet<number> => {
+  try { const v: unknown = JSON.parse(localStorage.getItem(MM_ERE_BLOCCATE_KEY) ?? "[]"); return new Set(Array.isArray(v) ? v.filter((x): x is number => typeof x === "number") : []); }
+  catch { return new Set(); }
+};
 
 export type UsoTps = "pf" | "beni" | "benip" | "benia" | "benis";
 export interface Bersaglio { entityId: string; nome: string; fonte: "citta" | "inv" | "db"; era?: string }
@@ -58,10 +66,19 @@ interface Props {
   uiLang: UiLang;
 }
 
+/** (04/12/2026, utente) produzioni a frammenti che si possono proteggere in MASSIMIZZA, con le icone. */
+const PROD_PROTETTE = ["adm", "mod", "rin", "imm"] as const;
+const PROD_ICONE: Record<(typeof PROD_PROTETTE)[number], { icona: string; nome: "prodMassAid" | "prodOneUpKit" | "prodRenovationKit" | "prodStoreBuilding" }> = {
+  adm: { icona: I.iconAiuto, nome: "prodMassAid" }, mod: { icona: I.iconOneUp, nome: "prodOneUpKit" },
+  rin: { icona: I.iconRinn, nome: "prodRenovationKit" }, imm: { icona: I.iconImm, nome: "prodStoreBuilding" },
+};
+
 export default function PannelloTps({ citta, m, candidati, uso, setUso, bersaglio, setBersaglio, celleSbloccate, onSoluzione, bloccato = false, uiLang }: Props) {
   const valori = candidati.valori;
   const oggi = candidati.produzioneOggi;
   const dopo = useMemo(() => (valori && candidati.produzioneConModifiche ? candidati.produzioneConModifiche(m, valori) : undefined), [candidati, m, valori]);
+  /** (04/12/2026) Valori militari con le modifiche, alleati messi nelle stanze nuove e persi */
+  const militariDopo = useMemo(() => (valori && candidati.militariConModifiche ? candidati.militariConModifiche(m, valori) : null), [candidati, m, valori]);
   const eraGiocatore = candidati.eraGiocatore ?? FALLBACK_ERA;
   const eraAttuale = AGE_BY_CODE.get(eraGiocatore)?.id ?? -1;
   const [cerca, setCerca] = useState("");
@@ -112,24 +129,59 @@ export default function PannelloTps({ citta, m, candidati, uso, setUso, bersagli
   const [cercando, setCercando] = useState(false);
   /** Anche gli edifici limitati dell'inventario (spento: rendono solo finché non scadono) */
   const [conLimitati, setConLimitati] = useState(false);
-  /** (04/12/2026, utente) Uso dei TPS prodotti (acceso di default): spento, niente colonne dei TPS e la
+  /** (04/12/2026, utente) Uso dei TPS prodotti (spento di default, utente 04/12): spento, niente colonne dei TPS e la
    *  Differenza (e MASSIMIZZA PF & BENI) guardano solo la produzione della città. */
-  const [usaTps, setUsaTps] = useState(true);
+  const [usaTps, setUsaTps] = useState(false);
   const [scelta, setScelta] = useState<number | null>(null);
+  /** (04/12/2026) cosa ha cercato l'ultima ricerca (PF e beni o Campi) e la misura dei Campi */
+  /** (04/12/2026, utente) un solo MASSIMIZZA con lo slider: 0 = solo PF e beni, 100 = solo Campi, in
+   *  mezzo una media (motore: alfa = slider / 100) */
+  const [slider, setSlider] = useState(50);
+  /** (04/12/2026, utente) IQ protette (tutte, al 100% di oggi, di base) */
+  const [protIq, setProtIq] = useState({ azioni: true, rosse: true, blu: true });
+  const [sogliaIq, setSogliaIq] = useState(100);
+  // (04/12/2026, utente) edifici militari (Tana dei furfanti, caserme…) intoccabili: servono per le truppe
+  const [protMil, setProtMil] = useState(true);
+  // (04/12/2026, utente) produzioni a frammenti da proteggere (spente di default): chi le dà non si toglie
+  const [protProd, setProtProd] = useState({ adm: false, mod: false, rin: false, imm: false });
+  // (04/12/2026, utente) lucchetti sui beni delle ere passate: le copie che li producono non si tolgono
+  // (ricordati fra una visita e l'altra)
+  const [ereBloccate, setEreBloccate] = useState<ReadonlySet<number>>(leggiEreBloccate);
+  const cambiaEra = (era: number) => setEreBloccate(x => {
+    const n = new Set(x); if (n.has(era)) n.delete(era); else n.add(era);
+    try { localStorage.setItem(MM_ERE_BLOCCATE_KEY, JSON.stringify([...n])); } catch { /* storage non disponibile */ }
+    return n;
+  });
   const lavoratori = useRef<Worker[]>([]);
   /** copie della città per unità e righe dell'inventario della ricerca in corso (per ricostruire le modifiche) */
   const mappa = useRef<{ citta: string[][]; inv: CandidatoEra[] } | null>(null);
+  // (04/12/2026, utente) tempo trascorso della ricerca senza fine, sul pulsantone
+  const [secondi, setSecondi] = useState(0);
+  useEffect(() => {
+    if (!cercando) return;
+    const t0 = Date.now(); setSecondi(0);
+    const id = setInterval(() => setSecondi(Math.floor((Date.now() - t0) / 1000)), 1000);
+    return () => clearInterval(id);
+  }, [cercando]);
   const fermaTutto = () => { lavoratori.current.forEach(w => w.terminate()); lavoratori.current = []; setCercando(false); };
   useEffect(() => () => lavoratori.current.forEach(w => w.terminate()), []);
   const avviaTutto = () => {
+    const alfa = slider / 100;
     const ingresso = candidati.ingressoProduzione;
     if (!ingresso || !valori || cercando) return;
+    const stanzeDi = (b?: Building | null) => (b && b.ally > 0 && (b.allyType || "M") === "M" ? b.ally : 0);
+    const milDi = (b?: Building | null) => (b ? [0, 1, 2, 3].map(i => (b.general[i] ?? 0) + (b.gbg[i] ?? 0)) : [0, 0, 0, 0]);
+    const iqDi = (b?: Building | null) => (b ? [0, 1, 2, 3].map(i => b.iq[i] ?? 0) : [0, 0, 0, 0]);
     // città: copie uguali (stesso gruppo che produce, o che non produce) insieme; GE e municipio esclusi
     const indice = new Map(ingresso.edifici.map((e, i) => [e.id, i]));
-    const unita = new Map<string, { ids: string[]; ed: number; gr: number; costo: number; pop: number }>();
+    const riserveRah = ereBloccate.size > 0 && ingresso.ge.some(g => (g.gbRiserve ?? 0) > 0);
+    const unita = new Map<string, { ids: string[]; ed: number; gr: number; costo: number; pop: number; mil: number[]; stanze: number; iq: number[]; azioni: number }>();
     const mezzaStrada = (w: number, h: number, road: number) => (road > 0 ? Math.min(w, h) / 2 : 0);
     for (const b of citta) {
       if (b.type === "street" || b.type === "main_building" || b.isGreatBuilding) continue;
+      if (protMil && (b.isMilitary || isMilitaryBuildingId(b.entityId))) continue;
+      // fabbriche di beni (G_) di un'era bloccata: la Royal Albert Hall vi distribuisce le riserve
+      if (riserveRah && b.entityId.startsWith("G_") && ereBloccate.has(AGE_BY_CODE.get(b.entityId.split("_")[1] ?? "")?.id ?? -99)) continue;
       const spenta = b.isInactive || !!candidati.copieScollegate?.has(b.mapEntityId);
       let ed = spenta ? -1 : indice.get(b.entityId) ?? -1, gr = -1;
       if (ed >= 0) {
@@ -138,14 +190,44 @@ export default function PannelloTps({ citta, m, candidati, uso, setUso, bersagli
         if (gr < 0) gr = gruppi.findIndex(g => g.on > 0);
         if (gr < 0) ed = -1;
       }
-      const popCopia = valori(b.entityId, "citta", b.era)?.b.pop ?? 0;
+      if (ed >= 0 && ereBloccate.size) {
+        const e = ingresso.edifici[ed]!, g = e.gruppi[gr]!;
+        if (ereBeniGruppo(g.s, g.age, e.tutteLeEre, ingresso).some(x => ereBloccate.has(x))) continue;
+      }
+      const vb = valori(b.entityId, "citta", b.era)?.b;
+      if (vb && PROD_PROTETTE.some(k => protProd[k] && (vb[k] ?? 0) > 0)) continue;
+      const popCopia = vb?.pop ?? 0;
       const k = `${b.entityId}|${b.era ?? ""}|${ed}|${gr}`;
       const u = unita.get(k);
       if (u) u.ids.push(b.mapEntityId);
-      else unita.set(k, { ids: [b.mapEntityId], ed, gr, costo: b.w * b.h + mezzaStrada(b.w, b.h, b.roadLevel), pop: spenta && popCopia > 0 ? 0 : popCopia });
+      else unita.set(k, { ids: [b.mapEntityId], ed, gr, costo: b.w * b.h + mezzaStrada(b.w, b.h, b.roadLevel), pop: spenta && popCopia > 0 ? 0 : popCopia,
+        // Campi: una copia spenta (inattiva o scollegata) non dà valori; le stanze di una scollegata non contano
+        mil: spenta ? [0, 0, 0, 0] : milDi(vb), stanze: candidati.copieScollegate?.has(b.mapEntityId) ? 0 : stanzeDi(vb),
+        iq: spenta ? [0, 0, 0, 0] : iqDi(vb), azioni: spenta ? 0 : vb?.iqAzioni ?? 0 });
     }
     // un gruppo non può perdere più copie di quelle che producono
     for (const u of unita.values()) if (u.ed >= 0) u.ids = u.ids.slice(0, Math.max(0, ingresso.edifici[u.ed]!.gruppi[u.gr]!.on));
+    // (04/12/2026) Campi: totale di oggi senza gli alleati militari attivi, % dei GE, alleati militari dal più forte
+    const righeMil = candidati.militariOggi ?? [];
+    const rR = righeMil.find(r => r.modalita === "battleground" && r.colore === "red"), rB = righeMil.find(r => r.modalita === "battleground" && r.colore === "blue");
+    const quattro = (st: AlleatoMilitare["stats"]) => [0, 1, 2, 3].map(i => (st.general[i] ?? 0) + (st.gbg[i] ?? 0));
+    const quattroIq = (st: AlleatoMilitare["stats"]) => [0, 1, 2, 3].map(i => st.iq[i] ?? 0);
+    const somma4 = (q: number[]) => q.reduce((s, x) => s + x, 0);
+    // alleati militari dal più forte nei Campi (lo stesso ordine per i loro valori IQ)
+    const militariAll = (candidati.alleatiMilitari ?? []).filter(a => a.tipo === "M").sort((a, z) => somma4(quattro(z.stats)) - somma4(quattro(a.stats)));
+    const attivi = militariAll.filter(a => a.attivo);
+    const attiviOggi = attivi.reduce((acc, a) => quattro(a.stats).map((x, i) => acc[i]! + x), [0, 0, 0, 0]);
+    const attiviOggiIq = attivi.reduce((acc, a) => quattroIq(a.stats).map((x, i) => acc[i]! + x), [0, 0, 0, 0]);
+    const qR = righeMil.find(r => r.modalita === "guild_raids" && r.colore === "red"), qB = righeMil.find(r => r.modalita === "guild_raids" && r.colore === "blue");
+    const militare: MilitareTutto | undefined = rR && rB ? {
+      base: [rR.totA, rR.totD, rB.totA, rB.totD].map((x, i) => x - attiviOggi[i]!),
+      pct: [rR.pA, rR.pD, rB.pA, rB.pD],
+      alleati: militariAll.map(a => quattro(a.stats)),
+      stanze: candidati.stanzeMilitariOggi ?? 0,
+      ...(qR && qB ? { iq: { base: [qR.totA, qR.totD, qB.totA, qB.totD].map((x, i) => x - attiviOggiIq[i]!), pct: [qR.pA, qR.pD, qB.pA, qB.pD],
+        alleati: militariAll.map(a => quattroIq(a.stats)), azioni: candidati.azioniIqOggi ?? 0 } } : {}),
+    } : undefined;
+    if (alfa > 0 && !militare) return;
     const listaCitta = [...unita.values()].filter(u => u.ids.length);
     // (03/12/2026, utente) senza i limitati, se non chiesti: una città "strutturale" non conta su chi scade
     const righe = (candidati.inventarioEre ?? []).filter(r => {
@@ -155,12 +237,15 @@ export default function PannelloTps({ citta, m, candidati, uso, setUso, bersagli
     const inv = righe.map(r => {
       const st = valori(r.c.entityId, "inv", r.era)!.b;
       return { key: r.key, id: r.c.entityId, age: r.era ?? eraGiocatore, tutteLeEre: isAllAgeBuildingId(r.c.entityId), s: st as unknown as Record<string, unknown>,
-        qty: r.c.qty ?? 0, consumo: { ...(r.c.consumo ?? {}) }, costo: r.c.w * r.c.h + mezzaStrada(r.c.w, r.c.h, r.c.roadLevel), pop: st.pop || 0 };
+        qty: r.c.qty ?? 0, consumo: { ...(r.c.consumo ?? {}) }, costo: r.c.w * r.c.h + mezzaStrada(r.c.w, r.c.h, r.c.roadLevel), pop: st.pop || 0,
+        mil: milDi(st), stanze: stanzeDi(st), iq: iqDi(st), azioni: st.iqAzioni || 0 };
     });
     const celle = riepilogoCelle(citta, celleSbloccate);
     const req: Omit<RichiestaTutto, "seme"> = {
-      ingresso, citta: listaCitta.map(({ ed, gr, costo, pop, ids }) => ({ ids, ed, gr, costo, pop })), inv, scorte: { ...(candidati.scorte ?? {}) },
-      bersaglio: usaTps && scelto && stat ? { id: scelto.entityId, s: stat as unknown as Record<string, unknown>, age: scelto.era ?? eraGiocatore, tutteLeEre: isAllAgeBuildingId(scelto.entityId) } : null,
+      ingresso, citta: listaCitta.map(({ ed, gr, costo, pop, ids, mil, stanze, iq, azioni }) => ({ ids, ed, gr, costo, pop, mil, stanze, iq, azioni })), inv, scorte: { ...(candidati.scorte ?? {}) },
+      militare, alfa,
+      protezioneIq: { soglia: sogliaIq / 100, azioni: protIq.azioni, rosse: protIq.rosse, blu: protIq.blu },
+      bersaglio: alfa < 1 && usaTps && scelto && stat ? { id: scelto.entityId, s: stat as unknown as Record<string, unknown>, age: scelto.era ?? eraGiocatore, tutteLeEre: isAllAgeBuildingId(scelto.entityId) } : null,
       popOggi: candidati.popolazioneLibera ?? 1e12, libere: celle.libere, strade: celle.stradeAttuali, tempoMs: DURATA_TUTTO_MS,
     };
     mappa.current = { citta: listaCitta.map(u => u.ids), inv: righe };
@@ -191,16 +276,10 @@ export default function PannelloTps({ citta, m, candidati, uso, setUso, bersagli
     });
     return out;
   }, [soluzioni]);
-  /** Ordinamento delle soluzioni (intestazioni cliccabili): di partenza per numero di modifiche. */
-  const [ordSol, setOrdSol] = useState<Ordine<"modifiche" | "pf" | "beni" | "punteggio">>({ k: "modifiche", dir: 1 });
-  const clicSol = (k: "modifiche" | "pf" | "beni" | "punteggio") => setOrdSol(o => cambiaOrdine(o, k, x => (x === "modifiche" ? 1 : -1)));
-  const ordinate = useMemo(() => ordina(diradate, ordSol.dir, x => x[ordSol.k], x => String(x.modifiche).padStart(5, "0")), [diradate, ordSol]);
-  /** Colonne della tabella delle soluzioni (intestazione e righe uguali). */
-  const colonneSol = "grid grid-cols-[minmax(0,1fr)_3.75rem_3.75rem_4rem] gap-x-1.5";
-  /** Carica una soluzione nelle liste (copie tolte e messe). */
-  const scegli = (sol: SoluzioneTutto) => {
+  /** Le modifiche di una soluzione (copie tolte e messe). */
+  const daSoluzione = (sol: SoluzioneTutto): Modifiche | null => {
     const mp = mappa.current;
-    if (!mp) return;
+    if (!mp) return null;
     const tolti = new Set<string>();
     sol.tolti.forEach((n, i) => mp.citta[i]!.slice(0, n).forEach(id => tolti.add(id)));
     const aggiunti: Aggiunto[] = [];
@@ -208,21 +287,68 @@ export default function PannelloTps({ citta, m, candidati, uso, setUso, bersagli
       const r = mp.inv[i]!;
       for (let k = 0; k < n; k++) aggiunti.push({ uid: `mt-${sol.modifiche}-${i}-${k}-${Date.now().toString(36)}`, c: r.c, fonte: "inv", riga: r.key, ...(r.era ? { era: r.era } : {}) });
     });
+    return { tolti, aggiunti };
+  };
+  /** Ordinamento delle soluzioni (intestazioni cliccabili): di partenza per numero di modifiche. */
+  const [ordSol, setOrdSol] = useState<Ordine<"modifiche" | "pf" | "beni" | "voto" | "dCampi">>({ k: "modifiche", dir: 1 });
+  const clicSol = (k: "modifiche" | "pf" | "beni" | "voto" | "dCampi") => setOrdSol(o => cambiaOrdine(o, k, x => (x === "modifiche" ? 1 : -1)));
+  // (04/12/2026, utente) ogni soluzione con quanto cambia il minimo dei Campi (alleati compresi)
+  // (04/12/2026, utente) colonna Campi: sempre la variazione del totale delle quattro statistiche
+  const totaleCampiOggi = useMemo(() => campiConBonus(candidati.militariOggi ?? []).reduce((a, x) => a + x, 0), [candidati.militariOggi]);
+  const conCampi = useMemo(() => diradate.map(s => {
+    const m2 = valori && candidati.militariConModifiche ? daSoluzione(s) : null;
+    const c = m2 && valori && candidati.militariConModifiche ? campiConBonus(candidati.militariConModifiche(m2, valori).righe) : null;
+    const dCampi = c ? c.reduce((a, x) => a + x, 0) - totaleCampiOggi : 0;
+    return { ...s, dCampi };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }), [diradate, valori, candidati.militariConModifiche, totaleCampiOggi]);
+  const ordinate = useMemo(() => ordina(conCampi, ordSol.dir, x => x[ordSol.k], x => String(x.modifiche).padStart(5, "0")), [conCampi, ordSol]);
+  /** Colonne della tabella delle soluzioni (intestazione e righe uguali). */
+  const colonneSol = "grid grid-cols-[minmax(0,1fr)_3.5rem_3.75rem_3.75rem_3.75rem] gap-x-1";
+  /** Carica una soluzione nelle liste (copie tolte e messe). */
+  const scegli = (sol: SoluzioneTutto) => {
+    const m2 = daSoluzione(sol);
+    if (!m2) return;
     setScelta(sol.modifiche);
-    onSoluzione({ tolti, aggiunti });
+    onSoluzione(m2);
   };
 
   if (!oggi || !dopo) return null;
 
+  // ── Righe dei Campi (04/12/2026): le quattro statistiche con i bonus e il totale (il minimo tolto: confondeva)
+  const campiOggi = campiConBonus(candidati.militariOggi ?? []);
+  const campiDopo = militariDopo ? campiConBonus(militariDopo.righe) : campiOggi;
+  const somma = (q: readonly number[]) => q.reduce((a, x) => a + x, 0);
+  type RigaMil = { k: string; icona?: string; nome: string; o: number; d: number; colore?: "red" | "blue"; evid?: boolean; titolo?: string; titoloGruppo?: { icona: string; nome: string; titolo: string } };
+  // (04/12/2026, utente) le IQ: azioni in più e le quattro statistiche con i bonus dei GE
+  const iqOggi = iqConBonus(candidati.militariOggi ?? []), iqDopo = militariDopo ? iqConBonus(militariDopo.righe) : iqOggi;
+  const azOggi = candidati.azioniIqOggi ?? 0, azDopo = militariDopo ? militariDopo.azioni : azOggi;
+  const righeIq: RigaMil[] = [
+    { k: "qaz", icona: I.iconIQAzioni, nome: t("iqAzioniRiga", uiLang) as string, o: azOggi, d: azDopo, evid: true,
+      titoloGruppo: { icona: I.iconIQAtk_A, nome: t("sectionQi", uiLang) as string, titolo: t("iqSottotitolo", uiLang) as string } },
+    { k: "q0", icona: I.iconIQAtk_A, nome: t("campiAttRosso", uiLang) as string, o: iqOggi[0], d: iqDopo[0], colore: "red" },
+    { k: "q1", icona: I.iconIQDef_A, nome: t("campiDifRosso", uiLang) as string, o: iqOggi[1], d: iqDopo[1], colore: "red" },
+    { k: "q2", icona: I.iconIQAtk_D, nome: t("campiAttBlu", uiLang) as string, o: iqOggi[2], d: iqDopo[2], colore: "blue" },
+    { k: "q3", icona: I.iconIQDef_D, nome: t("campiDifBlu", uiLang) as string, o: iqOggi[3], d: iqDopo[3], colore: "blue" },
+  ];
+  const righeCampi: RigaMil[] = [
+    { k: "c0", icona: I.iconCampiAtk_A, nome: t("campiAttRosso", uiLang) as string, o: campiOggi[0], d: campiDopo[0], colore: "red" },
+    { k: "c1", icona: I.iconCampiDef_A, nome: t("campiDifRosso", uiLang) as string, o: campiOggi[1], d: campiDopo[1], colore: "red" },
+    { k: "c2", icona: I.iconCampiAtk_D, nome: t("campiAttBlu", uiLang) as string, o: campiOggi[2], d: campiDopo[2], colore: "blue" },
+    { k: "c3", icona: I.iconCampiDef_D, nome: t("campiDifBlu", uiLang) as string, o: campiOggi[3], d: campiDopo[3], colore: "blue" },
+    { k: "ctot", icona: I.iconCampi, nome: t("campiTotale", uiLang) as string, o: somma(campiOggi), d: somma(campiDopo), evid: true },
+    ...righeIq,
+  ];
+
   // ── Righe: PF, beni di gilda, beni speciali, beni per era (dalla più recente), totale
   const ere = [...new Set([...oggi.beniPerEra.keys(), ...dopo.beniPerEra.keys(), ...(raccoltaDopo?.beniPerEra.keys() ?? [])])].sort((a, b) => b - a);
-  type Riga = { k: string; icona: string; nome: string; val: (p: Produzione | ReturnType<typeof raccolta>) => number; evid?: boolean };
+  type Riga = { k: string; icona: string; nome: string; val: (p: Produzione | ReturnType<typeof raccolta>) => number; evid?: boolean; era?: number };
   const nomeEra = (id: number) => { const a = AGES_BY_ID.get(id), n = a ? ageName(a.age, uiLang) : String(id); return uiLang === "en" ? `${n} goods` : `Beni ${n}`; };
   const righe: Riga[] = [
     { k: "pf", icona: I.iconFP, nome: t("prodForgePoints", uiLang) as string, val: p => p?.pf ?? 0 },
     { k: "benig", icona: I.iconBeniG, nome: t("prodGuildGoods", uiLang) as string, val: p => p?.benig ?? 0 },
     { k: "benisp", icona: I.iconBeniSp, nome: t("prodGoodsSpecial", uiLang) as string, val: p => p?.benisp ?? 0 },
-    ...ere.map(id => ({ k: `era-${id}`, icona: id === eraAttuale ? I.iconBeni : id < eraAttuale ? I.iconBeniP : I.iconBeniS, nome: nomeEra(id), val: (p: Produzione | ReturnType<typeof raccolta>) => p?.beniPerEra.get(id) ?? 0 })),
+    ...ere.map(id => ({ k: `era-${id}`, icona: id === eraAttuale ? I.iconBeni : id < eraAttuale ? I.iconBeniP : I.iconBeniS, nome: nomeEra(id), era: id, val: (p: Produzione | ReturnType<typeof raccolta>) => p?.beniPerEra.get(id) ?? 0 })),
     { k: "tot", icona: I.iconBeni, nome: t("prodGoodsTotal", uiLang) as string, val: p => p?.totaleBeni ?? 0, evid: true },
   ];
   const delta = (v: number) => {
@@ -245,27 +371,22 @@ export default function PannelloTps({ citta, m, candidati, uso, setUso, bersagli
 
   return (
     <div className="mt-3 rounded border border-amber-800/70">
-      <div className="flex flex-wrap items-center gap-2 border-b border-slate-800 px-2 py-1.5">
-        <b className="uppercase tracking-wider text-amber-300">{t("tpsTitolo", uiLang)}</b>
-        <span className="text-[12px] text-slate-500">{t("tpsNota", uiLang)}</span>
-      </div>
-      <div className="flex flex-wrap items-start gap-3">
-      <div className="overflow-x-auto">
-        <table className="border-collapse text-[12px]">
-          <thead>
-            <tr className="border-b border-slate-800 align-bottom text-slate-400">
-              <th className="px-2 py-1 text-left">{t("prodColumnLabel", uiLang)}</th>
-              {/* Bersaglio: uso, edificio (proposti o cercati nel database), provenienza */}
-              <th className={`w-[16rem] min-w-[16rem] border-x border-amber-900/60 bg-amber-950/20 px-2 py-1 text-left font-normal ${usaTps ? "" : "opacity-40"}`}>
-                <div className="mb-1 cursor-help font-bold text-amber-300" title={t("tpsColBersaglioTitle", uiLang)}>{t("tpsColBersaglio", uiLang)}</div>
-                <div className="flex flex-col gap-1">
-                  <select value={uso} disabled={!usaTps} onChange={e => { setUso(e.currentTarget.value as UsoTps); setBersaglio(null); }} aria-label={t("tpsUso", uiLang)}
+      {/* (04/12/2026, utente) un pannello solo, senza titolo: produzione PF e beni e, sotto, i Campi */}
+      <div className="flex flex-wrap items-start justify-center gap-3">
+      <div className="min-w-0">
+      {/* (04/12/2026, utente) bersaglio dei TPS in una riga orizzontale, fuori dallo scorrimento della
+          tabella (così la tendina della ricerca non viene tagliata); sparisce con i TPS spenti */}
+      {usaTps && (
+        <div className="flex flex-wrap items-center gap-2 border-b border-amber-900/60 bg-amber-950/20 px-2 py-1.5 text-[12px]">
+          <span className="cursor-help font-bold text-amber-300" title={t("tpsColBersaglioTitle", uiLang)}>{t("tpsColBersaglio", uiLang)}:</span>
+                <div className="flex flex-wrap items-center gap-2">
+                  <select value={uso} onChange={e => { setUso(e.currentTarget.value as UsoTps); setBersaglio(null); }} aria-label={t("tpsUso", uiLang)}
                     className="rounded border border-slate-700 bg-slate-900 px-1 py-0.5 text-slate-200">
                     {USI.map(u => <option key={u.id} value={u.id}>{t(u.label, uiLang)}</option>)}
                   </select>
-                  <select value={scelto ? `${scelto.fonte}|${scelto.entityId}|${scelto.era ?? ""}` : ""} aria-label={t("tpsColBersaglio", uiLang)} disabled={!usaTps}
+                  <select value={scelto ? `${scelto.fonte}|${scelto.entityId}|${scelto.era ?? ""}` : ""} aria-label={t("tpsColBersaglio", uiLang)}
                     onChange={e => { const [f, id, era] = e.currentTarget.value.split("|"); const x = [...possibili.map(p => p.b), ...(scelto ? [scelto] : [])].find(p => p.fonte === f && p.entityId === id && (p.era ?? "") === era); if (x) setBersaglio(x); }}
-                    className="w-full rounded border border-slate-700 bg-slate-900 px-1 py-0.5 text-slate-200">
+                    className="w-[16rem] rounded border border-slate-700 bg-slate-900 px-1 py-0.5 text-slate-200">
                     {!scelto && <option value="">{t("tpsNessunBersaglio", uiLang)}</option>}
                     {scelto && !possibili.some(p => p.b.fonte === scelto.fonte && p.b.entityId === scelto.entityId && (p.b.era ?? "") === (scelto.era ?? "")) &&
                       <option value={`${scelto.fonte}|${scelto.entityId}|${scelto.era ?? ""}`}>{scelto.nome}{etichettaFonte(scelto.fonte)}</option>}
@@ -275,11 +396,11 @@ export default function PannelloTps({ citta, m, candidati, uso, setUso, bersagli
                       </option>
                     ))}
                   </select>
-                  <div className="relative">
-                    <input type="search" value={cerca} disabled={!usaTps} onInput={e => setCerca(e.currentTarget.value)} placeholder={t("tpsCercaDb", uiLang)}
+                  <div className="relative w-[12rem]">
+                    <input type="search" value={cerca} onInput={e => setCerca(e.currentTarget.value)} placeholder={t("tpsCercaDb", uiLang)}
                       className="w-full rounded border border-slate-700 bg-slate-900 px-1 py-0.5 text-slate-100" />
                     {trovati.length > 0 && (
-                      <div className="absolute left-0 right-0 top-full z-10 max-h-48 overflow-y-auto rounded border border-slate-700 bg-slate-950 shadow-lg">
+                      <div className="absolute left-0 top-full z-10 max-h-48 w-80 overflow-y-auto rounded border border-slate-700 bg-slate-950 shadow-lg">
                         {trovati.map(x => (
                           <button key={x.entityId} type="button" onClick={() => { setBersaglio(x); setCerca(""); }}
                             className="block w-full truncate px-2 py-1 text-left text-slate-200 hover:bg-slate-800">{x.nome}</button>
@@ -288,7 +409,16 @@ export default function PannelloTps({ citta, m, candidati, uso, setUso, bersagli
                     )}
                   </div>
                 </div>
-              </th>
+        </div>
+      )}
+      <div className="overflow-x-auto">
+        <table className="border-collapse text-[12px]">
+          <thead>
+            <tr className="border-b border-slate-800 align-bottom text-slate-400">
+              <th className="px-2 py-1 text-left">{t("prodColumnLabel", uiLang)}</th>
+              {/* (04/12/2026, utente) il bersaglio si sceglie nella riga sopra la tabella: qui resta
+                  solo la colonna stretta con quanto rende una raccolta */}
+              {usaTps && <th className="border-x border-amber-900/60 bg-amber-950/20 px-2 py-1 text-right font-bold text-amber-300" title={scelto ? scelto.nome : t("tpsColBersaglioTitle", uiLang)}>{t("tpsColBersaglioBreve", uiLang)}</th>}
               <th className="px-2 py-1 text-right">{t("tpsColOggi", uiLang)}</th>
               {usaTps && colonnaTps(tpsOggi, "tpsColRendOggi")}
               {usaTps && <th className="px-2 py-1 text-right" title={t("tpsColOggiTpsTitle", uiLang)}>{t("tpsColOggiTps", uiLang)}</th>}
@@ -312,9 +442,21 @@ export default function PannelloTps({ citta, m, candidati, uso, setUso, bersagli
                     <span className="flex items-center gap-1.5 whitespace-nowrap">
                       <img src={r.icona} alt="" className="h-4 w-4 object-contain" />
                       <span className={r.evid ? "font-bold text-slate-100" : "text-slate-300"}>{r.nome}</span>
+                      {/* (04/12/2026, utente) beni delle ere passate: il lucchetto chiuso protegge chi li produce */}
+                      {r.era !== undefined && r.era < eraAttuale && (() => {
+                        const era = r.era, chiuso = ereBloccate.has(era);
+                        return (
+                          <button type="button" aria-pressed={chiuso} disabled={cercando} title={t(chiuso ? "beniBloccatiTitle" : "beniSbloccatiTitle", uiLang)}
+                            aria-label={t(chiuso ? "beniBloccatiTitle" : "beniSbloccatiTitle", uiLang)}
+                            onClick={() => cambiaEra(era)}
+                            className={`ml-auto rounded p-0.5 disabled:opacity-40 ${chiuso ? "text-amber-300 hover:bg-amber-950/60" : "text-slate-500 hover:bg-slate-800 hover:text-slate-300"}`}>
+                            {chiuso ? <Lock size={14} strokeWidth={2.5} /> : <LockOpen size={14} />}
+                          </button>
+                        );
+                      })()}
                     </span>
                   </td>
-                  <td className={`${cella} border-x border-amber-900/60 bg-amber-950/20 text-violet-300 ${usaTps ? "" : "opacity-40"}`}>{raccoltaDopo && r.val(raccoltaDopo) ? formatInt(r.val(raccoltaDopo)) : "–"}</td>
+                  {usaTps && <td className={`${cella} border-x border-amber-900/60 bg-amber-950/20 text-violet-300`}>{raccoltaDopo && r.val(raccoltaDopo) ? formatInt(r.val(raccoltaDopo)) : "–"}</td>}
                   <td className={`${cella} ${evid}`}>{formatInt(r.val(oggi))}</td>
                   {usaTps && <td className={`${cella} ${tpsCella} text-sky-300`}>{rendOggi ? `+${formatInt(rendOggi)}` : "–"}</td>}
                   {usaTps && <td className={`${cella} ${evid}`}>{formatInt(oggiTps)}</td>}
@@ -327,20 +469,115 @@ export default function PannelloTps({ citta, m, candidati, uso, setUso, bersagli
                 </tr>
               );
             })}
+            {/* (04/12/2026, utente) i Campi: Generale + Campi con alleati, Castello e bonus dei GE (come
+                Città › Valori militari); i TPS non li toccano, quindi Oggi con TPS = Oggi e Finale = Dopo */}
+            <tr className="border-b border-slate-800 bg-slate-900/70">
+              <td colSpan={99} className="px-2 py-1 font-bold uppercase tracking-wide text-slate-300" title={t("campiSottotitolo", uiLang)}>
+                <span className="flex items-center gap-1.5"><img src={I.iconCampi} alt="" className="h-4 w-4 object-contain" />{t("mmSchedaCampi", uiLang)}</span>
+              </td>
+            </tr>
+            {righeCampi.map(r => {
+              const diff = Math.round(r.d - r.o);
+              const gruppo = r.titoloGruppo && (
+                <tr className="border-b border-slate-800 bg-slate-900/70">
+                  <td colSpan={99} className="px-2 py-1 font-bold uppercase tracking-wide text-slate-300" title={r.titoloGruppo.titolo}>
+                    <span className="flex items-center gap-1.5"><img src={r.titoloGruppo.icona} alt="" className="h-4 w-4 object-contain" />{r.titoloGruppo.nome}</span>
+                  </td>
+                </tr>);
+              const col = r.colore === "red" ? "text-red-300" : r.colore === "blue" ? "text-blue-300" : r.evid ? "font-bold text-amber-200" : "text-amber-300";
+              return (<Fragment key={r.k}>{gruppo}
+                <tr className={`border-b border-slate-800/50 ${r.evid ? "bg-slate-900/40" : ""}`}>
+                  <td className="px-2 py-1" title={r.titolo}>
+                    <span className="flex items-center gap-1.5 whitespace-nowrap">
+                      {r.icona ? <img src={r.icona} alt="" className="h-4 w-4 object-contain" /> : <span className="h-4 w-4" />}
+                      <span className={r.colore === "red" ? "text-red-400" : r.colore === "blue" ? "text-blue-400" : "font-bold text-slate-100"}>{r.nome}</span>
+                    </span>
+                  </td>
+                  {usaTps && <td className={`${cella} border-x border-amber-900/60 bg-amber-950/20 text-slate-600`}>–</td>}
+                  <td className={`${cella} ${col}`}>{formatInt(r.o)}</td>
+                  {usaTps && <td className={`${cella} ${tpsCella} text-slate-600`}>–</td>}
+                  {usaTps && <td className={`${cella} ${col}`}>{formatInt(r.o)}</td>}
+                  {usaTps && <td className={`${cella} ${col}`}>{formatInt(r.d)}{delta(r.d - r.o)}</td>}
+                  {usaTps && <td className={`${cella} ${tpsCella} text-slate-600`}>–</td>}
+                  <td className={`${cella} ${col}`}>{formatInt(r.d)}</td>
+                  <td className={`border-l-2 border-emerald-700 bg-emerald-950/30 px-3 py-1 text-right font-mono text-base font-bold ${diff > 0 ? "text-emerald-300" : diff < 0 ? "text-red-400" : "text-slate-500"}`}>
+                    {diff === 0 ? "0" : `${diff > 0 ? "+" : "−"}${formatInt(Math.abs(diff))}`}
+                  </td>
+                </tr>
+              </Fragment>);
+            })}
           </tbody>
         </table>
       </div>
+        {/* alleati: chi va nelle stanze degli edifici aggiunti, chi resta senza stanza */}
+        {militariDopo && (militariDopo.entrano.length > 0 || militariDopo.escono.length > 0) && (
+          <div className="max-w-3xl space-y-0.5 px-2 py-1.5 text-[12px]">
+            {militariDopo.entrano.length > 0 && <p className="text-emerald-300">{t("campiAlleatiEntrano", uiLang, militariDopo.entrano.join(", "))}</p>}
+            {militariDopo.escono.length > 0 && <p className="text-red-300">{t("campiAlleatiEscono", uiLang, militariDopo.escono.join(", "))}</p>}
+          </div>
+        )}
+      </div>
       {/* MASSIMIZZA TUTTO: pulsantone e soluzioni trovate */}
-      <div className="w-72 shrink-0 p-2">
-        <button type="button" onClick={cercando ? fermaTutto : avviaTutto} disabled={(usaTps && !scelto) || !candidati.ingressoProduzione}
+      <div className="w-80 shrink-0 p-2">
+        {/* (04/12/2026, utente) un solo pulsantone; lo slider sotto decide cosa conta */}
+        <button type="button" onClick={cercando ? fermaTutto : avviaTutto}
+          disabled={!cercando && (!candidati.ingressoProduzione || (slider < 100 && usaTps && !scelto) || (slider > 0 && !candidati.militariOggi?.length))}
           title={t("tpsTuttoTitle", uiLang)}
-          className={`w-full rounded-lg border-2 px-3 py-4 text-lg font-extrabold uppercase tracking-wider disabled:cursor-not-allowed disabled:opacity-40 ${cercando
+          className={`w-full rounded-lg border-2 px-3 py-4 text-xl font-extrabold uppercase tracking-wider disabled:cursor-not-allowed disabled:opacity-40 ${cercando
             ? "border-amber-500 bg-amber-900/60 text-amber-100 hover:bg-amber-800/60" : "border-emerald-400 bg-emerald-700 text-white shadow-lg shadow-emerald-900/50 hover:bg-emerald-600"}`}>
-          {cercando ? t("tpsTuttoFerma", uiLang) : t("tpsTutto", uiLang)}
+          {cercando ? `${t("tpsTuttoFerma", uiLang)} · ${Math.floor(secondi / 60)}:${String(secondi % 60).padStart(2, "0")}` : t("tpsTutto", uiLang)}
         </button>
-        {/* uso dei TPS prodotti: acceso di default; cambiarlo invalida le soluzioni trovate */}
-        <label className={`mt-2 flex cursor-pointer items-center gap-2 text-[12px] ${usaTps ? "text-sky-200" : "text-slate-300"}`} title={t("tpsUsaTpsTitle", uiLang)}>
-          <button type="button" role="switch" aria-checked={usaTps} disabled={cercando} onClick={() => { setUsaTps(v => !v); setSoluzioni([]); setScelta(null); }}
+        <div className="mt-2" title={t("mmSliderTitle", uiLang)}>
+          <div className="flex justify-between text-[11px] font-bold uppercase tracking-wide">
+            <span className={slider < 50 ? "text-emerald-300" : "text-slate-500"}>{t("mmSliderPf", uiLang)}</span>
+            <span className="text-slate-400">{slider === 0 || slider === 100 ? "" : `${100 - slider} / ${slider}`}</span>
+            <span className={slider > 50 ? "text-red-300" : "text-slate-500"}>{t("mmSliderCampi", uiLang)}</span>
+          </div>
+          <input type="range" min={0} max={100} step={10} value={slider} disabled={cercando} aria-label={t("mmSliderTitle", uiLang)}
+            onInput={e => setSlider(Number(e.currentTarget.value))} className="w-full accent-amber-400 disabled:opacity-40" />
+        </div>
+        {/* (04/12/2026, utente) IQ da proteggere: le soluzioni non le fanno scendere sotto la soglia */}
+        <div className="mt-2 flex flex-wrap items-center gap-1.5 text-[12px]" title={t("iqProteggiTitle", uiLang)}>
+          <span className="text-slate-300">{t("iqProteggi", uiLang)}</span>
+          {(["azioni", "rosse", "blu"] as const).map(k => {
+            const nome = t(k === "azioni" ? "iqAzioni" : k === "rosse" ? "iqRosse" : "iqBlu", uiLang) as string;
+            const icona = k === "azioni" ? I.iconIQAzioni : `/data/ge-icone/att_def_boost_${k === "rosse" ? "attacker" : "defender"}.png`;
+            return (
+              <button key={k} type="button" aria-pressed={protIq[k]} aria-label={nome} title={nome} disabled={cercando} onClick={() => setProtIq(p => ({ ...p, [k]: !p[k] }))}
+                className={`rounded border p-0.5 disabled:opacity-40 ${protIq[k] ? (k === "rosse" ? "border-red-400 bg-red-900/50" : k === "blu" ? "border-blue-400 bg-blue-900/50" : "border-violet-400 bg-violet-900/50") : "border-slate-700"}`}>
+                <img src={icona} alt="" className={`h-6 w-6 object-contain ${protIq[k] ? "" : "opacity-40 grayscale"}`} />
+              </button>
+            );
+          })}
+          <select value={sogliaIq} disabled={cercando} onChange={e => setSogliaIq(Number(e.currentTarget.value))} aria-label={t("iqSoglia", uiLang)} title={t("iqSoglia", uiLang)}
+            className="rounded border border-slate-700 bg-slate-900 px-1 py-0.5 text-slate-200 disabled:opacity-40">
+            {[100, 90, 75, 50].map(v => <option key={v} value={v}>{v}%</option>)}
+          </select>
+        </div>
+        {/* (04/12/2026, utente) produzioni a frammenti da proteggere: chi le dà non si toglie */}
+        <div className="mt-2 flex flex-wrap items-center gap-1.5 text-[12px]" title={t("protProdTitle", uiLang)}>
+          <span className="text-slate-300">{t("protProd", uiLang)}</span>
+          {PROD_PROTETTE.map(k => {
+            const nome = t(PROD_ICONE[k].nome, uiLang) as string;
+            return (
+              <button key={k} type="button" aria-pressed={protProd[k]} aria-label={nome} title={nome} disabled={cercando} onClick={() => setProtProd(p => ({ ...p, [k]: !p[k] }))}
+                className={`rounded border p-0.5 disabled:opacity-40 ${protProd[k] ? "border-amber-400 bg-amber-900/50" : "border-slate-700"}`}>
+                <img src={PROD_ICONE[k].icona} alt="" className={`h-6 w-6 object-contain ${protProd[k] ? "" : "opacity-40 grayscale"}`} />
+              </button>
+            );
+          })}
+        </div>
+        {/* (04/12/2026, utente) edifici militari protetti: di default il motore non li toglie */}
+        <label className="mt-2 flex cursor-pointer items-center gap-2 text-[12px] text-slate-300" title={t("protMilTitle", uiLang)}>
+          <button type="button" role="switch" aria-checked={protMil} disabled={cercando} onClick={() => setProtMil(v => !v)}
+            className={`relative h-5 w-9 shrink-0 rounded-full transition-colors disabled:opacity-40 ${protMil ? "bg-sky-600" : "bg-slate-600"}`}>
+            <span className={`absolute top-0.5 h-4 w-4 rounded-full bg-white transition-all ${protMil ? "left-[18px]" : "left-0.5"}`} />
+          </button>
+          {t("protMil", uiLang)}
+        </label>
+        {/* uso dei TPS prodotti: spento di default; conta per PF e beni (slider non tutto a destra) */}
+        <label className={`mt-1 flex cursor-pointer items-center gap-2 text-[12px] ${slider === 100 ? "opacity-40" : ""} ${usaTps ? "text-sky-200" : "text-slate-300"}`} title={t("tpsUsaTpsTitle", uiLang)}>
+          <button type="button" role="switch" aria-checked={usaTps} disabled={cercando} onClick={() => setUsaTps(v => !v)}
             className={`relative h-5 w-9 shrink-0 rounded-full transition-colors disabled:opacity-40 ${usaTps ? "bg-sky-600" : "bg-slate-600"}`}>
             <span className={`absolute top-0.5 h-4 w-4 rounded-full bg-white transition-all ${usaTps ? "left-[18px]" : "left-0.5"}`} />
           </button>
@@ -358,12 +595,13 @@ export default function PannelloTps({ citta, m, candidati, uso, setUso, bersagli
         {soluzioni.length > 0 && (
           <div className="mt-2 rounded border border-slate-800">
             {/* intestazione dentro la zona che scorre (sticky): stesse colonne e stessa larghezza delle righe */}
-            <div className="max-h-72 overflow-y-auto">
+            <div className="max-h-[24.75rem] overflow-y-auto">
               <div className={`${colonneSol} sticky top-0 z-10 border-b border-slate-800 bg-slate-950 px-2 py-1 text-[11px] text-slate-400`}>
-                <Intestazione o={ordSol} k="modifiche" testo={t("tpsTuttoColModifiche", uiLang) as string} onClic={clicSol} uiLang={uiLang} />
+                <span title={t("tpsTuttoColModifiche", uiLang) as string}><Intestazione o={ordSol} k="modifiche" testo={t("tpsTuttoColModificheCorto", uiLang) as string} onClic={clicSol} uiLang={uiLang} /></span>
                 <Intestazione o={ordSol} k="pf" testo="PF" onClic={clicSol} uiLang={uiLang} destra />
                 <Intestazione o={ordSol} k="beni" testo={t("tpsTuttoColBeni", uiLang) as string} onClic={clicSol} uiLang={uiLang} destra />
-                <Intestazione o={ordSol} k="punteggio" testo={t("tpsTuttoColTot", uiLang) as string} onClic={clicSol} uiLang={uiLang} destra />
+                <span title={t("tpsTuttoColCampiTotTitle", uiLang) as string}><Intestazione o={ordSol} k="dCampi" testo={t("mmSchedaCampi", uiLang) as string} onClic={clicSol} uiLang={uiLang} destra /></span>
+                <span title={t("tpsTuttoColVotoTitle", uiLang) as string}><Intestazione o={ordSol} k="voto" testo={t("tpsTuttoColVoto", uiLang) as string} onClic={clicSol} uiLang={uiLang} destra /></span>
               </div>
               {ordinate.map(sol => (
                 <button key={sol.modifiche} type="button" disabled={bloccato} onClick={() => scegli(sol)} title={t(bloccato ? "plannerEditCityLocked" : "tpsTuttoScegli", uiLang)}
@@ -371,7 +609,8 @@ export default function PannelloTps({ citta, m, candidati, uso, setUso, bersagli
                   <span className="text-slate-200">{sol.modifiche}</span>
                   <span className={`text-right ${sol.pf >= 0 ? "text-emerald-300" : "text-red-400"}`}>{sol.pf >= 0 ? "+" : "−"}{formatInt(Math.abs(Math.round(sol.pf)))}</span>
                   <span className={`text-right ${sol.beni >= 0 ? "text-emerald-300" : "text-red-400"}`}>{sol.beni >= 0 ? "+" : "−"}{formatInt(Math.abs(Math.round(sol.beni)))}</span>
-                  <span className="text-right font-bold text-emerald-200">+{formatInt(Math.round(sol.punteggio))}</span>
+                  <span className={`text-right ${Math.round(sol.dCampi) > 0 ? "text-emerald-300" : Math.round(sol.dCampi) < 0 ? "text-red-400" : "text-slate-500"}`}>{Math.round(sol.dCampi) === 0 ? "0" : `${sol.dCampi > 0 ? "+" : "−"}${formatInt(Math.abs(Math.round(sol.dCampi)))}`}</span>
+                  <span className={`text-right font-bold ${sol.voto > 0 ? "text-amber-200" : "text-red-400"}`}>{sol.voto >= 0 ? "+" : "−"}{formatDecimal(Math.abs(sol.voto), 1)}%</span>
                 </button>
               ))}
             </div>

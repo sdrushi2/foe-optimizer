@@ -199,9 +199,8 @@ export default function ModificaCitta({ citta, cittaModificata, modifiche, setMo
         )}
       </div>
 
-      {differenze && <TabellaDifferenze delta={differenze.delta} uiLang={uiLang} />}
-
-      {/* Messaggi, tutti dopo la tabella (utente 11/11): stato del Planner, poi gli avvisi.
+      {/* Messaggi (utente 11/11): stato del Planner, poi gli avvisi; dal 04/12/2026 la tabella
+          "Cosa cambia" sta dopo le liste degli edifici.
           Spazio (tre livelli): nessuna cella libera → impossibile; meno celle delle strade
           di oggi → il Planner deve risparmiare strade, non è detto che ci riesca; città più
           piena → c'è spazio sulla carta, ma non è garantito (dipende dal Planner). */}
@@ -357,6 +356,9 @@ export default function ModificaCitta({ citta, cittaModificata, modifiche, setMo
           </div>
         </div>
       </div>
+
+      {/* (04/12/2026, utente) Cosa cambia: dopo le tabelle degli edifici */}
+      {differenze && <TabellaDifferenze delta={differenze.delta} uiLang={uiLang} className="mt-3" />}
 
       {/* (03/12/2026, utente) Quanto valgono i TPS e MASSIMIZZA TUTTO: con le modifiche vere del Planner,
           sempre insieme alle liste (prima stava in Massimizza produzioni, obiettivo TPS) */}

@@ -226,9 +226,6 @@ export default function MassimizzaProduzioni({ citta, candidati, celleSbloccate,
         })}
       </div>
 
-      {/* Cosa cambia: in alto, come in Modifica città */}
-      {differenze && <TabellaDifferenze delta={differenze.delta} uiLang={uiLang} className="mb-3" />}
-
       <div className="grid items-start gap-3 md:grid-cols-2">
         {/* Sacrificabili */}
         <div className="min-w-0 rounded border border-slate-800">
@@ -341,6 +338,9 @@ export default function MassimizzaProduzioni({ citta, candidati, celleSbloccate,
           </>)}
         </div>
       </div>
+
+      {/* (04/12/2026, utente) Cosa cambia: dopo le tabelle degli edifici, come in Modifica & Massimizza */}
+      {differenze && <TabellaDifferenze delta={differenze.delta} uiLang={uiLang} className="mt-3" />}
 
       {/* Obiettivo: prima → dopo, caselle, avvisi, Applica */}
       <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 rounded border border-amber-800 bg-amber-950/30 px-4 py-3">

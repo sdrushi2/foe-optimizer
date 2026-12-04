@@ -33,6 +33,7 @@ import { leggiGe, statisticheGe, type DatiGe } from "./data/geBonus";
 import { FALLBACK_ERA, ageName, AGES_BY_ID, AGE_BY_CODE } from "./data/ages";
 import { BuildingModel, countSpecialGoodEras, type GreatBuilding, type EraStats } from "./models/BuildingModel";
 import { calcolaProduzione, conBoost, beniConBonus, type IngressoProduzione, type Produzione } from "./utils/produzioneCitta";
+import { alleatiDopo, azioniIq, calcolaMilitari, GB_SLOT_IQ, type AlleatoMilitare, type IngressoMilitari } from "./utils/militariCitta";
 import type { CityMapDragState } from "./components/CityMapView";
 import { PERGAMENE_RESOURCE, VALOR_RESOURCE } from "./data/allyAdvisor";
 import { setEdificio } from "./data/setEdifici";
@@ -796,12 +797,6 @@ function DebugKitsByTier({ kits, qtyColorClass, uiLang, onSelect }: {
   );
 }
 
-/** Colonne (Att/Att, Dif/Att, Att/Dif, Dif/Dif) dei bonus militari dei GE,
- *  per i moltiplicativi IQ nelle colonne IQ (come GB_MILITARY_SLOTS di BuildingModel). */
-const GB_SLOT_IQ: Record<string, number[]> = {
-  military_boost: [0, 1], fierce_resistance: [2, 3], advanced_tactics: [0, 1, 2, 3],
-  attack_boost: [0], attacker_defense_boost: [1], defender_attack_boost: [2], defense_boost: [3],
-};
 
 /** Somma colonna per colonna di due quaterne di moltiplicativi (vuote = 0). */
 function somma4(a?: readonly number[], b?: readonly number[]): number[] {
@@ -5497,6 +5492,7 @@ export default function App() {
     return tot;
   }, [cityEntityIds, applyEraStats, fallbackBuildings, processedGreatBuildings, importedAllies, copieCollegate, geCollegato, alleatoAttivo]);
 
+
   // Efficienza beni / PF (10/11/2026): produzione di base della città su cui contano i
   // boost % (BeniB, FPB) — edifici collegati all'era attuale, senza i GE (non ricevono
   // i boost); stessa base del pannello Produzione (beni dell'era, precedente e successiva).
@@ -6424,6 +6420,29 @@ export default function App() {
     [cityEntityIds, applyEraStats],
   );
 
+  // Valori militari della città (04/12/2026): ingresso del calcolo di utils/militariCitta.ts, per il
+  // pannello Città › Valori militari e per il Planner. Alleati: quelli attivi al loro livello reale
+  // + i livelli in più dei GE, senza i filtri della scheda Alleati (prima il pannello li seguiva).
+  const ingressoMilitari = useMemo<IngressoMilitari>(() => {
+    const edifici: Array<IngressoMilitari["edifici"][number]> = [];
+    for (const b of cityBuildings) edifici.push({ general: b.general, gbg: b.gbg, sped: b.sped, iq: b.iq, iqAzioni: b.iqAzioni, copie: copieCollegate(b.cityEntityId) });
+    for (const b of fallbackBuildings.values()) if (cityEntityIds.has(b.cityEntityId)) edifici.push({ general: b.general, gbg: b.gbg, sped: b.sped, iq: b.iq, iqAzioni: b.iqAzioni, copie: copieCollegate(b.cityEntityId) });
+    const ge = processedGreatBuildings.filter(geCollegato).map(g => ({ general: g.general, gbg: g.gbg, sped: g.sped, iq: g.iq, iqAzioni: g.iqAzioni, moltiplicativi: g.gbMoltiplicativi }));
+    const alleati: Array<IngressoMilitari["alleati"][number]> = [];
+    for (const imp of importedAllies) {
+      if (!alleatoAttivo(imp)) continue;
+      const a = ALLIES_BY_ID_RARITY.get(`${imp.allyId}__${imp.rarity}`);
+      if (!a) continue;
+      const st = Allies.getComputedAllyStats(a, imp.level + (a.allyType === "S" ? boostAlleati.scienza : boostAlleati.militari), INHERITED_ALLIES_MAP);
+      alleati.push({ general: st.computedGeneral, gbg: st.computedGbg, sped: st.computedSped, iq: st.computedIq });
+    }
+    const lc = livelloCastello !== null ? livelliCastello?.find(l => l.livello === livelloCastello) : undefined;
+    const castello = lc ? { att: lc.bonus.att_def_boost_attacker ?? 0, dif: lc.bonus.att_def_boost_defender ?? 0 } : null;
+    return { edifici, ge, alleati, castello };
+  }, [cityBuildings, fallbackBuildings, cityEntityIds, copieCollegate, processedGreatBuildings, geCollegato, importedAllies, alleatoAttivo, boostAlleati, livelloCastello, livelliCastello]);
+  const militariOggi = useMemo(() => calcolaMilitari(ingressoMilitari), [ingressoMilitari]);
+  const azioniIqOggi = useMemo(() => azioniIq(ingressoMilitari), [ingressoMilitari]);
+
   // Calcola il totale esatto di un campo di produzione per un edificio,
   // tenendo conto delle copie in ere diverse (se presenti).
   // Per gli edifici con tutte le copie alla stessa era usa count × valore
@@ -6520,9 +6539,58 @@ export default function App() {
     }
     return calcolaProduzione({ ...ingressoProduzione, edifici, ge });
   }, [produzioneOggi, ingressoProduzione, cityMapBuildings, scollegateMappa, currentEra]);
+  // Modifica & Massimizza › Campi (04/12/2026): i Valori militari con le modifiche del Planner. Una
+  // copia tolta (collegata, non GE, non inattiva) esce con i suoi valori; un edificio aggiunto entra
+  // collegato; gli alleati militari si rimescolano tutti nelle stanze militari che ci sono dopo, i
+  // più forti nei Campi per primi (utils/militariCitta.ts › alleatiDopo, come il motore).
+  const alleatiMilitari = useMemo<AlleatoMilitare[]>(() => {
+    const out: AlleatoMilitare[] = [];
+    for (const imp of importedAllies) {
+      if (imp.isFragment) continue;
+      const a = ALLIES_BY_ID_RARITY.get(`${imp.allyId}__${imp.rarity}`);
+      if (!a) continue;
+      const st = Allies.getComputedAllyStats(a, imp.level + (a.allyType === "S" ? boostAlleati.scienza : boostAlleati.militari), INHERITED_ALLIES_MAP);
+      out.push({ uid: String(imp.jsonId), nome: allyName(a.id, gameLang), tipo: a.allyType || "M",
+        stats: { general: st.computedGeneral, gbg: st.computedGbg, sped: st.computedSped, iq: st.computedIq },
+        casa: imp.isPlaced ? imp.placedInMapEntityId : undefined, attivo: alleatoAttivo(imp) });
+    }
+    return out;
+  }, [importedAllies, boostAlleati, alleatoAttivo, gameLang]);
+  /** Stanze militari di un edificio (stanze per alleato militare; 0 se non ne ha). */
+  const stanzeMilitari = (b?: Building | null) => (b && b.ally > 0 && (b.allyType || "M") === "M" ? b.ally : 0);
+  /** Stanze militari della città che contano oggi (edifici collegati). */
+  const stanzeMilitariOggi = useMemo(() => {
+    let n = 0;
+    for (const b of cityMapBuildings) {
+      if (b.isGreatBuilding || scollegateMappa.has(b.mapEntityId)) continue;
+      n += stanzeMilitari(BUILDING_BY_ID.get(b.entityId) ?? fallbackBuildings.get(b.entityId));
+    }
+    return n;
+  }, [cityMapBuildings, scollegateMappa, fallbackBuildings]);
+  const militariConModifiche = useCallback((m: Modifiche, valori: NonNullable<CandidatiPlanner["valori"]>) => {
+    const edifici = [...ingressoMilitari.edifici];
+    const fonte = (b: Building) => ({ general: b.general, gbg: b.gbg, sped: b.sped, iq: b.iq, iqAzioni: b.iqAzioni });
+    let stanze = stanzeMilitariOggi;
+    for (const b of cityMapBuildings) {
+      if (!m.tolti.has(b.mapEntityId) || b.isGreatBuilding || scollegateMappa.has(b.mapEntityId)) continue;
+      const v = valori(b.entityId, "citta", b.era)?.b;
+      if (v && !v.isInactive) edifici.push({ ...fonte(v), copie: -1 });
+      stanze -= stanzeMilitari(BUILDING_BY_ID.get(b.entityId) ?? fallbackBuildings.get(b.entityId));
+    }
+    for (const a of m.aggiunti) {
+      const v = valori(a.c.entityId, a.fonte, a.era)?.b;
+      if (!v) continue;
+      edifici.push({ ...fonte(v), copie: 1 });
+      stanze += stanzeMilitari(v);
+    }
+    const al = alleatiDopo(alleatiMilitari, m.tolti, stanze);
+    const ingresso = { ...ingressoMilitari, edifici, alleati: al.attivi.map(a => a.stats) };
+    return { righe: calcolaMilitari(ingresso), azioni: azioniIq(ingresso), entrano: al.entrano.map(a => a.nome), escono: al.escono.map(a => a.nome) };
+  }, [ingressoMilitari, cityMapBuildings, scollegateMappa, alleatiMilitari, stanzeMilitariOggi, fallbackBuildings]);
   const plannerCandidatiConProduzione = useMemo<CandidatiPlanner>(() => ({
     ...plannerCandidati, produzioneOggi, produzioneConModifiche, ingressoProduzione, copieScollegate: scollegateMappa,
-  }), [plannerCandidati, produzioneOggi, produzioneConModifiche, ingressoProduzione, scollegateMappa]);
+    militariOggi, militariConModifiche, alleatiMilitari, stanzeMilitariOggi, azioniIqOggi,
+  }), [plannerCandidati, produzioneOggi, produzioneConModifiche, ingressoProduzione, scollegateMappa, militariOggi, militariConModifiche, alleatiMilitari, stanzeMilitariOggi, azioniIqOggi]);
 
   // Sezione "MAX" del panel +ERA: a differenza di outdatedSummary (solo gli
   // edifici OBSOLETI rispetto all'era del giocatore), qui interessa TUTTA la
@@ -6862,69 +6930,10 @@ export default function App() {
       { key: "rin", name: t("prodRenovationKit", uiLang),   icon: <img src={iconRinn} alt="" className="icon-16" />, cost: 30, invKey: "renovationKit"         as keyof SpecialKits },
       { key: "imm", name: t("prodStoreBuilding", uiLang),   icon: <img src={iconImm} alt="" className="icon-16" />, cost: 15, invKey: "storeBuilding"         as keyof SpecialKits },
     ];
-    // (solo gli alleati ospitati in un edificio collegato alla strada, vedi alleatoAttivo)
-    const placedAllies = processedImportedAllies.filter(alleatoAttivo);
-
-    // (solo i GE collegati alla strada: uno scollegato non dà valori né bonus moltiplicativi)
-    const filteredGBs = processedGreatBuildings.filter(geCollegato);
-    // Edifici fallback presenti in città (creati al volo perché non nel CSV):
-    // i loro bonus militari reali vanno inclusi nei totali, altrimenti le
-    // statistiche risultano sottostimate.
-    const cityFallbacks = Array.from(fallbackBuildings.values()).filter(b => cityEntityIds.has(b.cityEntityId));
-    // (solo le copie collegate alla strada, vedi copieCollegate)
-    const getBuildingSum = (idx: number, key: "general" | "gbg" | "sped" | "iq") =>
-      cityBuildings.reduce((s, b) => s + b[key][idx] * copieCollegate(b.cityEntityId), 0) +
-      cityFallbacks.reduce((s, b) => s + b[key][idx] * copieCollegate(b.cityEntityId), 0);
-    const getGESum = (idx: number, key: "general" | "gbg" | "sped" | "iq") =>
-      filteredGBs.reduce((s, gb) => s + gb[key][idx], 0);
-    const getAllySum = (idx: number, key: "computedGeneral" | "computedGbg" | "computedSped" | "computedIq") =>
-      placedAllies.reduce((s, a) => { const arr = a[key] as unknown as number[] | undefined; return s + (arr ? arr[idx] : 0); }, 0);
-
-    // GE (Prestige): % moltiplicativi per modalità e slot (Att/Dif rosso, Att/Dif blu)
-    const moltGe = (modalita: string, slot: number) => filteredGBs.reduce((s, gb) => s
-      + (gb.gbMoltiplicativi ?? []).reduce((t, m) => t + (m.modalita === modalita && GB_SLOT_IQ[m.tipo]?.includes(slot) ? m.valore : 0), 0), 0);
-    const statsRows = [
-      { label: t("statRowGlobal", uiLang), color: "red" as const, modalita: "all",
-        bA: getBuildingSum(0, "general"), bD: getBuildingSum(1, "general"),
-        gA: getGESum(0, "general"), gD: getGESum(1, "general"),
-        aA: getAllySum(0, "computedGeneral"), aD: getAllySum(1, "computedGeneral") },
-      { label: t("statRowGlobal", uiLang), color: "blue" as const, modalita: "all",
-        bA: getBuildingSum(2, "general"), bD: getBuildingSum(3, "general"),
-        gA: getGESum(2, "general"), gD: getGESum(3, "general"),
-        aA: getAllySum(2, "computedGeneral"), aD: getAllySum(3, "computedGeneral") },
-      { label: t("sectionGbg", uiLang), color: "red" as const, modalita: "battleground",
-        bA: getBuildingSum(0, "gbg"), bD: getBuildingSum(1, "gbg"),
-        gA: getGESum(0, "gbg"), gD: getGESum(1, "gbg"),
-        aA: getAllySum(0, "computedGbg"), aD: getAllySum(1, "computedGbg"),
-        extraA: getBuildingSum(0, "general") + getGESum(0, "general") + getAllySum(0, "computedGeneral"),
-        extraD: getBuildingSum(1, "general") + getGESum(1, "general") + getAllySum(1, "computedGeneral") },
-      { label: t("sectionGbg", uiLang), color: "blue" as const, modalita: "battleground",
-        bA: getBuildingSum(2, "gbg"), bD: getBuildingSum(3, "gbg"),
-        gA: getGESum(2, "gbg"), gD: getGESum(3, "gbg"),
-        aA: getAllySum(2, "computedGbg"), aD: getAllySum(3, "computedGbg"),
-        extraA: getBuildingSum(2, "general") + getGESum(2, "general") + getAllySum(2, "computedGeneral"),
-        extraD: getBuildingSum(3, "general") + getGESum(3, "general") + getAllySum(3, "computedGeneral") },
-      { label: t("sectionGe", uiLang), color: "red" as const, modalita: "guild_expedition",
-        bA: getBuildingSum(0, "sped"), bD: getBuildingSum(1, "sped"),
-        gA: getGESum(0, "sped"), gD: getGESum(1, "sped"),
-        aA: getAllySum(0, "computedSped"), aD: getAllySum(1, "computedSped"),
-        extraA: getBuildingSum(0, "general") + getGESum(0, "general") + getAllySum(0, "computedGeneral"),
-        extraD: getBuildingSum(1, "general") + getGESum(1, "general") + getAllySum(1, "computedGeneral") },
-      { label: t("sectionGe", uiLang), color: "blue" as const, modalita: "guild_expedition",
-        bA: getBuildingSum(2, "sped"), bD: getBuildingSum(3, "sped"),
-        gA: getGESum(2, "sped"), gD: getGESum(3, "sped"),
-        aA: getAllySum(2, "computedSped"), aD: getAllySum(3, "computedSped"),
-        extraA: getBuildingSum(2, "general") + getGESum(2, "general") + getAllySum(2, "computedGeneral"),
-        extraD: getBuildingSum(3, "general") + getGESum(3, "general") + getAllySum(3, "computedGeneral") },
-      { label: t("sectionQi", uiLang), color: "red" as const, modalita: "guild_raids",
-        bA: getBuildingSum(0, "iq"), bD: getBuildingSum(1, "iq"),
-        gA: getGESum(0, "iq"), gD: getGESum(1, "iq"),
-        aA: getAllySum(0, "computedIq"), aD: getAllySum(1, "computedIq") },
-      { label: t("sectionQi", uiLang), color: "blue" as const, modalita: "guild_raids",
-        bA: getBuildingSum(2, "iq"), bD: getBuildingSum(3, "iq"),
-        gA: getGESum(2, "iq"), gD: getGESum(3, "iq"),
-        aA: getAllySum(2, "computedIq"), aD: getAllySum(3, "computedIq") },
-    ];
+    // Valori militari (04/12/2026): calcolo in utils/militariCitta.ts (lo usa anche il Planner);
+    // qui solo le etichette delle righe
+    const etichettaMil = { all: "statRowGlobal", battleground: "sectionGbg", guild_expedition: "sectionGe", guild_raids: "sectionQi" } as const;
+    const statsRows = militariOggi.map(r => ({ ...r, label: t(etichettaMil[r.modalita], uiLang), color: r.colore }));
 
     // 2.0: il vecchio PROD + STAT diviso in due pannelli nel riquadro della
     // città, aperti da Statistiche nel nastro: Produzione (kit e produzioni
@@ -7218,21 +7227,10 @@ export default function App() {
                   </thead>
                   <tbody>
                     {statsRows.map((row, idx) => {
-                      const extraA = (row as { extraA?: number }).extraA ?? 0;
-                      const extraD = (row as { extraD?: number }).extraD ?? 0;
-                      // Castello: punti percentuali su attacco e difesa (righe rosse: esercito
-                      // attaccante, blu: difensore), nel totale PRIMA dei moltiplicativi dei GE; non nelle IQ
-                      const cas = !bonusCastello || row.modalita === "guild_raids" ? 0 : row.color === "red" ? bonusCastello.att : bonusCastello.dif;
-                      const totalA = row.bA + row.gA + row.aA + extraA + cas;
-                      const totalD = row.bD + row.gD + row.aD + extraD + cas;
+                      // (Castello nel totale prima dei moltiplicativi, non nelle IQ; bonus dei GE: quelli
+                      // della modalità più i globali, tranne nelle IQ: vedi utils/militariCitta.ts)
+                      const { cas, totA: totalA, totD: totalD, pA, pD, bonA, bonD } = row;
                       const colorClass = row.color === "red" ? "text-red-400" : "text-blue-400";
-                      // Bonus moltiplicativi dei GE sul totale: quelli della modalità
-                      // più quelli globali (tranne nelle IQ, dove i boost globali della
-                      // città non contano), sommati fra loro (ipotesi: additivi)
-                      const s0 = row.color === "red" ? 0 : 2;
-                      const pct = (slot: number) => moltGe(row.modalita, slot) + (row.modalita !== "all" && row.modalita !== "guild_raids" ? moltGe("all", slot) : 0);
-                      const pA = pct(s0), pD = pct(s0 + 1);
-                      const bonA = Math.round(totalA * pA / 100), bonD = Math.round(totalD * pD / 100);
                       // come nel gioco: "36,7k / 34,1k" (IQ: numeri piccoli, interi)
                       const fm = (a: number, d: number) => row.modalita === "guild_raids" ? `${formatInt(a)} / ${formatInt(d)}` : `${formatMilK(a)} / ${formatMilK(d)}`;
                       return (
@@ -8142,6 +8140,7 @@ export default function App() {
                   militariCollegatiIniziali={usaJson ? undefined : militariCollegatiOra}
                   scollegatiIniziali={usaJson ? undefined : scollegatiOra}
                   visitata={!usaJson && tipoAttiva === "visitata"}
+                  chiaveModifiche={usaJson ? undefined : `${activeProfileId}-${plannerRev}`}
                   mappa={{ attiva: showCityMap, cambia: () => { const v = !showCityMap; setShowCityMap(v); localStorage.setItem(SHOW_CITY_MAP_KEY, String(v)); } }}
                 />
               </Suspense>

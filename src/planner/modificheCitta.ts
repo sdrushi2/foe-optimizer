@@ -11,6 +11,7 @@
 //  "Configurazione attuale" li salta e li piazza la ricerca).
 // ─────────────────────────────────────────────────────────────────────────────
 
+import type { AlleatoMilitare, RigaMilitare } from "../utils/militariCitta";
 import type { Building } from "../data/buildings";
 import type { IngressoProduzione, Produzione } from "../utils/produzioneCitta";
 import type { CityMapBuilding } from "../data/cityMap";
@@ -76,6 +77,15 @@ export interface CandidatiPlanner {
    *  e copie scollegate dalla strada (mapEntityId: non producono). */
   ingressoProduzione?: IngressoProduzione;
   copieScollegate?: ReadonlySet<string>;
+  /** (04/12/2026) Modifica & Massimizza › Campi: i Valori militari della tab Città oggi e con le
+   *  modifiche (utils/militariCitta.ts), con gli alleati messi nelle stanze nuove e quelli persi. */
+  militariOggi?: readonly RigaMilitare[];
+  militariConModifiche?: (m: Modifiche, valori: NonNullable<CandidatiPlanner["valori"]>) => { righe: RigaMilitare[]; azioni: number; entrano: string[]; escono: string[] };
+  /** Azioni IQ in più della città oggi (per la tabella e per proteggerle in MASSIMIZZA). */
+  azioniIqOggi?: number;
+  /** Alleati posseduti (per MASSIMIZZA: i militari si rimescolano nelle stanze) e stanze militari di oggi. */
+  alleatiMilitari?: readonly AlleatoMilitare[];
+  stanzeMilitariOggi?: number;
 }
 
 /** Riga dell'inventario a una certa era: `c.qty` = copie di quell'era; `era` assente =
