@@ -25,7 +25,7 @@ import { formatDecimal, formatInt } from "../utils/format";
 import { ereBeniGruppo, unaRaccolta, type Produzione } from "../utils/produzioneCitta";
 import * as I from "../assets/icons";
 import { riepilogoCelle, type Aggiunto, type CandidatiPlanner, type CandidatoEra, type Modifiche } from "./modificheCitta";
-import { unisciSoluzioni, type MilitareTutto, type RichiestaTutto, type SoluzioneTutto } from "./massimizzaTutto";
+import { massimizzaTutto, unisciSoluzioni, type MilitareTutto, type RichiestaTutto, type SoluzioneTutto } from "./massimizzaTutto";
 import LavoratoreTutto from "./lavoratoreTutto?worker&inline";
 import { cambiaOrdine, Intestazione, ordina, type Ordine } from "./elenchi";
 import type { AlleatoMilitare } from "../utils/militariCitta";
@@ -38,15 +38,15 @@ const DURATA_TUTTO_MS = Infinity;
 const leggiQuotaBeni = (): number => { try { const x = localStorage.getItem(MM_QUOTA_BENI_KEY), v = Number(x); return x !== null && Number.isInteger(v) && v >= 0 && v <= 100 ? v : 50; } catch { return 50; } };
 /** (05/12/2026, utente) parametri del pannello ricordati: ogni campo letto solo se del tipo giusto,
  *  altrimenti vale quello di base. */
-type Parametri = { slider: number; maxModifiche: number; usaTps: boolean; conLimitati: boolean; soloSenzaStrada: boolean; protMil: boolean;
+type Parametri = { tuttoVerde: boolean; slider: number; maxModifiche: number; usaTps: boolean; conLimitati: boolean; soloSenzaStrada: boolean; protMil: boolean;
   protIq: { azioni: boolean; rosse: boolean; blu: boolean }; sogliaIq: number; protProd: { adm: boolean; mod: boolean; rin: boolean; imm: boolean } };
-const PARAMETRI_BASE: Parametri = { slider: 50, maxModifiche: 0, usaTps: false, conLimitati: false, soloSenzaStrada: false, protMil: true,
+const PARAMETRI_BASE: Parametri = { tuttoVerde: false, slider: 50, maxModifiche: 0, usaTps: false, conLimitati: false, soloSenzaStrada: false, protMil: true,
   protIq: { azioni: true, rosse: true, blu: true }, sogliaIq: 100, protProd: { adm: false, mod: false, rin: false, imm: false } };
 const leggiParametri = (): Parametri => {
   let v: Record<string, unknown> = {};
   try { const x: unknown = JSON.parse(localStorage.getItem(MM_PARAMETRI_KEY) ?? "{}"); if (x && typeof x === "object") v = x as Record<string, unknown>; } catch { /* storage non disponibile o guasto */ }
   const num = (k: "slider" | "maxModifiche" | "sogliaIq", ok: (n: number) => boolean) => (typeof v[k] === "number" && ok(v[k] as number) ? v[k] as number : PARAMETRI_BASE[k]);
-  const bool = (k: "usaTps" | "conLimitati" | "soloSenzaStrada" | "protMil") => (typeof v[k] === "boolean" ? v[k] as boolean : PARAMETRI_BASE[k]);
+  const bool = (k: "usaTps" | "conLimitati" | "soloSenzaStrada" | "protMil" | "tuttoVerde") => (typeof v[k] === "boolean" ? v[k] as boolean : PARAMETRI_BASE[k]);
   const flags = <T extends Record<string, boolean>>(x: unknown, base: T): T => {
     const o = { ...base };
     if (x && typeof x === "object") for (const k of Object.keys(base)) { const b = (x as Record<string, unknown>)[k]; if (typeof b === "boolean") (o as Record<string, boolean>)[k] = b; }
@@ -55,7 +55,7 @@ const leggiParametri = (): Parametri => {
   return {
     slider: num("slider", n => n >= 0 && n <= 100), maxModifiche: num("maxModifiche", n => Number.isInteger(n) && n >= 0 && n <= 999),
     sogliaIq: num("sogliaIq", n => [100, 90, 75, 50].includes(n)),
-    usaTps: bool("usaTps"), conLimitati: bool("conLimitati"), soloSenzaStrada: bool("soloSenzaStrada"), protMil: bool("protMil"),
+    tuttoVerde: bool("tuttoVerde"), usaTps: bool("usaTps"), conLimitati: bool("conLimitati"), soloSenzaStrada: bool("soloSenzaStrada"), protMil: bool("protMil"),
     protIq: flags(v.protIq, PARAMETRI_BASE.protIq), protProd: flags(v.protProd, PARAMETRI_BASE.protProd),
   };
 };
@@ -166,6 +166,8 @@ export default function PannelloTps({ citta, m, candidati, uso, setUso, bersagli
   /** (04/12/2026, utente) un solo MASSIMIZZA con lo slider: 0 = solo PF e beni, 100 = solo Campi, in
    *  mezzo una media (motore: alfa = slider / 100) */
   const [slider, setSlider] = useState(par0.slider);
+  // (05/12/2026, utente) ALL GREEN: solo soluzioni senza perdite di PF, beni e Campi (spento di base)
+  const [tuttoVerde, setTuttoVerde] = useState(par0.tuttoVerde);
   /** (04/12/2026, utente) IQ protette (tutte, al 100% di oggi, di base) */
   const [protIq, setProtIq] = useState(par0.protIq);
   const [sogliaIq, setSogliaIq] = useState(par0.sogliaIq);
@@ -187,26 +189,33 @@ export default function PannelloTps({ citta, m, candidati, uso, setUso, bersagli
     return n;
   });
   useEffect(() => {
-    const p: Parametri = { slider, maxModifiche, usaTps, conLimitati, soloSenzaStrada, protMil, protIq, sogliaIq, protProd };
+    const p: Parametri = { tuttoVerde, slider, maxModifiche, usaTps, conLimitati, soloSenzaStrada, protMil, protIq, sogliaIq, protProd };
     try { localStorage.setItem(MM_PARAMETRI_KEY, JSON.stringify(p)); } catch { /* storage non disponibile */ }
-  }, [slider, maxModifiche, usaTps, conLimitati, soloSenzaStrada, protMil, protIq, sogliaIq, protProd]);
+  }, [tuttoVerde, slider, maxModifiche, usaTps, conLimitati, soloSenzaStrada, protMil, protIq, sogliaIq, protProd]);
   const lavoratori = useRef<Worker[]>([]);
   /** copie della città per unità e righe dell'inventario della ricerca in corso (per ricostruire le modifiche) */
   const mappa = useRef<{ citta: string[][]; inv: CandidatoEra[] } | null>(null);
   // (04/12/2026, utente) tempo trascorso della ricerca senza fine, sul pulsantone
   const [secondi, setSecondi] = useState(0);
+  const secondiRef = useRef(0);
   useEffect(() => {
     if (!cercando) return;
-    const t0 = Date.now(); setSecondi(0);
-    const id = setInterval(() => setSecondi(Math.floor((Date.now() - t0) / 1000)), 1000);
+    const t0 = Date.now(); setSecondi(0); secondiRef.current = 0;
+    const id = setInterval(() => { secondiRef.current = Math.floor((Date.now() - t0) / 1000); setSecondi(secondiRef.current); }, 1000);
     return () => clearInterval(id);
   }, [cercando]);
-  const fermaTutto = () => { lavoratori.current.forEach(w => w.terminate()); lavoratori.current = []; setCercando(false); };
+  const fermaTutto = () => {
+    lavoratori.current.forEach(w => w.terminate()); lavoratori.current = []; setCercando(false);
+    // (05/12/2026) il tempo di questa ricerca si somma a quello già fatto (per il checkpoint)
+    const fatti = secondiRef.current; secondiRef.current = 0; setSecondi(0);
+    setSecondiPrima(p => p + fatti);
+  };
   useEffect(() => () => lavoratori.current.forEach(w => w.terminate()), []);
-  const avviaTutto = () => {
+  /** (05/12/2026) La richiesta della ricerca con le impostazioni di adesso, e la mappa indice → copie/righe. */
+  const preparaRichiesta = (): { req: Omit<RichiestaTutto, "seme">; mp: { citta: string[][]; inv: CandidatoEra[] } } | null => {
     const alfa = slider / 100;
     const ingresso = candidati.ingressoProduzione;
-    if (!ingresso || !valori || cercando) return;
+    if (!ingresso || !valori) return null;
     const stanzeDi = (b?: Building | null) => (b && b.ally > 0 && (b.allyType || "M") === "M" ? b.ally : 0);
     const milDi = (b?: Building | null) => (b ? [0, 1, 2, 3].map(i => (b.general[i] ?? 0) + (b.gbg[i] ?? 0)) : [0, 0, 0, 0]);
     const iqDi = (b?: Building | null) => (b ? [0, 1, 2, 3].map(i => b.iq[i] ?? 0) : [0, 0, 0, 0]);
@@ -265,7 +274,7 @@ export default function PannelloTps({ citta, m, candidati, uso, setUso, bersagli
       ...(qR && qB ? { iq: { base: [qR.totA, qR.totD, qB.totA, qB.totD].map((x, i) => x - attiviOggiIq[i]!), pct: [qR.pA, qR.pD, qB.pA, qB.pD],
         alleati: militariAll.map(a => quattroIq(a.stats)), azioni: candidati.azioniIqOggi ?? 0 } } : {}),
     } : undefined;
-    if (alfa > 0 && !militare) return;
+    if (alfa > 0 && !militare) return null;
     const listaCitta = [...unita.values()].filter(u => u.ids.length);
     // (03/12/2026, utente) senza i limitati, se non chiesti: una città "strutturale" non conta su chi scade
     const righe = (candidati.inventarioEre ?? []).filter(r => {
@@ -281,13 +290,42 @@ export default function PannelloTps({ citta, m, candidati, uso, setUso, bersagli
     const celle = riepilogoCelle(citta, celleSbloccate);
     const req: Omit<RichiestaTutto, "seme"> = {
       ingresso, citta: listaCitta.map(({ ed, gr, costo, pop, ids, mil, stanze, iq, azioni }) => ({ ids, ed, gr, costo, pop, mil, stanze, iq, azioni })), inv, scorte: { ...(candidati.scorte ?? {}) },
-      militare, alfa, quotaBeni: quotaBeni / 100, maxModifiche,
+      militare, alfa, quotaBeni: quotaBeni / 100, maxModifiche, tuttoVerde,
       protezioneIq: { soglia: sogliaIq / 100, azioni: protIq.azioni, rosse: protIq.rosse, blu: protIq.blu },
       bersaglio: alfa < 1 && usaTps && scelto && stat ? { id: scelto.entityId, s: stat as unknown as Record<string, unknown>, age: scelto.era ?? eraGiocatore, tutteLeEre: isAllAgeBuildingId(scelto.entityId) } : null,
       popOggi: candidati.popolazioneLibera ?? 1e12, libere: celle.libere, strade: celle.stradeAttuali, tempoMs: DURATA_TUTTO_MS,
     };
-    mappa.current = { citta: listaCitta.map(u => u.ids), inv: righe };
-    setSoluzioni([]); setScelta(null); setCercando(true);
+    return { req, mp: { citta: listaCitta.map(u => u.ids), inv: righe } };
+  };
+  /** (05/12/2026) Soluzione per identità (copie tolte per mapEntityId, righe dell'inventario per chiave):
+   *  resta valida fra una ricerca e l'altra e nei checkpoint. */
+  type SolIdentita = { tolti: string[]; messi: Array<{ riga: string; n: number }> };
+  const aIdentita = (sol: SoluzioneTutto, mp: { citta: string[][]; inv: CandidatoEra[] }): SolIdentita => ({
+    tolti: sol.tolti.flatMap((n, i) => mp.citta[i]?.slice(0, n) ?? []),
+    messi: sol.messi.flatMap((n, i) => (n > 0 && mp.inv[i] ? [{ riga: mp.inv[i]!.key, n }] : [])),
+  });
+  /** Da identità a indici della mappa nuova; null se una copia o una riga non c'è più. */
+  const daIdentita = (x: SolIdentita, mp: { citta: string[][]; inv: CandidatoEra[] }): { tolti: number[]; messi: number[] } | null => {
+    const dove = new Map<string, number>();
+    mp.citta.forEach((ids, i) => ids.forEach(id => dove.set(id, i)));
+    const tolti = new Array<number>(mp.citta.length).fill(0), messi = new Array<number>(mp.inv.length).fill(0);
+    for (const id of x.tolti) { const i = dove.get(id); if (i === undefined) return null; tolti[i]!++; }
+    for (const { riga, n } of x.messi) { const i = mp.inv.findIndex(r => r.key === riga); if (i < 0 || n > (mp.inv[i]!.c.qty ?? 0)) return null; messi[i]! += n; }
+    return { tolti, messi };
+  };
+  // (05/12/2026, utente) secondi di ricerca già fatti (checkpoint e ricerche precedenti)
+  const [secondiPrima, setSecondiPrima] = useState(0);
+  const avviaTutto = () => {
+    if (cercando) return;
+    const pr = preparaRichiesta();
+    if (!pr) return;
+    // (05/12/2026, utente) si riparte dalle soluzioni in lista (anche caricate da un checkpoint)
+    const vecchia = mappa.current;
+    const iniziali = vecchia ? soluzioni.map(s => daIdentita(aIdentita(s, vecchia), pr.mp)).filter((x): x is { tolti: number[]; messi: number[] } => !!x) : [];
+    const req = { ...pr.req, ...(iniziali.length ? { iniziali } : {}) };
+    mappa.current = pr.mp;
+    if (!iniziali.length) setSecondiPrima(0);
+    setScelta(null); setCercando(true);
     const quanti = Math.max(1, Math.min(4, (navigator.hardwareConcurrency || 4) - 1));
     const liste: SoluzioneTutto[][] = Array.from({ length: quanti }, () => []);
     let finiti = 0;
@@ -304,6 +342,86 @@ export default function PannelloTps({ citta, m, candidati, uso, setUso, bersagli
       return w;
     });
   };
+  // ── (05/12/2026, utente) Checkpoint: "Salva risultati" scarica impostazioni e soluzioni (per identità
+  // delle copie), "Carica risultati" le rimette e ricalcola le soluzioni con la città di adesso.
+  const [avvisoCk, setAvvisoCk] = useState<{ testo: string; errore: boolean } | null>(null);
+  // (05/12/2026, utente) l'avviso sparisce da solo: 4 s se tutto bene, 8 s per gli errori
+  useEffect(() => {
+    if (!avvisoCk) return;
+    const id = setTimeout(() => setAvvisoCk(null), avvisoCk.errore ? 8000 : 4000);
+    return () => clearTimeout(id);
+  }, [avvisoCk]);
+  const fileRef = useRef<HTMLInputElement>(null);
+  const salvaRisultati = () => {
+    const mp = mappa.current;
+    if (!mp || !soluzioni.length) return;
+    const id = candidati.identita;
+    const dati = {
+      formato: "foe-optimizer-massimizza", versione: 1, data: new Date().toISOString(),
+      citta: id ?? null, secondi: secondiPrima + secondiRef.current,
+      impostazioni: { slider, quotaBeni, maxModifiche, tuttoVerde, usaTps, conLimitati, soloSenzaStrada, protMil, protIq, sogliaIq, protProd,
+        ereBloccate: [...ereBloccate], uso, bersaglio },
+      soluzioni: soluzioni.map(x => aIdentita(x, mp)),
+    };
+    const blob = new Blob([JSON.stringify(dati)], { type: "application/json" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = `${(id?.nome || "citta").replace(/[^\w.-]+/g, "_")}-massimizza-${new Date().toISOString().slice(0, 10)}.json`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  };
+  /** Soluzioni del checkpoint da ricalcolare dopo che le impostazioni caricate sono entrate nello stato. */
+  const [daCaricare, setDaCaricare] = useState<{ soluzioni: SolIdentita[]; secondi: number } | null>(null);
+  const caricaRisultati = async (file: File) => {
+    setAvvisoCk(null);
+    let d: Record<string, unknown>;
+    try { d = JSON.parse(await file.text()) as Record<string, unknown>; } catch { setAvvisoCk({ testo: t("mmCkNonValido", uiLang) as string, errore: true }); return; }
+    if (d.formato !== "foe-optimizer-massimizza" || !Array.isArray(d.soluzioni) || !d.impostazioni || typeof d.impostazioni !== "object") {
+      setAvvisoCk({ testo: t("mmCkNonValido", uiLang) as string, errore: true }); return;
+    }
+    const c = d.citta as { playerId?: number | null; mondo?: string; nome?: string } | null, id = candidati.identita;
+    if (c && id && ((c.playerId != null && id.playerId != null && c.playerId !== id.playerId) || (c.mondo && id.mondo && c.mondo !== id.mondo))) {
+      setAvvisoCk({ testo: (t("mmCkAltraCitta", uiLang) as string).replace("{nome}", c.nome ?? "?"), errore: true }); return;
+    }
+    const im = d.impostazioni as Record<string, unknown>;
+    const num = (v: unknown, ok: (n: number) => boolean) => (typeof v === "number" && ok(v) ? v : undefined);
+    const bool = (v: unknown) => (typeof v === "boolean" ? v : undefined);
+    const f = (v: unknown, k: string) => (v && typeof v === "object" && typeof (v as Record<string, unknown>)[k] === "boolean" ? (v as Record<string, boolean>)[k]! : undefined);
+    const sl = num(im.slider, n => n >= 0 && n <= 100); if (sl !== undefined) setSlider(sl);
+    const qb = num(im.quotaBeni, n => n >= 0 && n <= 100); if (qb !== undefined) cambiaQuotaBeni(qb);
+    const mm = num(im.maxModifiche, n => Number.isInteger(n) && n >= 0 && n <= 999); if (mm !== undefined) setMaxModifiche(mm);
+    const so = num(im.sogliaIq, n => [100, 90, 75, 50].includes(n)); if (so !== undefined) setSogliaIq(so);
+    for (const [v, set] of [[im.tuttoVerde, setTuttoVerde], [im.usaTps, setUsaTps], [im.conLimitati, setConLimitati], [im.soloSenzaStrada, setSoloSenzaStrada], [im.protMil, setProtMil]] as const) {
+      const b = bool(v); if (b !== undefined) set(b);
+    }
+    setProtIq(p => ({ azioni: f(im.protIq, "azioni") ?? p.azioni, rosse: f(im.protIq, "rosse") ?? p.rosse, blu: f(im.protIq, "blu") ?? p.blu }));
+    setProtProd(p => ({ adm: f(im.protProd, "adm") ?? p.adm, mod: f(im.protProd, "mod") ?? p.mod, rin: f(im.protProd, "rin") ?? p.rin, imm: f(im.protProd, "imm") ?? p.imm }));
+    if (Array.isArray(im.ereBloccate)) {
+      const n = new Set(im.ereBloccate.filter((x): x is number => typeof x === "number"));
+      setEreBloccate(n);
+      try { localStorage.setItem(MM_ERE_BLOCCATE_KEY, JSON.stringify([...n])); } catch { /* storage non disponibile */ }
+    }
+    if (typeof im.uso === "string" && USI.some(u => u.id === im.uso)) setUso(im.uso as UsoTps);
+    const bs = im.bersaglio as Bersaglio | null | undefined;
+    if (bs === null || (bs && typeof bs.entityId === "string")) setBersaglio(bs ?? null);
+    const sols = (d.soluzioni as unknown[]).filter((x): x is SolIdentita => !!x && typeof x === "object"
+      && Array.isArray((x as SolIdentita).tolti) && Array.isArray((x as SolIdentita).messi));
+    setDaCaricare({ soluzioni: sols, secondi: typeof d.secondi === "number" ? d.secondi : 0 });
+  };
+  // dopo il render con le impostazioni caricate: soluzioni ricalcolate con la città di adesso
+  useEffect(() => {
+    if (!daCaricare) return;
+    setDaCaricare(null);
+    const pr = preparaRichiesta();
+    if (!pr) { setAvvisoCk({ testo: t("mmCkNonValido", uiLang) as string, errore: true }); return; }
+    const iniziali = daCaricare.soluzioni.map(x => daIdentita(x, pr.mp)).filter((x): x is { tolti: number[]; messi: number[] } => !!x);
+    const res = iniziali.length ? massimizzaTutto({ ...pr.req, seme: 1, iniziali, soloValuta: true }) : [];
+    mappa.current = pr.mp;
+    setSoluzioni(unisciSoluzioni([res])); setScelta(null); setSecondiPrima(daCaricare.secondi);
+    const scartate = daCaricare.soluzioni.length - iniziali.length;
+    setAvvisoCk({ testo: (t("mmCkCaricate", uiLang) as string).replace("{n}", String(res.length)) + (scartate ? " " + (t("mmCkScartate", uiLang) as string).replace("{n}", String(scartate)) : ""), errore: false });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [daCaricare]);
   /** Elenco diradato: la prima, l'ultima e quelle che guadagnano almeno il 3% più dell'ultima tenuta
    *  (con centinaia di soluzioni la lista resterebbe illeggibile). */
   const diradate = useMemo(() => {
@@ -565,7 +683,7 @@ export default function PannelloTps({ citta, m, candidati, uso, setUso, bersagli
           title={t("tpsTuttoTitle", uiLang)}
           className={`w-full rounded-lg border-2 px-3 py-4 text-xl font-extrabold uppercase tracking-wider disabled:cursor-not-allowed disabled:opacity-40 ${cercando
             ? "border-amber-500 bg-amber-900/60 text-amber-100 hover:bg-amber-800/60" : "border-emerald-400 bg-emerald-700 text-white shadow-lg shadow-emerald-900/50 hover:bg-emerald-600"}`}>
-          {cercando ? `${t("tpsTuttoFerma", uiLang)} · ${Math.floor(secondi / 60)}:${String(secondi % 60).padStart(2, "0")}` : t("tpsTutto", uiLang)}
+          {cercando ? `${t("tpsTuttoFerma", uiLang)} · ${Math.floor((secondiPrima + secondi) / 60)}:${String((secondiPrima + secondi) % 60).padStart(2, "0")}` : t("tpsTutto", uiLang)}
         </button>
         <div className="mt-2" title={t("mmSliderTitle", uiLang)}>
           <div className="flex justify-between text-[11px] font-bold uppercase tracking-wide">
@@ -577,7 +695,8 @@ export default function PannelloTps({ citta, m, candidati, uso, setUso, bersagli
             onInput={e => setSlider(Number(e.currentTarget.value))} className="w-full accent-amber-400 disabled:opacity-40" />
         </div>
         {/* (04/12/2026, utente) secondo slider: quanto contano PF e beni dentro la produzione */}
-        <div className={`mt-2 ${slider === 100 ? "opacity-40" : ""}`} title={t("mmMixTitle", uiLang)}>
+        <div className="mt-2 flex items-end gap-2">
+        <div className={`min-w-0 flex-1 ${slider === 100 ? "opacity-40" : ""}`} title={t("mmMixTitle", uiLang)}>
           <div className="flex justify-between text-[11px] font-bold uppercase tracking-wide">
             <span className={quotaBeni < 50 ? "text-emerald-300" : "text-slate-500"}>{t("mmMixPf", uiLang)}</span>
             <span className="text-slate-400">{`${100 - quotaBeni} / ${quotaBeni}`}</span>
@@ -585,6 +704,12 @@ export default function PannelloTps({ citta, m, candidati, uso, setUso, bersagli
           </div>
           <input type="range" min={0} max={100} step={10} value={quotaBeni} disabled={cercando} aria-label={t("mmMixTitle", uiLang)}
             onInput={e => cambiaQuotaBeni(Number(e.currentTarget.value))} className="w-full accent-emerald-400 disabled:opacity-40" />
+        </div>
+        {/* (05/12/2026, utente) ALL GREEN: solo soluzioni senza perdite di PF, beni e Campi */}
+        <button type="button" aria-pressed={tuttoVerde} disabled={cercando} onClick={() => setTuttoVerde(v => !v)} title={t("mmTuttoVerdeTitle", uiLang)}
+          className={`shrink-0 rounded border px-2 py-1 text-[11px] font-extrabold tracking-wide disabled:opacity-40 ${tuttoVerde ? "border-emerald-400 bg-emerald-700 text-white shadow-[0_0_8px_rgba(52,211,153,0.5)]" : "border-slate-600 bg-slate-800 text-slate-400 hover:text-slate-200"}`}>
+          {t("mmTuttoVerde", uiLang)}
+        </button>
         </div>
         {/* (04/12/2026, utente) al massimo tante modifiche (0 = nessun limite) */}
         <div className="mt-2 flex items-center gap-1.5">
@@ -683,6 +808,21 @@ export default function PannelloTps({ citta, m, candidati, uso, setUso, bersagli
       {(
         <div className="relative my-2 min-h-[24.75rem] w-[23.5rem] shrink-0 self-stretch">
           <div className="absolute inset-0 flex flex-col rounded border border-slate-800">
+            {/* (05/12/2026, utente) checkpoint: prima riga, sopra l'intestazione */}
+            <div className="flex items-center gap-1.5 border-b border-slate-800 bg-slate-900 px-2 py-1 text-[11px]">
+              <button type="button" onClick={salvaRisultati} disabled={!soluzioni.length || cercando} title={t("mmCkSalvaTitle", uiLang)}
+                className="rounded border border-slate-600 bg-slate-800 px-2 py-0.5 font-semibold text-slate-200 hover:bg-slate-700 disabled:opacity-40">{t("mmCkSalva", uiLang)}</button>
+              <button type="button" onClick={() => fileRef.current?.click()} disabled={cercando} title={t("mmCkCaricaTitle", uiLang)}
+                className="rounded border border-slate-600 bg-slate-800 px-2 py-0.5 font-semibold text-slate-200 hover:bg-slate-700 disabled:opacity-40">{t("mmCkCarica", uiLang)}</button>
+              {/* (05/12/2026, utente) via le soluzioni e il tempo: la prossima ricerca riparte da zero */}
+              <button type="button" onClick={() => { setSoluzioni([]); setScelta(null); setSecondiPrima(0); mappa.current = null; setAvvisoCk(null); }}
+                disabled={!soluzioni.length || cercando} title={t("mmCkAzzeraTitle", uiLang)}
+                className="rounded border border-slate-600 bg-slate-800 px-2 py-0.5 font-semibold text-slate-200 hover:bg-slate-700 disabled:opacity-40">{t("mmCkAzzera", uiLang)}</button>
+              <input ref={fileRef} type="file" accept=".json,application/json" className="hidden"
+                onChange={e => { const fl = e.currentTarget.files?.[0]; e.currentTarget.value = ""; if (fl) void caricaRisultati(fl); }} />
+            </div>
+            {/* (05/12/2026, utente) l'esito del caricamento in una seconda riga che sparisce da sola */}
+            {avvisoCk && <div className={`truncate border-b border-slate-800 bg-slate-900 px-2 py-1 text-[11px] ${avvisoCk.errore ? "text-red-300" : "text-emerald-300"}`} title={avvisoCk.testo}>{avvisoCk.testo}</div>}
             {/* intestazione dentro la zona che scorre (sticky): stesse colonne e stessa larghezza delle righe */}
             <div className="min-h-0 flex-1 overflow-y-auto">
               <div className={`${colonneSol} sticky top-0 z-10 border-b border-slate-800 bg-slate-950 px-2 py-1 text-[11px] text-slate-400`}>

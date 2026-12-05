@@ -67,6 +67,12 @@ export interface RichiestaTutto {
   /** (04/12/2026) Campi e peso del punteggio (assenti = solo PF e beni) */
   militare?: MilitareTutto;
   protezioneIq?: ProtezioneIq;
+  /** (05/12/2026, utente) ALL GREEN: in elenco solo soluzioni senza perdite di PF, beni e Campi (totale). */
+  tuttoVerde?: boolean;
+  /** (05/12/2026, utente) checkpoint: soluzioni da cui ripartire (copie tolte e messe per indice di
+   *  città e inventario); con `soloValuta` si ricalcolano e basta, senza cercare. */
+  iniziali?: Array<{ tolti: number[]; messi: number[] }>;
+  soloValuta?: boolean;
   alfa?: number;
   /** (04/12/2026, utente) secondo slider: quota dei beni nella produzione (0 = solo PF, 1 = solo beni;
    *  assente = 0,5). La produzione è la media pesata delle variazioni % di PF e beni. */
@@ -201,6 +207,8 @@ export function valutatore(req: RichiestaTutto) {
 
 /** (04/12/2026, utente) Quanto pesa una perdita rispetto a un guadagno nel Voto. */
 const PESO_PERDITE = 3;
+/** (05/12/2026) ALL GREEN: quanto pesa, nel punteggio, andare sotto oggi (vedi `violazione`). */
+const PESO_VERDE = 20; // banco (alfa 0,3, 20 s, 3 semi): peso 1 → Voto 3,2–3,6%, peso 20 → 4,7–6,2%
 
 
 export function massimizzaTutto(req: RichiestaTutto, avviso?: (s: SoluzioneTutto[]) => void): SoluzioneTutto[] {
@@ -268,10 +276,20 @@ export function massimizzaTutto(req: RichiestaTutto, avviso?: (s: SoluzioneTutto
     azioni: prot.azioni ? (zero.azioni ?? 0) * prot.soglia : -Infinity,
     iq: zero.iq.map((x, k) => ((k < 2 ? prot.rosse : prot.blu) ? x * prot.soglia : -Infinity)),
   } : null;
-  const violazione = (v: { iq?: number[]; azioni?: number }) => {
-    if (!minimi || !v.iq) return 0;
-    let x = minimi.azioni > 0 ? Math.max(0, minimi.azioni - (v.azioni ?? 0) - 1e-9) / minimi.azioni : 0;
-    v.iq.forEach((q, k) => { const m = minimi.iq[k]!; if (m > 0) x += Math.max(0, m - q - 1e-9) / m; });
+  const violazione = (v: { pf: number; beni: number; campi?: number[]; iq?: number[]; azioni?: number }) => {
+    let x = 0;
+    if (minimi && v.iq) {
+      x += minimi.azioni > 0 ? Math.max(0, minimi.azioni - (v.azioni ?? 0) - 1e-9) / minimi.azioni : 0;
+      v.iq.forEach((q, k) => { const m = minimi.iq[k]!; if (m > 0) x += Math.max(0, m - q - 1e-9) / m; });
+    }
+    // (05/12/2026, utente) ALL GREEN: PF, beni e totale dei Campi non sotto oggi (stessa penalità delle IQ)
+    // (peso PESO_VERDE: la ricerca deve restare vicino alle soluzioni valide, altrimenti insegue la
+    // produzione e passa quasi tutto il tempo con i Campi in calo)
+    if (req.tuttoVerde) {
+      let y = Math.max(0, zero.pf - v.pf - 1e-9) / pf0 + Math.max(0, zero.beni - v.beni - 1e-9) / beni0;
+      if (v.campi && zero.campi) y += Math.max(0, tot0 - v.campi.reduce((a, b) => a + b, 0) - 1e-9) / tot0;
+      x += PESO_VERDE * y;
+    }
     return x;
   };
   // (04/12/2026, utente) Voto: (1 − alfa) × f(Δ% PF + beni) + alfa × f(Δ% Campi), con f(x) = x se
@@ -344,6 +362,19 @@ export function massimizzaTutto(req: RichiestaTutto, avviso?: (s: SoluzioneTutto
     }
     return attuale;
   };
+
+  /** Porta lo stato a una soluzione (da zero); falso se non si può (copie o righe in più del possibile). */
+  const vaiA = (sol: { tolti: readonly number[]; messi: readonly number[] }) => {
+    tolti.fill(0); messi.fill(0); nMod = 0; usate.clear(); spazio = req.libere - req.strade; pop = req.popOggi;
+    if (sol.tolti.length !== nC || sol.messi.length !== nI) return false;
+    for (let i = 0; i < nC; i++) { if (sol.tolti[i]! > req.citta[i]!.ids.length) return false; for (let k = 0; k < sol.tolti[i]!; k++) togli(i, 1); }
+    for (let i = 0; i < nI; i++) for (let k = 0; k < sol.messi[i]!; k++) { if (!puoMettere(i)) return false; metti(i, 1); }
+    return true;
+  };
+  // (05/12/2026) checkpoint: le soluzioni caricate si ricalcolano con le impostazioni di adesso
+  for (const sol of req.iniziali ?? []) { diario.length = 0; if (vaiA(sol) && valido()) registra(punteggio()); }
+  if (req.soloValuta) return elenco();
+  if (req.iniziali?.length) vaiA({ tolti: new Array<number>(nC).fill(0), messi: new Array<number>(nI).fill(0) });
 
   const fine = Date.now() + req.tempoMs;
   let ultimoAvviso = Date.now();

@@ -5,7 +5,7 @@
 - Settlements › Mughal: Last mission, to reach 1500 diplomacy rebuilding the city from scratch: one solution for each number of Chahar baghs
 
 ### Update
-- Planner › Edit & Maximize: Maximize searches until you stop it, balancing FP, goods and GBG with two sliders, with a limit on changes and without touching what you protect (QI, military buildings, fragment productions, goods of past ages)
+- Planner › Edit & Maximize: Maximize searches until you stop it, balancing FP, goods and GBG with two sliders (or only loss-free solutions with ALL GREEN), with a limit on changes and without touching what you protect (QI, military buildings, fragment productions, goods of past ages); with Save and Load results the search can be resumed another time
 - Planner › Edit & Maximize: GBG stats before and after the changes and optional use of the FSPs produced
 - Planner: city changes are kept when you switch tabs and press Reset
 - Settlements › Optimize diplomacy: also tries buildings that take longer to build (for example Polynesia's Statues) and shows for each solution the construction wait and the time to rebuild what is removed; the legend shows each building's construction time

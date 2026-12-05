@@ -88,6 +88,8 @@ export interface CandidatiPlanner {
   stanzeMilitariOggi?: number;
   /** (05/12/2026, utente) kit Immagazzina edificio in inventario (servono per togliere senza vendere). */
   kitImmagazzina?: number;
+  /** (05/12/2026) Di quale città si tratta (giocatore e mondo): per i checkpoint di MASSIMIZZA. */
+  identita?: { playerId: number | null; nome: string; mondo?: string };
 }
 
 /** Riga dell'inventario a una certa era: `c.qty` = copie di quell'era; `era` assente =
