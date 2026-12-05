@@ -328,7 +328,7 @@ export default function PannelloTps({ citta, m, candidati, uso, setUso, bersagli
     return { tolti, aggiunti };
   };
   /** Ordinamento delle soluzioni (intestazioni cliccabili): di partenza per numero di modifiche. */
-  const [ordSol, setOrdSol] = useState<Ordine<"modifiche" | "pf" | "beni" | "voto" | "dCampi">>({ k: "modifiche", dir: 1 });
+  const [ordSol, setOrdSol] = useState<Ordine<"modifiche" | "pf" | "beni" | "voto" | "dCampi">>({ k: "voto", dir: -1 }); // (05/12/2026, utente) di base per Voto, dal migliore
   const clicSol = (k: "modifiche" | "pf" | "beni" | "voto" | "dCampi") => setOrdSol(o => cambiaOrdine(o, k, x => (x === "modifiche" ? 1 : -1)));
   // (04/12/2026, utente) ogni soluzione con quanto cambia il minimo dei Campi (alleati compresi)
   // (04/12/2026, utente) colonna Campi: sempre la variazione del totale delle quattro statistiche
