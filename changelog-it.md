@@ -5,13 +5,13 @@
 - Insediamenti › Mughal: Ultima missione, per arrivare a 1500 di diplomazia ricostruendo la città da zero: una soluzione per ogni numero di Chahar bagh
 
 ### Aggiornamenti
-- Planner › Modifica & Massimizza: interruttore "Includi l'uso dei TPS prodotti" e statistiche dei Campi prima e dopo le modifiche, alleati compresi; un solo Massimizza, che cerca finché non lo fermi, con lo slider fra PF & beni e Campi (bilanciati fra rosso e blu) un secondo slider fra PF e beni, un limite di modifiche e l'opzione dei soli edifici senza strada, che protegge azioni e statistiche delle IQ, gli edifici militari, le produzioni a frammenti scelte e, col lucchetto, i beni delle ere passate
-- Planner › Modifica & Massimizza e Incrementa: le differenze militari mostrano Generale + Campi e Generale + Spedizioni, o separati con l'interruttore Somma %
-- Planner: le modifiche alla città restano cambiando scheda e premendo Reset (si tolgono con Ripristina città); con modifiche il pulsante Modifica & Massimizza è verde
+- Planner › Modifica & Massimizza: Massimizza cerca finché non lo fermi, bilanciando PF, beni e Campi con due slider, con un limite di modifiche e senza toccare quello che proteggi (IQ, edifici militari, produzioni a frammenti, beni delle ere passate)
+- Planner › Modifica & Massimizza: statistiche dei Campi prima e dopo le modifiche e uso dei TPS prodotti facoltativo
+- Planner: le modifiche alla città restano cambiando scheda e premendo Reset
 
 ### Correzioni
-- Città › Valori militari: gli alleati non cambiano più con i filtri e l'opzione "Livello 100" della scheda Alleati
-- Planner: il nastro restava bloccato con i pulsanti spenti se uno scenario si interrompeva per un errore, se si premeva Completa mentre la Girandola 2 sceglieva ancora il municipio o dopo Annulla completamento
+- Città › Valori militari: gli alleati non cambiano più con i filtri della scheda Alleati
+- Planner: in alcuni casi il nastro restava bloccato con tutti i pulsanti spenti
 
 ---
 

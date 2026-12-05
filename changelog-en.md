@@ -5,13 +5,13 @@
 - Settlements › Mughal: Last mission, to reach 1500 diplomacy rebuilding the city from scratch: one solution for each number of Chahar baghs
 
 ### Update
-- Planner › Edit & Maximize: "Include using the FSPs produced" switch and GBG stats before and after the changes, allies included; a single Maximize, searching until you stop it, with a slider between FP & goods and GBG (balanced between red and blue) a second slider between FP and goods, a limit on changes and the option of buildings without road only, which protects QI actions and stats, military buildings, the fragment productions you pick and, with the padlock, goods of past ages
-- Planner › Edit & Maximize and Boost: military differences show General + GBG and General + GE, or separate with the Sum % switch
-- Planner: city changes are kept when you switch tabs and press Reset (Restore city removes them); with changes the Edit & Maximize button turns green
+- Planner › Edit & Maximize: Maximize searches until you stop it, balancing FP, goods and GBG with two sliders, with a limit on changes and without touching what you protect (QI, military buildings, fragment productions, goods of past ages)
+- Planner › Edit & Maximize: GBG stats before and after the changes and optional use of the FSPs produced
+- Planner: city changes are kept when you switch tabs and press Reset
 
 ### Bug Fixes
-- City › Military values: allies no longer change with the filters and the "Level 100" option of the Allies tab
-- Planner: the ribbon stayed stuck with its buttons off if a scenario stopped because of an error, if Complete was pressed while Pinwheel 2 was still choosing the town hall, or after Undo completion
+- City › Military values: allies no longer change with the filters of the Allies tab
+- Planner: in some cases the ribbon got stuck with every button off
 
 ---
 

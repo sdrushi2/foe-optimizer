@@ -30,12 +30,35 @@ import LavoratoreTutto from "./lavoratoreTutto?worker&inline";
 import { cambiaOrdine, Intestazione, ordina, type Ordine } from "./elenchi";
 import type { AlleatoMilitare } from "../utils/militariCitta";
 import { campiConBonus, iqConBonus } from "../utils/militariCitta";
-import { MM_ERE_BLOCCATE_KEY, MM_QUOTA_BENI_KEY } from "../utils/storage";
+import { MM_ERE_BLOCCATE_KEY, MM_PARAMETRI_KEY, MM_QUOTA_BENI_KEY } from "../utils/storage";
 
 /** Durata di una ricerca di MASSIMIZZA TUTTO (si può fermare prima). */
 /** (04/12/2026, utente) la ricerca va avanti finché non si preme Ferma. */
 const DURATA_TUTTO_MS = Infinity;
 const leggiQuotaBeni = (): number => { try { const x = localStorage.getItem(MM_QUOTA_BENI_KEY), v = Number(x); return x !== null && Number.isInteger(v) && v >= 0 && v <= 100 ? v : 50; } catch { return 50; } };
+/** (05/12/2026, utente) parametri del pannello ricordati: ogni campo letto solo se del tipo giusto,
+ *  altrimenti vale quello di base. */
+type Parametri = { slider: number; maxModifiche: number; usaTps: boolean; conLimitati: boolean; soloSenzaStrada: boolean; protMil: boolean;
+  protIq: { azioni: boolean; rosse: boolean; blu: boolean }; sogliaIq: number; protProd: { adm: boolean; mod: boolean; rin: boolean; imm: boolean } };
+const PARAMETRI_BASE: Parametri = { slider: 50, maxModifiche: 0, usaTps: false, conLimitati: false, soloSenzaStrada: false, protMil: true,
+  protIq: { azioni: true, rosse: true, blu: true }, sogliaIq: 100, protProd: { adm: false, mod: false, rin: false, imm: false } };
+const leggiParametri = (): Parametri => {
+  let v: Record<string, unknown> = {};
+  try { const x: unknown = JSON.parse(localStorage.getItem(MM_PARAMETRI_KEY) ?? "{}"); if (x && typeof x === "object") v = x as Record<string, unknown>; } catch { /* storage non disponibile o guasto */ }
+  const num = (k: "slider" | "maxModifiche" | "sogliaIq", ok: (n: number) => boolean) => (typeof v[k] === "number" && ok(v[k] as number) ? v[k] as number : PARAMETRI_BASE[k]);
+  const bool = (k: "usaTps" | "conLimitati" | "soloSenzaStrada" | "protMil") => (typeof v[k] === "boolean" ? v[k] as boolean : PARAMETRI_BASE[k]);
+  const flags = <T extends Record<string, boolean>>(x: unknown, base: T): T => {
+    const o = { ...base };
+    if (x && typeof x === "object") for (const k of Object.keys(base)) { const b = (x as Record<string, unknown>)[k]; if (typeof b === "boolean") (o as Record<string, boolean>)[k] = b; }
+    return o;
+  };
+  return {
+    slider: num("slider", n => n >= 0 && n <= 100), maxModifiche: num("maxModifiche", n => Number.isInteger(n) && n >= 0 && n <= 999),
+    sogliaIq: num("sogliaIq", n => [100, 90, 75, 50].includes(n)),
+    usaTps: bool("usaTps"), conLimitati: bool("conLimitati"), soloSenzaStrada: bool("soloSenzaStrada"), protMil: bool("protMil"),
+    protIq: flags(v.protIq, PARAMETRI_BASE.protIq), protProd: flags(v.protProd, PARAMETRI_BASE.protProd),
+  };
+};
 const leggiEreBloccate = (): ReadonlySet<number> => {
   try { const v: unknown = JSON.parse(localStorage.getItem(MM_ERE_BLOCCATE_KEY) ?? "[]"); return new Set(Array.isArray(v) ? v.filter((x): x is number => typeof x === "number") : []); }
   catch { return new Set(); }
@@ -128,32 +151,34 @@ export default function PannelloTps({ citta, m, candidati, uso, setUso, bersagli
   // ── MASSIMIZZA TUTTO: worker che cercano tolti/messi con la Differenza PF + beni più alta
   const [soluzioni, setSoluzioni] = useState<SoluzioneTutto[]>([]);
   const [cercando, setCercando] = useState(false);
+  // (05/12/2026, utente) tutti i parametri del pannello si ricordano (letti una volta al montaggio)
+  const [par0] = useState(leggiParametri);
   /** Anche gli edifici limitati dell'inventario (spento: rendono solo finché non scadono) */
-  const [conLimitati, setConLimitati] = useState(false);
+  const [conLimitati, setConLimitati] = useState(par0.conLimitati);
   // (05/12/2026, utente) solo edifici senza strada dall'inventario: nelle città dense quelli con strada
   // sono difficili da piazzare davvero (spenti di default)
-  const [soloSenzaStrada, setSoloSenzaStrada] = useState(false);
+  const [soloSenzaStrada, setSoloSenzaStrada] = useState(par0.soloSenzaStrada);
   /** (04/12/2026, utente) Uso dei TPS prodotti (spento di default, utente 04/12): spento, niente colonne dei TPS e la
    *  Differenza (e MASSIMIZZA PF & BENI) guardano solo la produzione della città. */
-  const [usaTps, setUsaTps] = useState(false);
+  const [usaTps, setUsaTps] = useState(par0.usaTps);
   const [scelta, setScelta] = useState<number | null>(null);
   /** (04/12/2026) cosa ha cercato l'ultima ricerca (PF e beni o Campi) e la misura dei Campi */
   /** (04/12/2026, utente) un solo MASSIMIZZA con lo slider: 0 = solo PF e beni, 100 = solo Campi, in
    *  mezzo una media (motore: alfa = slider / 100) */
-  const [slider, setSlider] = useState(50);
+  const [slider, setSlider] = useState(par0.slider);
   /** (04/12/2026, utente) IQ protette (tutte, al 100% di oggi, di base) */
-  const [protIq, setProtIq] = useState({ azioni: true, rosse: true, blu: true });
-  const [sogliaIq, setSogliaIq] = useState(100);
+  const [protIq, setProtIq] = useState(par0.protIq);
+  const [sogliaIq, setSogliaIq] = useState(par0.sogliaIq);
   // (04/12/2026, utente) edifici militari (Tana dei furfanti, caserme…) intoccabili: servono per le truppe
-  const [protMil, setProtMil] = useState(true);
+  const [protMil, setProtMil] = useState(par0.protMil);
   // (04/12/2026, utente) produzioni a frammenti da proteggere (spente di default): chi le dà non si toglie
-  const [protProd, setProtProd] = useState({ adm: false, mod: false, rin: false, imm: false });
+  const [protProd, setProtProd] = useState(par0.protProd);
   // (04/12/2026, utente) lucchetti sui beni delle ere passate: le copie che li producono non si tolgono
   // (ricordati fra una visita e l'altra)
   // (04/12/2026, utente) secondo slider: PF ↔ beni dentro la produzione (ricordato)
   const [quotaBeni, setQuotaBeni] = useState(leggiQuotaBeni);
-  // (04/12/2026, utente) "Modifiche massime" per le prove: 0 = nessun limite (riparte sempre da 0)
-  const [maxModifiche, setMaxModifiche] = useState(0);
+  // (04/12/2026, utente) "Modifiche massime" per le prove: 0 = nessun limite (ricordato dal 05/12)
+  const [maxModifiche, setMaxModifiche] = useState(par0.maxModifiche);
   const cambiaQuotaBeni = (v: number) => { setQuotaBeni(v); try { localStorage.setItem(MM_QUOTA_BENI_KEY, String(v)); } catch { /* storage non disponibile */ } };
   const [ereBloccate, setEreBloccate] = useState<ReadonlySet<number>>(leggiEreBloccate);
   const cambiaEra = (era: number) => setEreBloccate(x => {
@@ -161,6 +186,10 @@ export default function PannelloTps({ citta, m, candidati, uso, setUso, bersagli
     try { localStorage.setItem(MM_ERE_BLOCCATE_KEY, JSON.stringify([...n])); } catch { /* storage non disponibile */ }
     return n;
   });
+  useEffect(() => {
+    const p: Parametri = { slider, maxModifiche, usaTps, conLimitati, soloSenzaStrada, protMil, protIq, sogliaIq, protProd };
+    try { localStorage.setItem(MM_PARAMETRI_KEY, JSON.stringify(p)); } catch { /* storage non disponibile */ }
+  }, [slider, maxModifiche, usaTps, conLimitati, soloSenzaStrada, protMil, protIq, sogliaIq, protProd]);
   const lavoratori = useRef<Worker[]>([]);
   /** copie della città per unità e righe dell'inventario della ricerca in corso (per ricostruire le modifiche) */
   const mappa = useRef<{ citta: string[][]; inv: CandidatoEra[] } | null>(null);

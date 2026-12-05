@@ -19,6 +19,7 @@ import PannelloTps, { type Bersaglio, type UsoTps } from "./PannelloTps";
 import { Area, cambiaOrdine, Colore, Eff, Intestazione, Num, ordina, type Ordine } from "./elenchi";
 import { formatInt } from "../utils/format";
 import { iconPop } from "../assets/icons";
+import { MM_USO_TPS_KEY } from "../utils/storage";
 import { contaModifiche, deltaModifiche, NESSUNA_MODIFICA, riepilogoCelle, type Aggiunto, type CandidatiPlanner, type CandidatoEra, type CandidatoPlanner, type FamigliaPlanner, type Modifiche } from "./modificheCitta";
 import { chiaveAggiunto, copieDisponibili, eraInferiore, popolazioneDopo, risorseUsate } from "./massimizza";
 
@@ -72,7 +73,12 @@ export default function ModificaCitta({ citta, cittaModificata, modifiche, setMo
   const [cercaAgg, setCercaAgg] = useState("");
   const [ordineAgg, setOrdineAgg] = useState<Ordine<ChiaveElenco>>({ k: "eff", dir: -1 });
   /** Quanto valgono i TPS: uso e bersaglio scelti */
-  const [usoTps, setUsoTps] = useState<UsoTps>("pf");
+  // (05/12/2026, utente) l'uso dei TPS si ricorda (il bersaglio no: dipende dalla città)
+  const [usoTps, setUsoTpsS] = useState<UsoTps>(() => {
+    try { const v = localStorage.getItem(MM_USO_TPS_KEY); if (v === "pf" || v === "beni" || v === "benip" || v === "benia" || v === "benis") return v; } catch { /* storage non disponibile */ }
+    return "pf";
+  });
+  const setUsoTps = (u: UsoTps) => { setUsoTpsS(u); try { localStorage.setItem(MM_USO_TPS_KEY, u); } catch { /* storage non disponibile */ } };
   const [bersaglio, setBersaglio] = useState<Bersaglio | null>(null);
   const clicCitta = (k: ChiaveElenco) => setOrdine(o => cambiaOrdine(o, k, x => (x === "nome" || x === "eff" ? 1 : -1)));
   const clicAgg = (k: ChiaveElenco) => setOrdineAgg(o => cambiaOrdine(o, k, x => (x === "nome" ? 1 : -1)));
