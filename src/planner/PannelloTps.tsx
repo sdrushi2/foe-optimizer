@@ -328,8 +328,8 @@ export default function PannelloTps({ citta, m, candidati, uso, setUso, bersagli
     return { tolti, aggiunti };
   };
   /** Ordinamento delle soluzioni (intestazioni cliccabili): di partenza per numero di modifiche. */
-  const [ordSol, setOrdSol] = useState<Ordine<"modifiche" | "pf" | "beni" | "voto" | "dCampi">>({ k: "voto", dir: -1 }); // (05/12/2026, utente) di base per Voto, dal migliore
-  const clicSol = (k: "modifiche" | "pf" | "beni" | "voto" | "dCampi") => setOrdSol(o => cambiaOrdine(o, k, x => (x === "modifiche" ? 1 : -1)));
+  const [ordSol, setOrdSol] = useState<Ordine<"nTolti" | "nMessi" | "modifiche" | "pf" | "beni" | "voto" | "dCampi">>({ k: "voto", dir: -1 }); // (05/12/2026, utente) di base per Voto, dal migliore
+  const clicSol = (k: "nTolti" | "nMessi" | "modifiche" | "pf" | "beni" | "voto" | "dCampi") => setOrdSol(o => cambiaOrdine(o, k, x => (x === "modifiche" ? 1 : -1)));
   // (04/12/2026, utente) ogni soluzione con quanto cambia il minimo dei Campi (alleati compresi)
   // (04/12/2026, utente) colonna Campi: sempre la variazione del totale delle quattro statistiche
   const totaleCampiOggi = useMemo(() => campiConBonus(candidati.militariOggi ?? []).reduce((a, x) => a + x, 0), [candidati.militariOggi]);
@@ -337,12 +337,14 @@ export default function PannelloTps({ citta, m, candidati, uso, setUso, bersagli
     const m2 = valori && candidati.militariConModifiche ? daSoluzione(s) : null;
     const c = m2 && valori && candidati.militariConModifiche ? campiConBonus(candidati.militariConModifiche(m2, valori).righe) : null;
     const dCampi = c ? c.reduce((a, x) => a + x, 0) - totaleCampiOggi : 0;
-    return { ...s, dCampi };
+    // (05/12/2026, utente) edifici tolti e messi, per le colonne Tolti e Messi
+    const nTolti = s.tolti.reduce((a, x) => a + x, 0), nMessi = s.messi.reduce((a, x) => a + x, 0);
+    return { ...s, dCampi, nTolti, nMessi };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }), [diradate, valori, candidati.militariConModifiche, totaleCampiOggi]);
   const ordinate = useMemo(() => ordina(conCampi, ordSol.dir, x => x[ordSol.k], x => String(x.modifiche).padStart(5, "0")), [conCampi, ordSol]);
   /** Colonne della tabella delle soluzioni (intestazione e righe uguali). */
-  const colonneSol = "grid grid-cols-[minmax(0,1fr)_3.5rem_3.75rem_3.75rem_3.75rem] gap-x-1";
+  const colonneSol = "grid grid-cols-[2.25rem_2.25rem_minmax(0,1fr)_3.5rem_3.75rem_3.75rem_3.75rem] gap-x-1";
   /** Carica una soluzione nelle liste (copie tolte e messe). */
   const scegli = (sol: SoluzioneTutto) => {
     const m2 = daSoluzione(sol);
@@ -679,11 +681,13 @@ export default function PannelloTps({ citta, m, candidati, uso, setUso, bersagli
       {/* (04/12/2026, utente) soluzioni a destra, alte quanto la tabella a sinistra (l'avvertenza è sotto i comandi) */}
       {/* sempre presente (anche vuota), così le colonne non si spostano quando arrivano le soluzioni */}
       {(
-        <div className="relative my-2 min-h-[24.75rem] w-80 shrink-0 self-stretch">
+        <div className="relative my-2 min-h-[24.75rem] w-[23.5rem] shrink-0 self-stretch">
           <div className="absolute inset-0 flex flex-col rounded border border-slate-800">
             {/* intestazione dentro la zona che scorre (sticky): stesse colonne e stessa larghezza delle righe */}
             <div className="min-h-0 flex-1 overflow-y-auto">
               <div className={`${colonneSol} sticky top-0 z-10 border-b border-slate-800 bg-slate-950 px-2 py-1 text-[11px] text-slate-400`}>
+                <span title={t("mmColToltiTitle", uiLang) as string}><Intestazione o={ordSol} k="nTolti" testo={t("mmColTolti", uiLang) as string} onClic={clicSol} uiLang={uiLang} destra /></span>
+                <span title={t("mmColMessiTitle", uiLang) as string}><Intestazione o={ordSol} k="nMessi" testo={t("mmColMessi", uiLang) as string} onClic={clicSol} uiLang={uiLang} destra /></span>
                 <span title={t("tpsTuttoColModifiche", uiLang) as string}><Intestazione o={ordSol} k="modifiche" testo={t("tpsTuttoColModificheCorto", uiLang) as string} onClic={clicSol} uiLang={uiLang} /></span>
                 <Intestazione o={ordSol} k="pf" testo="PF" onClic={clicSol} uiLang={uiLang} destra />
                 <Intestazione o={ordSol} k="beni" testo={t("tpsTuttoColBeni", uiLang) as string} onClic={clicSol} uiLang={uiLang} destra />
@@ -693,7 +697,14 @@ export default function PannelloTps({ citta, m, candidati, uso, setUso, bersagli
               {ordinate.map(sol => (
                 <button key={sol.modifiche} type="button" disabled={bloccato} onClick={() => scegli(sol)} title={t(bloccato ? "plannerEditCityLocked" : "tpsTuttoScegli", uiLang)}
                   className={`${colonneSol} w-full border-t border-slate-800 px-2 py-1 text-left font-mono text-[12px] hover:bg-slate-800 ${scelta === sol.modifiche ? "bg-emerald-950/60" : ""}`}>
-                  <span className="text-slate-200">{sol.modifiche}</span>
+                  {/* (05/12/2026, utente) più edifici tolti che kit Immagazzina: rosso, e il suggerimento dice quanti si perdono */}
+                  {(() => {
+                    const kit = candidati.kitImmagazzina, oltre = kit !== undefined && sol.nTolti > kit ? sol.nTolti - kit : 0;
+                    return <span className={`text-right ${oltre ? "cursor-help rounded bg-red-500/25 px-0.5 font-bold text-red-200" : "text-slate-300"}`}
+                      title={oltre ? (t("mmColToltiOltre", uiLang) as string).replace("{kit}", formatInt(kit ?? 0)).replace("{n}", formatInt(oltre)) : undefined}>{sol.nTolti}</span>;
+                  })()}
+                  <span className="text-right text-slate-300">{sol.nMessi}</span>
+                  <span className="text-right text-slate-200">{sol.modifiche}</span>
                   <span className={`text-right ${sol.pf >= 0 ? "text-emerald-300" : "text-red-400"}`}>{sol.pf >= 0 ? "+" : "−"}{formatInt(Math.abs(Math.round(sol.pf)))}</span>
                   <span className={`text-right ${sol.beni >= 0 ? "text-emerald-300" : "text-red-400"}`}>{sol.beni >= 0 ? "+" : "−"}{formatInt(Math.abs(Math.round(sol.beni)))}</span>
                   <span className={`text-right ${Math.round(sol.dCampi) > 0 ? "text-emerald-300" : Math.round(sol.dCampi) < 0 ? "text-red-400" : "text-slate-500"}`}>{Math.round(sol.dCampi) === 0 ? "0" : `${sol.dCampi > 0 ? "+" : "−"}${formatInt(Math.abs(Math.round(sol.dCampi)))}`}</span>
