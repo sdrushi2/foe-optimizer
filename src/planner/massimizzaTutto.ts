@@ -301,7 +301,34 @@ export function massimizzaTutto(req: RichiestaTutto, avviso?: (s: SoluzioneTutto
     ((1 - alfa) * f(deltaProd(v)) + (alfa && v.campi ? alfa * f(deltaCampi(v.campi)) : 0)) * prod0
     - violazione(v) * prod0 * 2;
   const punteggio = () => { const v = valore(tolti, messi); return { ...v, p: voto(v) }; };
-  const registra = (p: { pf: number; beni: number; campi?: number[]; iq?: number[]; azioni?: number; p: number }) => {
+  // (05/12/2026, utente) togliere una copia dalla città e mettere dall'inventario una copia identica
+  // (stesso edificio alla stessa era, stesso spazio e popolazione, stessi PF, Campi e IQ) non cambia
+  // niente ma costa un kit Store Building e due modifiche: prima di registrare una soluzione le coppie
+  // così si annullano e resta la copia in città. `gemelli[i]` = unità della città identiche alla riga i
+  // dell'inventario. I beni non si confrontano: le due copie li contano per era in modo diverso e lo
+  // scambio può spostare ±1-2 beni di arrotondamento, che nel gioco non esistono (e che la ricerca
+  // finiva per "comprare" con scambi inutili).
+  const gemelli = req.inv.map((v, i) => req.citta.flatMap((u, j) => {
+    if (u.ed < 0 || u.costo !== v.costo || u.pop !== v.pop) return [];
+    const ed = req.ingresso.edifici[u.ed]!;
+    if (ed.id !== v.id || ed.gruppi[u.gr]!.age !== v.age) return [];
+    const tC = new Array<number>(nC).fill(0), mI = new Array<number>(nI).fill(0);
+    tC[j] = 1; mI[i] = 1;
+    const x = valore(tC, mI);
+    const uguali = (a?: readonly number[], b?: readonly number[]) => (a ?? []).every((q, k) => Math.abs(q - (b?.[k] ?? 0)) < 1e-6);
+    return Math.abs(x.pf - zero.pf) < 1e-6 && uguali(x.campi, zero.campi) && uguali(x.iq, zero.iq)
+      && Math.abs((x.azioni ?? 0) - (zero.azioni ?? 0)) < 1e-6 ? [j] : [];
+  }));
+  const semplifica = () => {
+    let cambiato = false;
+    for (let i = 0; i < nI; i++) {
+      if (!messi[i]) continue;
+      for (const j of gemelli[i]!) while (messi[i]! > 0 && tolti[j]! > 0) { mettiSenzaDiario(i, -1); togliSenzaDiario(j, -1); cambiato = true; }
+    }
+    return cambiato;
+  };
+  const registra = (p0: { pf: number; beni: number; campi?: number[]; iq?: number[]; azioni?: number; p: number }) => {
+    const p = semplifica() ? punteggio() : p0;
     if (violazione(p) > 0) return;
     const k = tolti.reduce((s, n) => s + n, 0) + messi.reduce((s, n) => s + n, 0);
     if (k === 0) return;
