@@ -1,19 +1,19 @@
 # FoE Optimizer Changelog
 
-## Version 2.037 (04/12/2026)
+## Version 2.038 (05/12/2026)
 ### New
-- Settlements › Mughal: Last mission, to reach 1500 diplomacy rebuilding the city from scratch: one solution for each number of Chahar baghs
+- Settlements › Mughal: Last mission, to reach 1500 diplomacy rebuilding the city from scratch
 
 ### Update
-- Planner › Edit & Maximize: Maximize searches until you stop it, balancing FP, goods and GBG with two sliders (or only loss-free solutions with ALL GREEN), with a limit on changes and without touching what you protect (QI, military buildings, fragment productions, goods of past ages); with Save and Load results the search can be resumed another time
-- Planner › Edit & Maximize: GBG stats before and after the changes and optional use of the FSPs produced
-- Planner: city changes are kept when you switch tabs and press Reset
-- Settlements › Optimize diplomacy: also tries buildings that take longer to build (for example Polynesia's Statues) and shows for each solution the construction wait and the time to rebuild what is removed; the legend shows each building's construction time
+- Planner › Edit & Maximize: Maximize searches until you stop it, balancing FP, goods and GBG, with ALL GREEN, a limit on changes, protections (QI, military, productions, past ages), Removed/Placed columns with Store Building kits and Save, Load and Clear results
+- Planner: city changes are kept when you switch tabs and with Reset
+- Settlements › Optimize diplomacy: also tries slow-to-build buildings and shows waiting and rebuild time; the legend shows construction times
 
 ### Bug Fixes
 - City › Military values: allies no longer change with the filters of the Allies tab
-- Planner: in some cases the ribbon got stuck with every button off
-- Settlements: buildings the game unlocks together (for example Polynesia's Melodic Statue and Statue of Music) now both show as unlocked
+- Planner: the ribbon could get stuck with every button off
+- Planner › Maximize: no more pointless swaps (removing a building and placing an identical one)
+- Settlements: buildings the game unlocks together now both show as unlocked
 
 ---
 

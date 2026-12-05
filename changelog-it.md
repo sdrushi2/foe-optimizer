@@ -1,19 +1,19 @@
 # Novità di FoE Optimizer
 
-## Versione 2.037 (04/12/2026)
+## Versione 2.038 (05/12/2026)
 ### Novità
-- Insediamenti › Mughal: Ultima missione, per arrivare a 1500 di diplomazia ricostruendo la città da zero: una soluzione per ogni numero di Chahar bagh
+- Insediamenti › Mughal: Ultima missione, per arrivare a 1500 di diplomazia ricostruendo la città da zero
 
 ### Aggiornamenti
-- Planner › Modifica & Massimizza: Massimizza cerca finché non lo fermi, bilanciando PF, beni e Campi con due slider (o solo soluzioni senza perdite con ALL GREEN), con un limite di modifiche e senza toccare quello che proteggi (IQ, edifici militari, produzioni a frammenti, beni delle ere passate); con Salva e Carica risultati la ricerca si riprende un'altra volta
-- Planner › Modifica & Massimizza: statistiche dei Campi prima e dopo le modifiche e uso dei TPS prodotti facoltativo
-- Planner: le modifiche alla città restano cambiando scheda e premendo Reset
-- Insediamenti › Ottimizza diplomazia: prova anche gli edifici più lenti da costruire (per esempio le Statue della Polinesia) e mostra per ogni soluzione l'attesa della costruzione e il tempo per ricostruire quello che si toglie; nella legenda il tempo di costruzione di ogni edificio
+- Planner › Modifica & Massimizza: Massimizza cerca finché non lo fermi, bilanciando PF, beni e Campi, con ALL GREEN, limite di modifiche, protezioni (IQ, militari, produzioni, ere passate), colonne Tolti/Messi con i kit Store Building e Salva, Carica e Azzera risultati
+- Planner: le modifiche alla città restano cambiando scheda e con Reset
+- Insediamenti › Ottimizza diplomazia: prova anche gli edifici lenti da costruire e mostra attesa e tempo di ricostruzione; nella legenda il tempo di costruzione
 
 ### Correzioni
 - Città › Valori militari: gli alleati non cambiano più con i filtri della scheda Alleati
-- Planner: in alcuni casi il nastro restava bloccato con tutti i pulsanti spenti
-- Insediamenti: gli edifici che il gioco sblocca insieme (per esempio Statua Melodica e Statua della Musica della Polinesia) risultano sbloccati entrambi
+- Planner: il nastro poteva restare bloccato con tutti i pulsanti spenti
+- Planner › Massimizza: niente più scambi a vuoto (togliere un edificio e rimetterne uno uguale)
+- Insediamenti: gli edifici che il gioco sblocca insieme risultano sbloccati entrambi
 
 ---
 
