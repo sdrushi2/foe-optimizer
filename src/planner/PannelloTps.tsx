@@ -686,9 +686,9 @@ export default function PannelloTps({ citta, m, candidati, uso, setUso, bersagli
             {/* intestazione dentro la zona che scorre (sticky): stesse colonne e stessa larghezza delle righe */}
             <div className="min-h-0 flex-1 overflow-y-auto">
               <div className={`${colonneSol} sticky top-0 z-10 border-b border-slate-800 bg-slate-950 px-2 py-1 text-[11px] text-slate-400`}>
-                <span title={t("mmColToltiTitle", uiLang) as string}><Intestazione o={ordSol} k="nTolti" testo={t("mmColTolti", uiLang) as string} onClic={clicSol} uiLang={uiLang} destra /></span>
-                <span title={t("mmColMessiTitle", uiLang) as string}><Intestazione o={ordSol} k="nMessi" testo={t("mmColMessi", uiLang) as string} onClic={clicSol} uiLang={uiLang} destra /></span>
-                <span title={t("tpsTuttoColModifiche", uiLang) as string}><Intestazione o={ordSol} k="modifiche" testo={t("tpsTuttoColModificheCorto", uiLang) as string} onClic={clicSol} uiLang={uiLang} /></span>
+                <span className="flex justify-center" title={t("mmColToltiTitle", uiLang) as string}><Intestazione o={ordSol} k="nTolti" testo={t("mmColTolti", uiLang) as string} onClic={clicSol} uiLang={uiLang} centro /></span>
+                <span className="flex justify-center" title={t("mmColMessiTitle", uiLang) as string}><Intestazione o={ordSol} k="nMessi" testo={t("mmColMessi", uiLang) as string} onClic={clicSol} uiLang={uiLang} centro /></span>
+                <span className="flex justify-center" title={t("tpsTuttoColModifiche", uiLang) as string}><Intestazione o={ordSol} k="modifiche" testo={t("tpsTuttoColModificheCorto", uiLang) as string} onClic={clicSol} uiLang={uiLang} centro /></span>
                 <Intestazione o={ordSol} k="pf" testo="PF" onClic={clicSol} uiLang={uiLang} destra />
                 <Intestazione o={ordSol} k="beni" testo={t("tpsTuttoColBeni", uiLang) as string} onClic={clicSol} uiLang={uiLang} destra />
                 <span title={t("tpsTuttoColCampiTotTitle", uiLang) as string}><Intestazione o={ordSol} k="dCampi" testo={t("mmSchedaCampi", uiLang) as string} onClic={clicSol} uiLang={uiLang} destra /></span>
@@ -700,11 +700,11 @@ export default function PannelloTps({ citta, m, candidati, uso, setUso, bersagli
                   {/* (05/12/2026, utente) più edifici tolti che kit Immagazzina: rosso, e il suggerimento dice quanti si perdono */}
                   {(() => {
                     const kit = candidati.kitImmagazzina, oltre = kit !== undefined && sol.nTolti > kit ? sol.nTolti - kit : 0;
-                    return <span className={`text-right ${oltre ? "cursor-help rounded bg-red-500/25 px-0.5 font-bold text-red-200" : "text-slate-300"}`}
+                    return <span className={`text-center ${oltre ? "cursor-help rounded bg-red-500/25 px-0.5 font-bold text-red-200" : "text-slate-300"}`}
                       title={oltre ? (t("mmColToltiOltre", uiLang) as string).replace("{kit}", formatInt(kit ?? 0)).replace("{n}", formatInt(oltre)) : undefined}>{sol.nTolti}</span>;
                   })()}
-                  <span className="text-right text-slate-300">{sol.nMessi}</span>
-                  <span className="text-right text-slate-200">{sol.modifiche}</span>
+                  <span className="text-center text-slate-300">{sol.nMessi}</span>
+                  <span className="text-center text-slate-200">{sol.modifiche}</span>
                   <span className={`text-right ${sol.pf >= 0 ? "text-emerald-300" : "text-red-400"}`}>{sol.pf >= 0 ? "+" : "−"}{formatInt(Math.abs(Math.round(sol.pf)))}</span>
                   <span className={`text-right ${sol.beni >= 0 ? "text-emerald-300" : "text-red-400"}`}>{sol.beni >= 0 ? "+" : "−"}{formatInt(Math.abs(Math.round(sol.beni)))}</span>
                   <span className={`text-right ${Math.round(sol.dCampi) > 0 ? "text-emerald-300" : Math.round(sol.dCampi) < 0 ? "text-red-400" : "text-slate-500"}`}>{Math.round(sol.dCampi) === 0 ? "0" : `${sol.dCampi > 0 ? "+" : "−"}${formatInt(Math.abs(Math.round(sol.dCampi)))}`}</span>
