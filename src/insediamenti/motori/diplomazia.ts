@@ -97,6 +97,10 @@ export interface RichiestaDiplomazia {
   ora?: Array<PezzoDipl & { pop: number; dipl: number }>;
   /** Id della strada (nella disposizione di adesso). */
   idStrada?: string;
+  /** (05/12/2026) Solo per chi lancia la ricerca (il motore non li usa): gradino dei costruibili
+   *  (0 = solo i più rapidi da costruire) e quanti gradini ci sono. */
+  gradino?: number;
+  gradini?: number;
 }
 
 /** Lavori per passare dalla disposizione di adesso a quella del tentativo. */

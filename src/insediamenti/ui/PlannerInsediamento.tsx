@@ -335,7 +335,7 @@ const PlannerInsediamento = forwardRef<PlannerInsediamentoHandle, PlannerInsedia
           (il contenuto ci sta già tutto in altezza) — nessuna regressione
           lì, e su mobile landscape resta sempre disponibile come rete di
           sicurezza. */}
-      <div className="flex-1 min-h-0 grid grid-cols-1 sm:grid-cols-[minmax(0,410px)_1fr] gap-2 pt-1 overflow-y-auto">
+      <div className="flex-1 min-h-0 grid grid-cols-1 sm:grid-cols-[minmax(0,446px)_1fr] gap-2 pt-1 overflow-y-auto">
         {/* Colonna destra: il planner, cioè la griglia di piazzamento.
             h-full/min-h-0 sm:only: sotto 'sm' (stack verticale) il planner
             occupa l'altezza naturale del contenuto, come la colonna edifici

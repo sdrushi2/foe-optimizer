@@ -6,6 +6,10 @@ import { type UiLang, t } from "../../../data/ui-strings";
 import { cx } from "../comuni";
 import { formatInt } from "../../../utils/format";
 import { Lock, LockOpen } from "lucide-react";
+import { iconLimitati } from "../../../assets/icons";
+
+/** (05/12/2026, utente) tempo di costruzione breve: 5s, 30m, 1h, 1h30m. */
+const tempoBreve = (s: number) => (s < 60 ? `${s}s` : s < 3600 ? `${Math.round(s / 60)}m` : `${Math.floor(s / 3600)}h${Math.round((s % 3600) / 60) ? `${Math.round((s % 3600) / 60)}m` : ""}`);
 
 export interface PropsLegenda {
   buildingCategories: { title: string; ids: string[]; icona: string; }[];
@@ -46,6 +50,8 @@ export default function Legenda({ buildingCategories, buildings, cambiaSblocco, 
               <colgroup>
                 <col />
                 <col style={{ width: 38 }} />
+                {/* (05/12/2026) tempo di costruzione */}
+                <col style={{ width: 36 }} />
                 <col style={{ width: 40 }} />
                 <col style={{ width: 40 }} />
                 {valuta && <col style={{ width: 66 }} />}
@@ -55,6 +61,9 @@ export default function Legenda({ buildingCategories, buildings, cambiaSblocco, 
                 <tr className="text-[10.5px] text-slate-500">
                   <th className="px-1 pb-1 text-left font-medium">{t("piratiColBuilding", uiLang)}</th>
                   <th className="px-1 pb-1 text-right font-medium">{t("piratiColSize", uiLang)}</th>
+                  <th className="px-1 pb-1 text-right font-medium" title={t("insColTempoTitle", uiLang) as string}>
+                    <img src={iconLimitati} alt={t("insColTempoTitle", uiLang) as string} className="ml-auto h-4 w-4 object-contain" />
+                  </th>
                   <th className="px-1 pb-1 text-right font-medium">{t("piratiColPop", uiLang)}</th>
                   <th className="px-1 pb-1 text-right font-medium">{t("piratiColDiplomacy", uiLang)}</th>
                   {valuta && <th className="px-1 pb-1 text-right font-medium" title={t("piratiColCurrencyTitle", uiLang, valuta) as string}>{valuta}</th>}
@@ -68,7 +77,7 @@ export default function Legenda({ buildingCategories, buildings, cambiaSblocco, 
                 return (
                   <tbody key={category.title}>
                     <tr>
-                      <td colSpan={valuta ? 6 : 5} className="px-1 pt-2.5 pb-1 text-[11px] font-bold uppercase tracking-wide text-slate-500">
+                      <td colSpan={valuta ? 7 : 6} className="px-1 pt-2.5 pb-1 text-[11px] font-bold uppercase tracking-wide text-slate-500">
                         <span className="flex items-center gap-1.5"><img src={category.icona} alt="" width={18} height={18} className="shrink-0" />{category.title}</span>
                       </td>
                     </tr>
@@ -136,6 +145,7 @@ export default function Legenda({ buildingCategories, buildings, cambiaSblocco, 
                             </div>
                           </td>
                           <td className="px-1 py-1 text-right font-mono text-[11px] text-slate-400">{building.width}×{building.height}</td>
+                          <td className="px-1 py-1 text-right font-mono text-[11px] text-slate-400">{building.tempo ? tempoBreve(building.tempo) : trattino}</td>
                           <td className={cx("px-1 py-1 text-right font-mono text-[11px]", building.pop > 0 ? "text-green-400" : building.pop < 0 ? "text-red-400" : "")}>
                             {building.pop > 0 ? `+${building.pop}` : building.pop < 0 ? building.pop : trattino}
                           </td>

@@ -35,6 +35,10 @@ export type BuildingType = {
   cityentityId?: string;
   /** (25/11/2026) Diplomazia data dall'edificio (staticResources.diplomacy), per la legenda. */
   diplomacy?: number;
+  /** (05/12/2026) Secondi di costruzione (dal gioco) e se per costruirlo serve la strada: gli
+   *  ottimizzatori della diplomazia costruiscono prima i più rapidi (vedi useOttimizzatori). */
+  tempo?: number;
+  chiedeStrada?: boolean;
   /** (25/11/2026) Valuta dell'insediamento (Pirati: dobloni, Mughal: rupie): prezzo in valuta
    *  (requirements.cost) e/o produzioni possibili [quantità, secondi] (available_products). */
   currency?: { cost?: number; prod?: Array<[quantita: number, secondi: number]> };

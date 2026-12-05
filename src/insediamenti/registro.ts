@@ -435,6 +435,8 @@ function edificio(a: Aspetto, e: EdificioCatalogo | undefined, valuta: string | 
   };
   if (municipio) return b;
   if (e.dipl) b.diplomacy = e.dipl;
+  if (e.tempo) b.tempo = e.tempo;
+  if (e.strada) b.chiedeStrada = true;
   const costo = valuta ? e.costo?.[valuta] : undefined;
   // produzioni di valuta senza costo (residenze, diplomazia che produce); i beni costano valuta
   const prod = valuta ? (e.prod ?? []).flatMap((q): Array<[number, number]> => (!q.in && q.out[valuta] ? [[q.out[valuta], q.t]] : [])) : [];

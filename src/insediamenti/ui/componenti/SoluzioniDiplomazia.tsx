@@ -56,7 +56,13 @@ export default function SoluzioniDiplomazia({ applicaDiplomazia, buildings, cfg,
         // manifatture tolte, infine meno lavori. Segnata con ★ e sfondo ambra.
         const chiaveDipl = (tt: TentativoDipl) => tt.pesantiTolti + ":" + tt.mediTolti + ":" + totaleLavori(tt.lavori);
         const manifTolte = (tt: TentativoDipl) => Math.max(0, conta(partenzaDipl?.perTipo, "manif") - conta(tt.conti, "manif"));
-        const criteri = (tt: TentativoDipl) => [tt.pesantiTolti, tt.mediTolti, manifTolte(tt), totaleLavori(tt.lavori)];
+        // (05/12/2026, utente) attesa: il tempo di costruzione più lungo fra gli edifici nuovi (tipi che
+        // aumentano rispetto alla partenza). Vince chi fa aspettare meno, poi i criteri di sempre.
+        const tempoDi = new Map(buildings.map((b) => [b.id, b.tempo ?? 0]));
+        const attesa = (tt: TentativoDipl) => Object.entries(tt.conti).reduce((m, [id, n]) => (n > conta(partenzaDipl?.perTipo, id) ? Math.max(m, tempoDi.get(id) ?? 0) : m), 0);
+        const mostraAttesa = tentativiDipl.some((tt) => attesa(tt) >= 60);
+        const durata = (sec: number) => (sec < 60 ? `${sec} s` : sec < 3600 ? `${Math.round(sec / 60)} min` : `${String(Math.round(sec / 360) / 10).replace(".", ",")} h`);
+        const criteri = (tt: TentativoDipl) => [attesa(tt), tt.pesantiTolti, tt.mediTolti, manifTolte(tt), totaleLavori(tt.lavori)];
         const migliore = tentativiDipl.reduce<TentativoDipl | null>((m, tt) => {
           if (!m) return tt;
           const a = criteri(tt), b = criteri(m);
@@ -83,6 +89,7 @@ export default function SoluzioniDiplomazia({ applicaDiplomazia, buildings, cfg,
                     <th className="w-3 px-0.5 py-0.5" />
                     {pesate.map(({ id }) => <th key={id} className="px-1 py-0.5 text-right font-medium" title={t("mughalColToltiTitle", uiLang, nomi.get(id) ?? id)}>{corti.get(id) ?? id}</th>)}
                     {tipi.map((id) => <th key={id} className="px-1 py-0.5 text-right font-medium" title={titolo(id)}>{testa(id)}</th>)}
+                    {mostraAttesa && <th className="px-1 py-0.5 text-right font-medium" title={t("insColAttesaTitle", uiLang)}>{t("insColAttesa", uiLang)}</th>}
                     <th className="px-1 py-0.5 text-right font-medium" title={t("mughalColLavoriTitle", uiLang)}>{t("mughalColLavori", uiLang)}</th>
                     <th className="px-1 py-0.5 text-right font-medium" title={t("mughalColDiplTitle", uiLang)}>{t("mughalColDipl", uiLang)}</th>
                   </tr>
@@ -101,6 +108,7 @@ export default function SoluzioniDiplomazia({ applicaDiplomazia, buildings, cfg,
                           const d = conta(tt.conti, id) - conta(partenzaDipl?.perTipo, id);
                           return <td key={id} className={cx("px-1 py-0.5 text-right", d === 0 ? "text-slate-500" : "text-slate-200")}>{segno(d)}</td>;
                         })}
+                        {mostraAttesa && <td className={cx("whitespace-nowrap px-1 py-0.5 text-right", attesa(tt) >= 60 ? "text-orange-300" : "text-slate-500")}>{durata(attesa(tt))}</td>}
                         <td className="whitespace-nowrap px-1 py-0.5 text-right text-amber-200" title={t("mughalLavoriDettaglio", uiLang, tt.lavori.tolti, tt.lavori.nuovi, tt.lavori.spostati) as string}>
                           {totaleLavori(tt.lavori)}
                         </td>

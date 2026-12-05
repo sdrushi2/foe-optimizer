@@ -27,6 +27,8 @@ export interface EdificioCatalogo {
   strada?: number;
   /** tech_id dello sblocco (assente = sbloccato di partenza). */
   tech?: string;
+  /** (05/12/2026) Secondi di costruzione (construction_time; assente = subito). */
+  tempo?: number;
   /** Popolazione data (+) o consumata (−). */
   pop?: number;
   dipl?: number;

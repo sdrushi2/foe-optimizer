@@ -845,6 +845,9 @@ const UI_STRINGS = {
   mughalColToltiTitle: { it: (n: string) => `${n} da togliere`, en: (n: string) => `${n} to remove` },
   mughalColManif: { it: "Manif.", en: "Fact." },
   mughalColManifTitle: { it: "Manifatture: differenza rispetto alla mappa di partenza", en: "Factories: difference from the starting map" },
+  insColTempoTitle: { it: "Tempo di costruzione", en: "Construction time" },
+  insColAttesa: { it: "Attesa", en: "Wait" },
+  insColAttesaTitle: { it: "Quanto bisogna aspettare la costruzione: il tempo più lungo fra gli edifici nuovi della soluzione. La migliore (★) è quella che fa aspettare meno, poi valgono i criteri di sempre", en: "How long you wait for construction: the longest time among the new buildings of the solution. The best (★) is the one with the shortest wait, then the usual criteria apply" },
   mughalColLavori: { it: "Lavori", en: "Work" },
   mughalColLavoriTitle: {
     it: "Lavori da fare rispetto a ora: edifici da togliere, da costruire e da spostare (strade e Ambasciata comprese). Passa sul numero per il dettaglio",

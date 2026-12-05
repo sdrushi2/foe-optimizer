@@ -8,6 +8,7 @@
 - Planner › Modifica & Massimizza: Massimizza cerca finché non lo fermi, bilanciando PF, beni e Campi con due slider, con un limite di modifiche e senza toccare quello che proteggi (IQ, edifici militari, produzioni a frammenti, beni delle ere passate)
 - Planner › Modifica & Massimizza: statistiche dei Campi prima e dopo le modifiche e uso dei TPS prodotti facoltativo
 - Planner: le modifiche alla città restano cambiando scheda e premendo Reset
+- Insediamenti › Ottimizza diplomazia: se non basta quello che si costruisce subito usa anche gli edifici più lenti (per esempio in Polinesia le Statue e poi il Totem della natura), con la colonna Attesa
 
 ### Correzioni
 - Città › Valori militari: gli alleati non cambiano più con i filtri della scheda Alleati
