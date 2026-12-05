@@ -6589,8 +6589,8 @@ export default function App() {
   }, [ingressoMilitari, cityMapBuildings, scollegateMappa, alleatiMilitari, stanzeMilitariOggi, fallbackBuildings]);
   const plannerCandidatiConProduzione = useMemo<CandidatiPlanner>(() => ({
     ...plannerCandidati, produzioneOggi, produzioneConModifiche, ingressoProduzione, copieScollegate: scollegateMappa,
-    militariOggi, militariConModifiche, alleatiMilitari, stanzeMilitariOggi, azioniIqOggi,
-  }), [plannerCandidati, produzioneOggi, produzioneConModifiche, ingressoProduzione, scollegateMappa, militariOggi, militariConModifiche, alleatiMilitari, stanzeMilitariOggi, azioniIqOggi]);
+    militariOggi, militariConModifiche, alleatiMilitari, stanzeMilitariOggi, azioniIqOggi, kitImmagazzina: specialKits.storeBuilding,
+  }), [plannerCandidati, produzioneOggi, produzioneConModifiche, ingressoProduzione, scollegateMappa, militariOggi, militariConModifiche, alleatiMilitari, stanzeMilitariOggi, azioniIqOggi, specialKits.storeBuilding]);
 
   // Sezione "MAX" del panel +ERA: a differenza di outdatedSummary (solo gli
   // edifici OBSOLETI rispetto all'era del giocatore), qui interessa TUTTA la

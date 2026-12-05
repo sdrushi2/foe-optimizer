@@ -12,6 +12,7 @@
 ### Bug Fixes
 - City › Military values: allies no longer change with the filters of the Allies tab
 - Planner: in some cases the ribbon got stuck with every button off
+- Settlements: buildings the game unlocks together (for example Polynesia's Melodic Statue and Statue of Music) now both show as unlocked
 
 ---
 

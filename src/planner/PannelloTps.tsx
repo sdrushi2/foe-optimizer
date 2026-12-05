@@ -585,7 +585,8 @@ export default function PannelloTps({ citta, m, candidati, uso, setUso, bersagli
             onInput={e => cambiaQuotaBeni(Number(e.currentTarget.value))} className="w-full accent-emerald-400 disabled:opacity-40" />
         </div>
         {/* (04/12/2026, utente) al massimo tante modifiche (0 = nessun limite) */}
-        <label className="mt-2 flex items-center gap-1.5 text-[12px] text-slate-300" title={t("mmMaxModTitle", uiLang)}>
+        <div className="mt-2 flex items-center gap-1.5">
+        <label className="flex items-center gap-1.5 text-[12px] text-slate-300" title={t("mmMaxModTitle", uiLang)}>
           {t("mmMaxMod", uiLang)}
           {/* (utente) senza le freccette e al massimo 3 cifre */}
           <input type="text" inputMode="numeric" maxLength={3} value={maxModifiche} disabled={cercando} aria-label={t("mmMaxModTitle", uiLang)}
@@ -593,6 +594,14 @@ export default function PannelloTps({ citta, m, candidati, uso, setUso, bersagli
             className="w-10 rounded border border-slate-700 bg-slate-900 px-1 py-0.5 text-right font-mono text-slate-200 disabled:opacity-40" />
           <span className="text-slate-500">{maxModifiche === 0 ? t("mmMaxModZero", uiLang) : ""}</span>
         </label>
+        {/* (05/12/2026, utente) kit Immagazzina edificio in inventario: servono per togliere senza vendere */}
+        {candidati.kitImmagazzina !== undefined && (
+          <span className="ml-auto flex items-center gap-1 rounded border border-slate-700 bg-slate-900 px-1.5 py-0.5 font-mono text-[12px] text-slate-200"
+            title={t("mmKitImmTitle", uiLang)}>
+            {formatInt(candidati.kitImmagazzina)}<img src={I.iconImm} alt={t("prodStoreBuilding", uiLang)} className="h-4 w-4 object-contain" />
+          </span>
+        )}
+        </div>
         {/* (04/12/2026, utente) IQ da proteggere: le soluzioni non le fanno scendere sotto la soglia */}
         <div className="mt-2 flex flex-wrap items-center gap-1.5 text-[12px]" title={t("iqProteggiTitle", uiLang)}>
           <span className="text-slate-300">{t("iqProteggi", uiLang)}</span>

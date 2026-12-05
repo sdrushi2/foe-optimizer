@@ -3216,6 +3216,7 @@ const UI_STRINGS = {
   tpsTutto: { it: "Massimizza", en: "Maximize" },
   mmSliderPf: { it: "PF & beni", en: "FP & goods" },
   mmSliderCampi: { it: "Campi", en: "GBG" },
+  mmKitImmTitle: { it: "Kit Immagazzina edificio in inventario: servono per togliere edifici dalla città senza venderli", en: "Store Building kits in the inventory: you need them to remove buildings from the city without selling them" },
   mmMaxMod: { it: "Modifiche massime:", en: "Max changes:" },
   mmMaxModZero: { it: "(nessun limite)", en: "(no limit)" },
   mmMaxModTitle: { it: "Al massimo quante modifiche (edifici tolti + edifici messi) può fare una soluzione: il motore cerca la migliore entro il limite. 0 = nessun limite", en: "At most how many changes (buildings removed + buildings placed) a solution can make: the engine looks for the best within the limit. 0 = no limit" },

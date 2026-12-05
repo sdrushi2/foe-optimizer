@@ -12,6 +12,7 @@
 ### Correzioni
 - Città › Valori militari: gli alleati non cambiano più con i filtri della scheda Alleati
 - Planner: in alcuni casi il nastro restava bloccato con tutti i pulsanti spenti
+- Insediamenti: gli edifici che il gioco sblocca insieme (per esempio Statua Melodica e Statua della Musica della Polinesia) risultano sbloccati entrambi
 
 ---
 

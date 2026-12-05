@@ -86,6 +86,8 @@ export interface CandidatiPlanner {
   /** Alleati posseduti (per MASSIMIZZA: i militari si rimescolano nelle stanze) e stanze militari di oggi. */
   alleatiMilitari?: readonly AlleatoMilitare[];
   stanzeMilitariOggi?: number;
+  /** (05/12/2026, utente) kit Immagazzina edificio in inventario (servono per togliere senza vendere). */
+  kitImmagazzina?: number;
 }
 
 /** Riga dell'inventario a una certa era: `c.qty` = copie di quell'era; `era` assente =

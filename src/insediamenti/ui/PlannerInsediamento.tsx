@@ -34,7 +34,7 @@ import { diplomaziaDisposizione } from "../motori/diplomazia";
 import { FrecciaConfronto, MappaSolaLettura, RiepilogoConfronto } from "./ConfrontoMappe";
 import { caricaSblocchi, salvaSblocchi, type StatoSblocchi } from "../importa/sblocchi";
 import { configInsediamento, type IdInsediamento } from "../registro";
-import { caricaCatalogo } from "../catalogo";
+import { caricaCatalogo, insediamentoCatalogo } from "../catalogo";
 import { ID_MUNICIPIO, nonCollegati, type SolvedSnapshot } from "../disposizione";
 import SoluzioniUltima from "./componenti/SoluzioniUltima";
 import SoluzioniDiplomazia from "./componenti/SoluzioniDiplomazia";
@@ -108,12 +108,24 @@ const PlannerInsediamento = forwardRef<PlannerInsediamentoHandle, PlannerInsedia
     const c = cfg.sblocchi ? caricaSblocchi(cfg.id) : { mondo: null, stato: null };
     return { mondo: c.mondo, stato: c.stato ?? { sbloccati: [] } };
   });
+  // (05/12/2026, bug dell'utente) edifici con lo stesso tech_id si sbloccano insieme (es. Polinesia: a 280
+  // Statua Melodica e Statua della Musica). Il gioco mette nell'advancement più ricompense, ma bacchetta
+  // e ponte copiano solo la prima: qui si estende lo sblocco a tutto il gruppo dello stesso tech.
+  const gruppiTech = useMemo(() => {
+    const perTech = new Map<string, string[]>(), out = new Map<string, string[]>();
+    let edifici: { id: string; tech?: string }[] = [];
+    try { edifici = insediamentoCatalogo(cfg.contenuto).edifici; } catch { /* catalogo assente: nessun gruppo */ }
+    for (const e of edifici) if (e.tech) perTech.set(e.tech, [...(perTech.get(e.tech) ?? []), e.id]);
+    for (const ids of perTech.values()) if (ids.length > 1) for (const id of ids) out.set(id, ids);
+    return out;
+  }, [cfg.contenuto]);
+  const sbloccatoSolo = (id: string) => !cfg.sblocchi || cfg.sblocchi.partenza.includes(id) || sblocchi.stato.sbloccati.includes(id);
   const sbloccato = (cityentityId: string | undefined) =>
-    !cfg.sblocchi || !cityentityId || cfg.sblocchi.partenza.includes(cityentityId) || sblocchi.stato.sbloccati.includes(cityentityId);
+    !cfg.sblocchi || !cityentityId || (gruppiTech.get(cityentityId) ?? [cityentityId]).some(sbloccatoSolo);
   const cambiaSblocco = (cityentityId: string, si: boolean) => {
     setSblocchi((prec) => {
       const s = new Set(prec.stato.sbloccati);
-      if (si) s.add(cityentityId); else s.delete(cityentityId);
+      for (const id of gruppiTech.get(cityentityId) ?? [cityentityId]) { if (si) s.add(id); else s.delete(id); }
       const stato = { ...prec.stato, sbloccati: [...s].sort() };
       salvaSblocchi(cfg.id, prec.mondo, stato);
       return { mondo: prec.mondo, stato };
