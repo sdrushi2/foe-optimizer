@@ -3249,7 +3249,7 @@ const UI_STRINGS = {
     it: "Incursioni Quantiche: azioni in più dagli edifici e attacco e difesa con i bonus dei GE, come in Città › Valori militari",
     en: "Quantum Incursions: extra actions from buildings and attack and defense with GB bonuses, as in City › Military values",
   },
-  tpsUsaTps: { it: "Includi l'uso dei TPS prodotti", en: "Include using the FSPs produced" },
+  tpsUsaTps: { it: "Includi l'uso dei Termina Prod. Spec. prodotti", en: "Include using the FSPs produced" },
   tpsUsaTpsTitle: {
     it: "Acceso: la Differenza e Massimizza PF & beni contano anche i PF e i beni dei TPS prodotti usati sul bersaglio. Spento: solo la produzione della città.",
     en: "On: the Difference and Maximize FP & goods also count the FP and goods from using the FSPs produced on the target. Off: city production only.",
