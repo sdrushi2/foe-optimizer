@@ -8,7 +8,7 @@
 - Planner › Edit & Maximize: Maximize searches until you stop it, balancing FP, goods and GBG with two sliders, with a limit on changes and without touching what you protect (QI, military buildings, fragment productions, goods of past ages)
 - Planner › Edit & Maximize: GBG stats before and after the changes and optional use of the FSPs produced
 - Planner: city changes are kept when you switch tabs and press Reset
-- Settlements › Optimize diplomacy: when what builds instantly isn't enough it also uses slower buildings (for example in Polynesia the Statues and then the Nature Totem), with the Wait column
+- Settlements › Optimize diplomacy: also tries buildings that take longer to build (for example Polynesia's Statues) and shows for each solution the construction wait and the time to rebuild what is removed; the legend shows each building's construction time
 
 ### Bug Fixes
 - City › Military values: allies no longer change with the filters of the Allies tab

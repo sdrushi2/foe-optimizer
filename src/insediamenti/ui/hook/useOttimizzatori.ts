@@ -106,7 +106,7 @@ export function useOttimizzatori({ cfg, sbloccato, escluso, buildings, gridRows,
   const [tentativiDipl, setTentativiDipl] = useState<TentativoDipl[]>([]);
   const [sceltoDipl, setSceltoDipl] = useState<string | null>(null);
   const [partenzaDipl, setPartenzaDipl] = useState<{ perTipo: Record<string, number>; diplomazia: number; soglia: number } | null>(null);
-  const ultimaDiplRef = useRef<{ req: RichiestaDiplomazia; firma: string } | null>(null);
+  const ultimaDiplRef = useRef<{ req: RichiestaDiplomazia; reqs: RichiestaDiplomazia[]; firma: string } | null>(null);
   /** (30/11/2026, utente) Mappa del primo Ottimizza diplomazia dopo Reset o import: con una soglia
    *  diversa si riparte da lì (e la mappa torna lì), non dalla soluzione scelta. */
   const mappaPartenzaDiplRef = useRef<MappaPartenza | null>(null);
@@ -127,7 +127,6 @@ export function useOttimizzatori({ cfg, sbloccato, escluso, buildings, gridRows,
   // numero di strade. Gira in più worker, ognuno con una parte delle posizioni dell'Ambasciata,
   // finché non si preme Pausa (28/11/2026: prima 20 s, poi Continua).
   const fermaOttimizzatore = useCallback(() => {
-    if (salitaRef.current) { clearTimeout(salitaRef.current); salitaRef.current = null; }
     for (const w of lavoratoriRef.current) w.terminate();
     lavoratoriRef.current = [];
     setOttimizzando(false);
@@ -308,6 +307,11 @@ export function useOttimizzatori({ cfg, sbloccato, escluso, buildings, gridRows,
       // (05/12/2026) cosa si può costruire: i gradini fino a `g` (dal più rapido), e le catene
       costruibili: costruibiliOra.map(tipo),
       gradino: g, gradini: Math.max(1, tempi.length),
+      // (05/12/2026, utente) per le colonne Attesa e Ricostr.: tempi di costruzione e fase di
+      // ricostruzione (residenze, poi produttori e manifatture; Totem e decorazioni no)
+      tempi: Object.fromEntries(bs.map((b) => [b.id, b.tempo ?? 0])),
+      ricostruzione: Object.fromEntries(bs.flatMap((b): Array<[string, 1 | 2]> => (b.id === ID_MUNICIPIO || b.id === opt.strada ? []
+        : opt.residenze.includes(b.id) ? [[b.id, 1]] : opt.produttori.includes(b.id) || !opt.soloDiplomazia.includes(b.id) ? [[b.id, 2]] : []))),
       catene: dc.catene,
       ...(amb ? { ambasciataOra: { row: amb.row, col: amb.col } } : {}),
       ...(ambasciataBloccata && amb ? { ambasciataFissa: true } : {}),
@@ -329,21 +333,21 @@ export function useOttimizzatori({ cfg, sbloccato, escluso, buildings, gridRows,
   const avviaDiplomazia = () => {
     const opt = cfg.ottimizzatore;
     if (!opt || ottimizzando || isSolving || editMode !== "obstacle") return;
-    if (puoRiprendereDipl && ultimaDiplRef.current) { lanciaDiplomazia(ultimaDiplRef.current.req, tentativiDipl, true); return; }
+    if (puoRiprendereDipl && ultimaDiplRef.current) { lanciaDiplomazia(ultimaDiplRef.current.reqs, tentativiDipl, true); return; }
     // (30/11/2026, utente) già cercato con un'altra soglia: si riparte dalla mappa di allora, che
     // torna sulla mappa (prima partiva dalla soluzione scelta, già ottimizzata)
     const da = partenzaDipl ? mappaPartenzaDiplRef.current : null;
-    // (05/12/2026) primo gradino che può arrivare alla soglia (per eccesso: diplomaziaMassima)
-    let req = richiestaDiplomazia(da ?? undefined, 0);
-    if (!req) return;
-    while (diplomaziaMassima(req) < req.soglia && (req.gradino ?? 0) + 1 < (req.gradini ?? 1)) {
-      const prossima = richiestaDiplomazia(da ?? undefined, (req.gradino ?? 0) + 1);
-      if (!prossima) break;
-      req = prossima;
-    }
+    // (05/12/2026, utente) tutti i gradini insieme (i worker se li dividono), tranne quelli che
+    // nemmeno riempiendo tutto arrivano alla soglia (per eccesso: diplomaziaMassima)
+    const req0 = richiestaDiplomazia(da ?? undefined, 0);
+    if (!req0) return;
+    const tutte = Array.from({ length: req0.gradini ?? 1 }, (_, g) => (g === 0 ? req0 : richiestaDiplomazia(da ?? undefined, g)))
+      .filter((r): r is RichiestaDiplomazia => !!r);
+    const reqs = tutte.filter((r) => diplomaziaMassima(r) >= r.soglia);
+    const req = tutte[tutte.length - 1]!;
     // (30/11/2026, utente) soglia irraggiungibile: niente ricerca infinita, si dice perché
     const massima = diplomaziaMassima(req);
-    if (massima < req.soglia) {
+    if (!reqs.length) {
       setImportMessage({ kind: "error", text: t("insDiplImpossibile", uiLang, formatInt(req.soglia), formatInt(massima)) as string });
       return;
     }
@@ -365,55 +369,35 @@ export function useOttimizzatori({ cfg, sbloccato, escluso, buildings, gridRows,
     setModoOtt("diplomazia");
     setTentativiDipl([]);
     setSceltoDipl(null);
-    ultimaDiplRef.current = { req, firma: firmaDiplomazia(req) };
-    lanciaDiplomazia(req, [], false);
-  };
-  /** (05/12/2026, utente) dopo SALITA_MS senza nessuna soluzione si passa al gradino dopo (edifici
-   *  più lunghi da costruire), partendo dalla stessa mappa. */
-  const SALITA_MS = 20000;
-  const salitaRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const trovateRef = useRef(0);
-  const programmaSalita = (req: RichiestaDiplomazia) => {
-    if (salitaRef.current) clearTimeout(salitaRef.current);
-    salitaRef.current = null;
-    if ((req.gradino ?? 0) + 1 >= (req.gradini ?? 1)) return;
-    salitaRef.current = setTimeout(() => {
-      salitaRef.current = null;
-      if (trovateRef.current > 0 || lavoratoriRef.current.length === 0) return;
-      let prossima = richiestaDiplomazia(mappaPartenzaDiplRef.current ?? undefined, (req.gradino ?? 0) + 1);
-      while (prossima && diplomaziaMassima(prossima) < prossima.soglia && (prossima.gradino ?? 0) + 1 < (prossima.gradini ?? 1)) {
-        prossima = richiestaDiplomazia(mappaPartenzaDiplRef.current ?? undefined, (prossima.gradino ?? 0) + 1);
-      }
-      if (!prossima || (prossima.gradino ?? 0) <= (req.gradino ?? 0)) return;
-      for (const w of lavoratoriRef.current) w.terminate();
-      lavoratoriRef.current = [];
-      ultimaDiplRef.current = { req: prossima, firma: firmaDiplomazia(prossima) };
-      lanciaDiplomazia(prossima, [], false);
-    }, SALITA_MS);
+    ultimaDiplRef.current = { req, reqs, firma: firmaDiplomazia(req) };
+    lanciaDiplomazia(reqs, [], false);
   };
   /** Worker della diplomazia, fino a Pausa. `ripresa`: si riparte dalle soluzioni `base` con semi
    *  nuovi e solo le ripartenze casuali (le passate deterministiche sono già state fatte). */
-  const lanciaDiplomazia = (req: RichiestaDiplomazia, base: TentativoDipl[], ripresa: boolean) => {
-    const fissa = req.ambasciataFissa && req.ambasciataOra;
-    const posizioni = fissa ? [req.ambasciataOra!] : posizioniAmbasciataDipl(req);
-    const quanti = Math.max(1, Math.min(4, (navigator.hardwareConcurrency || 4) - 1, fissa ? 4 : posizioni.length));
+  // (05/12/2026) una richiesta per gradino: i worker si dividono fra i gradini (almeno uno ciascuno)
+  const lanciaDiplomazia = (reqs: RichiestaDiplomazia[], base: TentativoDipl[], ripresa: boolean) => {
+    const req0 = reqs[0]!;
+    const fissa = req0.ambasciataFissa && req0.ambasciataOra;
+    const posizioni = fissa ? [req0.ambasciataOra!] : posizioniAmbasciataDipl(req0);
+    const perGradino = Math.max(1, Math.floor(Math.max(1, Math.min(4, (navigator.hardwareConcurrency || 4) - 1)) / reqs.length));
+    const quanti1 = Math.max(1, Math.min(perGradino, fissa ? 4 : posizioni.length));
+    const compiti = reqs.flatMap((req) => Array.from({ length: quanti1 }, (_, i) => ({ req, i })));
+    const quanti = compiti.length;
     const liste: TentativoDipl[][] = Array.from({ length: quanti }, () => []);
     let finiti = 0;
     setOttimizzando(true);
-    trovateRef.current = base.length;
-    programmaSalita(req);
     lavoratoriRef.current = Array.from({ length: quanti }, (_, i) => {
       const w = new LavoratoreDiplomazia();
       w.onmessage = (e: MessageEvent<{ tipo: "progresso" | "fine"; tentativi: TentativoDipl[] }>) => {
         liste[i] = e.data.tentativi;
-        trovateRef.current = base.length + liste.reduce((a, l) => a + l.length, 0);
         setTentativiDipl(unisciDiplomazia([base, ...liste]));
         if (e.data.tipo === "fine" && ++finiti === quanti) fermaOttimizzatore();
       };
       w.onerror = () => { if (++finiti === quanti) fermaOttimizzatore(); };
-      // la posizione di adesso dell'Ambasciata la prova per prima il worker che la riceve
-      const mie = fissa ? posizioni : posizioni.filter((_, j) => j % quanti === i);
-      w.postMessage({ ...req, posizioni: mie, seme: ripresa ? (Date.now() % 100000) * 10 + i + 1 : i + 1, ...(ripresa ? { ripresa: true } : {}) });
+      // la posizione di adesso dell'Ambasciata la prova per prima il worker che la riceve (uno per gradino)
+      const { req, i: j0 } = compiti[i]!;
+      const mie = fissa ? posizioni : posizioni.filter((_, j) => j % quanti1 === j0);
+      w.postMessage({ ...req, posizioni: mie, seme: ripresa ? (Date.now() % 100000) * 10 + i + 1 : j0 + 1, ...(ripresa ? { ripresa: true } : {}) });
       return w;
     });
   };

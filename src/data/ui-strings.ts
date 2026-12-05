@@ -846,8 +846,10 @@ const UI_STRINGS = {
   mughalColManif: { it: "Manif.", en: "Fact." },
   mughalColManifTitle: { it: "Manifatture: differenza rispetto alla mappa di partenza", en: "Factories: difference from the starting map" },
   insColTempoTitle: { it: "Tempo di costruzione", en: "Construction time" },
+  insColRicostr: { it: "Ricostr.", en: "Rebuild" },
+  insColRicostrTitle: { it: "Quanto ci vuole a ricostruire dopo la missione quello che la soluzione toglie: prima le residenze (la più lunga), poi produttori e manifatture (il più lungo), che aspettano la popolazione. La ★ va alla soluzione con Attesa + Ricostr. più bassa", en: "How long it takes to rebuild after the mission what the solution removes: residences first (the longest), then producers and factories (the longest), which wait for the population. The ★ goes to the solution with the lowest Wait + Rebuild" },
   insColAttesa: { it: "Attesa", en: "Wait" },
-  insColAttesaTitle: { it: "Quanto bisogna aspettare la costruzione: il tempo più lungo fra gli edifici nuovi della soluzione. La migliore (★) è quella che fa aspettare meno, poi valgono i criteri di sempre", en: "How long you wait for construction: the longest time among the new buildings of the solution. The best (★) is the one with the shortest wait, then the usual criteria apply" },
+  insColAttesaTitle: { it: "Quanto bisogna aspettare la costruzione: il tempo più lungo fra gli edifici nuovi della soluzione (si costruiscono insieme)", en: "How long you wait for construction: the longest time among the new buildings of the solution (they build at the same time)" },
   mughalColLavori: { it: "Lavori", en: "Work" },
   mughalColLavoriTitle: {
     it: "Lavori da fare rispetto a ora: edifici da togliere, da costruire e da spostare (strade e Ambasciata comprese). Passa sul numero per il dettaglio",

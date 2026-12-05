@@ -101,6 +101,11 @@ export interface RichiestaDiplomazia {
    *  (0 = solo i più rapidi da costruire) e quanti gradini ci sono. */
   gradino?: number;
   gradini?: number;
+  /** (05/12/2026, utente) Secondi di costruzione per tipo e fase di ricostruzione dopo la missione
+   *  (1 = residenze, 2 = produttori e manifatture, che aspettano la popolazione; assente = non si
+   *  ricostruisce): per Attesa e Ricostruzione di ogni tentativo. */
+  tempi?: Record<string, number>;
+  ricostruzione?: Record<string, 1 | 2>;
 }
 
 /** Lavori per passare dalla disposizione di adesso a quella del tentativo. */
@@ -124,6 +129,10 @@ export interface TentativoDipl {
   conti: Record<string, number>;
   /** Edifici tolti, nuovi e spostati (strade e Ambasciata comprese) rispetto ad adesso. */
   lavori: Lavori;
+  /** (05/12/2026, utente) Secondi: attesa = costruzione più lunga fra i tipi che aumentano;
+   *  ricostruzione = residenze tolte (la più lunga) + produttori e manifatture tolti (il più lungo). */
+  attesa: number;
+  ricostr: number;
 }
 
 /**
@@ -688,7 +697,25 @@ function intervento(req: RichiestaDiplomazia, hMax: number, sMax: number, base: 
 // ── ricerca ──────────────────────────────────────────────────────────────
 
 /** Chiave di un tentativo: Haveli e Shanti tolti e lavori. */
-const chiave = (h: number, s: number, l: number) => h + ":" + s + ":" + l;
+const chiave = (h: number, s: number, l: number, a = 0, r = 0) => h + ":" + s + ":" + l + ":" + a + ":" + r;
+
+/** (05/12/2026) Attesa e ricostruzione di una disposizione rispetto ad adesso (vedi TentativoDipl). */
+function tempiTentativo(req: RichiestaDiplomazia, conti: Record<string, number>): { attesa: number; ricostr: number } {
+  const ora: Record<string, number> = {};
+  for (const p of req.ora ?? []) ora[p.id] = (ora[p.id] ?? 0) + 1;
+  const tempo = (id: string) => req.tempi?.[id] ?? 0;
+  let attesa = 0, fase1 = 0, fase2 = 0;
+  for (const id of new Set([...Object.keys(ora), ...Object.keys(conti)])) {
+    const d = (conti[id] ?? 0) - (ora[id] ?? 0);
+    if (id === req.idStrada) continue;
+    if (d > 0) attesa = Math.max(attesa, tempo(id));
+    else if (d < 0) {
+      const f = req.ricostruzione?.[id];
+      if (f === 1) fase1 = Math.max(fase1, tempo(id)); else if (f === 2) fase2 = Math.max(fase2, tempo(id));
+    }
+  }
+  return { attesa, ricostr: fase1 + fase2 };
+}
 
 /** Ogni quanto (ms) al massimo si mandano i risultati parziali. */
 const AVVISO_MS = 400;
@@ -725,15 +752,16 @@ export function ottimizzaDiplomazia(req: RichiestaDiplomazia, progresso?: (t: Te
   const migliori = new Map<string, TentativoDipl>();
   const salva = (h: number, s: number, amb: { row: number; col: number }, e: Esito, lavori: Lavori) => {
     if (e.dipl < req.soglia) return;
-    const k = chiave(h, s, totaleLavori(lavori));
-    const p = migliori.get(k);
-    if (p && p.diplomazia >= e.dipl) return;
     const conti: Record<string, number> = {};
     for (const x of e.pezzi) conti[x.id] = (conti[x.id] ?? 0) + 1;
+    const { attesa, ricostr } = tempiTentativo(req, conti);
+    const k = chiave(h, s, totaleLavori(lavori), attesa, ricostr);
+    const p = migliori.get(k);
+    if (p && p.diplomazia >= e.dipl) return;
     migliori.set(k, {
       pesantiTolti: h, mediTolti: s, diplomazia: e.dipl, popolazione: e.pop, ambasciata: amb,
       edifici: e.pezzi, strade: e.strade.map(x => ({ row: Math.floor(x / req.colonne), col: x % req.colonne })),
-      conti, lavori,
+      conti, lavori, attesa, ricostr,
     });
   };
   const registra = (amb: { row: number; col: number }, e0: Esito) => {
@@ -814,7 +842,9 @@ function risultato(m: Map<string, TentativoDipl>): TentativoDipl[] {
     || totaleLavori(a.lavori) - totaleLavori(b.lavori) || b.diplomazia - a.diplomazia);
   const scelti: TentativoDipl[] = [];
   for (const t of tutti) {
-    if (!scelti.some(o => o.pesantiTolti <= t.pesantiTolti && o.mediTolti <= t.mediTolti && totaleLavori(o.lavori) <= totaleLavori(t.lavori))) scelti.push(t);
+    // (05/12/2026) dominato solo se l'altro non fa nemmeno aspettare o ricostruire di più
+    if (!scelti.some(o => o.pesantiTolti <= t.pesantiTolti && o.mediTolti <= t.mediTolti && totaleLavori(o.lavori) <= totaleLavori(t.lavori)
+      && (o.attesa ?? 0) <= (t.attesa ?? 0) && (o.ricostr ?? 0) <= (t.ricostr ?? 0))) scelti.push(t);
   }
   const perLavori = (a: TentativoDipl, b: TentativoDipl) => totaleLavori(a.lavori) - totaleLavori(b.lavori)
     || a.pesantiTolti - b.pesantiTolti || a.mediTolti - b.mediTolti || b.diplomazia - a.diplomazia;
@@ -831,7 +861,7 @@ function risultato(m: Map<string, TentativoDipl>): TentativoDipl[] {
 export function unisciDiplomazia(liste: TentativoDipl[][]): TentativoDipl[] {
   const m = new Map<string, TentativoDipl>();
   for (const l of liste) for (const t of l) {
-    const k = chiave(t.pesantiTolti, t.mediTolti, totaleLavori(t.lavori));
+    const k = chiave(t.pesantiTolti, t.mediTolti, totaleLavori(t.lavori), t.attesa ?? 0, t.ricostr ?? 0);
     const p = m.get(k);
     if (!p || t.diplomazia > p.diplomazia) m.set(k, t);
   }
