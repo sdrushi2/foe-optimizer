@@ -5245,7 +5245,7 @@ export default function App() {
     for (const b of [...processedBuildings, ...processedGreatBuildings]) if (b.cityEntityId) efficienza.set(b.cityEntityId, b.currentEff);
     // Tabella delle differenze (11/11/2026, utente): valori di ogni edificio tolto o aggiunto.
     // Città: all'era della copia (gruppi per era dell'import), GE con i valori reali;
-    // inventario: la riga della tab Inventario (all'era dell'edificio posseduto); database:
+    // inventario: la riga della tab Inventario (copie con un'era: quella; le altre: era del giocatore); database:
     // all'era del giocatore se ci sono i suoi dati, altrimenti quelli del catalogo (era massima).
     const rigaInv = new Map<string, Building>();
     for (const b of processedInventoryKitBuildings) if (b.cityEntityId && !rigaInv.has(b.cityEntityId)) rigaInv.set(b.cityEntityId, b);
@@ -5257,7 +5257,10 @@ export default function App() {
         const st = era ? copieInventario.get(id)?.find(x => AGES_BY_ID.get(x.era)?.age === era)?.stats : undefined;
         const r = rigaInv.get(id);
         if (st) { const base = r ?? BUILDING_BY_ID.get(id); if (base) return { b: conStatsEra(base, st) }; }
-        if (r) return { b: r };
+        // (06/12/2026, utente) le righe senza un'era propria (fabbricati o migliorati coi kit, copie
+        // senza era) escono dall'inventario all'era del giocatore: la riga viene da buildings.csv
+        // (era massima) e va portata all'era corrente, come la tabella della scheda Inventario
+        if (r) return { b: applyEraStats(r) };
       }
       const ge = fonte === "citta" ? geDi.get(id) : undefined;
       if (ge) return { b: ge };
