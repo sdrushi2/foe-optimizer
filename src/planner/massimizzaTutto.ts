@@ -15,14 +15,18 @@
 //  (04/12/2026, utente) Anche i Campi: ogni prova calcola insieme PF + beni e le
 //  quattro statistiche dei Campi (Generale + Campi, con Castello, GE e i loro
 //  moltiplicativi, e gli alleati: i più forti nelle stanze militari che restano).
-//  Punteggio regolabile con `alfa` (0 = solo PF e beni, 1 = solo Campi, in mezzo
-//  una media): (1 − alfa) × ΔPF+beni + alfa × Δ% Campi × (PF+beni di oggi), cioè
-//  un +1% di Campi vale un +1% di produzione. Variazione dei Campi (utente,
-//  04/12/2026: lo scopo è bilanciare rosso e blu): metà la variazione % della più
-//  bassa delle quattro statistiche + metà la variazione % del loro totale.
+//  (07/12/2026, utente) Cosa conta lo decide `modi`: per PF, beni, Campi e Spedizioni
+//  Libera (non conta), Tieni (non sotto `tolleranza` × oggi; Campi e Spedizioni sul
+//  totale delle quattro statistiche) o Aumenta (Tieni + farla crescere). Il Voto è la
+//  media delle statistiche su Aumenta, ognuna come frazione del massimo raggiungibile.
+//  Variazione di Campi e Spedizioni (lo scopo è bilanciare rosso e blu): metà la
+//  variazione % della più bassa delle quattro statistiche + metà quella del totale.
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { arrotondaBoost, beniConBonus, calcolaProduzione, unaRaccolta, type IngressoProduzione, type StatCopia } from "../utils/produzioneCitta";
+
+export type Obiettivo = "pf" | "beni" | "campi" | "sped";
+export type Modo = "libera" | "tieni" | "aumenta";
 
 /** Copie uguali della città (stesso edificio, era e stato): si tolgono a una a una. */
 interface UnitaCitta {
@@ -72,26 +76,24 @@ export interface RichiestaTutto {
   /** (04/12/2026) Campi e peso del punteggio (assenti = solo PF e beni) */
   militare?: MilitareTutto;
   protezioneIq?: ProtezioneIq;
-  /** (05/12/2026, utente) ALL GREEN: in elenco solo soluzioni senza perdite di PF, beni e Campi (totale). */
-  tuttoVerde?: boolean;
   /** (05/12/2026, utente) checkpoint: soluzioni da cui ripartire (copie tolte e messe per indice di
    *  città e inventario); con `soloValuta` si ricalcolano e basta, senza cercare. */
   iniziali?: Array<{ tolti: number[]; messi: number[] }>;
   soloValuta?: boolean;
-  alfa?: number;
-  /** (07/12/2026, utente) terzo slider: quanto contano le Spedizioni nella parte militare (0 = solo Campi) */
-  quotaSped?: number;
-  /** (04/12/2026, utente) secondo slider: quota dei beni nella produzione (0 = solo PF, 1 = solo beni;
-   *  assente = 0,5). La produzione è la media pesata delle variazioni % di PF e beni. */
-  quotaBeni?: number;
+  /** (07/12/2026, utente) per ogni statistica: libera, tieni o aumenta (assente = PF aumenta, il resto tieni) */
+  modi?: Record<Obiettivo, Modo>;
+  /** (07/12/2026, utente) Tieni e Aumenta: non sotto tolleranza × oggi (1 = mai sotto oggi) */
+  tolleranza?: number;
   /** (04/12/2026, utente) al massimo tante modifiche (copie tolte + messe); 0 o assente = nessun limite */
   maxModifiche?: number;
 }
 export interface SoluzioneTutto {
   modifiche: number;
   punteggio: number; pf: number; beni: number;
-  /** (04/12/2026) Voto in percentuale: il punteggio diviso per PF + beni di oggi, × 100 */
+  /** (07/12/2026) Voto in punti: 100 = il massimo raggiungibile su tutti gli obiettivi pesati */
   voto: number;
+  /** (07/12/2026) da dove viene il Voto: la parte di PF, beni, Campi e Spedizioni (sommate = Voto) */
+  parti?: { pf: number; beni: number; campi: number; sped: number };
   /** (04/12/2026) le quattro statistiche dei Campi con i bonus, dopo (se c'è `militare`) */
   campi?: number[];
   /** (07/12/2026) le quattro statistiche delle Spedizioni con i bonus, dopo */
@@ -217,9 +219,10 @@ function valutatore(req: RichiestaTutto) {
 }
 
 /** (04/12/2026, utente) Quanto pesa una perdita rispetto a un guadagno nel Voto. */
-const PESO_PERDITE = 3;
+/** (07/12/2026) scala del punteggio nella ricottura (Voto 1 = 1% del massimo pesato = 100) */
+const SCALA = 10000;
 /** (05/12/2026) ALL GREEN: quanto pesa, nel punteggio, andare sotto oggi (vedi `violazione`). */
-const PESO_VERDE = 20; // banco (alfa 0,3, 20 s, 3 semi): peso 1 → Voto 3,2–3,6%, peso 20 → 4,7–6,2%
+const PESO_VERDE = 20; // banco del vecchio ALL GREEN (alfa 0,3, 20 s, 3 semi): peso 1 → Voto 3,2–3,6%, peso 20 → 4,7–6,2%
 
 
 export function massimizzaTutto(req: RichiestaTutto, avviso?: (s: SoluzioneTutto[]) => void): SoluzioneTutto[] {
@@ -266,25 +269,39 @@ export function massimizzaTutto(req: RichiestaTutto, avviso?: (s: SoluzioneTutto
   // che lo sforano si scartano; faiPosto toglie solo per spazio e popolazione, poi si controlla il limite)
   const maxMod = req.maxModifiche && req.maxModifiche > 0 ? req.maxModifiche : Infinity;
   const valido = () => postoOk() && nMod <= maxMod;
-  // punteggio: (1 − alfa) × Δ(PF + beni) + alfa × Δ% Campi × (PF + beni di oggi)
-  const alfa = req.militare ? Math.max(0, Math.min(1, req.alfa ?? 0)) : 0;
-  // (04/12/2026, utente) produzione = media pesata (secondo slider) delle variazioni % di PF e beni:
-  // non può valere più della migliore delle due, quindi non si "gonfia" rispetto ai Campi.
-  // `prod0` resta solo la scala del punteggio (ricottura) e del Voto in percentuale.
-  const qBeni = Math.max(0, Math.min(1, req.quotaBeni ?? 0.5));
+  // (07/12/2026, utente) modi delle quattro statistiche e tolleranza di Tieni
+  const modi: Record<Obiettivo, Modo> = req.modi ?? { pf: "aumenta", beni: "tieni", campi: "tieni", sped: "tieni" };
+  const tol = Math.max(0, Math.min(1, req.tolleranza ?? 1));
   const pf0 = Math.max(1, zero.pf), beni0 = Math.max(1, zero.beni);
-  const deltaProd = (v: { pf: number; beni: number }) => (1 - qBeni) * (v.pf - zero.pf) / pf0 + qBeni * (v.beni - zero.beni) / beni0;
-  const prod0 = Math.max(1, zero.pf + zero.beni);
   // Campi: metà variazione % del minimo delle quattro statistiche + metà variazione % del totale
   const min0 = zero.campi ? Math.max(1, Math.min(...zero.campi)) : 1;
   const tot0 = zero.campi ? Math.max(1, zero.campi.reduce((s, x) => s + x, 0)) : 1;
   const deltaCampi = (c: readonly number[]) => 0.5 * (Math.min(...c) - min0) / min0 + 0.5 * (c.reduce((s, x) => s + x, 0) - tot0) / tot0;
-  // (07/12/2026, utente) Spedizioni, stesso calcolo; la parte militare è la media pesata (terzo slider)
+  // (07/12/2026, utente) Spedizioni, stesso calcolo
   const minS0 = zero.sped ? Math.max(1, Math.min(...zero.sped)) : 1;
   const totS0 = zero.sped ? Math.max(1, zero.sped.reduce((s, x) => s + x, 0)) : 1;
   const deltaSped = (c: readonly number[]) => 0.5 * (Math.min(...c) - minS0) / minS0 + 0.5 * (c.reduce((s, x) => s + x, 0) - totS0) / totS0;
-  const qSped = zero.sped ? Math.max(0, Math.min(1, req.quotaSped ?? 0.5)) : 0;
-  const deltaMil = (v: { campi?: number[]; sped?: number[] }) => (1 - qSped) * deltaCampi(v.campi!) + (qSped && v.sped ? qSped * deltaSped(v.sped) : 0);
+  const haCampi = !!zero.campi, haSped = !!zero.sped;
+  /** i valori militari servono (pesi delle copie militari) se Campi o Spedizioni non sono liberi */
+  const usaMil = (haCampi && modi.campi !== "libera") || (haSped && modi.sped !== "libera");
+  // (07/12/2026, utente) ogni statistica su Aumenta si misura rispetto a quanto si può ottenere: la
+  // variazione % diviso la migliore trovata massimizzando quella statistica da sola (`calibra`, partenza
+  // golosa, con gli stessi vincoli). Più statistiche su Aumenta contano alla pari. Minimo 1%.
+  const scala: Record<Obiettivo, number> = { pf: 1, beni: 1, campi: 1, sped: 1 };
+  const rel = (v: { pf: number; beni: number; campi?: number[]; sped?: number[] }): Record<Obiettivo, number> => ({
+    pf: (v.pf - zero.pf) / pf0, beni: (v.beni - zero.beni) / beni0,
+    campi: v.campi && zero.campi ? deltaCampi(v.campi) : 0, sped: v.sped && zero.sped ? deltaSped(v.sped) : 0,
+  });
+  const esiste: Record<Obiettivo, boolean> = { pf: true, beni: true, campi: haCampi, sped: haSped };
+  const nAumenta = (["pf", "beni", "campi", "sped"] as const).filter((k) => esiste[k] && modi[k] === "aumenta").length;
+  const pesoOb: Record<Obiettivo, number> = { pf: 0, beni: 0, campi: 0, sped: 0 };
+  for (const k of ["pf", "beni", "campi", "sped"] as const) if (esiste[k] && modi[k] === "aumenta") pesoOb[k] = 1 / nAumenta;
+  // (07/12/2026) dividere per la scala ingrandisce gli obiettivi: la penalità dei vincoli si ingrandisce
+  // allo stesso modo (altrimenti un grande guadagno di PF "compra" una perdita di Campi e la ricerca
+  // passa il tempo fra soluzioni non valide: banco, Campi su Tieni, PF +840 invece di +7.500)
+  let amplia = 1;
+  /** durante `calibra`: l'obiettivo da massimizzare da solo */
+  let solo: Obiettivo | null = null;
   // (04/12/2026, utente) IQ protette: quanto si va sotto le soglie, in proporzione (0 = rispettate).
   // Nel punteggio è una penalità forte (il motore può passare da stati che le violano per trovare,
   // per esempio, un edificio IQ migliore in inventario); in elenco vanno solo le soluzioni che le rispettano.
@@ -299,25 +316,40 @@ export function massimizzaTutto(req: RichiestaTutto, avviso?: (s: SoluzioneTutto
       x += minimi.azioni > 0 ? Math.max(0, minimi.azioni - (v.azioni ?? 0) - 1e-9) / minimi.azioni : 0;
       v.iq.forEach((q, k) => { const m = minimi.iq[k]!; if (m > 0) x += Math.max(0, m - q - 1e-9) / m; });
     }
-    // (05/12/2026, utente) ALL GREEN: PF, beni e totale dei Campi non sotto oggi (stessa penalità delle IQ)
-    // (peso PESO_VERDE: la ricerca deve restare vicino alle soluzioni valide, altrimenti insegue la
-    // produzione e passa quasi tutto il tempo con i Campi in calo)
-    if (req.tuttoVerde) {
-      let y = Math.max(0, zero.pf - v.pf - 1e-9) / pf0 + Math.max(0, zero.beni - v.beni - 1e-9) / beni0;
-      if (v.campi && zero.campi) y += Math.max(0, tot0 - v.campi.reduce((a, b) => a + b, 0) - 1e-9) / tot0;
-      if (v.sped && zero.sped) y += Math.max(0, totS0 - v.sped.reduce((a, b) => a + b, 0) - 1e-9) / totS0;
+    // (07/12/2026, utente) Tieni e Aumenta: non sotto tolleranza × oggi (Campi e Spedizioni sul totale;
+    // peso PESO_VERDE, come il vecchio ALL GREEN: la ricerca deve restare vicino alle soluzioni valide)
+    const sotto = (k: Obiettivo, ora: number, oggi: number, base: number) =>
+      (esiste[k] && modi[k] !== "libera" ? Math.max(0, tol * oggi - ora - 1e-9) / base : 0);
+    // (durante `calibra` no: il massimo di una statistica si misura senza i vincoli delle altre, la
+    // partenza golosa coi vincoli si ferma presto e sottostimava il massimo anche di 5 volte)
+    if (!solo) {
+      let y = sotto("pf", v.pf, zero.pf, pf0) + sotto("beni", v.beni, zero.beni, beni0);
+      if (v.campi) y += sotto("campi", v.campi.reduce((a, b) => a + b, 0), tot0, tot0);
+      if (v.sped) y += sotto("sped", v.sped.reduce((a, b) => a + b, 0), totS0, totS0);
       x += PESO_VERDE * y;
     }
     return x;
   };
-  // (04/12/2026, utente) Voto: (1 − alfa) × f(Δ% PF + beni) + alfa × f(Δ% Campi), con f(x) = x se
-  // x ≥ 0 e 3x se x < 0 (una perdita pesa il triplo di un guadagno: al centro dello slider +35% di
-  // produzione e −11% di Campi valgono +1%, non +12%). Nel motore è moltiplicato per PF + beni di
-  // oggi (stessa scala di prima per la ricottura); in elenco come percentuale (`voto`).
-  const f = (x: number) => (x >= 0 ? x : PESO_PERDITE * x);
-  const voto = (v: { pf: number; beni: number; campi?: number[]; sped?: number[]; iq?: number[]; azioni?: number }) =>
-    ((1 - alfa) * f(deltaProd(v)) + (alfa && v.campi ? alfa * f(deltaMil(v)) : 0)) * prod0
-    - violazione(v) * prod0 * 2;
+  // (07/12/2026, utente) Campi e Spedizioni su Tieni: una penalità se la statistica più bassa scende
+  // (bilancia l'esercito senza contare come obiettivo). Solo penalità: un premio se sale faceva
+  // inseguire le Spedizioni su Tieni (prova sulla città reale: Sped +23.500 con PF e Campi su Aumenta)
+  // (in unità degli obiettivi, quindi × `amplia`; banco: 0,05 non spostava niente, la più bassa dei
+  // Campi scendeva del 3% a totale fermo)
+  const BILANCIA = 0.5;
+  const bilanciaC = (v: { campi?: number[] }) => (v.campi && haCampi && modi.campi === "tieni" ? amplia * BILANCIA * Math.min(0, (Math.min(...v.campi) - min0) / min0) : 0);
+  const bilanciaS = (v: { sped?: number[] }) => (v.sped && haSped && modi.sped === "tieni" ? amplia * BILANCIA * Math.min(0, (Math.min(...v.sped) - minS0) / minS0) : 0);
+  /** parti del Voto: ogni statistica su Aumenta come frazione del suo massimo, già pesata (Campi e
+   *  Spedizioni su Tieni: il premio o la penalità del bilanciamento) */
+  const parti = (v: { pf: number; beni: number; campi?: number[]; sped?: number[] }) => {
+    const r = rel(v), n = (k: Obiettivo) => pesoOb[k] * r[k] / scala[k];
+    return { pf: n("pf"), beni: n("beni"), campi: n("campi") + bilanciaC(v), sped: n("sped") + bilanciaS(v) };
+  };
+  const voto = (v: { pf: number; beni: number; campi?: number[]; sped?: number[]; iq?: number[]; azioni?: number }) => {
+    let x: number;
+    if (solo) x = rel(v)[solo];
+    else { const p = parti(v); x = p.pf + p.beni + p.campi + p.sped; }
+    return (x - violazione(v) * 2 * (solo ? 1 : amplia)) * SCALA;
+  };
   const punteggio = () => { const v = valore(tolti, messi); return { ...v, p: voto(v) }; };
   // (05/12/2026, utente) togliere una copia dalla città e mettere dall'inventario una copia identica
   // (stesso edificio alla stessa era, stesso spazio e popolazione, stessi PF, Campi e IQ) non cambia
@@ -346,13 +378,14 @@ export function massimizzaTutto(req: RichiestaTutto, avviso?: (s: SoluzioneTutto
     return cambiato;
   };
   const registra = (p0: { pf: number; beni: number; campi?: number[]; sped?: number[]; iq?: number[]; azioni?: number; p: number }) => {
+    if (solo) return;
     const p = semplifica() ? punteggio() : p0;
     if (violazione(p) > 0) return;
     const k = tolti.reduce((s, n) => s + n, 0) + messi.reduce((s, n) => s + n, 0);
     if (k === 0) return;
     const prec = archivio.get(k);
     if (prec && prec.punteggio >= p.p - 1e-9) return;
-    archivio.set(k, { modifiche: k, punteggio: p.p, voto: (p.p / prod0) * 100, pf: p.pf - zero.pf, beni: p.beni - zero.beni, ...(p.campi ? { campi: p.campi } : {}), ...(p.sped ? { sped: p.sped } : {}), tolti: [...tolti], messi: [...messi] });
+    archivio.set(k, { modifiche: k, punteggio: p.p, voto: (p.p / SCALA) * 100, parti: (() => { const q = parti(p); return { pf: q.pf * 100, beni: q.beni * 100, campi: q.campi * 100, sped: q.sped * 100 }; })(), pf: p.pf - zero.pf, beni: p.beni - zero.beni, ...(p.campi ? { campi: p.campi } : {}), ...(p.sped ? { sped: p.sped } : {}), tolti: [...tolti], messi: [...messi] });
   };
   const elenco = () => {
     const out: SoluzioneTutto[] = [];
@@ -366,18 +399,22 @@ export function massimizzaTutto(req: RichiestaTutto, avviso?: (s: SoluzioneTutto
 
   // ── valore di una copia da sola (per la partenza golosa e per scegliere le mosse)
   const zeroC = new Array<number>(nC).fill(0), zeroI = new Array<number>(nI).fill(0);
-  const pesoC = req.citta.map((u, i) => {
-    if (u.ed < 0 && !(alfa && (u.mil?.some((x) => x) || u.milS?.some((x) => x) || u.stanze))) return 0;
+  const perCasella = (x: number, costo: number) => x / Math.max(1, costo);
+  let pesoC: number[] = [], pesoI: number[] = [], ordC: number[] = [], ordI: number[] = [];
+  /** (07/12/2026) pesi e ordini delle copie per il voto di adesso (cambia con `solo` e `scala`) */
+  const prepara = () => {
+  pesoC = req.citta.map((u, i) => {
+    if (u.ed < 0 && !(usaMil && (u.mil?.some((x) => x) || u.milS?.some((x) => x) || u.stanze))) return 0;
     zeroC[i] = 1; const v = valore(zeroC, zeroI); zeroC[i] = 0;
     return -voto(v);   // quanto si perde togliendone una
   });
-  const pesoI = req.inv.map((_, i) => {
+  pesoI = req.inv.map((_, i) => {
     zeroI[i] = 1; const v = valore(zeroC, zeroI); zeroI[i] = 0;
     return voto(v);   // quanto si guadagna mettendone una
   });
-  const perCasella = (x: number, costo: number) => x / Math.max(1, costo);
-  const ordC = req.citta.map((_, i) => i).sort((a, b) => perCasella(pesoC[a]!, req.citta[a]!.costo) - perCasella(pesoC[b]!, req.citta[b]!.costo));
-  const ordI = req.inv.map((_, i) => i).filter((i) => pesoI[i]! > 0).sort((a, b) => perCasella(pesoI[b]!, req.inv[b]!.costo) - perCasella(pesoI[a]!, req.inv[a]!.costo));
+  ordC = req.citta.map((_, i) => i).sort((a, b) => perCasella(pesoC[a]!, req.citta[a]!.costo) - perCasella(pesoC[b]!, req.citta[b]!.costo));
+  ordI = req.inv.map((_, i) => i).filter((i) => pesoI[i]! > 0).sort((a, b) => perCasella(pesoI[b]!, req.inv[b]!.costo) - perCasella(pesoI[a]!, req.inv[a]!.costo));
+  };
 
   /** Fa posto (spazio e popolazione) togliendo dalla città le copie meno utili per casella. */
   const faiPosto = (casuali: boolean): boolean => {
@@ -408,14 +445,24 @@ export function massimizzaTutto(req: RichiestaTutto, avviso?: (s: SoluzioneTutto
     return attuale;
   };
 
+  const azzera = () => { tolti.fill(0); messi.fill(0); nMod = 0; usate.clear(); spazio = req.libere - req.strade; pop = req.popOggi; diario.length = 0; };
   /** Porta lo stato a una soluzione (da zero); falso se non si può (copie o righe in più del possibile). */
   const vaiA = (sol: { tolti: readonly number[]; messi: readonly number[] }) => {
-    tolti.fill(0); messi.fill(0); nMod = 0; usate.clear(); spazio = req.libere - req.strade; pop = req.popOggi;
+    azzera();
     if (sol.tolti.length !== nC || sol.messi.length !== nI) return false;
     for (let i = 0; i < nC; i++) { if (sol.tolti[i]! > req.citta[i]!.ids.length) return false; for (let k = 0; k < sol.tolti[i]!; k++) togli(i, 1); }
     for (let i = 0; i < nI; i++) for (let k = 0; k < sol.messi[i]!; k++) { if (!puoMettere(i)) return false; metti(i, 1); }
     return true;
   };
+  // (07/12/2026, utente) calibrazione: per ogni obiettivo che pesa, la partenza golosa da sola dice
+  // quanto si può guadagnare (deterministica: uguale in tutti i worker, quindi i voti si confrontano)
+  for (const k of ["pf", "beni", "campi", "sped"] as const) {
+    if (pesoOb[k] <= 0) continue;
+    solo = k; azzera(); prepara(); golosa();
+    scala[k] = Math.max(0.01, rel(punteggio())[k]);
+  }
+  amplia = Math.max(1, ...(["pf", "beni", "campi", "sped"] as const).filter((k) => pesoOb[k] > 0).map((k) => pesoOb[k] / scala[k]));
+  solo = null; azzera(); prepara();
   // (05/12/2026) checkpoint: le soluzioni caricate si ricalcolano con le impostazioni di adesso
   for (const sol of req.iniziali ?? []) { diario.length = 0; if (vaiA(sol) && valido()) registra(punteggio()); }
   if (req.soloValuta) return elenco();
@@ -462,7 +509,7 @@ export function massimizzaTutto(req: RichiestaTutto, avviso?: (s: SoluzioneTutto
       // (04/12/2026) da una soluzione trovata a caso (più spesso quelle con più modifiche), non sempre l'ultima
       const tutte = elenco();
       const migliore = tutte.length ? tutte[Math.floor(Math.sqrt(rnd()) * tutte.length)] : undefined;
-      tolti.fill(0); messi.fill(0); nMod = 0; usate.clear(); spazio = req.libere - req.strade; pop = req.popOggi;
+      azzera();
       if (migliore && rnd() < 0.7) {
         migliore.tolti.forEach((n, i) => { for (let k = 0; k < n; k++) togli(i, 1); });
         migliore.messi.forEach((n, i) => { for (let k = 0; k < n; k++) metti(i, 1); });

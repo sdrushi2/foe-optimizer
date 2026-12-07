@@ -25,37 +25,46 @@ import { formatDecimal, formatInt } from "../utils/format";
 import { ereBeniGruppo, unaRaccolta, type Produzione } from "../utils/produzioneCitta";
 import * as I from "../assets/icons";
 import { riepilogoCelle, type Aggiunto, type CandidatiPlanner, type CandidatoEra, type Modifiche } from "./modificheCitta";
-import { massimizzaTutto, unisciSoluzioni, type MilitareTutto, type RichiestaTutto, type SoluzioneTutto } from "./massimizzaTutto";
+import { massimizzaTutto, unisciSoluzioni, type MilitareTutto, type Modo, type Obiettivo, type RichiestaTutto, type SoluzioneTutto } from "./massimizzaTutto";
 import LavoratoreTutto from "./lavoratoreTutto?worker&inline";
 import { cambiaOrdine, Intestazione, ordina, type Ordine } from "./elenchi";
 import type { AlleatoMilitare } from "../utils/militariCitta";
 import { campiConBonus, iqConBonus, spedConBonus } from "../utils/militariCitta";
-import { MM_ERE_BLOCCATE_KEY, MM_PARAMETRI_KEY, MM_QUOTA_BENI_KEY } from "../utils/storage";
+import { MM_ERE_BLOCCATE_KEY, MM_PARAMETRI_KEY } from "../utils/storage";
 
 /** Durata di una ricerca di MASSIMIZZA TUTTO (si può fermare prima). */
 /** (04/12/2026, utente) la ricerca va avanti finché non si preme Ferma. */
 const DURATA_TUTTO_MS = Infinity;
-const leggiQuotaBeni = (): number => { try { const x = localStorage.getItem(MM_QUOTA_BENI_KEY), v = Number(x); return x !== null && Number.isInteger(v) && v >= 0 && v <= 100 ? v : 50; } catch { return 50; } };
+/** (07/12/2026, utente) le quattro statistiche di Massimizza, ognuna Libera, Tieni o Aumenta */
+const OBIETTIVI: readonly Obiettivo[] = ["pf", "beni", "campi", "sped"];
+const MODI: readonly Modo[] = ["libera", "tieni", "aumenta"];
+const TOLLERANZE = [100, 99, 98, 95, 90] as const;
 /** (05/12/2026, utente) parametri del pannello ricordati: ogni campo letto solo se del tipo giusto,
  *  altrimenti vale quello di base. */
-type Parametri = { tuttoVerde: boolean; slider: number; quotaSped: number; maxModifiche: number; usaTps: boolean; conLimitati: boolean; soloSenzaStrada: boolean; protMil: boolean;
+type Parametri = { modi: Record<Obiettivo, Modo>; tolleranza: number; maxModifiche: number; usaTps: boolean; conLimitati: boolean; soloSenzaStrada: boolean; protMil: boolean;
   protIq: { azioni: boolean; rosse: boolean; blu: boolean }; sogliaIq: number; protProd: { adm: boolean; mod: boolean; rin: boolean; imm: boolean } };
-const PARAMETRI_BASE: Parametri = { tuttoVerde: false, slider: 50, quotaSped: 50, maxModifiche: 0, usaTps: false, conLimitati: false, soloSenzaStrada: false, protMil: true,
+const PARAMETRI_BASE: Parametri = { modi: { pf: "aumenta", beni: "tieni", campi: "tieni", sped: "tieni" }, tolleranza: 100, maxModifiche: 0, usaTps: false, conLimitati: false, soloSenzaStrada: false, protMil: true,
   protIq: { azioni: true, rosse: true, blu: true }, sogliaIq: 100, protProd: { adm: false, mod: false, rin: false, imm: false } };
+/** modi letti da un oggetto qualsiasi: ogni statistica col suo valore se valido, altrimenti quello di base */
+const leggiModi = (x: unknown): Record<Obiettivo, Modo> => {
+  const o = { ...PARAMETRI_BASE.modi };
+  if (x && typeof x === "object") for (const k of OBIETTIVI) { const m = (x as Record<string, unknown>)[k]; if (typeof m === "string" && (MODI as readonly string[]).includes(m)) o[k] = m as Modo; }
+  return o;
+};
 const leggiParametri = (): Parametri => {
   let v: Record<string, unknown> = {};
   try { const x: unknown = JSON.parse(localStorage.getItem(MM_PARAMETRI_KEY) ?? "{}"); if (x && typeof x === "object") v = x as Record<string, unknown>; } catch { /* storage non disponibile o guasto */ }
-  const num = (k: "slider" | "quotaSped" | "maxModifiche" | "sogliaIq", ok: (n: number) => boolean) => (typeof v[k] === "number" && ok(v[k] as number) ? v[k] as number : PARAMETRI_BASE[k]);
-  const bool = (k: "usaTps" | "conLimitati" | "soloSenzaStrada" | "protMil" | "tuttoVerde") => (typeof v[k] === "boolean" ? v[k] as boolean : PARAMETRI_BASE[k]);
+  const num = (k: "tolleranza" | "maxModifiche" | "sogliaIq", ok: (n: number) => boolean) => (typeof v[k] === "number" && ok(v[k] as number) ? v[k] as number : PARAMETRI_BASE[k]);
+  const bool = (k: "usaTps" | "conLimitati" | "soloSenzaStrada" | "protMil") => (typeof v[k] === "boolean" ? v[k] as boolean : PARAMETRI_BASE[k]);
   const flags = <T extends Record<string, boolean>>(x: unknown, base: T): T => {
     const o = { ...base };
     if (x && typeof x === "object") for (const k of Object.keys(base)) { const b = (x as Record<string, unknown>)[k]; if (typeof b === "boolean") (o as Record<string, boolean>)[k] = b; }
     return o;
   };
   return {
-    slider: num("slider", n => n >= 0 && n <= 100), quotaSped: num("quotaSped", n => n >= 0 && n <= 100), maxModifiche: num("maxModifiche", n => Number.isInteger(n) && n >= 0 && n <= 999),
+    modi: leggiModi(v.modi), tolleranza: num("tolleranza", n => (TOLLERANZE as readonly number[]).includes(n)), maxModifiche: num("maxModifiche", n => Number.isInteger(n) && n >= 0 && n <= 999),
     sogliaIq: num("sogliaIq", n => [100, 90, 75, 50].includes(n)),
-    tuttoVerde: bool("tuttoVerde"), usaTps: bool("usaTps"), conLimitati: bool("conLimitati"), soloSenzaStrada: bool("soloSenzaStrada"), protMil: bool("protMil"),
+    usaTps: bool("usaTps"), conLimitati: bool("conLimitati"), soloSenzaStrada: bool("soloSenzaStrada"), protMil: bool("protMil"),
     protIq: flags(v.protIq, PARAMETRI_BASE.protIq), protProd: flags(v.protProd, PARAMETRI_BASE.protProd),
   };
 };
@@ -163,13 +172,12 @@ export default function PannelloTps({ citta, m, candidati, uso, setUso, bersagli
   const [usaTps, setUsaTps] = useState(par0.usaTps);
   const [scelta, setScelta] = useState<number | null>(null);
   /** (04/12/2026) cosa ha cercato l'ultima ricerca (PF e beni o Campi) e la misura dei Campi */
-  /** (04/12/2026, utente) un solo MASSIMIZZA con lo slider: 0 = solo PF e beni, 100 = solo Campi, in
-   *  mezzo una media (motore: alfa = slider / 100) */
-  const [slider, setSlider] = useState(par0.slider);
-  /** (07/12/2026, utente) terzo slider: Campi ↔ Spedizioni dentro la parte militare (ricordato) */
-  const [quotaSped, setQuotaSped] = useState(par0.quotaSped);
-  // (05/12/2026, utente) ALL GREEN: solo soluzioni senza perdite di PF, beni e Campi (spento di base)
-  const [tuttoVerde, setTuttoVerde] = useState(par0.tuttoVerde);
+  /** (07/12/2026, utente) al posto degli slider e di ALL GREEN: per PF, beni, Campi e Spedizioni Libera
+   *  (non conta), Tieni (non sotto la tolleranza) o Aumenta (Tieni + farla crescere) */
+  const [modi, setModi] = useState(par0.modi);
+  const [tolleranza, setTolleranza] = useState(par0.tolleranza);
+  const nAumenta = OBIETTIVI.filter(k => modi[k] === "aumenta").length;
+  const prodConta = modi.pf !== "libera" || modi.beni !== "libera";
   /** (04/12/2026, utente) IQ protette (tutte, al 100% di oggi, di base) */
   const [protIq, setProtIq] = useState(par0.protIq);
   const [sogliaIq, setSogliaIq] = useState(par0.sogliaIq);
@@ -179,11 +187,8 @@ export default function PannelloTps({ citta, m, candidati, uso, setUso, bersagli
   const [protProd, setProtProd] = useState(par0.protProd);
   // (04/12/2026, utente) lucchetti sui beni delle ere passate: le copie che li producono non si tolgono
   // (ricordati fra una visita e l'altra)
-  // (04/12/2026, utente) secondo slider: PF ↔ beni dentro la produzione (ricordato)
-  const [quotaBeni, setQuotaBeni] = useState(leggiQuotaBeni);
   // (04/12/2026, utente) "Modifiche massime" per le prove: 0 = nessun limite (ricordato dal 05/12)
   const [maxModifiche, setMaxModifiche] = useState(par0.maxModifiche);
-  const cambiaQuotaBeni = (v: number) => { setQuotaBeni(v); try { localStorage.setItem(MM_QUOTA_BENI_KEY, String(v)); } catch { /* storage non disponibile */ } };
   const [ereBloccate, setEreBloccate] = useState<ReadonlySet<number>>(leggiEreBloccate);
   const cambiaEra = (era: number) => setEreBloccate(x => {
     const n = new Set(x); if (n.has(era)) n.delete(era); else n.add(era);
@@ -191,9 +196,9 @@ export default function PannelloTps({ citta, m, candidati, uso, setUso, bersagli
     return n;
   });
   useEffect(() => {
-    const p: Parametri = { tuttoVerde, slider, quotaSped, maxModifiche, usaTps, conLimitati, soloSenzaStrada, protMil, protIq, sogliaIq, protProd };
+    const p: Parametri = { modi, tolleranza, maxModifiche, usaTps, conLimitati, soloSenzaStrada, protMil, protIq, sogliaIq, protProd };
     try { localStorage.setItem(MM_PARAMETRI_KEY, JSON.stringify(p)); } catch { /* storage non disponibile */ }
-  }, [tuttoVerde, slider, quotaSped, maxModifiche, usaTps, conLimitati, soloSenzaStrada, protMil, protIq, sogliaIq, protProd]);
+  }, [modi, tolleranza, maxModifiche, usaTps, conLimitati, soloSenzaStrada, protMil, protIq, sogliaIq, protProd]);
   const lavoratori = useRef<Worker[]>([]);
   /** copie della città per unità e righe dell'inventario della ricerca in corso (per ricostruire le modifiche) */
   const mappa = useRef<{ citta: string[][]; inv: CandidatoEra[] } | null>(null);
@@ -215,7 +220,6 @@ export default function PannelloTps({ citta, m, candidati, uso, setUso, bersagli
   useEffect(() => () => lavoratori.current.forEach(w => w.terminate()), []);
   /** (05/12/2026) La richiesta della ricerca con le impostazioni di adesso, e la mappa indice → copie/righe. */
   const preparaRichiesta = (): { req: Omit<RichiestaTutto, "seme">; mp: { citta: string[][]; inv: CandidatoEra[] } } | null => {
-    const alfa = slider / 100;
     const ingresso = candidati.ingressoProduzione;
     if (!ingresso || !valori) return null;
     const stanzeDi = (b?: Building | null) => (b && b.ally > 0 && (b.allyType || "M") === "M" ? b.ally : 0);
@@ -264,8 +268,11 @@ export default function PannelloTps({ citta, m, candidati, uso, setUso, bersagli
     const quattroIq = (st: AlleatoMilitare["stats"]) => [0, 1, 2, 3].map(i => st.iq[i] ?? 0);
     const quattroS = (st: AlleatoMilitare["stats"]) => [0, 1, 2, 3].map(i => (st.general[i] ?? 0) + (st.sped[i] ?? 0));
     const somma4 = (q: number[]) => q.reduce((s, x) => s + x, 0);
-    // alleati militari dal più forte nei Campi e nelle Spedizioni, pesati col terzo slider (lo stesso ordine per IQ e Spedizioni)
-    const qs = quotaSped / 100, forza = (st: AlleatoMilitare["stats"]) => (1 - qs) * somma4(quattro(st)) + qs * somma4(quattroS(st));
+    // alleati militari dal più forte nei Campi e nelle Spedizioni (Aumenta conta il doppio di Tieni,
+    // Libera niente; lo stesso ordine per IQ e Spedizioni)
+    const pesoModo = (m: Modo) => (m === "aumenta" ? 2 : m === "tieni" ? 1 : 0);
+    const pC = pesoModo(modi.campi), pS = pesoModo(modi.sped);
+    const qs = pC + pS > 0 ? pS / (pC + pS) : 0.5, forza = (st: AlleatoMilitare["stats"]) => (1 - qs) * somma4(quattro(st)) + qs * somma4(quattroS(st));
     const militariAll = (candidati.alleatiMilitari ?? []).filter(a => a.tipo === "M").sort((a, z) => forza(z.stats) - forza(a.stats));
     const attivi = militariAll.filter(a => a.attivo);
     const attiviOggi = attivi.reduce((acc, a) => quattro(a.stats).map((x, i) => acc[i]! + x), [0, 0, 0, 0]);
@@ -284,7 +291,6 @@ export default function PannelloTps({ citta, m, candidati, uso, setUso, bersagli
       ...(sR && sB ? { sped: { base: [sR.totA, sR.totD, sB.totA, sB.totD].map((x, i) => x - attiviOggiS[i]!), pct: [sR.pA, sR.pD, sB.pA, sB.pD],
         alleati: militariAll.map(a => quattroS(a.stats)) } } : {}),
     } : undefined;
-    if (alfa > 0 && !militare) return null;
     const listaCitta = [...unita.values()].filter(u => u.ids.length);
     // (03/12/2026, utente) senza i limitati, se non chiesti: una città "strutturale" non conta su chi scade
     const righe = (candidati.inventarioEre ?? []).filter(r => {
@@ -300,9 +306,9 @@ export default function PannelloTps({ citta, m, candidati, uso, setUso, bersagli
     const celle = riepilogoCelle(citta, celleSbloccate);
     const req: Omit<RichiestaTutto, "seme"> = {
       ingresso, citta: listaCitta.map(({ ed, gr, costo, pop, ids, mil, milS, stanze, iq, azioni }) => ({ ids, ed, gr, costo, pop, mil, milS, stanze, iq, azioni })), inv, scorte: { ...(candidati.scorte ?? {}) },
-      militare, alfa, quotaBeni: quotaBeni / 100, quotaSped: quotaSped / 100, maxModifiche, tuttoVerde,
+      militare, modi, tolleranza: tolleranza / 100, maxModifiche,
       protezioneIq: { soglia: sogliaIq / 100, azioni: protIq.azioni, rosse: protIq.rosse, blu: protIq.blu },
-      bersaglio: alfa < 1 && usaTps && scelto && stat ? { id: scelto.entityId, s: stat as unknown as Record<string, unknown>, age: scelto.era ?? eraGiocatore, tutteLeEre: isAllAgeBuildingId(scelto.entityId) } : null,
+      bersaglio: prodConta && usaTps && scelto && stat ? { id: scelto.entityId, s: stat as unknown as Record<string, unknown>, age: scelto.era ?? eraGiocatore, tutteLeEre: isAllAgeBuildingId(scelto.entityId) } : null,
       popOggi: candidati.popolazioneLibera ?? 1e12, libere: celle.libere, strade: celle.stradeAttuali, tempoMs: DURATA_TUTTO_MS,
     };
     return { req, mp: { citta: listaCitta.map(u => u.ids), inv: righe } };
@@ -369,7 +375,7 @@ export default function PannelloTps({ citta, m, candidati, uso, setUso, bersagli
     const dati = {
       formato: "foe-optimizer-massimizza", versione: 1, data: new Date().toISOString(),
       citta: id ?? null, secondi: secondiPrima + secondiRef.current,
-      impostazioni: { slider, quotaBeni, quotaSped, maxModifiche, tuttoVerde, usaTps, conLimitati, soloSenzaStrada, protMil, protIq, sogliaIq, protProd,
+      impostazioni: { modi, tolleranza, maxModifiche, usaTps, conLimitati, soloSenzaStrada, protMil, protIq, sogliaIq, protProd,
         ereBloccate: [...ereBloccate], uso, bersaglio },
       soluzioni: soluzioni.map(x => aIdentita(x, mp)),
     };
@@ -397,12 +403,11 @@ export default function PannelloTps({ citta, m, candidati, uso, setUso, bersagli
     const num = (v: unknown, ok: (n: number) => boolean) => (typeof v === "number" && ok(v) ? v : undefined);
     const bool = (v: unknown) => (typeof v === "boolean" ? v : undefined);
     const f = (v: unknown, k: string) => (v && typeof v === "object" && typeof (v as Record<string, unknown>)[k] === "boolean" ? (v as Record<string, boolean>)[k]! : undefined);
-    const sl = num(im.slider, n => n >= 0 && n <= 100); if (sl !== undefined) setSlider(sl);
-    const qb = num(im.quotaBeni, n => n >= 0 && n <= 100); if (qb !== undefined) cambiaQuotaBeni(qb);
-    const qs = num(im.quotaSped, n => n >= 0 && n <= 100); if (qs !== undefined) setQuotaSped(qs);
+    if (im.modi && typeof im.modi === "object") setModi(leggiModi(im.modi));
+    const tl = num(im.tolleranza, n => (TOLLERANZE as readonly number[]).includes(n)); if (tl !== undefined) setTolleranza(tl);
     const mm = num(im.maxModifiche, n => Number.isInteger(n) && n >= 0 && n <= 999); if (mm !== undefined) setMaxModifiche(mm);
     const so = num(im.sogliaIq, n => [100, 90, 75, 50].includes(n)); if (so !== undefined) setSogliaIq(so);
-    for (const [v, set] of [[im.tuttoVerde, setTuttoVerde], [im.usaTps, setUsaTps], [im.conLimitati, setConLimitati], [im.soloSenzaStrada, setSoloSenzaStrada], [im.protMil, setProtMil]] as const) {
+    for (const [v, set] of [[im.usaTps, setUsaTps], [im.conLimitati, setConLimitati], [im.soloSenzaStrada, setSoloSenzaStrada], [im.protMil, setProtMil]] as const) {
       const b = bool(v); if (b !== undefined) set(b);
     }
     setProtIq(p => ({ azioni: f(im.protIq, "azioni") ?? p.azioni, rosse: f(im.protIq, "rosse") ?? p.rosse, blu: f(im.protIq, "blu") ?? p.blu }));
@@ -703,56 +708,48 @@ export default function PannelloTps({ citta, m, candidati, uso, setUso, bersagli
       <div className="w-80 shrink-0 p-2">
         {/* (04/12/2026, utente) un solo pulsantone; lo slider sotto decide cosa conta */}
         <button type="button" onClick={cercando ? fermaTutto : avviaTutto}
-          disabled={!cercando && (!candidati.ingressoProduzione || (slider < 100 && usaTps && !scelto) || (slider > 0 && !candidati.militariOggi?.length))}
-          title={t("tpsTuttoTitle", uiLang)}
+          disabled={!cercando && (!candidati.ingressoProduzione || nAumenta === 0 || (prodConta && usaTps && !scelto))}
+          title={t(nAumenta === 0 ? "mmNessunAumenta" : "tpsTuttoTitle", uiLang)}
           className={`w-full rounded-lg border-2 px-3 py-4 text-xl font-extrabold uppercase tracking-wider disabled:cursor-not-allowed disabled:opacity-40 ${cercando
             ? "border-amber-500 bg-amber-900/60 text-amber-100 hover:bg-amber-800/60" : "border-emerald-400 bg-emerald-700 text-white shadow-lg shadow-emerald-900/50 hover:bg-emerald-600"}`}>
           {cercando ? `${t("tpsTuttoFerma", uiLang)} · ${Math.floor((secondiPrima + secondi) / 60)}:${String((secondiPrima + secondi) % 60).padStart(2, "0")}` : t("tpsTutto", uiLang)}
         </button>
-        <div className="mt-2" title={t("mmSliderTitle", uiLang)}>
-          <div className="flex justify-between text-[11px] font-bold uppercase tracking-wide">
-            <span className={slider < 50 ? "text-emerald-300" : "text-slate-500"}>{t("mmSliderPf", uiLang)}</span>
-            <span className="text-slate-400">{`${100 - slider} / ${slider}`}</span>
-            <span className={slider > 50 ? "text-red-300" : "text-slate-500"}>{t("mmSliderCampi", uiLang)}</span>
-          </div>
-          <input type="range" min={0} max={100} step={10} value={slider} disabled={cercando} aria-label={t("mmSliderTitle", uiLang)}
-            onInput={e => setSlider(Number(e.currentTarget.value))} className="w-full accent-amber-400 disabled:opacity-40" />
+        {/* (07/12/2026, utente) per ogni statistica: Libera, Tieni o Aumenta */}
+        <div className="mt-2 space-y-1" title={t("mmModiTitle", uiLang)}>
+          {OBIETTIVI.map(k => (
+            <div key={k} className="flex items-center gap-2">
+              <span className={`w-12 shrink-0 text-[11px] font-bold uppercase tracking-wide ${k === "pf" ? "text-emerald-300" : k === "beni" ? "text-amber-300" : k === "campi" ? "text-red-300" : "text-sky-300"}`}>
+                {t(k === "pf" ? "mmMixPf" : k === "beni" ? "mmMixBeni" : k === "campi" ? "mmSchedaCampi" : "mmSchedaSped", uiLang)}
+              </span>
+              <div className="flex flex-1 overflow-hidden rounded border border-slate-700">
+                {MODI.map(m => (
+                  <button key={m} type="button" aria-pressed={modi[k] === m} disabled={cercando} onClick={() => setModi(x => ({ ...x, [k]: m }))}
+                    title={t(m === "libera" ? "mmModoLiberaTitle" : m === "tieni" ? "mmModoTieniTitle" : "mmModoAumentaTitle", uiLang)}
+                    className={`flex-1 border-l border-slate-700 px-1 py-0.5 text-[11px] font-bold uppercase first:border-l-0 disabled:opacity-40 ${modi[k] !== m ? "bg-slate-900 text-slate-500 hover:text-slate-200"
+                      : m === "aumenta" ? "bg-emerald-700 text-white" : m === "tieni" ? "bg-sky-800 text-white" : "bg-slate-600 text-white"}`}>
+                    {t(m === "libera" ? "mmModoLibera" : m === "tieni" ? "mmModoTieni" : "mmModoAumenta", uiLang)}
+                  </button>
+                ))}
+              </div>
+            </div>
+          ))}
         </div>
-        {/* (04/12/2026, utente) secondo slider: quanto contano PF e beni dentro la produzione */}
-        <div className="mt-2 flex items-end gap-2">
-        <div className={`min-w-0 flex-1 ${slider === 100 ? "opacity-40" : ""}`} title={t("mmMixTitle", uiLang)}>
-          <div className="flex justify-between text-[11px] font-bold uppercase tracking-wide">
-            <span className={quotaBeni < 50 ? "text-emerald-300" : "text-slate-500"}>{t("mmMixPf", uiLang)}</span>
-            <span className="text-slate-400">{`${100 - quotaBeni} / ${quotaBeni}`}</span>
-            <span className={quotaBeni > 50 ? "text-amber-300" : "text-slate-500"}>{t("mmMixBeni", uiLang)}</span>
-          </div>
-          <input type="range" min={0} max={100} step={10} value={quotaBeni} disabled={cercando} aria-label={t("mmMixTitle", uiLang)}
-            onInput={e => cambiaQuotaBeni(Number(e.currentTarget.value))} className="w-full accent-emerald-400 disabled:opacity-40" />
-        </div>
-        {/* (05/12/2026, utente) ALL GREEN: solo soluzioni senza perdite di PF, beni e Campi */}
-        <button type="button" aria-pressed={tuttoVerde} disabled={cercando} onClick={() => setTuttoVerde(v => !v)} title={t("mmTuttoVerdeTitle", uiLang)}
-          className={`shrink-0 rounded border px-2 py-1 text-[11px] font-extrabold tracking-wide disabled:opacity-40 ${tuttoVerde ? "border-emerald-400 bg-emerald-700 text-white shadow-[0_0_8px_rgba(52,211,153,0.5)]" : "border-slate-600 bg-slate-800 text-slate-400 hover:text-slate-200"}`}>
-          {t("mmTuttoVerde", uiLang)}
-        </button>
-        </div>
-        {/* (07/12/2026, utente) terzo slider: quanto contano Campi e Spedizioni dentro la parte militare */}
-        <div className="mt-2 flex items-end gap-2">
-        <div className={`min-w-0 flex-1 ${slider === 0 ? "opacity-40" : ""}`} title={t("mmMixMilTitle", uiLang)}>
-          <div className="flex justify-between text-[11px] font-bold uppercase tracking-wide">
-            <span className={quotaSped < 50 ? "text-red-300" : "text-slate-500"}>{t("mmSchedaCampi", uiLang)}</span>
-            <span className="text-slate-400">{`${100 - quotaSped} / ${quotaSped}`}</span>
-            <span className={quotaSped > 50 ? "text-sky-300" : "text-slate-500"}>{t("mmSchedaSped", uiLang)}</span>
-          </div>
-          <input type="range" min={0} max={100} step={10} value={quotaSped} disabled={cercando} aria-label={t("mmMixMilTitle", uiLang)}
-            onInput={e => setQuotaSped(Number(e.currentTarget.value))} className="w-full accent-red-400 disabled:opacity-40" />
-        </div>
-        {/* (05/12/2026, utente) kit Immagazzina edificio in inventario: servono per togliere senza vendere */}
-        {candidati.kitImmagazzina !== undefined && (
-          <span className="flex shrink-0 items-center gap-1 rounded border border-slate-700 bg-slate-900 px-1.5 py-0.5 font-mono text-[12px] text-slate-200"
-            title={t("mmKitImmTitle", uiLang)}>
-            {formatInt(candidati.kitImmagazzina)}<img src={I.iconImm} alt={t("prodStoreBuilding", uiLang)} className="h-4 w-4 object-contain" />
-          </span>
-        )}
+        {/* (07/12/2026, utente) tolleranza di Tieni e Aumenta; a destra i kit Immagazzina edificio */}
+        <div className="mt-2 flex items-center gap-1.5 text-[12px]">
+          <label className="flex items-center gap-1.5 text-slate-300" title={t("mmTolleranzaTitle", uiLang)}>
+            {t("mmTolleranza", uiLang)}
+            <select value={tolleranza} disabled={cercando} onChange={e => setTolleranza(Number(e.currentTarget.value))} aria-label={t("mmTolleranzaTitle", uiLang)}
+              className="rounded border border-slate-700 bg-slate-900 px-1 py-0.5 text-slate-200 disabled:opacity-40">
+              {TOLLERANZE.map(v => <option key={v} value={v}>{v}%</option>)}
+            </select>
+          </label>
+          {/* (05/12/2026, utente) kit Immagazzina edificio in inventario: servono per togliere senza vendere */}
+          {candidati.kitImmagazzina !== undefined && (
+            <span className="ml-auto flex shrink-0 items-center gap-1 rounded border border-slate-700 bg-slate-900 px-1.5 py-0.5 font-mono text-[12px] text-slate-200"
+              title={t("mmKitImmTitle", uiLang)}>
+              {formatInt(candidati.kitImmagazzina)}<img src={I.iconImm} alt={t("prodStoreBuilding", uiLang)} className="h-4 w-4 object-contain" />
+            </span>
+          )}
         </div>
         {/* (04/12/2026, utente) al massimo tante modifiche (0 = nessun limite) */}
         <div className="mt-2 flex items-center gap-1.5">
@@ -804,8 +801,8 @@ export default function PannelloTps({ citta, m, candidati, uso, setUso, bersagli
           </button>
           {t("protMil", uiLang)}
         </label>
-        {/* uso dei TPS prodotti: spento di default; conta per PF e beni (slider non tutto a destra) */}
-        <label className={`mt-1 flex cursor-pointer items-center gap-2 text-[12px] ${slider === 100 ? "opacity-40" : ""} ${usaTps ? "text-sky-200" : "text-slate-300"}`} title={t("tpsUsaTpsTitle", uiLang)}>
+        {/* uso dei TPS prodotti: spento di default; conta per PF e beni (se non sono entrambi liberi) */}
+        <label className={`mt-1 flex cursor-pointer items-center gap-2 text-[12px] ${prodConta ? "" : "opacity-40"} ${usaTps ? "text-sky-200" : "text-slate-300"}`} title={t("tpsUsaTpsTitle", uiLang)}>
           <button type="button" role="switch" aria-checked={usaTps} disabled={cercando} onClick={() => setUsaTps(v => !v)}
             className={`relative h-5 w-9 shrink-0 rounded-full transition-colors disabled:opacity-40 ${usaTps ? "bg-sky-600" : "bg-slate-600"}`}>
             <span className={`absolute top-0.5 h-4 w-4 rounded-full bg-white transition-all ${usaTps ? "left-[18px]" : "left-0.5"}`} />
@@ -886,7 +883,10 @@ export default function PannelloTps({ citta, m, candidati, uso, setUso, bersagli
                   <span className={`text-right ${sol.beni >= 0 ? "text-emerald-300" : "text-red-400"}`}>{sol.beni >= 0 ? "+" : "−"}{formatInt(Math.abs(Math.round(sol.beni)))}</span>
                   <span className={`text-right ${Math.round(sol.dCampi) > 0 ? "text-emerald-300" : Math.round(sol.dCampi) < 0 ? "text-red-400" : "text-slate-500"}`}>{Math.round(sol.dCampi) === 0 ? "0" : `${sol.dCampi > 0 ? "+" : "−"}${formatInt(Math.abs(Math.round(sol.dCampi)))}`}</span>
                   <span className={`text-right ${Math.round(sol.dSped) > 0 ? "text-emerald-300" : Math.round(sol.dSped) < 0 ? "text-red-400" : "text-slate-500"}`}>{Math.round(sol.dSped) === 0 ? "0" : `${sol.dSped > 0 ? "+" : "−"}${formatInt(Math.abs(Math.round(sol.dSped)))}`}</span>
-                  <span className={`text-right font-bold ${sol.voto > 0 ? "text-amber-200" : "text-red-400"}`}>{sol.voto >= 0 ? "+" : "−"}{formatDecimal(Math.abs(sol.voto), 1)}%</span>
+                  {/* (07/12/2026, utente) Voto in punti (100 = il massimo raggiungibile); passandoci sopra, da dove viene */}
+                  <span className={`text-right font-bold ${sol.voto > 0 ? "text-amber-200" : "text-red-400"}`}
+                    title={sol.parti ? (t("tpsTuttoVotoParti", uiLang) as string).replace("{pf}", formatDecimal(sol.parti.pf, 1)).replace("{beni}", formatDecimal(sol.parti.beni, 1)).replace("{campi}", formatDecimal(sol.parti.campi, 1)).replace("{sped}", formatDecimal(sol.parti.sped, 1)) : undefined}>
+                    {sol.voto >= 0 ? "+" : "−"}{formatDecimal(Math.abs(sol.voto), 1)}</span>
                 </button>
               ))}
             </div>

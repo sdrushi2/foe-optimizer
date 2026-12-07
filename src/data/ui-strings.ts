@@ -2217,8 +2217,8 @@ const UI_STRINGS = {
     en: "Required kits:",
   },
   upgradableBadge: {
-    it: "AGGIORNABILE",
-    en: "UPGRADABLE",
+    it: "AGG.",
+    en: "UPG.",
   },
 
   // ── Modale "Efficienza e Pesi" ────────────────────────────────────────
@@ -3171,7 +3171,6 @@ const UI_STRINGS = {
     it: "Quanto cambia il totale delle quattro statistiche delle Spedizioni, alleati compresi",
     en: "How the total of the four Guild Expedition stats changes, allies included",
   },
-  mmMixMilTitle: { it: "Quanto contano Campi e Spedizioni dentro la parte militare: tutto a sinistra solo i Campi, tutto a destra solo le Spedizioni, al centro metà e metà (variazioni % rispetto a oggi). Non cambia quanto conta la parte militare rispetto a PF e beni, che decide lo slider grande", en: "How much GBG and Guild Expeditions count within the military part: all the way left only GBG, all the way right only Expeditions, in the middle half and half (% changes from today). It doesn't change how much the military part counts against FP and goods, which the big slider decides" },
   campiSottotitolo: {
     it: "Generale + Campi con alleati, Castello e bonus dei GE, come in Città › Valori militari.",
     en: "General + GBG with allies, Castle and GB bonuses, as in City › Military values.",
@@ -3233,8 +3232,6 @@ const UI_STRINGS = {
     en: "Off: limited buildings from the inventory are not placed. They produce a lot but only for a few days, then they expire and production drops: a structural city shouldn't count on them.",
   },
   tpsTutto: { it: "Massimizza", en: "Maximize" },
-  mmSliderPf: { it: "PF & beni", en: "FP & goods" },
-  mmSliderCampi: { it: "Campi & Sped", en: "GBG & GE" },
   mmColTolti: { it: "Tolti", en: "Rem." },
   mmColToltiTitle: { it: "Edifici tolti dalla città", en: "Buildings removed from the city" },
   mmColMessi: { it: "Messi", en: "Plac." },
@@ -3256,15 +3253,19 @@ const UI_STRINGS = {
   mmCkAltraCitta: { it: "Il file è di un'altra città ({nome})", en: "The file belongs to another city ({nome})" },
   mmCkCaricate: { it: "Caricate {n} soluzioni.", en: "{n} solutions loaded." },
   mmCkScartate: { it: "{n} non più valide: la città è cambiata.", en: "{n} no longer valid: the city has changed." },
-  mmTuttoVerde: { it: "ALL GREEN", en: "ALL GREEN" },
-  mmTuttoVerdeTitle: { it: "Acceso: solo soluzioni tutte verdi, cioè senza perdite di PF, di beni e del totale dei Campi e delle Spedizioni rispetto a oggi", en: "On: only all-green solutions, with no loss of FP, goods or total GBG and Expeditions compared to today" },
   mmMixPf: { it: "PF", en: "FP" },
+  // (07/12/2026, utente) Massimizza: Libera, Tieni, Aumenta al posto degli slider
+  mmModiTitle: { it: "Per ogni statistica: Libera = non conta, può anche scendere molto; Tieni = non sotto la tolleranza rispetto a oggi; Aumenta = come Tieni e in più farla crescere (più statistiche su Aumenta contano alla pari). Per Campi e Spedizioni conta il totale delle quattro statistiche, cercando di bilanciarle", en: "For each stat: Free = doesn't count, it may even drop a lot; Keep = not below the tolerance compared to today; Raise = like Keep and also make it grow (several stats set to Raise count equally). For GBG and Expeditions the total of the four stats counts, trying to balance them" },
+  mmModoLibera: { it: "Libera", en: "Free" },
+  mmModoTieni: { it: "Tieni", en: "Keep" },
+  mmModoAumenta: { it: "Aumenta", en: "Raise" },
+  mmModoLiberaTitle: { it: "Non conta: può anche scendere molto", en: "Doesn't count: it may even drop a lot" },
+  mmModoTieniTitle: { it: "Non deve scendere sotto la tolleranza rispetto a oggi", en: "Must not drop below the tolerance compared to today" },
+  mmModoAumentaTitle: { it: "Non deve scendere sotto la tolleranza e Massimizza cerca di farla crescere", en: "Must not drop below the tolerance and Maximize tries to make it grow" },
+  mmTolleranza: { it: "Tolleranza Tieni:", en: "Keep tolerance:" },
+  mmTolleranzaTitle: { it: "Le statistiche su Tieni e Aumenta non scendono sotto questa percentuale di oggi (100% = mai sotto oggi)", en: "Stats set to Keep and Raise don't drop below this percentage of today (100% = never below today)" },
+  mmNessunAumenta: { it: "Metti almeno una statistica su Aumenta", en: "Set at least one stat to Raise" },
   mmMixBeni: { it: "Beni", en: "Goods" },
-  mmMixTitle: { it: "Quanto contano PF e beni dentro la produzione: tutto a sinistra solo i PF, tutto a destra solo i beni, al centro metà e metà (variazioni % rispetto a oggi). Non cambia quanto conta la produzione rispetto ai Campi, che decide lo slider sopra", en: "How much FP and goods count within production: all the way left only FP, all the way right only goods, in the middle half and half (% changes from today). It doesn't change how much production counts against GBG, which the slider above decides" },
-  mmSliderTitle: {
-    it: "Cosa massimizzare: tutto a sinistra solo le risorse, PF e beni (sacrificando i valori militari), tutto a destra solo i valori militari, Campi e Spedizioni (sacrificando PF e beni), in mezzo un equilibrio: al centro un +1% militare vale quanto un +1% di PF e beni. Gli slider piccoli dicono quali risorse e quali valori militari",
-    en: "What to maximize: all the way left only resources, FP and goods (sacrificing military values), all the way right only military values, GBG and Expeditions (sacrificing FP and goods), in between a balance: in the middle a +1% military is worth a +1% of FP and goods. The small sliders say which resources and which military values",
-  },
   iqProteggi: { it: "Proteggi IQ:", en: "Protect QI:" },
   iqProteggiTitle: {
     it: "Incursioni Quantiche da non perdere: le soluzioni le tengono almeno alla soglia di oggi (si può anche togliere un edificio IQ se un altro lo sostituisce)",
@@ -3292,8 +3293,8 @@ const UI_STRINGS = {
   },
   tpsTuttoFerma: { it: "Ferma", en: "Stop" },
   tpsTuttoTitle: {
-    it: "Prova moltissime combinazioni fra edifici da togliere dalla città e da mettere dall'inventario, con popolazione e spazio che bastano, per alzare PF e beni, i Campi o un equilibrio dei due secondo lo slider. Lo spazio è una stima (area più mezza strada): la verifica vera la fa il Planner",
-    en: "Tries a great many combinations of buildings to remove from the city and to place from the inventory, with enough population and space, to raise FP and goods, GBG or a balance of the two according to the slider. Space is an estimate (area plus half a road): the Planner does the real check",
+    it: "Prova moltissime combinazioni fra edifici da togliere dalla città e da mettere dall'inventario, con popolazione e spazio che bastano, per far crescere le statistiche su Aumenta senza far scendere quelle su Tieni. Lo spazio è una stima (area più mezza strada): la verifica vera la fa il Planner",
+    en: "Tries a great many combinations of buildings to remove from the city and to place from the inventory, with enough population and space, to raise the stats set to Raise without lowering those set to Keep. Space is an estimate (area plus half a road): the Planner does the real check",
   },
   tpsTuttoColModifiche: { it: "Modifiche", en: "Changes" },
   tpsTuttoColModificheCorto: { it: "Mod.", en: "Chg." },
@@ -3304,9 +3305,10 @@ const UI_STRINGS = {
   tpsTuttoColBeni: { it: "Beni", en: "Goods" },
   tpsTuttoColVoto: { it: "Voto", en: "Score" },
   tpsTuttoColVotoTitle: {
-    it: "Quanto è buona la soluzione per lo slider: variazione % della produzione (PF e beni pesati come il secondo slider) e dei Campi rispetto a oggi, pesate come lo slider; per i Campi conta metà la statistica più bassa e metà il totale delle quattro; una perdita conta il triplo di un guadagno",
-    en: "How good the solution is for the slider: % change of production (FP and goods weighted like the second slider) and of GBG from today, weighted like the slider; for GBG half the lowest stat and half the total of the four count; a loss counts three times a gain",
+    it: "Quanto crescono le statistiche su Aumenta, in punti: ognuna conta come frazione del massimo che si può ottenere puntando solo su quella, e più statistiche su Aumenta contano alla pari; 100 = il massimo su tutte. Per Campi e Spedizioni conta metà la statistica più bassa e metà il totale delle quattro",
+    en: "How much the stats set to Raise grow, in points: each counts as a fraction of the most it can reach aiming at it alone, and several stats set to Raise count equally; 100 = the most on all of them. For GBG and GE half the lowest stat and half the total of the four count",
   },
+  tpsTuttoVotoParti: { it: "PF {pf} · Beni {beni} · Campi {campi} · Sped {sped}", en: "FP {pf} · Goods {beni} · GBG {campi} · GE {sped}" },
   tpsTuttoScegli: { it: "Usa questa soluzione: sostituisce le modifiche attuali", en: "Use this solution: it replaces the current changes" },
   tpsColDiff: { it: "Differenza", en: "Difference" },
   tpsColDiffTitle: { it: "Finale meno \"Oggi con TPS\": quanto guadagni (verde) o perdi (rosso) al giorno con le modifiche", en: "Final minus \"Today with FSPs\": what you gain (green) or lose (red) per day with the changes" },

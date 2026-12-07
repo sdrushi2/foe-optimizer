@@ -5,7 +5,7 @@
 - Planner › Edit & Maximize: Empty space tab, to reserve rectangles of the exact size, with or without road (green or blue border on the map, empty in the PNG)
 
 ### Update
-- Planner › Edit & Maximize: the big slider chooses between resources and military values, a small slider between FP and goods and a new one between GBG and Expeditions; GE column in the solutions and Expeditions section in the table
+- Planner › Edit & Maximize: instead of the sliders and ALL GREEN, set FP, goods, GBG and Expeditions to Free, Keep (with a tolerance) or Raise; the Score measures each stat set to Raise against how much can be reached (hover it to see where it comes from); GE column in the solutions and Expeditions section in the table
 - Stats › Military values: full numbers, total of the mode alone and In battle column (with Global and the GB bonus)
 - City and Inventory: one row for each age of a building's copies, with that age's values and the ▼−N badge (ages behind); military values and goods/FP efficiency count each copy at its own age
 - Planner › Edit & Maximize and Boost: every row always has four buttons, « − + », to remove or place all copies or one at a time, and the KIT badge as in the Inventory, with the required kits box
