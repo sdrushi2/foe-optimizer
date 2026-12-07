@@ -26,9 +26,9 @@ const esiste = (t: TabellaEre, id: number) => t.speciali[id] !== undefined;
 export type StatCopia = Record<string, unknown>;
 
 /** Copie di un edificio alla stessa era: `on` = quante producono (collegate). */
-export interface GruppoProd { age: string; on: number; s: StatCopia }
-export interface EdificioProd { id: string; tutteLeEre: boolean; gruppi: GruppoProd[] }
-export interface GeProd { fp: number; beni: number; benip: number; benis: number; benisp: number; benig: number; gbRiserve?: number }
+interface GruppoProd { age: string; on: number; s: StatCopia }
+interface EdificioProd { id: string; tutteLeEre: boolean; gruppi: GruppoProd[] }
+interface GeProd { fp: number; beni: number; benip: number; benis: number; benisp: number; benig: number; gbRiserve?: number }
 export interface IngressoProduzione {
   edifici: EdificioProd[];
   /** GE collegati */
@@ -70,7 +70,7 @@ export function beniConBonus(s: StatCopia, field: "beni" | "benip" | "benis", bo
 
 /** Unico edificio noto che usa each_special_goods_up_to_age: il suo `benisp` è già
  *  moltiplicato per il numero di beni speciali dell'era, il ceil va per singolo bene. */
-export const EACH_SPECIAL_GOOD_BUILDING_ID = "W_MultiAge_LTE24A11";
+const EACH_SPECIAL_GOOD_BUILDING_ID = "W_MultiAge_LTE24A11";
 
 /** Valore con boost, ceil per gruppo (non sul totale città); beni per singolo bene. */
 export function conBoost(id: string, field: string, s: StatCopia, age: string, boost: number, ere: TabellaEre): number {

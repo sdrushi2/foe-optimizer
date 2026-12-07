@@ -25,7 +25,7 @@
 import { arrotondaBoost, beniConBonus, calcolaProduzione, unaRaccolta, type IngressoProduzione, type StatCopia } from "../utils/produzioneCitta";
 
 /** Copie uguali della città (stesso edificio, era e stato): si tolgono a una a una. */
-export interface UnitaCitta {
+interface UnitaCitta {
   /** mapEntityId delle copie */
   ids: string[];
   /** gruppo dell'ingresso da cui escono (copie collegate che producono); -1 = non produce */
@@ -39,7 +39,7 @@ export interface UnitaCitta {
   milS?: number[];
 }
 /** Una riga dell'inventario (le copie si prendono dalle scorte condivise). */
-export interface UnitaInv {
+interface UnitaInv {
   key: string; id: string; age: string; tutteLeEre: boolean; s: StatCopia;
   qty: number; consumo: Record<string, number>; costo: number; pop: number;
   mil?: number[]; stanze?: number; iq?: number[]; azioni?: number; milS?: number[];
@@ -58,7 +58,7 @@ export interface MilitareTutto {
 }
 /** (04/12/2026, utente) IQ da proteggere: azioni, statistiche rosse (attacco e difesa dell'esercito
  *  attaccante), blu (del difensore); ognuna non sotto `soglia` × oggi (1 = non scendere). */
-export interface ProtezioneIq { soglia: number; azioni: boolean; rosse: boolean; blu: boolean }
+interface ProtezioneIq { soglia: number; azioni: boolean; rosse: boolean; blu: boolean }
 export interface RichiestaTutto {
   ingresso: IngressoProduzione;
   citta: UnitaCitta[];
@@ -123,7 +123,7 @@ function casuale(seme: number) {
  * stanno nella parte costante (totale di oggi − la parte degli edifici). Totale beni = somma su tutte
  * le ere (spostare i beni fra le ere non cambia il totale).
  */
-export function valutatore(req: RichiestaTutto) {
+function valutatore(req: RichiestaTutto) {
   const base = req.ingresso;
   const n = (s: StatCopia, k: string) => (s[k] as number) || 0;
   /** parte lineare di una copia: PF, boost PF, boost beni, frammenti dei TPS */

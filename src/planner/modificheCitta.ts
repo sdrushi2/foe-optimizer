@@ -40,7 +40,7 @@ export interface CandidatoPlanner {
   kit?: InfoKit;
 }
 
-export interface InfoKit { badge: "FAB" | "INV_UPGRADED"; kitsUsed: string[]; sourceId?: string; sourceLv?: number; choices?: string[] }
+interface InfoKit { badge: "FAB" | "INV_UPGRADED"; kitsUsed: string[]; sourceId?: string; sourceLv?: number; choices?: string[] }
 /** Dati del riquadro "Kit necessari" della tab Inventario (null = chiudi). */
 export type MostraKit = (v: ({ x: number; y: number } & Omit<InfoKit, "badge">) | null) => void;
 
@@ -156,7 +156,7 @@ export interface Modifiche {
   spazi?: readonly SpazioVuoto[];
 }
 
-export interface SpazioVuoto { uid: string; w: number; h: number; strada: boolean }
+interface SpazioVuoto { uid: string; w: number; h: number; strada: boolean }
 
 export const NESSUNA_MODIFICA: Modifiche = { tolti: new Set(), aggiunti: [] };
 

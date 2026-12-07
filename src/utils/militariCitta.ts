@@ -14,8 +14,8 @@
  *   riga Globale), arrotondato per eccesso o difetto al punto come nel pannello.
  */
 
-export type Quattro = readonly [number, number, number, number] | readonly number[];
-export type Modalita = "all" | "battleground" | "guild_expedition" | "guild_raids";
+type Quattro = readonly [number, number, number, number] | readonly number[];
+type Modalita = "all" | "battleground" | "guild_expedition" | "guild_raids";
 
 /** Valori militari di una fonte (edificio, GE, alleato); `iqAzioni`: azioni in più nelle Incursioni
  *  Quantiche (04/12/2026, per proteggerle in MASSIMIZZA). */
@@ -112,7 +112,7 @@ export function spedConBonus(righe: readonly RigaMilitare[]): [number, number, n
 export interface AlleatoMilitare { uid: string; nome: string; tipo: string; stats: FonteMilitare; casa?: string; attivo: boolean }
 
 /** Peso di un alleato nei Campi: Generale + Campi delle quattro statistiche. */
-export const pesoCampi = (s: FonteMilitare) => [0, 1, 2, 3].reduce((t, i) => t + (s.general[i] ?? 0) + (s.gbg[i] ?? 0), 0);
+const pesoCampi = (s: FonteMilitare) => [0, 1, 2, 3].reduce((t, i) => t + (s.general[i] ?? 0) + (s.gbg[i] ?? 0), 0);
 
 /**
  * Alleati dopo le modifiche (04/12/2026, utente: spostarli è gratis e immediato). Scientifici:

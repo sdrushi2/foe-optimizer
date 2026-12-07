@@ -60,7 +60,7 @@ export interface RichiestaUltima {
   tempoMs: number;
 }
 
-export interface PezzoUltima { id: string; row: number; col: number; w: number; h: number }
+interface PezzoUltima { id: string; row: number; col: number; w: number; h: number }
 
 export interface SoluzioneUltima {
   /** Primo e secondo edificio grande. */
