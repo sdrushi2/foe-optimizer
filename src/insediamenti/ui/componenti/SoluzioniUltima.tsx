@@ -2,6 +2,7 @@
 // (il primo edificio grande), col minimo di Haveli (il secondo); clic = sulla mappa, sentieri compresi.
 import { Flag } from "lucide-react";
 import type { SoluzioneUltima } from "../../motori/ultimaMissione";
+import { totaleLavori } from "../../motori/diplomazia";
 import { cx } from "../comuni";
 import { formatInt } from "../../../utils/format";
 import { t, type UiLang } from "../../../data/ui-strings";
@@ -15,7 +16,7 @@ export interface PropsSoluzioniUltima {
   modoOtt: "produzione" | "diplomazia" | "ultima";
   ottimizzando: boolean;
   secondiOtt: number;
-  ultima: { soluzioni: SoluzioneUltima[]; soglia: number; scelta: number | null } | null;
+  ultima: { soluzioni: SoluzioneUltima[]; soglia: number; scelta: number | null; ora?: Record<string, number> } | null;
   uiLang: UiLang;
 }
 
@@ -26,13 +27,23 @@ export default function SoluzioniUltima({ applicaUltima, buildings, cfg, modoOtt
   const corti = new Map(buildings.map((b) => [b.id, t(b.shortNameKey, uiLang) as string]));
   const sol = ultima.soluzioni;
   const raggiunta = sol.some((s) => s.diplomazia >= ultima.soglia);
-  // colonne: i due grandi, poi gli altri tipi presenti in almeno una soluzione (diplomatici, residenze,
-  // riempitivi), nell'ordine della legenda
+  // (08/12/2026, utente) colonne: variazione per tipo rispetto al gioco, come in Ottimizza diplomazia;
+  // i due grandi sempre, poi gli altri tipi che cambiano in almeno una soluzione, nell'ordine della legenda
+  const ora = ultima.ora ?? {};
   const ordine = [...opt.produttori, ...opt.residenze, ...opt.soloDiplomazia].filter((id, i, a) => a.indexOf(id) === i);
-  const altri = ordine.filter((id) => !um.grandi.includes(id) && sol.some((s) => (s.conti[id] ?? 0) > 0));
+  const conta = (m: Record<string, number>, id: string) => m[id] ?? 0;
+  const delta = (s: SoluzioneUltima, id: string) => conta(s.conti, id) - conta(ora, id);
+  const segno = (d: number) => (d > 0 ? "+" + d : d < 0 ? "−" + -d : "0");
+  // (08/12/2026, utente) niente colonna Manif. né Coll.
+  const altri = ordine.filter((id) => !um.grandi.includes(id) && sol.some((s) => delta(s, id) !== 0));
+  const nome = (id: string) => nomi.get(id) ?? id;
   const colonne = [...um.grandi, ...altri];
-  // la migliore: meno Chahar bagh, poi meno Haveli (le soluzioni arrivano già in ordine di Chahar bagh)
-  const migliore = raggiunta ? sol.filter((s) => s.diplomazia >= ultima.soglia).reduce((m, s) => (s.primi < m.primi || (s.primi === m.primi && s.secondi < m.secondi) ? s : m)) : null;
+  // (08/12/2026, utente) la migliore: meno Attesa, poi meno lavori, poi meno Chahar bagh e Haveli
+  const criteri = (s: SoluzioneUltima) => [s.attesa ?? 0, s.lavori ? totaleLavori(s.lavori) : 0, s.primi, s.secondi];
+  const prima = (a: SoluzioneUltima, b: SoluzioneUltima) => { const x = criteri(a), y = criteri(b); for (let i = 0; i < x.length; i++) if (x[i] !== y[i]) return x[i]! < y[i]!; return false; };
+  const migliore = raggiunta ? sol.filter((s) => s.diplomazia >= ultima.soglia).reduce((m, s) => (prima(s, m) ? s : m)) : null;
+  const durata = (sec: number) => (sec < 60 ? `${sec}s` : sec < 3600 ? `${Math.round(sec / 60)}m`
+    : `${Math.floor(sec / 3600)}h${Math.round((sec % 3600) / 60) ? `${Math.round((sec % 3600) / 60)}m` : ""}`);
   return (
     <section className="mb-2 flex shrink-0 flex-col rounded border border-sky-400/40 bg-sky-500/10 p-2 text-xs sm:max-h-[50%] sm:min-h-0">
       <div className="mb-1 flex items-center gap-2">
@@ -52,11 +63,10 @@ export default function SoluzioniUltima({ applicaUltima, buildings, cfg, modoOtt
               <tr className="sticky top-0 bg-slate-900 text-[10.5px] text-slate-400">
                 <th className="w-3 px-0.5 py-0.5" />
                 {colonne.map((id) => (
-                  <th key={id} className={cx("px-1 py-0.5 text-right font-medium", um.grandi.includes(id) && "text-amber-200")} title={nomi.get(id) ?? id}>{corti.get(id) ?? id}</th>
+                  <th key={id} className={cx("px-1 py-0.5 text-right font-medium", um.grandi.includes(id) && "text-amber-200")} title={nome(id)}>{corti.get(id) ?? id}</th>
                 ))}
-                <th className="px-1 py-0.5 text-right font-medium" title={t("insUltimaColSentieriTitle", uiLang)}>{t("insUltimaColSentieri", uiLang)}</th>
-                <th className="px-1 py-0.5 text-right font-medium" title={t("insUltimaColCollegatiTitle", uiLang)}>{t("insUltimaColCollegati", uiLang)}</th>
-                <th className="px-1 py-0.5 text-right font-medium" title={t("insUltimaColPopTitle", uiLang)}>{t("insUltimaColPop", uiLang)}</th>
+                <th className="px-1 py-0.5 text-right font-medium" title={t("insColAttesaTitle", uiLang)}>{t("insColAttesa", uiLang)}</th>
+                <th className="px-1 py-0.5 text-right font-medium" title={t("mughalColLavoriTitle", uiLang)}>{t("mughalColLavori", uiLang)}</th>
                 <th className="px-1 py-0.5 text-right font-medium" title={t("mughalColDiplTitle", uiLang)}>{t("mughalColDipl", uiLang)}</th>
               </tr>
             </thead>
@@ -69,14 +79,14 @@ export default function SoluzioniUltima({ applicaUltima, buildings, cfg, modoOtt
                     title={Object.entries(s.conti).map(([id, n]) => `${nomi.get(id) ?? id}: ${n}`).join(" · ")}>
                     <td className="px-0.5 py-0.5 text-center text-amber-300" title={top ? t("insUltimaMigliore", uiLang) as string : undefined}>{top ? "★" : ""}</td>
                     {colonne.map((id) => {
-                      const n = s.conti[id] ?? 0;
-                      return <td key={id} className={cx("px-1 py-0.5 text-right", !n ? "text-slate-500" : um.grandi.includes(id) ? "font-bold text-amber-200" : "text-slate-200")}>{n}</td>;
+                      const d = delta(s, id);
+                      return <td key={id} className={cx("px-1 py-0.5 text-right", !d ? "text-slate-500" : um.grandi.includes(id) ? "font-bold text-amber-200" : "text-slate-200")}
+                        title={`${nome(id)}: ${conta(ora, id)} → ${conta(s.conti, id)}`}>{segno(d)}</td>;
                     })}
-                    <td className="px-1 py-0.5 text-right text-slate-200">{s.strade.length}</td>
-                    <td className="whitespace-nowrap px-1 py-0.5 text-right text-slate-200" title={t("insUltimaGrandiCollegati", uiLang, s.grandiCollegati, s.grandiTotale) as string}>
-                      {s.collegati}/{s.daCollegare}
+                    <td className={cx("whitespace-nowrap px-1 py-0.5 text-right", (s.attesa ?? 0) >= 60 ? "text-orange-300" : "text-slate-500")}>{durata(s.attesa ?? 0)}</td>
+                    <td className="whitespace-nowrap px-1 py-0.5 text-right text-amber-200" title={s.lavori ? t("mughalLavoriDettaglio", uiLang, s.lavori.tolti, s.lavori.nuovi, s.lavori.spostati) as string : undefined}>
+                      {s.lavori ? totaleLavori(s.lavori) : "–"}
                     </td>
-                    <td className="px-1 py-0.5 text-right text-slate-200">{formatInt(s.popolazione)}</td>
                     <td className={cx("px-1 py-0.5 text-right", s.diplomazia >= ultima.soglia ? "text-sky-300" : "text-red-300")}>{formatInt(s.diplomazia)}</td>
                   </tr>
                 );

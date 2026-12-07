@@ -66,6 +66,8 @@ export function useNastro({ solve, annulla, reset, avviaOttimizzatore, fermaOtti
   const azioniRef = useRef({ solve, annulla, reset, avviaOttimizzatore, fermaOttimizzatore, avviaDiplomazia, avviaUltima, cambiaSogliaDipl, cambiaSpostaAmbasciata, apriPartenza });
   azioniRef.current = { solve, annulla, reset, avviaOttimizzatore, fermaOttimizzatore, avviaDiplomazia, avviaUltima, cambiaSogliaDipl, cambiaSpostaAmbasciata, apriPartenza };
   const risolviBloccato = (status === "success" || totalArea > maxArea || totalPopRequired > totalPopProvided || editMode !== "obstacle") && !isSolving;
+  /** (08/12/2026, utente) tutte le tappe della diplomazia già sbloccate nel gioco */
+  const tutteLeTappe = livelliSbloccati.length > 0 && livelliSbloccati.every(Boolean);
   const firmaNastro = [partenzaAperta, ottimizzando, modoOtt, sogliaDipl, totalDiplomazia, livelliSbloccati.join(","), ambasciataBloccata, ottimizzatoreUsato, tentativi.length > 0, tentativiDipl.length > 0, puoContinuare, puoRiprendereDipl, isSolving, risolviBloccato, autoMode, hasChangesFromBaseline, hasImportedCity, editMode,
     candidateExpansionBlocks.length, removableExpansionKeys.size, uiLang].join("|");
   const onNastroRef = useRef(onNastro);
@@ -106,11 +108,12 @@ export function useNastro({ solve, annulla, reset, avviaOttimizzatore, fermaOtti
         // (28/11/2026, utente) Mughal: niente Annulla (le mappe le cambiano solo gli ottimizzatori,
         // Reset riporta alla disposizione del gioco) e l'ottimizzatore della diplomazia sta qui
         ...(cfg.ottimizzatore && !arrivoProd ? [] : [b("annulla", Undo2, L("r2PiUndo"), () => a().annulla(), { disabled: !hasChangesFromBaseline || isSolving || ottimizzando, title: L("piratiUndoTitle") })]),
+        // (08/12/2026, utente) tutte le tappe della diplomazia già sbloccate: l'ottimizzatore non serve più
         ...(!cfg.ottimizzatore ? [] : [ottimizzando && modoOtt === "diplomazia"
           ? b("ottimizza-dipl", Pause, L("r2PlPause"), () => a().fermaOttimizzatore(), { active: true, title: L("r2PiPausaTitle") })
           : b("ottimizza-dipl", Handshake, L("r2PiOttimizzaDipl"), () => a().avviaDiplomazia(),
-            { img: iconaDiplomazia, disabled: arrivoDipl || ottimizzando || isSolving || editMode !== "obstacle" || altroUsato("diplomazia"),
-              title: L(arrivoDipl ? "r2PiOttimizzatoreInArrivo" : altroUsato("diplomazia") ? "r2PiUnoAllaVolta" : puoRiprendereDipl ? "r2PiRiprendiTitle" : cfg.ottimizzatore.diplomazia.titolo) }),
+            { img: iconaDiplomazia, disabled: arrivoDipl || tutteLeTappe || ottimizzando || isSolving || editMode !== "obstacle" || altroUsato("diplomazia"),
+              title: L(arrivoDipl ? "r2PiOttimizzatoreInArrivo" : tutteLeTappe ? "r2PiDiplTutteLeTappe" : altroUsato("diplomazia") ? "r2PiUnoAllaVolta" : puoRiprendereDipl ? "r2PiRiprendiTitle" : cfg.ottimizzatore.diplomazia.titolo) }),
         // (28/11/2026) selettore nello stile della barra dell'Ambasciata del gioco
         { kind: "custom", id: "soglia-dipl", render: (modo) => (
           <SelettoreSoglia soglie={soglieDipl} scelta={sogliaDipl} diplomazia={totalDiplomazia} sbloccati={livelliSbloccati}

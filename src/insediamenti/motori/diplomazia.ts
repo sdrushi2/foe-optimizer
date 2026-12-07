@@ -408,12 +408,18 @@ function posaStrade(req: RichiestaDiplomazia, amb: { row: number; col: number },
 
 /** Tolti / nuovi / spostati rispetto a `req.ora` (stesso tipo nello stesso posto = fermo). */
 function contaLavori(req: RichiestaDiplomazia, amb: { row: number; col: number }, pezzi: PezzoDipl[], strade: Array<{ row: number; col: number }>): Lavori {
+  return lavoriTra(req.ora ?? [], req.colonne, req.idStrada, req.ambasciataOra, amb, pezzi, strade);
+}
+
+/** (08/12/2026) Lavori fra la disposizione di adesso (`ora`, strade comprese, Ambasciata a `ambOra`) e
+ *  una nuova (`pezzi` + `strade`, Ambasciata ad `amb`): anche per l'Ultima missione. */
+export function lavoriTra(ora: ReadonlyArray<{ id: string; row: number; col: number }>, C: number, idStrada: string | undefined, ambOra: { row: number; col: number } | undefined,
+  amb: { row: number; col: number }, pezzi: ReadonlyArray<{ id: string; row: number; col: number }>, strade: ReadonlyArray<{ row: number; col: number }>): Lavori {
   const prima = new Map<string, Set<number>>(), dopo = new Map<string, number[]>();
-  const C = req.colonne;
-  for (const p of req.ora ?? []) { let x = prima.get(p.id); if (!x) prima.set(p.id, (x = new Set())); x.add(p.row * C + p.col); }
+  for (const p of ora) { let x = prima.get(p.id); if (!x) prima.set(p.id, (x = new Set())); x.add(p.row * C + p.col); }
   const metti = (id: string, k: number) => { let x = dopo.get(id); if (!x) dopo.set(id, (x = [])); x.push(k); };
   for (const p of pezzi) metti(p.id, p.row * C + p.col);
-  for (const s of strade) metti(req.idStrada ?? "strada", s.row * C + s.col);
+  for (const s of strade) metti(idStrada ?? "strada", s.row * C + s.col);
   const l: Lavori = { tolti: 0, nuovi: 0, spostati: 0 };
   for (const id of new Set([...prima.keys(), ...dopo.keys()])) {
     const a = prima.get(id) ?? new Set<number>(), b = dopo.get(id) ?? [];
@@ -422,7 +428,7 @@ function contaLavori(req: RichiestaDiplomazia, amb: { row: number; col: number }
     l.nuovi += Math.max(0, b.length - a.size);
     l.spostati += Math.min(a.size, b.length) - fermi;
   }
-  const o = req.ambasciataOra;
+  const o = ambOra;
   if (o && (o.row !== amb.row || o.col !== amb.col)) l.spostati++;
   return l;
 }

@@ -32,7 +32,7 @@
  *
  * Modulo puro (nessun React): gira nel worker e nel banco di prova (node).
  */
-import { diplomaziaDisposizione, posizioniAmbasciataDipl, type CatenaDipl } from "./diplomazia";
+import { diplomaziaDisposizione, posizioniAmbasciataDipl, type CatenaDipl, type Lavori } from "./diplomazia";
 
 export interface TipoUltima {
   id: string;
@@ -58,6 +58,8 @@ export interface RichiestaUltima {
   grandi: [string, string];
   catene: CatenaDipl[];
   tempoMs: number;
+  /** (08/12/2026, utente) Blocca l'Ambasciata: resta dove è nel gioco (si prova solo quella posizione) */
+  ambasciataFissa?: { row: number; col: number };
 }
 
 interface PezzoUltima { id: string; row: number; col: number; w: number; h: number }
@@ -78,6 +80,10 @@ export interface SoluzioneUltima {
   /** Grandi collegati e totale. */
   grandiCollegati: number;
   grandiTotale: number;
+  /** (08/12/2026, utente) calcolati dall'interfaccia rispetto alla città nel gioco: secondi di attesa
+   *  (la costruzione più lunga fra i tipi che aumentano) e lavori (tolti, nuovi, spostati) */
+  attesa?: number;
+  lavori?: Lavori;
 }
 
 const NODI_RIEMPITIVI = 3000;
@@ -315,7 +321,8 @@ export function ultimaMissione(req: RichiestaUltima, progresso?: (s: SoluzioneUl
   const maxRiemp = riempitivi.length ? Math.max(...riempitivi.map((t) => t.dipl)) : 0;
 
   // 1) posizioni dell'Ambasciata: le migliori con i soli riempitivi
-  const valutate = posizioniAmbasciataDipl(req).map((amb) => {
+  const posizioni = req.ambasciataFissa ? [req.ambasciataFissa] : posizioniAmbasciataDipl(req);
+  const valutate = posizioni.map((amb) => {
     const b = preparaBase(req, amb);
     const r = incastra(req, b, [], riempitivi, NODI_RIEMPITIVI) ?? [];
     return { b, pezzi: [...b.catena, ...r], dipl: diplomaziaDisposizione([...b.catena, ...r], amb, valore, req.catene) };

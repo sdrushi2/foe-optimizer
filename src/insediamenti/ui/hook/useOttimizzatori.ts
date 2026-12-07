@@ -9,7 +9,7 @@ import type { ConfigInsediamento } from "../../registro";
 import { type Dispatch, type RefObject, type SetStateAction, useCallback, useEffect, useRef, useState } from "react";
 import { t, type UiLang } from "../../../data/ui-strings";
 import { formatInt } from "../../../utils/format";
-import { type RichiestaDiplomazia, type TentativoDipl, type TipoDipl, posizioniAmbasciataDipl, totaleLavori, unisciDiplomazia } from "../../motori/diplomazia";
+import { type RichiestaDiplomazia, type TentativoDipl, type TipoDipl, lavoriTra, posizioniAmbasciataDipl, totaleLavori, unisciDiplomazia } from "../../motori/diplomazia";
 import { type RichiestaOttimizzatore, type Tentativo, type TipoOttimizzatore, posizioniAmbasciata, unisciTentativi } from "../../motori/produzione";
 
 /** (28/11/2026) Interruttore "Blocca l'Ambasciata" degli ottimizzatori, salvato al contrario:
@@ -90,7 +90,7 @@ export function useOttimizzatori({ cfg, sbloccato, escluso, tenuto, buildings, g
   const [modoOtt, setModoOtt] = useState<"produzione" | "diplomazia" | "ultima">("produzione");
   /** (04/12/2026, utente) "Ultima missione": città rasa al suolo; le soluzioni (una per numero di
    *  Chahar bagh), la soglia e quella mostrata sulla mappa (numero di primi grandi). */
-  const [ultima, setUltima] = useState<{ soluzioni: SoluzioneUltima[]; soglia: number; scelta: number | null } | null>(null);
+  const [ultima, setUltima] = useState<{ soluzioni: SoluzioneUltima[]; soglia: number; scelta: number | null; ora?: Record<string, number> } | null>(null);
   // (28/11/2026, utente) spostare l'Ambasciata nel gioco è lungo e complesso: di base gli
   // ottimizzatori la lasciano dov'è; acceso, la possono spostare (salvato)
   const [spostaAmbasciata, setSpostaAmbasciata] = useState<boolean>(() => {
@@ -481,14 +481,30 @@ export function useOttimizzatori({ cfg, sbloccato, escluso, tenuto, buildings, g
       .map((b) => ({ id: b.id, w: b.width, h: b.height, pop: b.pop, dipl: b.diplomacy ?? 0, strada: !opt.senzaStrada.includes(b.id) }));
     const req: RichiestaUltima = { righe: gridRows, colonne: gridCols, libere, ambasciata: { w: MUNICIPIO.width, h: MUNICIPIO.height },
       soglia: um.soglia, tipi, grandi: um.grandi, catene: opt.diplomazia.catene, tempoMs: DURATA_ULTIMA_MS };
+    // (08/12/2026, utente) Attesa e Lavori di ogni soluzione rispetto alla città nel gioco (come in Diplomazia)
+    const rif = hasImportedCity && baseline.placements.length ? baseline.placements : placements;
+    // (08/12/2026, utente) Blocca l'Ambasciata vale anche qui: resta dove è nel gioco
+    const ambGioco = rif.find((p) => p.buildingId === ID_MUNICIPIO);
+    if (ambasciataBloccata && ambGioco) req.ambasciataFissa = { row: ambGioco.row, col: ambGioco.col };
+    const ora = rif.filter((p) => p.buildingId !== ID_MUNICIPIO).map((p) => ({ id: p.buildingId, row: p.row, col: p.col }));
+    const ambOra = rif.find((p) => p.buildingId === ID_MUNICIPIO);
+    const contiOra: Record<string, number> = {};
+    for (const p of ora) contiOra[p.id] = (contiOra[p.id] ?? 0) + 1;
+    const tempoDi = new Map(buildings.map((b) => [b.id, b.tempo ?? 0]));
+    const conAttesa = (s: SoluzioneUltima): SoluzioneUltima => {
+      let attesa = 0;
+      for (const [id, n] of Object.entries(s.conti)) if (id !== opt.strada && n > (contiOra[id] ?? 0)) attesa = Math.max(attesa, tempoDi.get(id) ?? 0);
+      const lavori = lavoriTra(ora, gridCols, opt.strada, ambOra ? { row: ambOra.row, col: ambOra.col } : undefined, s.ambasciata, s.edifici, s.strade);
+      return { ...s, attesa, lavori };
+    };
     setImportMessage(null);
     setModoOtt("ultima");
-    setUltima({ soluzioni: [], soglia: um.soglia, scelta: null });
+    setUltima({ soluzioni: [], soglia: um.soglia, scelta: null, ora: contiOra });
     setOttimizzando(true);
     const w = new LavoratoreUltima();
     lavoratoriRef.current = [w];
     w.onmessage = (e: MessageEvent<{ tipo: "progresso" | "fine"; soluzioni: SoluzioneUltima[] }>) => {
-      setUltima((u) => (u ? { ...u, soluzioni: e.data.soluzioni } : u));
+      setUltima((u) => (u ? { ...u, soluzioni: e.data.soluzioni.map(conAttesa) } : u));
       if (e.data.tipo === "fine") fermaOttimizzatore();
     };
     w.onerror = () => fermaOttimizzatore();

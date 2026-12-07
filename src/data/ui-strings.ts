@@ -803,12 +803,12 @@ const UI_STRINGS = {
   r2GrpOpzioniOtt: { it: "Opzioni", en: "Options" },
   r2PiBloccaAmbasciata: { it: "Blocca l'Ambasciata", en: "Lock the Embassy" },
   r2PiBloccaAmbasciataSi: {
-    it: "Acceso: Ottimizza rupie e Ottimizza diplomazia lasciano l'Ambasciata dov'è (spostarla nel gioco è lungo e complicato). Clic per permettere di spostarla",
-    en: "On: Optimize rupees and Optimize diplomacy leave the Embassy where it is (moving it in the game is long and complicated). Click to allow moving it",
+    it: "Acceso: Ottimizza rupie, Ottimizza diplomazia e Ultima missione lasciano l'Ambasciata dov'è (spostarla nel gioco è lungo e complicato). Clic per permettere di spostarla",
+    en: "On: Optimize rupees, Optimize diplomacy and Last mission leave the Embassy where it is (moving it in the game is long and complicated). Click to allow moving it",
   },
   r2PiBloccaAmbasciataNo: {
-    it: "Spento: Ottimizza rupie e Ottimizza diplomazia possono spostare l'Ambasciata. Clic per tenerla ferma dov'è",
-    en: "Off: Optimize rupees and Optimize diplomacy can move the Embassy. Click to keep it where it is",
+    it: "Spento: Ottimizza rupie, Ottimizza diplomazia e Ultima missione possono spostare l'Ambasciata. Clic per tenerla ferma dov'è",
+    en: "Off: Optimize rupees, Optimize diplomacy and Last mission can move the Embassy. Click to keep it where it is",
   },
   r2PiUnoAllaVolta: {
     it: "Un ottimizzatore alla volta: premi Reset per usare questo",
@@ -828,6 +828,7 @@ const UI_STRINGS = {
     it: "Cerca come arrivare alla diplomazia scelta togliendo meno edifici grandi possibile (prima le Palafitte, poi le Capanne della famiglia). Toglie manifatture e Piccole capanne se serve, non aggiunge residenze e può spostare tutto (l'Ambasciata solo con Blocca l'Ambasciata spento). Costruisce solo Totem mascherati: niente Statue, Totem della natura, Palcoscenici, Aree di cottura o Magazzini nuovi, che richiedono almeno mezz'ora, ma tiene o sposta quelli che ci sono",
     en: "Looks for a way to reach the chosen diplomacy removing as few large buildings as possible (Pile Dwellings first, then Family Huts). It removes goods buildings and Small Huts if needed, adds no residences and can move everything (the Embassy only with Lock the Embassy off). It only builds Masked Totems: no new Statues, Nature Totems, Dance Stages, Cooking Areas or Royal Storage Huts, which take at least half an hour, but it keeps or moves the existing ones",
   },
+  r2PiDiplTutteLeTappe: { it: "Hai già sbloccato tutte le tappe della diplomazia: l'ottimizzatore non serve più", en: "You've already unlocked every diplomacy stage: the optimizer isn't needed anymore" },
   r2PiOttimizzaDiplTitle: {
     it: "Cerca come arrivare alla diplomazia scelta togliendo meno edifici grandi possibile (prima gli Shanti, poi gli Haveli). Toglie manifatture e Bhavan se serve, non aggiunge residenze, tiene tutte le strade e può spostare tutto (l'Ambasciata solo con Blocca l'Ambasciata spento). Costruisce solo Canali e Vialetti (sbloccati): niente Chhatri, Baldacchino o Chahar bagh nuovi, che richiedono almeno un'ora, ma tiene o sposta quelli che ci sono. Conta i bonus delle catene",
     en: "Looks for a way to reach the chosen diplomacy removing as few large buildings as possible (Shantis first, then Havelis). It removes factories and Bhavans if needed, adds no residences, keeps every road and can move everything (the Embassy only with Lock the Embassy off). It only builds Canals and Alleys (unlocked ones): no new Chhatris, Baldachins or Chahar Baghs, which take at least an hour, but it keeps or moves the existing ones. It counts the chain bonuses",
@@ -956,20 +957,7 @@ const UI_STRINGS = {
     it: (n: string) => `Con lo spazio di adesso non si arriva a ${n}: questa è la diplomazia più alta trovata. Servono altre espansioni o meno ostacoli.`,
     en: (n: string) => `${n} can't be reached with the current space: this is the highest diplomacy found. More expansions or fewer obstacles are needed.`,
   },
-  insUltimaMigliore: { it: "Meno Chahar bagh e Haveli", en: "Fewest Chahar baghs and Havelis" },
-  insUltimaColSentieri: { it: "Sent.", en: "Paths" },
-  insUltimaColSentieriTitle: {
-    it: "Sentieri posati con il margine sopra la soglia (tolgono Canali e Vialetti se serve): servono per costruire gli edifici",
-    en: "Paths laid with the margin above the threshold (removing Canals and Alleys if needed): they're needed to build the buildings",
-  },
-  insUltimaColCollegati: { it: "Coll.", en: "Conn." },
-  insUltimaColCollegatiTitle: {
-    it: "Edifici collegati dai sentieri su quelli che vogliono strada per essere costruiti (prima i grandi)",
-    en: "Buildings reached by the paths out of those that need a road to be built (large ones first)",
-  },
-  insUltimaGrandiCollegati: { it: (a: number, b: number) => `Chahar bagh e Haveli collegati: ${a} su ${b}`, en: (a: number, b: number) => `Chahar baghs and Havelis connected: ${a} of ${b}` },
-  insUltimaColPop: { it: "Pop.", en: "Pop." },
-  insUltimaColPopTitle: { it: "Popolazione libera", en: "Free population" },
+  insUltimaMigliore: { it: "Meno attesa, poi meno lavori", en: "Shortest wait, then fewest jobs" },
   insValutaNoImport: { it: (v: string) => `${v}: compaiono dopo l'import (estensione o bacchetta).`, en: (v: string) => `${v}: they appear after the import (extension or wand).` },
   insediamentoInSviluppoPolinesia: {
     it: "Il planner della Polinesia è ancora in sviluppo ed è incompleto.",
