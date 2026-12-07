@@ -339,6 +339,9 @@ let nomeMunicipioDaTool = false;
 // "Modifica città" del Planner: id (del JSON) degli edifici aggiunti e riquadro
 // delle modifiche per il PNG, come il PNG del Planner (vuoti se aperto dalla MAPPA)
 let nuoviDalPlanner = new Set();
+// (07/12/2026) spazi vuoti riservati dal Planner: id del JSON → con strada (bordo verde) o senza (blu);
+// nel PNG restano vuoti
+let vuotiDalPlanner = new Map();
 let riepilogoPng = null;
 
 // Dati della città caricata (servono a "Applica al Planner" e al PNG)
@@ -481,6 +484,11 @@ function addBuilding(i, zIndex) {
   const el = document.createElement('div');
   el.className = 'b ' + i.cls + (chiaro(i.colore) ? ' light' : '');
   if (i.colore) el.style.background = i.colore;
+  if (vuotiDalPlanner.has(String(i.id))) {
+    el.style.background = 'transparent';
+    el.style.border = '2px solid ' + (vuotiDalPlanner.get(String(i.id)) ? '#22c55e' : '#3b82f6');
+    el.style.color = '#cbd5e1';
+  }
   el.title = i.name;
   if (i.type !== 'street') el.innerHTML = '<span></span>', el.firstChild.textContent = i.name;
   Object.assign(el.style, { left: i.x * TILE + 'px', top: i.y * TILE + 'px', width: i.w * TILE + 'px', height: i.h * TILE + 'px' });
@@ -744,7 +752,7 @@ document.getElementById('png').addEventListener('click', () => {
   const C = window.FoeCondiviso;
   if (!fonte) return;
   if (!C) { alert(tr('noPng')); return; }
-  const edifici = entries.map(e => {
+  const edifici = entries.filter(e => !vuotiDalPlanner.has(String(e.item.id))).map(e => {
     const i = e.item;
     return { x: i.x, y: i.y, w: i.w, h: i.h, type: i.type, name: i.name, colore: i.colore,
              isGreatBuilding: i.type === 'greatbuilding' || String(i.eid).startsWith('X_'),
@@ -779,6 +787,7 @@ document.getElementById('fileJson').addEventListener('change', async ev => {
   token = null;
   document.getElementById('applica').hidden = true;
   nuoviDalPlanner = new Set();
+  vuotiDalPlanner = new Map();
   riepilogoPng = null;
   document.getElementById('dettaglio').textContent = f.name;
   nomeCittaFile = r.nome || f.name.replace(/\.json$/i, '');
@@ -849,6 +858,7 @@ window.addEventListener('message', ev => {
     document.getElementById('importa').hidden = dalPlanner;
     document.getElementById('salvaJson').hidden = dalPlanner;
     nuoviDalPlanner = new Set((m.nuovi || []).map(String));
+    vuotiDalPlanner = new Map(Object.entries(m.vuoti && typeof m.vuoti === 'object' ? m.vuoti : {}).map(([k, v]) => [String(k), v === true]));
     nomeCittaFile = typeof m.nome === 'string' && m.nome ? m.nome : null;
     riepilogoPng = m.riepilogo || null;
     draw(parse(m.json, m.colori));

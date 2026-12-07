@@ -20,7 +20,7 @@ import { Area, cambiaOrdine, Colore, Eff, Intestazione, Num, ordina, type Ordine
 import { formatInt } from "../utils/format";
 import { iconPop } from "../assets/icons";
 import { MM_USO_TPS_KEY } from "../utils/storage";
-import { contaModifiche, deltaModifiche, NESSUNA_MODIFICA, riepilogoCelle, type Aggiunto, type CandidatiPlanner, type CandidatoEra, type CandidatoPlanner, type FamigliaPlanner, type Modifiche } from "./modificheCitta";
+import { celleSpazi, contaCambi, contaModifiche, deltaModifiche, NESSUNA_MODIFICA, riepilogoCelle, type Aggiunto, type CandidatiPlanner, type CandidatoEra, type CandidatoPlanner, type FamigliaPlanner, type Modifiche } from "./modificheCitta";
 import { chiaveAggiunto, copieDisponibili, eraInferiore, popolazioneDopo, risorseUsate } from "./massimizza";
 
 interface Props {
@@ -69,7 +69,9 @@ export default function ModificaCitta({ citta, cittaModificata, modifiche, setMo
   /** (03/12/2026) Ordinamento dalle intestazioni (come Massimizza produzioni): in città i meno
    *  efficienti prima, da aggiungere i più efficienti prima. */
   const [ordine, setOrdine] = useState<Ordine<ChiaveElenco>>({ k: "eff", dir: 1 });
-  const [scheda, setScheda] = useState<"inv" | "db">("inv");
+  const [scheda, setScheda] = useState<"inv" | "db" | "spazio">("inv");
+  /** (07/12/2026, utente) Scheda Spazio vuoto: misure e strada dello spazio da riservare. */
+  const [spW, setSpW] = useState(""), [spH, setSpH] = useState(""), [spStrada, setSpStrada] = useState(true);
   const [cercaAgg, setCercaAgg] = useState("");
   const [ordineAgg, setOrdineAgg] = useState<Ordine<ChiaveElenco>>({ k: "eff", dir: -1 });
   /** Quanto valgono i TPS: uso e bersaglio scelti */
@@ -117,6 +119,16 @@ export default function ModificaCitta({ citta, cittaModificata, modifiche, setMo
   };
   const aggiungi = (c: CandidatoPlanner, fonte: Aggiunto["fonte"], r?: CandidatoEra) =>
     setModifiche({ ...modifiche, aggiunti: [...modifiche.aggiunti, { uid: `${Date.now().toString(36)}-${++contatoreUid}`, c, fonte, ...(r ? { riga: r.key } : {}), ...(r?.era ? { era: r.era } : {}) }] });
+  // (07/12/2026, utente) spazi vuoti: restano con le soluzioni di Massimizza (Ripristina città li toglie)
+  const spazi = modifiche.spazi ?? [];
+  const conSpazi = (m: Modifiche): Modifiche => (spazi.length ? { ...m, spazi } : m);
+  const misura = (v: string) => { const x = parseInt(v, 10); return x >= 1 && x <= 20 ? x : 0; };
+  const aggiungiSpazio = () => {
+    const w = misura(spW), h = misura(spH);
+    if (!w || !h) return;
+    setModifiche({ ...modifiche, spazi: [...spazi, { uid: `${Date.now().toString(36)}-${++contatoreUid}`, w, h, strada: spStrada }] });
+  };
+  const togliSpazio = (uid: string) => setModifiche({ ...modifiche, spazi: spazi.filter(x => x.uid !== uid) });
   /** Toglie l'ultimo aggiunto che soddisfa `cond` (pulsante − delle righe da aggiungere). */
   const togliUltimo = (cond: (a: Aggiunto) => boolean) => {
     const i = modifiche.aggiunti.map(cond).lastIndexOf(true);
@@ -155,13 +167,13 @@ export default function ModificaCitta({ citta, cittaModificata, modifiche, setMo
   const prima = riepilogoCelle(citta, celleSbloccate), dopo = riepilogoCelle(cittaModificata, celleSbloccate);
   const tolti = citta.filter(b => modifiche.tolti.has(b.mapEntityId));
   const celleTolte = tolti.reduce((s, b) => s + b.w * b.h, 0);
-  const celleAggiunte = modifiche.aggiunti.reduce((s, a) => s + a.c.w * a.c.h, 0);
+  const celleAggiunte = modifiche.aggiunti.reduce((s, a) => s + a.c.w * a.c.h, 0) + celleSpazi(modifiche);
   const geTolti = tolti.some(b => b.isGreatBuilding);
   const anelliSoli = useMemo(() => {
     const prima0 = new Set(anelliSenzaInizio(citta));
     return anelliSenzaInizio(cittaModificata).filter(n => !prima0.has(n));
   }, [citta, cittaModificata]);
-  const n = contaModifiche(modifiche);
+  const n = contaCambi(modifiche);
   // Tabella delle differenze (11/11/2026, utente): aggiunti − tolti, colonna per colonna
   // (03/12/2026, utente) sempre visibile, anche senza modifiche (tutte "–"), come in Massimizza
   const differenze = useMemo(() => (candidati.valori ? deltaModifiche(citta, modifiche, candidati.valori) : null), [citta, modifiche, candidati.valori]);
@@ -186,7 +198,7 @@ export default function ModificaCitta({ citta, cittaModificata, modifiche, setMo
         <b className="uppercase tracking-wider text-teal-300">{t(visitata ? "plannerEditCity" : "r2PlEditMax", uiLang)}</b>
         <span className="text-slate-400">{t("plannerEditCityIntro", uiLang)}</span>
         <span className="ml-auto flex gap-2">
-          <button type="button" disabled={!n || bloccato} onClick={() => setModifiche(NESSUNA_MODIFICA)}
+          <button type="button" disabled={!contaModifiche(modifiche) || bloccato} onClick={() => setModifiche(NESSUNA_MODIFICA)}
             className="rounded border border-slate-500 px-2 py-0.5 text-slate-200 hover:bg-slate-800 disabled:opacity-40">{t("plannerEditCityRestore", uiLang)}</button>
           <button type="button" onClick={onChiudi} aria-label={t("plannerClose", uiLang)}
             className="rounded px-2 text-lg leading-none text-slate-400 hover:bg-slate-800 hover:text-white">✕</button>
@@ -196,7 +208,8 @@ export default function ModificaCitta({ citta, cittaModificata, modifiche, setMo
       {/* Riepilogo */}
       <div className="mb-2 flex flex-wrap gap-x-4 gap-y-1 rounded bg-slate-900 px-2 py-1.5">
         <span>{t("plannerEditRemoved", uiLang)} <b className="text-red-300">{tolti.length}</b> ({celleTolte ? `−${celleTolte}` : "0"} {t("plannerEditCells", uiLang)})</span>
-        <span>{t("plannerEditAdded", uiLang)} <b className="text-emerald-300">{modifiche.aggiunti.length}</b> ({celleAggiunte ? `+${celleAggiunte}` : "0"} {t("plannerEditCells", uiLang)})</span>
+        <span>{t("plannerEditAdded", uiLang)} <b className="text-emerald-300">{modifiche.aggiunti.length}</b> ({modifiche.aggiunti.length ? `+${celleAggiunte - celleSpazi(modifiche)}` : "0"} {t("plannerEditCells", uiLang)})</span>
+        {spazi.length > 0 && <span>{t("plannerSpaceCount", uiLang)} <b className="text-sky-300">{spazi.length}</b> (+{celleSpazi(modifiche)} {t("plannerEditCells", uiLang)})</span>}
         <span>{t("plannerEditFree", uiLang)} <b className={dopo.libere < prima.stradeAttuali ? "text-amber-300" : "text-slate-100"}>{dopo.libere}</b>
           <span className="text-slate-500"> {t("plannerEditFreeNow", uiLang, prima.libere, prima.stradeAttuali)}</span></span>
         {popOggi !== undefined && popDopo !== undefined && (
@@ -275,16 +288,53 @@ export default function ModificaCitta({ citta, cittaModificata, modifiche, setMo
           <div className="flex flex-wrap items-center gap-2 border-b border-slate-800 px-2 py-1.5">
             <b className="text-slate-200">{t("plannerEditAdd", uiLang)}</b>
             <span className="inline-flex overflow-hidden rounded border border-slate-600" role="group">
-              {(["inv", "db"] as const).map(s => (
+              {(["inv", "db", "spazio"] as const).map(s => (
                 <button key={s} type="button" aria-pressed={scheda === s} onClick={() => setScheda(s)}
                   className={`px-2 py-0.5 text-[12px] font-bold ${scheda === s ? "bg-teal-700 text-white" : "text-slate-300 hover:bg-slate-800"}`}>
-                  {t(s === "inv" ? "plannerEditFromInventory" : "plannerEditFromDatabase", uiLang)}
+                  {t(s === "inv" ? "plannerEditFromInventory" : s === "db" ? "plannerEditFromDatabase" : "plannerSpaceTab", uiLang)}
                 </button>
               ))}
             </span>
-            <input type="search" value={cercaAgg} onInput={e => setCercaAgg(e.currentTarget.value)} placeholder={t("plannerEditSearch", uiLang)}
-              className="min-w-0 flex-1 rounded border border-slate-700 bg-slate-900 px-2 py-0.5 text-slate-100" />
+            {scheda !== "spazio" && <input type="search" value={cercaAgg} onInput={e => setCercaAgg(e.currentTarget.value)} placeholder={t("plannerEditSearch", uiLang)}
+              className="min-w-0 flex-1 rounded border border-slate-700 bg-slate-900 px-2 py-0.5 text-slate-100" />}
           </div>
+          {/* (07/12/2026, utente) Spazio vuoto: un rettangolo delle misure esatte che il Planner tiene
+              libero come un edificio esistente, con o senza strada (bordo verde o blu sulla mappa) */}
+          {scheda === "spazio" && (
+            <div className="p-2">
+              <p className="mb-2 text-[12px] text-slate-400">{t("plannerSpaceIntro", uiLang)}</p>
+              <div className="flex flex-wrap items-center gap-2">
+                <input type="text" inputMode="numeric" maxLength={2} value={spW} onInput={e => setSpW(e.currentTarget.value.replace(/\D/g, ""))}
+                  aria-label={t("plannerSpaceW", uiLang)} placeholder={t("plannerSpaceW", uiLang)}
+                  className="w-14 rounded border border-slate-700 bg-slate-900 px-2 py-0.5 text-center font-mono text-slate-100" />
+                <span className="text-slate-400">×</span>
+                <input type="text" inputMode="numeric" maxLength={2} value={spH} onInput={e => setSpH(e.currentTarget.value.replace(/\D/g, ""))}
+                  onKeyDown={e => { if (e.key === "Enter") aggiungiSpazio(); }}
+                  aria-label={t("plannerSpaceH", uiLang)} placeholder={t("plannerSpaceH", uiLang)}
+                  className="w-14 rounded border border-slate-700 bg-slate-900 px-2 py-0.5 text-center font-mono text-slate-100" />
+                <label className="flex cursor-pointer items-center gap-1 text-slate-200">
+                  <input type="checkbox" checked={spStrada} onChange={e => setSpStrada(e.currentTarget.checked)} className="accent-emerald-500" />
+                  {t("plannerSpaceRoad", uiLang)}
+                </label>
+                <button type="button" disabled={bloccato || !misura(spW) || !misura(spH)} onClick={aggiungiSpazio}
+                  className="rounded border border-emerald-700 px-2 py-0.5 font-bold text-emerald-300 hover:bg-emerald-950 disabled:opacity-30">+ {t("plannerSpaceAdd", uiLang)}</button>
+              </div>
+              {spazi.length > 0 && (
+                <div className="mt-2 max-h-60 overflow-y-auto">
+                  {spazi.map(x => (
+                    <div key={x.uid} className="flex items-center gap-2 border-t border-slate-800 py-1">
+                      <span className={`inline-block h-3 w-3 shrink-0 rounded-sm border-2 ${x.strada ? "border-green-500" : "border-blue-500"}`} aria-hidden="true" />
+                      <span className="text-slate-200">{t("plannerSpaceItem", uiLang, x.w, x.h)}</span>
+                      <span className="text-slate-400">· {t(x.strada ? "plannerSpaceWithRoad" : "plannerSpaceNoRoad", uiLang)}</span>
+                      <button type="button" disabled={bloccato} onClick={() => togliSpazio(x.uid)} title={t("plannerSpaceRemove", uiLang)} aria-label={t("plannerSpaceRemove", uiLang)}
+                        className={`${pulsante} ml-auto border-slate-600 text-slate-300 hover:bg-slate-800`}>−</button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+          {scheda !== "spazio" && <>
           <div className={`${colonneAgg} px-2 py-1`}>
             <Intestazione o={ordineAgg} k="nome" testo={t("mxColEdificio", uiLang) as string} onClic={clicAgg} uiLang={uiLang} />
             <Intestazione o={ordineAgg} k="area" testo={t("mxColArea", uiLang) as string} onClic={clicAgg} uiLang={uiLang} centro />
@@ -360,6 +410,7 @@ export default function ModificaCitta({ citta, cittaModificata, modifiche, setMo
                 {database.length > LIMITE_RISULTATI && <div className="p-2 text-slate-500">{t("plannerEditMoreResults", uiLang, database.length - LIMITE_RISULTATI)}</div>}
               </>)}
           </div>
+          </>}
         </div>
       </div>
 
@@ -369,7 +420,7 @@ export default function ModificaCitta({ citta, cittaModificata, modifiche, setMo
       {/* (03/12/2026, utente) Quanto valgono i TPS e MASSIMIZZA TUTTO: con le modifiche vere del Planner,
           sempre insieme alle liste (prima stava in Massimizza produzioni, obiettivo TPS) */}
       {!visitata && <PannelloTps citta={citta} m={modifiche} candidati={candidati} uso={usoTps} setUso={setUsoTps} bersaglio={bersaglio} setBersaglio={setBersaglio}
-        celleSbloccate={celleSbloccate} onSoluzione={setModifiche} bloccato={bloccato} uiLang={uiLang} />}
+        celleSbloccate={celleSbloccate - celleSpazi(modifiche)} onSoluzione={m2 => setModifiche(conSpazi(m2))} bloccato={bloccato} uiLang={uiLang} />}
     </div>
   );
 }

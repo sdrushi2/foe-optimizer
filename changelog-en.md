@@ -1,5 +1,18 @@
 # FoE Optimizer Changelog
 
+## Version 2.040 (07/12/2026)
+### New
+- Planner › Edit & Maximize: Empty space tab, to reserve rectangles of the exact size, with or without road (green or blue border on the map, empty in the PNG)
+
+### Update
+- Settlements: the legend padlock keeps the buildings that are in the city (ticked the optimizers may build more, unticked they don't); unlocks always follow the game
+
+### Bug Fixes
+- Planner: buildings crafted or upgraded with kits from the inventory have the values of the player's age
+- Settlements › Optimize rupees and shells: work and per-type differences are always counted against the game, even after applying a solution, and the Embassy is no longer moved to put a building of the same size in its place
+
+---
+
 ## Version 2.038 (05/12/2026)
 ### New
 - Settlements › Mughal: Last mission, to reach 1500 diplomacy rebuilding the city from scratch

@@ -14,7 +14,9 @@ const tempoBreve = (s: number) => (s < 60 ? `${s}s` : s < 3600 ? `${Math.round(s
 export interface PropsLegenda {
   buildingCategories: { title: string; ids: string[]; icona: string; }[];
   buildings: BuildingType[];
-  cambiaSblocco: (cityentityId: string, si: boolean) => void;
+  /** (07/12/2026, utente) Lucchetto: gli ottimizzatori non tolgono le copie in città. */
+  tenuto: (cityentityId: string | undefined) => boolean;
+  cambiaTenuto: (cityentityId: string, si: boolean) => void;
   /** (30/11/2026) Casella tolta: escluso dagli ottimizzatori. */
   escluso: (cityentityId: string | undefined) => boolean;
   cambiaEscluso: (cityentityId: string, si: boolean) => void;
@@ -30,7 +32,7 @@ export interface PropsLegenda {
   updateCount: (id: string, delta: number) => Promise<void>;
 }
 
-export default function Legenda({ buildingCategories, buildings, cambiaSblocco, escluso, cambiaEscluso, canEditGrid, cfg, costiValuta, hasStatsWarning, isSolving, maxArea, sbloccato, totalArea, uiLang, updateCount }: PropsLegenda) {
+export default function Legenda({ buildingCategories, buildings, tenuto, cambiaTenuto, escluso, cambiaEscluso, canEditGrid, cfg, costiValuta, hasStatsWarning, isSolving, maxArea, sbloccato, totalArea, uiLang, updateCount }: PropsLegenda) {
   return (
     <>
       <section
@@ -110,9 +112,8 @@ export default function Legenda({ buildingCategories, buildings, cambiaSblocco, 
                       // (28/11/2026) Mughal: − / + solo sulle manifatture (quante ne vuole Ottimizza)
                       const soloNumero = diplomazia || !!opt?.residenze.includes(building.id);
                       // (30/11/2026, utente) casella su tutti gli edifici = usato dagli ottimizzatori
-                      // (tolta: escluso); spenta solo se bloccato. Lo sblocco a mano è il lucchetto
+                      // (tolta: escluso); spenta solo se bloccato (lo sblocco segue il gioco)
                       const conCasella = !!cfg.sblocchi && !!id && !cfg.sblocchi.senzaCasella.includes(id);
-                      const diPartenza = !!cfg.sblocchi && !!id && cfg.sblocchi.partenza.includes(id);
                       const spento = !sbloccato(id);
                       const fuori = !spento && escluso(id);
                       return (
@@ -133,13 +134,14 @@ export default function Legenda({ buildingCategories, buildings, cambiaSblocco, 
                                 : <span className="ml-0.5 mr-0.5 inline-block h-3 w-3 shrink-0 rounded-sm border" style={buildingColorStyle(building)} aria-hidden="true" />}
                               <span className="truncate font-medium text-white" title={building.nome[uiLang]}>{building.nome[uiLang]}</span>
                               </span>
-                              {/* lucchetto: sblocco a mano (con FoE Helper si aggiorna da solo all'import) */}
-                              {conCasella && !diPartenza && (
-                                <button type="button" onClick={() => cambiaSblocco(id, spento)}
-                                  className={cx("ml-auto shrink-0 rounded p-0.5", spento ? "text-amber-400 hover:bg-slate-700" : "text-slate-600 hover:bg-slate-700 hover:text-slate-300")}
-                                  title={t(spento ? "sbloccoBloccatoTitle" : "sbloccoSbloccatoTitle", uiLang) as string}
-                                  aria-label={t("sbloccoAria", uiLang, building.nome[uiLang]) as string}>
-                                  {spento ? <Lock size={12} aria-hidden="true" /> : <LockOpen size={12} aria-hidden="true" />}
+                              {/* (07/12/2026, utente) lucchetto: le copie in città non si tolgono; la casella
+                                  dice se se ne possono costruire altre */}
+                              {conCasella && !spento && (
+                                <button type="button" onClick={() => cambiaTenuto(id, !tenuto(id))}
+                                  className={cx("ml-auto shrink-0 rounded p-0.5", tenuto(id) ? "text-amber-400 hover:bg-slate-700" : "text-slate-600 hover:bg-slate-700 hover:text-slate-300")}
+                                  title={t(tenuto(id) ? "tenutoSiTitle" : "tenutoNoTitle", uiLang) as string}
+                                  aria-label={t("tenutoAria", uiLang, building.nome[uiLang]) as string} aria-pressed={tenuto(id)}>
+                                  {tenuto(id) ? <Lock size={12} aria-hidden="true" /> : <LockOpen size={12} aria-hidden="true" />}
                                 </button>
                               )}
                             </div>

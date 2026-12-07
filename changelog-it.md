@@ -1,5 +1,18 @@
 # Novità di FoE Optimizer
 
+## Versione 2.040 (07/12/2026)
+### Novità
+- Planner › Modifica & Massimizza: scheda Spazio vuoto, per riservare rettangoli delle misure esatte, con o senza strada (bordo verde o blu sulla mappa, vuoti nel PNG)
+
+### Aggiornamenti
+- Insediamenti: il lucchetto della legenda tiene in città gli edifici che ci sono (con la spunta gli ottimizzatori possono costruirne altri, senza no); gli sblocchi seguono sempre il gioco
+
+### Correzioni
+- Planner: gli edifici fabbricati o migliorati coi kit dall'inventario hanno i valori dell'era del giocatore
+- Insediamenti › Ottimizza rupie e conchiglie: lavori e differenze per tipo si contano sempre rispetto al gioco, anche dopo aver applicato una soluzione, e l'Ambasciata non si sposta più per mettere al suo posto un edificio della stessa misura
+
+---
+
 ## Versione 2.038 (05/12/2026)
 ### Novità
 - Insediamenti › Mughal: Ultima missione, per arrivare a 1500 di diplomazia ricostruendo la città da zero

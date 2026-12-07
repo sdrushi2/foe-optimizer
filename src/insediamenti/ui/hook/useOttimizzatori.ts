@@ -1,7 +1,7 @@
 // Ottimizzatori dell'insediamento (rupie e diplomazia): stato, worker, pausa e ripresa, soluzioni (28/11/2026, tolto da PlannerInsediamento.tsx)
 import LavoratoreDiplomazia from "../../motori/lavoratoreDiplomazia?worker&inline";
 import { type Baseline, type EditMode, type BuildingType, type Placement, cellKey, layoutStatus, storageCell } from "../../griglia";
-import { type SolvedSnapshot, ID_MUNICIPIO, valutaOraDi } from "../../disposizione";
+import { type SolvedSnapshot, ID_MUNICIPIO, nonCollegati, valutaOraDi } from "../../disposizione";
 import LavoratoreProduzione from "../../motori/lavoratoreProduzione?worker&inline";
 import LavoratoreUltima from "../../motori/lavoratoreUltima?worker&inline";
 import type { RichiestaUltima, SoluzioneUltima, TipoUltima } from "../../motori/ultimaMissione";
@@ -28,6 +28,8 @@ export interface DipendenzeOttimizzatori {
   sbloccato: (cityentityId: string | undefined) => boolean;
   /** (30/11/2026) Edificio escluso dagli ottimizzatori (casella della legenda tolta). */
   escluso: (cityentityId: string | undefined) => boolean;
+  /** (07/12/2026, utente) Lucchetto della legenda: le copie in città non si tolgono. */
+  tenuto: (cityentityId: string | undefined) => boolean;
   buildings: BuildingType[];
   gridRows: number;
   gridCols: number;
@@ -68,7 +70,7 @@ function diplomaziaMassima(req: RichiestaDiplomazia): number {
   return Math.floor(Math.max(0, celle) * densita) + esistenti + catene;
 }
 
-export function useOttimizzatori({ cfg, sbloccato, escluso, buildings, gridRows, gridCols, gridMask, obstacles, MUNICIPIO, baseline, placements, saldoValuta, costiValuta, isSolving, editMode, scollegati, setBuildings, setPlacements, setStatus, lastSolvedRef, totalDiplomazia, hasImportedCity, setImportMessage, uiLang }: DipendenzeOttimizzatori) {
+export function useOttimizzatori({ cfg, sbloccato, escluso, tenuto, buildings, gridRows, gridCols, gridMask, obstacles, MUNICIPIO, baseline, placements, saldoValuta, costiValuta, isSolving, editMode, scollegati, setBuildings, setPlacements, setStatus, lastSolvedRef, totalDiplomazia, hasImportedCity, setImportMessage, uiLang }: DipendenzeOttimizzatori) {
   // (25/11/2026) ottimizzatore della disposizione (solo se cfg.ottimizzatore): tentativi, uno
   // per numero di strade; quello mostrato sulla mappa; ricerca in corso e secondi passati
   const [tentativi, setTentativi] = useState<Tentativo[]>([]);
@@ -147,15 +149,31 @@ export function useOttimizzatori({ cfg, sbloccato, escluso, buildings, gridRows,
       libere[r * gridCols + c] = gridMask[r]?.[c] && !obstacles.has(cellKey(storageCell(r, c))) ? 1 : 0;
     }
     const tipo = (b: BuildingType): TipoOttimizzatore => ({ id: b.id, w: b.width, h: b.height, pop: b.pop, valutaOra: valutaOraDi(b) });
+    // (07/12/2026, utente) lucchetto: le copie sulla mappa restano (minimo); senza la casella
+    // nemmeno una in più (massimo). Casella tolta senza lucchetto: si possono togliere tutte
+    const sullaMappa = (id: string) => placements.filter((p) => p.buildingId === id).length;
+    const tenute = (b: BuildingType) => (tenuto(b.cityentityId) ? sullaMappa(b.id) : 0);
+    const usata = (b: BuildingType) => (sbloccato(b.cityentityId) && !escluso(b.cityentityId)) || tenute(b) > 0;
+    const minimi: Record<string, number> = {}, massimi: Record<string, number> = {};
+    for (const b of buildings) {
+      if (!(opt.residenze.includes(b.id) || opt.produttori.includes(b.id)) || !tenute(b)) continue;
+      minimi[b.id] = tenute(b);
+      if (escluso(b.cityentityId) || !sbloccato(b.cityentityId)) massimi[b.id] = tenute(b);
+    }
     const req: RichiestaOttimizzatore = {
       righe: gridRows, colonne: gridCols, libere, ambasciata: { w: MUNICIPIO.width, h: MUNICIPIO.height },
       fisse: buildings
-        // (30/11/2026) manifattura esclusa (casella tolta): come se fosse a 0, il numero resta
-        .filter((b) => b.count > 0 && !opt.residenze.includes(b.id) && b.id !== opt.strada && !opt.soloDiplomazia.includes(b.id) && !escluso(b.cityentityId))
-        .map((b) => ({ tipo: tipo(b), quante: b.count, senzaStrada: opt.senzaStrada.includes(b.id) })),
-      residenze: buildings.filter((b) => opt.residenze.includes(b.id) && sbloccato(b.cityentityId) && !escluso(b.cityentityId)).map(tipo),
+        // (30/11/2026) manifattura esclusa (casella tolta): come se fosse a 0, il numero resta.
+        // (07/12/2026) Col lucchetto almeno quelle sulla mappa (casella tolta: proprio quelle)
+        // e gli edifici di sola diplomazia (Canali, Vialetti, Totem…) restano solo col lucchetto
+        .map((b) => ({ b, quante: escluso(b.cityentityId) || opt.soloDiplomazia.includes(b.id) ? tenute(b) : Math.max(b.count, tenute(b)) }))
+        .filter(({ b, quante }) => quante > 0 && !opt.residenze.includes(b.id) && !opt.produttori.includes(b.id) && b.id !== opt.strada && b.id !== ID_MUNICIPIO)
+        .map(({ b, quante }) => ({ tipo: tipo(b), quante, senzaStrada: opt.senzaStrada.includes(b.id) })),
+      residenze: buildings.filter((b) => opt.residenze.includes(b.id) && usata(b)).map(tipo),
       // (27/11/2026) Chhatri & co.: quanti metterne lo sceglie l'ottimizzatore
-      produttori: buildings.filter((b) => opt.produttori.includes(b.id) && sbloccato(b.cityentityId) && !escluso(b.cityentityId) && valutaOraDi(b) > 0).map(tipo),
+      produttori: buildings.filter((b) => opt.produttori.includes(b.id) && usata(b) && (valutaOraDi(b) > 0 || tenute(b) > 0)).map(tipo),
+      ...(Object.keys(minimi).length ? { minimi } : {}),
+      ...(Object.keys(massimi).length ? { massimi } : {}),
       tempoMs: 1e12,
       // (30/11/2026) Polinesia: niente strade, tutti collegati
       ...(opt.strada ? {} : { senzaStrade: true }),
@@ -168,6 +186,7 @@ export function useOttimizzatori({ cfg, sbloccato, escluso, buildings, gridRows,
     };
     const amb = placements.find((p) => p.buildingId === ID_MUNICIPIO);
     if (ambasciataBloccata && amb) req.ambasciataFissa = { row: amb.row, col: amb.col };
+    if (amb) req.ambasciataOra = { row: amb.row, col: amb.col };
     // (28/11/2026, utente) le rupie fanno da tetto: al massimo le strade già costruite più quelle
     // che si possono comprare con il saldo (tentativi che costano di più non servono)
     const saldo = saldoValuta ?? cfg.valuta?.iniziale ?? null;
@@ -176,7 +195,7 @@ export function useOttimizzatori({ cfg, sbloccato, escluso, buildings, gridRows,
     return req;
   };
   const firmaRichiesta = (req: RichiestaOttimizzatore) =>
-    [req.righe, req.colonne, Array.from(req.libere).join(""), JSON.stringify(req.fisse), req.residenze.map((r) => r.id).join(","), (req.produttori ?? []).map((r) => r.id).join(","), req.stradeEsistenti, req.maxStrade ?? "", JSON.stringify(req.ambasciataFissa ?? null)].join("|");
+    [req.righe, req.colonne, Array.from(req.libere).join(""), JSON.stringify(req.fisse), JSON.stringify(req.minimi ?? {}), JSON.stringify(req.massimi ?? {}), req.residenze.map((r) => r.id).join(","), (req.produttori ?? []).map((r) => r.id).join(","), req.stradeEsistenti, req.maxStrade ?? "", JSON.stringify(req.ambasciataFissa ?? null)].join("|");
   /** Lancia i worker, che girano finché non si preme Pausa (28/11/2026, come il Planner).
    *  `base` = soluzioni da cui ripartire quando si riprende (`ripresa`: semi nuovi). */
   const lanciaOttimizzatore = (req: RichiestaOttimizzatore, base: Tentativo[], ripresa: boolean) => {
@@ -213,12 +232,17 @@ export function useOttimizzatori({ cfg, sbloccato, escluso, buildings, gridRows,
     // (28/11/2026, utente) perTipo conta TUTTI gli edifici del tipo, anche staccati dalla strada:
     // prima contava solo i collegati e due Bhavan nuove staccate risultavano "0" in tabella
     // mentre le Variazioni dicevano "+2"
+    // (07/12/2026, utente) con una città importata il termine di paragone è il gioco (come le
+    // Variazioni), non la mappa di quando si preme Ottimizza: dopo una soluzione applicata i Lavori
+    // e le colonne per tipo contavano da lì (7 lavori invece di 5)
+    const rif = hasImportedCity && baseline.placements.length ? baseline.placements : placements;
+    const scollegatiRif = rif === placements ? scollegati : nonCollegati(rif, opt);
     let valutaOraPartenza = 0, collegatePartenza = 0;
     const perTipo: Record<string, number> = {};
-    for (const p of placements) {
+    for (const p of rif) {
       if (!(opt.residenze.includes(p.buildingId) || opt.produttori.includes(p.buildingId))) continue;
       perTipo[p.buildingId] = (perTipo[p.buildingId] ?? 0) + 1;
-      if (scollegati.has(p)) continue;
+      if (scollegatiRif.has(p)) continue;
       collegatePartenza++;
       valutaOraPartenza += valutaOraDi(buildings.find((b) => b.id === p.buildingId));
     }
@@ -227,14 +251,14 @@ export function useOttimizzatori({ cfg, sbloccato, escluso, buildings, gridRows,
     // Con una manifattura in più aggiunta col + (non piazzata, popolazione insufficiente) ogni
     // soluzione produce meno di adesso e il filtro "solo quelle che producono di più" le
     // nascondeva tutte
-    const popOra = placements.reduce((s, p) => s + (buildings.find((b) => b.id === p.buildingId)?.pop ?? 0), 0);
+    const popOra = rif.reduce((s, p) => s + (buildings.find((b) => b.id === p.buildingId)?.pop ?? 0), 0);
     // (30/11/2026) e senza edifici esclusi dalla legenda sulla mappa (senza di loro si produce meno)
     const usati = new Set([...req.residenze, ...(req.produttori ?? [])].map((r) => r.id));
-    const confrontabile = popOra >= 0 && req.fisse.every((f) => placements.filter((p) => p.buildingId === f.tipo.id).length === f.quante)
-      && placements.every((p) => !(opt.residenze.includes(p.buildingId) || opt.produttori.includes(p.buildingId)) || usati.has(p.buildingId));
-    setPartenzaOtt({ strade: placements.filter((p) => p.buildingId === opt.strada).length, collegate: collegatePartenza, valutaOra: valutaOraPartenza, perTipo, confrontabile,
+    const confrontabile = popOra >= 0 && req.fisse.every((f) => rif.filter((p) => p.buildingId === f.tipo.id).length === f.quante)
+      && rif.every((p) => !(opt.residenze.includes(p.buildingId) || opt.produttori.includes(p.buildingId)) || usati.has(p.buildingId));
+    setPartenzaOtt({ strade: rif.filter((p) => p.buildingId === opt.strada).length, collegate: collegatePartenza, valutaOra: valutaOraPartenza, perTipo, confrontabile,
       // (02/12/2026) per la colonna Lavori delle soluzioni (Ambasciata compresa, strade escluse)
-      posizioni: placements.filter((p) => p.buildingId !== opt.strada).map((p) => ({ id: p.buildingId, row: p.row, col: p.col })) });
+      posizioni: rif.filter((p) => p.buildingId !== opt.strada).map((p) => ({ id: p.buildingId, row: p.row, col: p.col })) });
     ultimaRichiestaRef.current = { req, firma: firmaRichiesta(req) };
     setModoOtt("produzione");
     setTentativi([]);
@@ -279,8 +303,9 @@ export function useOttimizzatori({ cfg, sbloccato, escluso, buildings, gridRows,
     const posizioniDi = (id: string) => pl.filter((p) => p.buildingId === id).map((p) => ({ row: p.row, col: p.col }));
     const tipo = (b: BuildingType): TipoDipl => ({ id: b.id, w: b.width, h: b.height, pop: b.pop, dipl: b.diplomacy ?? 0 });
     const presente = (id: string) => pl.some((p) => p.buildingId === id);
-    // (30/11/2026) escluso dalla legenda: niente nuovi (quelli già sulla mappa restano nel conto)
-    const usabile = (b: BuildingType) => presente(b.id) || (sbloccato(b.cityentityId) && !escluso(b.cityentityId));
+    // (30/11/2026) escluso dalla legenda: niente nuovi. (07/12/2026, utente) Quelli già sulla mappa
+    // restano solo col lucchetto (`tenuti`); senza si possono togliere
+    const usabile = (b: BuildingType) => sbloccato(b.cityentityId) && !escluso(b.cityentityId);
     const dc = opt.diplomazia;
     const peso = (id: string): 0 | 1 | 2 => dc.pesi[id] ?? 0;
     // (05/12/2026, utente) regola generale: si costruisce prima quello che si fa subito, poi gli
@@ -323,12 +348,14 @@ export function useOttimizzatori({ cfg, sbloccato, escluso, buildings, gridRows,
       }),
       idStrada: opt.strada,
     };
+    const tenuti = bs.filter((b) => b.id !== opt.strada && b.id !== ID_MUNICIPIO && tenuto(b.cityentityId) && presente(b.id)).map((b) => b.id);
+    if (tenuti.length) req.tenuti = tenuti;
     return req;
   };
   /** Firma per riprendere dalla pausa: area, soglia, Ambasciata bloccata, Canale e Vialetto
    *  sbloccati. Non la disposizione: cliccare una soluzione in pausa non impedisce di riprendere. */
   const firmaDiplomazia = (r: RichiestaDiplomazia) =>
-    [Array.from(r.libere).join(""), r.soglia, !!r.ambasciataFissa, r.costruibili.map((t) => t.id).join(",")].join("|");
+    [Array.from(r.libere).join(""), r.soglia, !!r.ambasciataFissa, r.costruibili.map((t) => t.id).join(","), (r.tenuti ?? []).join(",")].join("|");
   /** Ottimizza diplomazia: in pausa con la stessa richiesta riprende, altrimenti parte da capo. */
   const avviaDiplomazia = () => {
     const opt = cfg.ottimizzatore;

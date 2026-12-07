@@ -97,6 +97,9 @@ export interface RichiestaDiplomazia {
   ora?: Array<PezzoDipl & { pop: number; dipl: number }>;
   /** Id della strada (nella disposizione di adesso). */
   idStrada?: string;
+  /** (07/12/2026, utente) Tipi col lucchetto della legenda: tutte le copie di adesso (`ora`) restano,
+   *  anche spostate. */
+  tenuti?: string[];
   /** (05/12/2026) Solo per chi lancia la ricerca (il motore non li usa): gradino dei costruibili
    *  (0 = solo i più rapidi da costruire) e quanti gradini ci sono. */
   gradino?: number;
@@ -285,23 +288,49 @@ function disponi(req: RichiestaDiplomazia, amb: { row: number; col: number }, te
       pop += res.tipo.pop;
     }
   }
+  // 2b. (07/12/2026, utente) le copie col lucchetto degli altri tipi (manifatture, Canali, Vialetti…):
+  //     tutte, prima nei loro posti di adesso
+  let dipl = 0;
+  const tenuti = new Set(req.tenuti ?? []);
+  const residenzeId = new Set(req.residenze.map((r) => r.tipo.id)), diplomaticiId = new Set(req.diplomatici.map((d) => d.tipo.id));
+  for (const id of tenuti) {
+    // i costruibili (casella accesa) li mettono catene e riempimento, e la potatura non scende sotto
+    // il numero di adesso: qui solo quelli che non si costruiscono più
+    if (residenzeId.has(id) || diplomaticiId.has(id) || id === req.idStrada || req.costruibili.some((t) => t.id === id)) continue;
+    const copie = (req.ora ?? []).filter((o) => o.id === id);
+    if (!copie.length) continue;
+    const t: TipoDipl = { id, w: copie[0]!.w, h: copie[0]!.h, pop: copie[0]!.pop, dipl: copie[0]!.dipl };
+    const origini = neiPostiDiAdesso ? copie.map((o) => ({ row: o.row, col: o.col })) : null;
+    for (let k = 0; k < copie.length; k++) {
+      let p = cerca(t, origini);
+      if (!p) { pren.fill(0); for (const ct of catene) ct.posti = []; p = cerca(t, origini); }
+      if (!p || !ciStaConStrade(t.w * t.h)) return null;
+      metti(t, p.r, p.c);
+      if (p.fermo && origini) origini.splice(origini.findIndex(o => o.row === p.r && o.col === p.c), 1);
+      pop += t.pop; dipl += t.dipl;
+    }
+  }
+  // la popolazione non scende mai sotto zero (le manifatture tenute ne consumano)
+  if (pop < 0) return null;
   // le catene prenotate devono restare possibili anche con le strade
   const areaCatene = () => catene.reduce((s, ct) => s + ct.posti.length * ct.tipo.w * ct.tipo.h, 0);
 
   // 3. diplomatici dal più denso, finché la popolazione e lo spazio reggono (catene comprese).
   //    (28/11/2026, utente) MAI diplomatici nuovi: costruirli richiede almeno un'ora. Si
   //    tengono (anche spostati) al massimo quelli che ci sono adesso.
-  let dipl = 0;
-  const dipls = [...req.diplomatici].sort((a, b) => b.tipo.dipl / (b.tipo.w * b.tipo.h) - a.tipo.dipl / (a.tipo.w * a.tipo.h));
+  //    (07/12/2026) quelli col lucchetto per primi, e tutti: se non ci stanno la disposizione non vale
+  const densita = (d: { tipo: TipoDipl }) => d.tipo.dipl / (d.tipo.w * d.tipo.h);
+  const dipls = [...req.diplomatici].sort((a, b) => Number(tenuti.has(b.tipo.id)) - Number(tenuti.has(a.tipo.id)) || densita(b) - densita(a));
   const posiDip = new Map(dipls.map(d => [d.tipo.id, neiPostiDiAdesso ? d.posizioni.slice() : null]));
   for (const d of dipls) {
+    const obbligo = tenuti.has(d.tipo.id);
     for (let n = 0; n < d.posizioni.length; n++) {
-      if (pop + d.tipo.pop < 0) break;
+      if (pop + d.tipo.pop < 0) { if (obbligo) return null; break; }
       const area = d.tipo.w * d.tipo.h;
-      if (libere - area - areaCatene() < daPosare) break;
+      if (libere - area - areaCatene() < daPosare) { if (obbligo) return null; break; }
       const orig = posiDip.get(d.tipo.id) ?? null;
       const p = cerca(d.tipo, orig);
-      if (!p) break;
+      if (!p) { if (obbligo) return null; break; }
       metti(d.tipo, p.r, p.c);
       if (p.fermo && orig) orig.splice(orig.findIndex(o => o.row === p.r && o.col === p.c), 1);
       pop += d.tipo.pop; dipl += d.tipo.dipl;
@@ -533,7 +562,8 @@ function intervento(req: RichiestaDiplomazia, hMax: number, sMax: number, base: 
     if (o.id === req.idStrada) { if (dentro(o.row, o.col)) { stradeOra.push(o.row * C + o.col); occ[o.row * C + o.col] = STRADA; } continue; }
     // classe: 0 manifattura, 1 residenza libera, 2 Shanti, 3 Haveli, 9 non si toglie (diplomazia)
     const peso = pesi.get(o.id);
-    const p: Pezzo = { ...o, classe: fissi.has(o.id) ? 9 : peso === undefined ? 0 : peso === 0 ? 1 : peso + 1, nuovo: false, vivo: true };
+    // (07/12/2026) col lucchetto non si toglie
+    const p: Pezzo = { ...o, classe: fissi.has(o.id) || req.tenuti?.includes(o.id) ? 9 : peso === undefined ? 0 : peso === 0 ? 1 : peso + 1, nuovo: false, vivo: true };
     pezzi.push(p); segna(p, pezzi.length); pop += o.pop; sommaBase += baseDi(o.id);
   }
   const vivi = () => pezzi.filter((p) => p.vivo);
@@ -747,13 +777,20 @@ export function ottimizzaDiplomazia(req: RichiestaDiplomazia, progresso?: (t: Te
   const nH = iH >= 0 ? res[iH]!.posizioni.length : 0, nS = iS >= 0 ? res[iS]!.posizioni.length : 0;
   // residenze libere (Bhavan): poche varianti del numero tenuto
   const libereIdx = res.map((r, i) => (r.peso === 0 ? i : -1)).filter(i => i >= 0);
-  const variantiLibere = (n: number) => [...new Set([0, Math.round(n / 4), Math.round(n / 2), Math.round((3 * n) / 4), n])];
+  // (07/12/2026, utente) col lucchetto si tengono tutte
+  const tenutiSet = new Set(req.tenuti ?? []);
+  const variantiLibere = (i: number, n: number) => (tenutiSet.has(res[i]!.tipo.id) ? [n] : [...new Set([0, Math.round(n / 4), Math.round(n / 2), Math.round((3 * n) / 4), n])]);
+  const hMassimo = iH >= 0 && tenutiSet.has(res[iH]!.tipo.id) ? 0 : nH, sMassimo = iS >= 0 && tenutiSet.has(res[iS]!.tipo.id) ? 0 : nS;
+  // conteggi di adesso dei tipi col lucchetto: nessuna disposizione può averne di meno
+  const minimiTenuti = new Map<string, number>();
+  for (const o of req.ora ?? []) if (tenutiSet.has(o.id) && o.id !== req.idStrada) minimiTenuti.set(o.id, (minimiTenuti.get(o.id) ?? 0) + 1);
 
   const migliori = new Map<string, TentativoDipl>();
   const salva = (h: number, s: number, amb: { row: number; col: number }, e: Esito, lavori: Lavori) => {
     if (e.dipl < req.soglia) return;
     const conti: Record<string, number> = {};
     for (const x of e.pezzi) conti[x.id] = (conti[x.id] ?? 0) + 1;
+    for (const [id, n] of minimiTenuti) if ((conti[id] ?? 0) < n) return;
     const { attesa, ricostr } = tempiTentativo(req, conti);
     const k = chiave(h, s, totaleLavori(lavori), attesa, ricostr);
     const p = migliori.get(k);
@@ -786,8 +823,8 @@ export function ottimizzaDiplomazia(req: RichiestaDiplomazia, progresso?: (t: Te
   };
   // combinazioni dalla più leggera (meno Haveli, poi meno Shanti)
   const combinazioni: Array<[number, number]> = [];
-  for (let h = 0; h <= nH; h++) for (let s = 0; s <= nS; s++) combinazioni.push([h, s]);
-  const varianti = libereIdx.length ? cartesiano(libereIdx.map(i => variantiLibere(res[i]!.posizioni.length))) : [[]];
+  for (let h = 0; h <= hMassimo; h++) for (let s = 0; s <= sMassimo; s++) combinazioni.push([h, s]);
+  const varianti = libereIdx.length ? cartesiano(libereIdx.map(i => variantiLibere(i, res[i]!.posizioni.length))) : [[]];
 
   // le passate deterministiche (0 e 1) le fa un worker solo: con l'Ambasciata bloccata tutti hanno la
   // stessa posizione e rifarebbero gli stessi conti (28/11/2026: prima la passata 1 la rifacevano

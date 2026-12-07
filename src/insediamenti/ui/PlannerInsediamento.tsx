@@ -119,17 +119,15 @@ const PlannerInsediamento = forwardRef<PlannerInsediamentoHandle, PlannerInsedia
     for (const ids of perTech.values()) if (ids.length > 1) for (const id of ids) out.set(id, ids);
     return out;
   }, [cfg.contenuto]);
-  const sbloccatoSolo = (id: string) => !cfg.sblocchi || cfg.sblocchi.partenza.includes(id) || sblocchi.stato.sbloccati.includes(id);
-  const sbloccato = (cityentityId: string | undefined) =>
-    !cfg.sblocchi || !cityentityId || (gruppiTech.get(cityentityId) ?? [cityentityId]).some(sbloccatoSolo);
-  const cambiaSblocco = (cityentityId: string, si: boolean) => {
-    setSblocchi((prec) => {
-      const s = new Set(prec.stato.sbloccati);
-      for (const id of gruppiTech.get(cityentityId) ?? [cityentityId]) { if (si) s.add(id); else s.delete(id); }
-      const stato = { ...prec.stato, sbloccati: [...s].sort() };
-      salvaSblocchi(cfg.id, prec.mondo, stato);
-      return { mondo: prec.mondo, stato };
-    });
+  // (07/12/2026, utente) niente più sblocco a mano: il planner segue l'insediamento del gioco. Dove
+  // ci sono gli advancements decidono loro (anche su uno sblocco a mano rimasto salvato da prima)
+  const advancements = useMemo(() => new Map((sblocchi.stato.sblocchi ?? []).map((x) => [x.entita, x.sbloccato] as const)), [sblocchi.stato.sblocchi]);
+  const sbloccato = (cityentityId: string | undefined) => {
+    if (!cfg.sblocchi || !cityentityId) return true;
+    const gruppo = gruppiTech.get(cityentityId) ?? [cityentityId];
+    if (gruppo.some((id) => cfg.sblocchi!.partenza.includes(id))) return true;
+    if (gruppo.some((id) => advancements.has(id))) return gruppo.some((id) => advancements.get(id) === true);
+    return gruppo.some((id) => sblocchi.stato.sbloccati.includes(id));
   };
   // (30/11/2026, utente) caselle della legenda = edifici usati dagli ottimizzatori; tolta = escluso
   const escluso = (cityentityId: string | undefined) => !!cityentityId && !!sblocchi.stato.esclusi?.includes(cityentityId);
@@ -138,6 +136,17 @@ const PlannerInsediamento = forwardRef<PlannerInsediamentoHandle, PlannerInsedia
       const s = new Set(prec.stato.esclusi ?? []);
       if (si) s.add(cityentityId); else s.delete(cityentityId);
       const stato = { ...prec.stato, esclusi: [...s].sort() };
+      salvaSblocchi(cfg.id, prec.mondo, stato);
+      return { mondo: prec.mondo, stato };
+    });
+  };
+  // (07/12/2026, utente) lucchetto della legenda: le copie in città non si tolgono
+  const tenuto = (cityentityId: string | undefined) => !!cityentityId && !!sblocchi.stato.tenuti?.includes(cityentityId);
+  const cambiaTenuto = (cityentityId: string, si: boolean) => {
+    setSblocchi((prec) => {
+      const s = new Set(prec.stato.tenuti ?? []);
+      if (si) s.add(cityentityId); else s.delete(cityentityId);
+      const stato = { ...prec.stato, tenuti: [...s].sort() };
       salvaSblocchi(cfg.id, prec.mondo, stato);
       return { mondo: prec.mondo, stato };
     });
@@ -300,7 +309,7 @@ const PlannerInsediamento = forwardRef<PlannerInsediamentoHandle, PlannerInsedia
   // staccate danno solo popolazione, le manifatture e i diplomatici non producono.
   const scollegati = useMemo(() => nonCollegati(placements, cfg.ottimizzatore), [placements, cfg]);
 
-  const { ottimizzatoreUsato, tentativi, tentativoScelto, ottimizzando, secondiOtt, partenzaOtt, modoOtt, ambasciataBloccata, cambiaSpostaAmbasciata, tentativiDipl, sceltoDipl, partenzaDipl, livelliDipl, soglieDipl, livelliSbloccati, sogliaDipl, fermaOttimizzatore, avviaOttimizzatore, puoContinuare, applicaTentativo, avviaDiplomazia, puoRiprendereDipl, azzeraOttimizzatori, applicaDiplomazia, cambiaSogliaDipl, avviaUltima, ultima, applicaUltima } = useOttimizzatori({ cfg, sbloccato, escluso, buildings, gridRows, gridCols, gridMask, obstacles, MUNICIPIO, baseline, placements, saldoValuta, costiValuta, isSolving, editMode, scollegati, setBuildings, setPlacements, setStatus, lastSolvedRef, totalDiplomazia, hasImportedCity, setImportMessage, uiLang });
+  const { ottimizzatoreUsato, tentativi, tentativoScelto, ottimizzando, secondiOtt, partenzaOtt, modoOtt, ambasciataBloccata, cambiaSpostaAmbasciata, tentativiDipl, sceltoDipl, partenzaDipl, livelliDipl, soglieDipl, livelliSbloccati, sogliaDipl, fermaOttimizzatore, avviaOttimizzatore, puoContinuare, applicaTentativo, avviaDiplomazia, puoRiprendereDipl, azzeraOttimizzatori, applicaDiplomazia, cambiaSogliaDipl, avviaUltima, ultima, applicaUltima } = useOttimizzatori({ cfg, sbloccato, escluso, tenuto, buildings, gridRows, gridCols, gridMask, obstacles, MUNICIPIO, baseline, placements, saldoValuta, costiValuta, isSolving, editMode, scollegati, setBuildings, setPlacements, setStatus, lastSolvedRef, totalDiplomazia, hasImportedCity, setImportMessage, uiLang });
   const { annulla, reset } = useImport({ isSolving, uiLang, setImportMessage, cfg, buildings, MUNICIPIO, MUNICIPIO_INITIAL_PLACEMENT, setBuildings, setExpansions, setObstacles, setPlacements, setStatus, setStats, setEditMode, setImportedExpansions, setImportedObstacleCells, setBaseline, lastSolvedRef, setHasImportedCity, azzeraOttimizzatori, setMondo, setSaldoValuta, INITIAL_BUILDINGS, setCostiValuta, setSblocchi, ref, hasChangesFromBaseline, mondo, ottimizzando, saldoValuta, costiValuta, sblocchi, placements, obstacles, expansions, importedExpansions, importedObstacleCells, baseline, hasImportedCity, stats, importMessage, INITIAL_PLACEMENTS });
   const { confronto } = useConfronto({ cfg, hasImportedCity, disposizioneCambiata, editMode, buildUnlockedBlockSet, baseline, BASE_BLOCK_ROWS, BASE_BLOCK_COLS, placements, minUnlockedBlockRow, minUnlockedBlockCol, INITIAL_BUILDINGS, uiLang, obstacles, costiValuta });
 
@@ -412,7 +421,7 @@ const PlannerInsediamento = forwardRef<PlannerInsediamentoHandle, PlannerInsedia
           {/* (04/12/2026) Ultima missione: una soluzione per numero di Chahar bagh */}
           <SoluzioniUltima applicaUltima={applicaUltima} buildings={buildings} cfg={cfg} modoOtt={modoOtt} ottimizzando={ottimizzando} secondiOtt={secondiOtt} ultima={ultima} uiLang={uiLang} />
           <SoluzioniProduzione applicaTentativo={applicaTentativo} baseline={baseline} buildings={buildings} cfg={cfg} costiValuta={costiValuta} modoOtt={modoOtt} ottimizzando={ottimizzando} partenzaOtt={partenzaOtt} puoContinuare={puoContinuare} saldoValuta={saldoValuta} secondiOtt={secondiOtt} tentativi={tentativi} tentativoScelto={tentativoScelto} uiLang={uiLang} />
-          <Legenda buildingCategories={buildingCategories} buildings={buildings} cambiaSblocco={cambiaSblocco} escluso={escluso} cambiaEscluso={cambiaEscluso} canEditGrid={canEditGrid} cfg={cfg} costiValuta={costiValuta} hasStatsWarning={hasStatsWarning} isSolving={isSolving} maxArea={maxArea} sbloccato={sbloccato} totalArea={totalArea} uiLang={uiLang} updateCount={updateCount} />
+          <Legenda buildingCategories={buildingCategories} buildings={buildings} tenuto={tenuto} cambiaTenuto={cambiaTenuto} escluso={escluso} cambiaEscluso={cambiaEscluso} canEditGrid={canEditGrid} cfg={cfg} costiValuta={costiValuta} hasStatsWarning={hasStatsWarning} isSolving={isSolving} maxArea={maxArea} sbloccato={sbloccato} totalArea={totalArea} uiLang={uiLang} updateCount={updateCount} />
         </div>
       </div>
     </div>

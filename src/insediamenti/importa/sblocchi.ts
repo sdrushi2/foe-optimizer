@@ -36,6 +36,9 @@ export interface StatoSblocchi {
   sblocchi?: Sblocco[];
   /** (30/11/2026, utente) cityentity_id esclusi dagli ottimizzatori (caselle della legenda tolte). */
   esclusi?: string[];
+  /** (07/12/2026, utente) cityentity_id col lucchetto: gli ottimizzatori non tolgono le copie che
+   *  ci sono (la casella dice se possono costruirne altre). */
+  tenuti?: string[];
 }
 
 import { chiaveGlobale } from "../../utils/storage";
@@ -77,7 +80,8 @@ export function caricaSblocchi(insediamento: string, mondo?: string | null): { m
     const p = JSON.parse(raw) as StatoSblocchi;
     if (!p || !Array.isArray(p.sbloccati) || !p.sbloccati.every((x) => typeof x === "string")) return { mondo: m, stato: null };
     const esclusi = Array.isArray(p.esclusi) ? p.esclusi.filter((x) => typeof x === "string") : [];
-    return { mondo: m, stato: { sbloccati: p.sbloccati, sblocchi: Array.isArray(p.sblocchi) ? p.sblocchi : undefined, ...(esclusi.length ? { esclusi } : {}) } };
+    const tenuti = Array.isArray(p.tenuti) ? p.tenuti.filter((x) => typeof x === "string") : [];
+    return { mondo: m, stato: { sbloccati: p.sbloccati, sblocchi: Array.isArray(p.sblocchi) ? p.sblocchi : undefined, ...(esclusi.length ? { esclusi } : {}), ...(tenuti.length ? { tenuti } : {}) } };
   } catch {
     return { mondo: null, stato: null };
   }
@@ -99,5 +103,5 @@ export function salvaSblocchi(insediamento: string, mondo: string | null, stato:
 export function statoDopoImport(salvato: StatoSblocchi | null, sblocchi: Sblocco[] | null, presenti: Iterable<string>): StatoSblocchi {
   const s = new Set<string>(sblocchi ? sblocchi.filter((x) => x.sbloccato).map((x) => x.entita) : salvato?.sbloccati ?? []);
   for (const p of presenti) s.add(p);
-  return { sbloccati: [...s].sort(), sblocchi: sblocchi ?? salvato?.sblocchi, ...(salvato?.esclusi?.length ? { esclusi: salvato.esclusi } : {}) };
+  return { sbloccati: [...s].sort(), sblocchi: sblocchi ?? salvato?.sblocchi, ...(salvato?.esclusi?.length ? { esclusi: salvato.esclusi } : {}), ...(salvato?.tenuti?.length ? { tenuti: salvato.tenuti } : {}) };
 }

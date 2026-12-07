@@ -31,7 +31,7 @@ import VideoTutorial from "./VideoTutorial";
 import ModificaCitta from "./ModificaCitta";
 import MassimizzaProduzioni, { STATO_MASSIMIZZA_INIZIALE, type StatoMassimizza } from "./MassimizzaProduzioni";
 import { popolazioneDopo } from "./massimizza";
-import { applicaModifiche, contaModifiche, eNuovo, NESSUNA_MODIFICA, type CandidatiPlanner, type Modifiche } from "./modificheCitta";
+import { applicaModifiche, celleSpazi, contaCambi, contaModifiche, eNuovo, eSpazio, NESSUNA_MODIFICA, type CandidatiPlanner, type Modifiche } from "./modificheCitta";
 import { celleBlocchi, richiedeDueCorsie, verificaDueCorsie, type Nucleo } from "./dueCorsie";
 
 interface Props {
@@ -221,6 +221,13 @@ function MapCanvas({ frame, problem, byId, ge, pausa, evidenzia, stradeVuote, du
       // Palette della vista MAPPA (unica fonte: coloreEdificioMappa), senza la
       // zebra dei collegati senza bisogno.
       // (scollegati lasciati senza strada: il colore della strada che richiedono in città, come nel PNG)
+      // (07/12/2026, utente) spazio vuoto riservato: solo il bordo, verde con strada, blu senza
+      if (eSpazio(id)) {
+        ctx.strokeStyle = (b.roadLevelVero ?? b.roadLevel) > 0 ? "#22c55e" : "#3b82f6";
+        ctx.lineWidth = 2;
+        ctx.strokeRect(px(p.x) + 2, py(p.y) + 2, b.w * CELL - 5, b.h * CELL - 5);
+        continue;
+      }
       ctx.fillStyle = coloreEdificioMappa({ ...b, roadLevel: b.roadLevelVero ?? b.roadLevel, isGreatBuilding: ge.has(id) });
       ctx.fillRect(px(p.x) + 1, py(p.y) + 1, b.w * CELL - 3, b.h * CELL - 3);
       // aggiunto con "Modifica città": bordo bianco
@@ -1301,7 +1308,8 @@ export default function PlannerView({ cityMapBuildings: cittaProfilo, cityMapUnl
     ...(esterna.avatar ? { avatar: esterna.avatar } : {}),
     ...(esterna.mondo ? { mondo: esterna.mondo } : {}),
   } : undefined;
-  const scaricaJsonFrame = (f: PlannerFrame, n: VName) => scaricaJson(esportaCittaJson(edificiFrame(f, n), areeProblema(), undefined, metaExport()), nomeFile(n, "json"));
+  // (07/12/2026, utente) gli spazi vuoti non si esportano: servono solo al Planner
+  const scaricaJsonFrame = (f: PlannerFrame, n: VName) => scaricaJson(esportaCittaJson(edificiFrame(f, n).filter(b => !eSpazio(b.mapEntityId)), areeProblema(), undefined, metaExport()), nomeFile(n, "json"));
   /** Scarica la mappa come PNG, con lo stesso disegno dell'export del pannello MAPPA (renderCityMapPng). */
   /** Riquadro delle modifiche per il PNG (Planner ed editor): undefined se la
    *  città non è modificata ("Modifica città"). */
@@ -1315,7 +1323,7 @@ export default function PlannerView({ cityMapBuildings: cittaProfilo, cityMapUnl
     const tolti = cittaVera.filter(b => modifiche.tolti.has(b.mapEntityId));
     const celle = (l: Array<{ w: number; h: number }>) => l.reduce((t, b) => t + b.w * b.h, 0);
     const aggiunti = modifiche.aggiunti.map(a => ({ ...a.c, extra: t(a.fonte === "inv" ? "plannerEditFromInventory" : "plannerEditFromDatabase", uiLang) }));
-    return contaModifiche(modifiche) ? {
+    return contaCambi(modifiche) ? {
       titolo: t("plannerPngChangesTitle", uiLang),
       tolti: { titolo: t("plannerPngRemovedTitle", uiLang, tolti.length, celle(tolti)), voci: voci(tolti) },
       aggiunti: { titolo: t("plannerPngAddedTitle", uiLang, aggiunti.length, celle(aggiunti)), voci: voci(aggiunti) },
@@ -1324,7 +1332,8 @@ export default function PlannerView({ cityMapBuildings: cittaProfilo, cityMapUnl
     } : undefined;
   };
   const scaricaPng = (f: PlannerFrame, n: VName) => {
-    const edifici = edificiFrame(f, n);
+    // (07/12/2026, utente) nel PNG lo spazio vuoto resta vuoto
+    const edifici = edificiFrame(f, n).filter(b => !eSpazio(b.mapEntityId));
     const aree = areeProblema();
     try {
       const canvas = document.createElement("canvas");
@@ -1384,8 +1393,10 @@ export default function PlannerView({ cityMapBuildings: cittaProfilo, cityMapUnl
       });
     }
     // edifici aggiunti con "Modifica città" (id del JSON) e riquadro delle modifiche, per il PNG dell'editor
-    const nuovi = [...e.idMap].filter(([, mid]) => eNuovo(mid)).map(([jid]) => jid);
-    w.postMessage({ tipo: "carica", token: e.token, titolo: titoloScenario(e.n), nome: nomePerFile, json, colori, nomeMunicipio: t("legendTownHall", uiLang), lang: uiLang, nuovi, riepilogo: riepilogoPng() }, location.origin);
+    const nuovi = [...e.idMap].filter(([, mid]) => eNuovo(mid) && !eSpazio(mid)).map(([jid]) => jid);
+    // (07/12/2026, utente) spazi vuoti: nell'editor solo il bordo (verde con strada, blu senza), nel PNG niente
+    const vuoti = Object.fromEntries([...e.idMap].filter(([, mid]) => eSpazio(mid)).map(([jid, mid]) => [jid, (perId.get(mid)?.roadLevel ?? 0) > 0]));
+    w.postMessage({ tipo: "carica", token: e.token, titolo: titoloScenario(e.n), nome: nomePerFile, json, colori, nomeMunicipio: t("legendTownHall", uiLang), lang: uiLang, nuovi, vuoti, riepilogo: riepilogoPng() }, location.origin);
   };
   /** Applica la città rimandata dall'editor; restituisce gli errori (vuoto = applicata). */
   const applicaDaEditor = (e: InfoEditor, dati: unknown): string[] => {
@@ -1573,10 +1584,10 @@ export default function PlannerView({ cityMapBuildings: cittaProfilo, cityMapUnl
           onChiudi={() => setPannelloModifica(false)} visitata={visitata} uiLang={uiLang} />
       )}
       {pannelloMassimizza && !esterna && !visitata && (
-        <MassimizzaProduzioni citta={cittaVera} candidati={candidati} celleSbloccate={problem.cells.size}
+        <MassimizzaProduzioni citta={cittaVera} candidati={candidati} celleSbloccate={problem.cells.size - celleSpazi(modifiche)}
           stato={statoMassimizza} setStato={setStatoMassimizza} scollegati={scollegatiIniziali} daCollegare={scollegatiDaCollegare}
           bloccato={running && !paused} inCorsa={running}
-          onApplica={m => { setModifiche(m); setPannelloMassimizza(false); setPannelloModifica(true); }}
+          onApplica={m => { setModifiche({ ...m, ...(modifiche.spazi?.length ? { spazi: modifiche.spazi } : {}) }); setPannelloMassimizza(false); setPannelloModifica(true); }}
           onChiudi={() => setPannelloMassimizza(false)} uiLang={uiLang} />
       )}
       {problem.geRifornimento.length > 0 && militari > 0 && (

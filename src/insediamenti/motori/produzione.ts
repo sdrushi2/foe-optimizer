@@ -61,6 +61,11 @@ export interface RichiestaOttimizzatore {
   /** (27/11/2026) Produttori sbloccati (rupie se collegati, popolazione negativa): il loro
    *  numero lo sceglie l'ottimizzatore, insieme alle residenze. */
   produttori?: TipoOttimizzatore[];
+  /** (07/12/2026, utente) Lucchetto della legenda: residenze e produttori da mettere almeno in
+   *  questo numero (le copie in città; collegate se si può, altrimenti staccate). */
+  minimi?: Record<string, number>;
+  /** (07/12/2026) Al massimo questo numero (lucchetto senza la casella: né tolti né nuovi). */
+  massimi?: Record<string, number>;
   /** Tempo massimo (ms); il banco di prova lo usa, il worker anche. */
   tempoMs: number;
   seme?: number;
@@ -82,6 +87,9 @@ export interface RichiestaOttimizzatore {
    *  i loro posti a parità di resa e ogni soluzione rimette al posto di prima gli edifici della
    *  stessa misura scambiati (`rimettiAlPosto`): meno lavori, stesse rupie. */
   edificiOra?: Array<{ id: string; row: number; col: number }>;
+  /** (07/12/2026, utente) Dove è adesso l'Ambasciata: se la soluzione la sposta e al suo posto mette
+   *  un edificio della stessa misura, i due si rimettono com'erano (`rimettiAmbasciata`). */
+  ambasciataOra?: { row: number; col: number };
   /** (30/11/2026) Insediamento senza strade (Polinesia): tutti collegati, nessuna rete da cercare. */
   senzaStrade?: boolean;
   /** Ripresa dalla pausa (26/11/2026): reti dei tentativi già trovati, da cui la ricerca riparte. */
@@ -198,6 +206,8 @@ class Valutatore {
   private req: RichiestaOttimizzatore; private amb: { row: number; col: number };
   /** Residenze poi produttori: i candidati collegati del riempimento goloso. */
   private tipi: TipoOttimizzatore[]; private nRes: number;
+  /** (07/12/2026) minimo e massimo per tipo (indici di `tipi`) e quanti ne sono messi. */
+  private minT: Int32Array; private maxT: Int32Array; private conto: Int32Array;
   /** (30/11/2026, senza strade) seme del disturbo del riempimento goloso; 0 = nessun disturbo.
    *  Lo stesso seme dà sempre la stessa disposizione (anche nella bisezione dei produttori). */
   seme = 0;
@@ -207,6 +217,9 @@ class Valutatore {
     this.req = req; this.amb = amb;
     this.ora = new Set((req.edificiOra ?? []).map((e) => e.id + ":" + (e.row * req.colonne + e.col)));
     this.tipi = [...req.residenze, ...(req.produttori ?? [])]; this.nRes = req.residenze.length;
+    this.minT = Int32Array.from(this.tipi, (t) => req.minimi?.[t.id] ?? 0);
+    this.maxT = Int32Array.from(this.tipi, (t) => req.massimi?.[t.id] ?? 1e9);
+    this.conto = new Int32Array(this.tipi.length);
     this.R = req.righe; this.C = req.colonne; this.N = this.R * this.C;
     this.base = new Uint8Array(this.N);
     for (let i = 0; i < this.N; i++) this.base[i] = req.libere[i] ? 0 : 1;
@@ -255,7 +268,9 @@ class Valutatore {
     return completa || ultima !== migliore ? this.prova(strade, completa, migliore) : ris!;
   }
 
-  private prova(strade: Int32Array | number[], completa: boolean, limite: number): Valutazione {
+  /** `staccate`: (07/12/2026) copie col lucchetto da mettere staccate prima del riempimento (seconda
+   *  prova, quando dopo il riempimento non c'è più posto per loro). */
+  private prova(strade: Int32Array | number[], completa: boolean, limite: number, staccate?: Int32Array): Valutazione {
     const { R, C } = this;
     const occ = this.occ, adj = this.adj, sOcc = this.sOcc, sAdj = this.sAdj;
     occ.set(this.base);
@@ -314,7 +329,29 @@ class Valutatore {
     //    candidati di ogni tipo (due rettangoli si toccano se l'angolo dell'altro cade in una
     //    finestra): stesso risultato del conteggio casella per casella, molto più veloce.
     const res = this.tipi, T = res.length;
+    const conto = this.conto, minT = this.minT, maxT = this.maxT;
+    conto.fill(0);
     let nProd = 0;
+    // 1b. (07/12/2026) copie col lucchetto che lungo la strada non ci stanno: staccate, nei posti che
+    //     toccano meno bordo strada (lo lasciano al riempimento)
+    if (staccate) for (let t = 0; t < T; t++) {
+      const tp = res[t]!;
+      for (let k = 0; k < staccate[t]!; k++) {
+        let posto = -1, postoAdj = Infinity;
+        for (let r = 0; r + tp.h <= R && postoAdj > 0; r++) for (let c = 0; c + tp.w <= C; c++) {
+          if (sOcc.somma(r, c, tp.w, tp.h)) continue;
+          const a = sAdj.somma(r, c, tp.w, tp.h);
+          if (a < postoAdj) { postoAdj = a; posto = r * C + c; if (a === 0) break; }
+        }
+        if (posto < 0) return { valido: false, valutaOra: 0, bordo, produttori: 0 };
+        const r = Math.floor(posto / C), c = posto % C;
+        this.occupa(r, c, tp.w, tp.h);
+        sOcc.carica(occ, R, C);
+        pop += tp.pop; conto[t]!++;
+        if (t >= this.nRes) nProd++;
+        if (completa) edifici.push({ id: tp.id, row: r, col: c, w: tp.w, h: tp.h, collegato: false });
+      }
+    }
     const cT: number[] = [], cR: number[] = [], cC: number[] = [];
     for (let t = 0; t < T; t++) {
       const tp = res[t]!, ang = this.angolo[t]!, angoli = this.angoli;
@@ -349,17 +386,24 @@ class Valutatore {
     const morti: number[] = [];
     let rupie = 0;
     for (;;) {
-      let best = -1, bestS = -Infinity;
+      // (07/12/2026) prima le copie col lucchetto che mancano (collegate), poi il resto fino ai massimi
+      let best = -1, bestS = -Infinity, bestM = -1, bestMS = -Infinity;
       for (let a = 0; a < nC; a++) {
         if (!vivo[a]) continue;
-        if (nProd >= limite && cT[a]! >= this.nRes) continue;
-        const s = res[cT[a]!]!.valutaOra * disturbo[a]! / (1 + grado[a]! * 0.5) - a * 1e-9;
+        const t = cT[a]!;
+        if (conto[t]! >= maxT[t]!) continue;
+        const manca = conto[t]! < minT[t]!;
+        if (!manca && nProd >= limite && t >= this.nRes) continue;
+        const s = res[t]!.valutaOra * disturbo[a]! / (1 + grado[a]! * 0.5) - a * 1e-9;
+        if (manca && s > bestMS) { bestMS = s; bestM = a; }
         if (s > bestS) { bestS = s; best = a; }
       }
+      if (bestM >= 0) best = bestM;
       if (best < 0) break;
       const tp = res[cT[best]!]!, kr = cR[best]!, kc = cC[best]!;
       this.occupa(kr, kc, tp.w, tp.h);
       rupie += tp.valutaOra; pop += tp.pop;
+      conto[cT[best]!]!++;
       if (cT[best]! >= this.nRes) nProd++;
       if (completa) edifici.push({ id: tp.id, row: kr, col: kc, w: tp.w, h: tp.h, collegato: true });
       // togli i candidati sovrapposti (lui compreso) e aggiorna i gradi dei loro vicini (stesse
@@ -404,15 +448,31 @@ class Valutatore {
         if (completa) edifici.push({ id: tipo.id, row: r, col: c, w: tipo.w, h: tipo.h, collegato: false });
       }
     }
+    // 3b. (07/12/2026) copie col lucchetto che non hanno trovato posto lungo la strada: staccate
+    const collegate = conto.slice();
+    for (let t = 0; t < T; t++) {
+      const tp = res[t]!;
+      for (let r = 0; r + tp.h <= R && conto[t]! < minT[t]!; r++) for (let c = 0; c + tp.w <= C && conto[t]! < minT[t]!; c++) {
+        if (!this.libero(r, c, tp.w, tp.h)) continue;
+        this.occupa(r, c, tp.w, tp.h);
+        pop += tp.pop; conto[t]!++;
+        if (completa) edifici.push({ id: tp.id, row: r, col: c, w: tp.w, h: tp.h, collegato: false });
+      }
+      if (conto[t]! < minT[t]!) {
+        // senza posto: si riprova mettendo prima, staccate, le copie che lungo la strada non ci stavano
+        if (staccate) return { valido: false, valutaOra: rupie, bordo, produttori: nProd };
+        return this.prova(strade, completa, limite, Int32Array.from(minT, (m, u) => Math.max(0, m - collegate[u]!)));
+      }
+    }
     // 4. popolazione: residenze staccate dove c'è posto (quella con più pop per casella)
     // solo quante ne servono: se la popolazione basta, il buco resta vuoto (richiesta utente)
     if (pop < 0) {
-      const ordinate = [...this.req.residenze].sort((a, b) => b.pop / (b.w * b.h) - a.pop / (a.w * a.h));
-      for (const tp of ordinate) {
-        for (let r = 0; r + tp.h <= R && pop < 0; r++) for (let c = 0; c + tp.w <= C && pop < 0; c++) {
+      const ordinate = res.slice(0, this.nRes).map((tp, t) => ({ tp, t })).sort((a, b) => b.tp.pop / (b.tp.w * b.tp.h) - a.tp.pop / (a.tp.w * a.tp.h));
+      for (const { tp, t } of ordinate) {
+        for (let r = 0; r + tp.h <= R && pop < 0 && conto[t]! < maxT[t]!; r++) for (let c = 0; c + tp.w <= C && pop < 0 && conto[t]! < maxT[t]!; c++) {
           if (!this.libero(r, c, tp.w, tp.h)) continue;
           this.occupa(r, c, tp.w, tp.h);
-          pop += tp.pop;
+          pop += tp.pop; conto[t]!++;
           if (completa) edifici.push({ id: tp.id, row: r, col: c, w: tp.w, h: tp.h, collegato: false });
         }
       }
@@ -513,6 +573,40 @@ function rimettiAlPosto(edifici: EdificioPiazzato[], ora: Array<{ id: string; ro
       cambiato = true;
     }
   }
+}
+
+/** (07/12/2026, utente) L'Ambasciata spostata per mettere al suo posto un edificio della stessa misura
+ *  (Polinesia: Area di cottura e Ambasciata, 4×3) è un lavoro in più per niente: si scambiano di
+ *  nuovo. Con le strade solo se l'edificio è collegato e la rete resta tutta attaccata all'Ambasciata
+ *  nel posto di prima (così chi era collegato lo resta, e l'edificio lo è dove stava l'Ambasciata).
+ *  Restituisce la posizione dell'Ambasciata (quella di prima se lo scambio si fa). */
+function rimettiAmbasciata(req: Pick<RichiestaOttimizzatore, "righe" | "colonne" | "ambasciata" | "ambasciataOra" | "senzaStrade">, amb: { row: number; col: number }, strade: number[], edifici: EdificioPiazzato[]): { row: number; col: number } {
+  const o = req.ambasciataOra, A = req.ambasciata;
+  if (!o || (o.row === amb.row && o.col === amb.col)) return amb;
+  const e = edifici.find((x) => x.row === o.row && x.col === o.col && x.w === A.w && x.h === A.h);
+  if (!e) return amb;
+  if (!req.senzaStrade) {
+    if (!e.collegato) return amb;
+    // ogni strada raggiungibile, di strada in strada, da quelle accanto all'Ambasciata rimessa a posto
+    const R = req.righe, C = req.colonne;
+    const su = new Set(strade);
+    const accanto = (k: number) => {
+      const r = Math.floor(k / C), c = k % C;
+      return (r >= o.row - 1 && r <= o.row + A.h && c >= o.col && c < o.col + A.w && (r === o.row - 1 || r === o.row + A.h))
+        || (c >= o.col - 1 && c <= o.col + A.w && r >= o.row && r < o.row + A.h && (c === o.col - 1 || c === o.col + A.w));
+    };
+    const visti = new Set(strade.filter(accanto));
+    const coda = [...visti];
+    while (coda.length) {
+      const k = coda.pop()!, r = Math.floor(k / C), c = k % C;
+      for (const v of [r > 0 ? k - C : -1, r < R - 1 ? k + C : -1, c > 0 ? k - 1 : -1, c < C - 1 ? k + 1 : -1]) {
+        if (v >= 0 && su.has(v) && !visti.has(v)) { visti.add(v); coda.push(v); }
+      }
+    }
+    if (visti.size !== su.size) return amb;
+  }
+  e.row = amb.row; e.col = amb.col;
+  return { row: o.row, col: o.col };
 }
 
 /** (03/12/2026, utente) Potatura delle strade a fine ricerca, come fa il Planner della città: la
@@ -764,6 +858,7 @@ function tentativi(req: RichiestaOttimizzatore, archivio: Archivio): Tentativo[]
   const out: Tentativo[] = [];
   for (const [k, { amb, strade, val, vuote }] of [...potati.entries()].sort((x, y) => x[0] - y[0])) {
     if (out.length && val.valutaOra <= out[out.length - 1]!.valutaOra + 1e-9) continue;
+    const ambF = rimettiAmbasciata(req, amb, strade, val.edifici!);
     rimettiAlPosto(val.edifici!, req.edificiOra);
     // strade già costruite in più: in caselle vuote, prima dove sono adesso (restano ferme)
     const daParcheggiare = Math.max(0, (req.stradeEsistenti ?? 0) - k);
@@ -777,7 +872,7 @@ function tentativi(req: RichiestaOttimizzatore, archivio: Archivio): Tentativo[]
     const conRupie = [...req.residenze, ...(req.produttori ?? [])];
     for (const e of val.edifici!) if (e.collegato && conRupie.some((r) => r.id === e.id)) collegate[e.id] = (collegate[e.id] ?? 0) + 1;
     out.push({
-      strade: k, valutaOra: val.valutaOra, ambasciata: amb,
+      strade: k, valutaOra: val.valutaOra, ambasciata: ambF,
       celleStrada: strade.map((s) => ({ row: Math.floor(s / req.colonne), col: s % req.colonne })),
       edifici: val.edifici!, popolazione: val.popolazione!, collegate, parcheggiate,
     });

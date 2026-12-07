@@ -142,7 +142,12 @@ export interface Modifiche {
   /** mapEntityId degli edifici della città tolti. */
   tolti: ReadonlySet<string>;
   aggiunti: readonly Aggiunto[];
+  /** (07/12/2026, utente) Spazi vuoti da riservare: il Planner li dispone come edifici esistenti
+   *  delle misure esatte (niente rotazione), con o senza strada; nessun valore, niente export. */
+  spazi?: readonly SpazioVuoto[];
 }
+
+export interface SpazioVuoto { uid: string; w: number; h: number; strada: boolean }
 
 export const NESSUNA_MODIFICA: Modifiche = { tolti: new Set(), aggiunti: [] };
 
@@ -150,8 +155,15 @@ export const NESSUNA_MODIFICA: Modifiche = { tolti: new Set(), aggiunti: [] };
 const PREFISSO_NUOVO = "nuovo:";
 /** L'edificio (o blocco di catena) è stato aggiunto con "Modifica città"? */
 export const eNuovo = (id: string) => id.includes(PREFISSO_NUOVO);
+/** (07/12/2026) Spazio vuoto riservato (è anche "nuovo": niente posto di partenza). */
+const PREFISSO_SPAZIO = PREFISSO_NUOVO + "spazio:";
+export const eSpazio = (id: string) => id.includes(PREFISSO_SPAZIO);
+/** Modifiche vere (tolti e aggiunti), senza gli spazi vuoti: Massimizza e Ripristina città li lasciano stare. */
+export const contaCambi = (m: Modifiche) => m.tolti.size + m.aggiunti.length;
+/** Celle degli spazi vuoti. */
+export const celleSpazi = (m: Modifiche) => (m.spazi ?? []).reduce((s, x) => s + x.w * x.h, 0);
 
-export const contaModifiche = (m: Modifiche) => m.tolti.size + m.aggiunti.length;
+export const contaModifiche = (m: Modifiche) => m.tolti.size + m.aggiunti.length + (m.spazi?.length ?? 0);
 
 /** Città su cui lavora il Planner: tolti fuori, aggiunti dentro (senza posizione). */
 export function applicaModifiche(citta: readonly CityMapBuilding[], m: Modifiche): readonly CityMapBuilding[] {
@@ -163,6 +175,13 @@ export function applicaModifiche(citta: readonly CityMapBuilding[], m: Modifiche
       x: 0, y: 0, w: a.c.w, h: a.c.h, type: "planner_new",
       isGreatBuilding: a.c.isGreatBuilding, isMilitary: a.c.isMilitary, isNeedlessRoad: false,
       isInactive: false, isSuppliesProducer: false, roadLevel: a.c.roadLevel, ...(a.era ? { era: a.era } : {}),
+    })),
+    // (07/12/2026) spazi vuoti: un "edificio" senza valori, un tipo per misura e strada
+    ...(m.spazi ?? []).map((x): CityMapBuilding => ({
+      entityId: `spazio_vuoto_${x.w}x${x.h}_${x.strada ? 1 : 0}`, mapEntityId: PREFISSO_SPAZIO + x.uid, name: `${x.w}×${x.h}`,
+      x: 0, y: 0, w: x.w, h: x.h, type: "planner_new",
+      isGreatBuilding: false, isMilitary: false, isNeedlessRoad: false,
+      isInactive: false, isSuppliesProducer: false, roadLevel: x.strada ? 1 : 0,
     })),
   ];
 }
