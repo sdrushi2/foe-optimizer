@@ -117,6 +117,9 @@ export interface CityStore {
   /** Livello del Castello del giocatore (bacchetta v8, Castle.curLevel); assente
    *  nei profili importati prima, nelle città visitate e con l'helper senza dati. */
   castleLevel?:            number;
+  /** (07/12/2026) edifici del pacchetto scartati perché fuori dalla città (colonia della Scoperta
+   *  Stellare che FoE Helper mescola alla città): entityId, copie, nome dal gioco, per il Debug */
+  fuoriCitta?:             Array<[string, number, string?]>;
   /** URL dell'avatar del giocatore sul CDN di FoE (es. "https://foeit.innogamescdn.com/assets/shared/avatars/portrait_359-xxx.jpg").
    *  Assente nei profili importati con bookmarklet precedenti alla versione che cattura ExtPlayerAvatar. */
   portraitUrl?:            string;

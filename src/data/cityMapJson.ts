@@ -345,6 +345,10 @@ export function leggiCitta(dati: unknown): CittaLetta {
     pezzi.push({ key: g.key, entityId, type, nome, x: Number(g.x ?? 0) || 0, y: Number(g.y ?? 0) || 0, w, h, lv, era, voce: g.voce });
   }
   if (!pezzi.some(p => p.type === "main_building")) throw new ErroreJsonCitta("senzaMunicipio");
+  // (07/12/2026, utente) via gli edifici di altre mappe (colonia della Scoperta Stellare) che FoE Helper
+  // mescola alla città: angolo fuori dalle espansioni (come soloCittaPrincipale all'import)
+  const dentro = celle(aree as UnlockedArea[]);
+  for (let i = pezzi.length - 1; i >= 0; i--) if (pezzi[i]!.type !== "main_building" && !FUORI_GRIGLIA.has(pezzi[i]!.type) && !dentro.has(`${pezzi[i]!.x},${pezzi[i]!.y}`)) pezzi.splice(i, 1);
   return { pezzi, aree: aree as UnlockedArea[], ignorati, giocatore, currentEra, avatar, mondo, ...(strade !== undefined ? { strade } : {}) };
 }
 

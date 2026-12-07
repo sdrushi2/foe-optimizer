@@ -18,7 +18,7 @@ import { parseInventory, kitTier, type InventoryEntry, type SelectionKitEntry, t
 import { parseBuildingsCsv } from "./data/buildings";
 import { type CityMapBuilding, type CityMapBounds } from "./data/cityMap";
 import type { CityStore } from "./data/cityStore";
-import { CURRENT_BOOKMARKLET_VERSION, diagnosiClipboard, validateBookmarkletData, readPayloadDiagnostics, sanitizeCastleLevel, sanitizePortraitUrl, sanitizeResources, type BookmarkletData, type CityEntityDefinition, type CityMapEntry, type UnlockedArea } from "./data/bookmarklet";
+import { CURRENT_BOOKMARKLET_VERSION, diagnosiClipboard, soloCittaPrincipale, validateBookmarkletData, readPayloadDiagnostics, sanitizeCastleLevel, sanitizePortraitUrl, sanitizeResources, type BookmarkletData, type CityEntityDefinition, type CityMapEntry, type UnlockedArea } from "./data/bookmarklet";
 import type {
   Profile} from "./utils/storage";
 import { PROFILES_KEY, ACTIVE_PROFILE_KEY, DEFENSE_KEY, SPED_ENABLED_KEY, SPED_ATTACK_KEY, SPED_COLUMNS_KEY, SIGMA_KEY, SOMMA_BENI_KEY, ALLEATI_MIL_KEY, ALLEATI_PROD_KEY, BONUS_GE_KEY, POP_COLUMN_KEY, TIPO_EFF_KEY, FEL_COLUMN_KEY, IQ_PROD_COLUMNS_KEY, PROD_COLUMNS_KEY, SHOW_CITY_MAP_KEY, UI_LANG_KEY,
@@ -2448,6 +2448,7 @@ export default function App() {
     setGreatBuildingsJson(reviveMap<GreatBuilding>(city?.greatBuildingsJson));
     setMatchedJson(reviveMap<CityMapEntry>(city?.matchedJson));
     setUnmatchedJson(reviveMap<CityMapEntry>(city?.unmatchedJson));
+    setFuoriCitta(new Map((city?.fuoriCitta ?? []).map(([id, n, nome]) => [id, [n, nome ?? id]])));
     setFallbackBuildings(reviveMap<Building>(city?.fallbackBuildings));
     // CURRENT_ERA: carica l'era del municipio salvata per questo profilo
     setCurrentEra(
@@ -2666,6 +2667,8 @@ export default function App() {
   const [greatBuildingsJson, setGreatBuildingsJson] = useState<Map<string, GreatBuilding>>(() => reviveMap<GreatBuilding>(getInitCity()?.greatBuildingsJson));
   const [matchedJson, setMatchedJson] = useState<Map<string, CityMapEntry>>(() => reviveMap<CityMapEntry>(getInitCity()?.matchedJson));
   const [unmatchedJson, setUnmatchedJson] = useState<Map<string, CityMapEntry>>(() => reviveMap<CityMapEntry>(getInitCity()?.unmatchedJson));
+  /** (07/12/2026) edifici scartati all'import perché fuori dalla città (colonia): entityId → copie */
+  const [fuoriCitta, setFuoriCitta] = useState<Map<string, [number, string]>>(() => new Map((getInitCity()?.fuoriCitta ?? []).map(([id, n, nome]) => [id, [n, nome ?? id]])));
   const [fallbackBuildings, setFallbackBuildings] = useState<Map<string, Building>>(() => reviveMap<Building>(getInitCity()?.fallbackBuildings));
   // CURRENT_ERA: l'era vera del municipio della città importata, specifica per profilo.
   // Cambia quando importi una città di era diversa; persiste in localStorage.
@@ -2893,10 +2896,18 @@ export default function App() {
 
   // (28/11/2026) mostra = false: salva solo la città nel suo slot, senza toccare la città mostrata
   // (import "di nascosto" delle città visitate dal ponte)
-  const handleImportCityMap = async (preloadedData: BookmarkletData, targetProfileId?: string, mostra = true) => {
+  const handleImportCityMap = async (datiGrezzi: BookmarkletData, targetProfileId?: string, mostra = true) => {
     const pid = targetProfileId ?? activeProfileId;
     const cityKey = profileStorageKey(pid, "city");
-    if (!preloadedData) return;
+    if (!datiGrezzi) return;
+    // (07/12/2026, utente) via gli edifici di altre mappe (colonia) che FoE Helper mescola alla città
+    const { dati: preloadedData, fuori } = soloCittaPrincipale(datiGrezzi);
+    const fuoriPerId = new Map<string, [number, string]>();
+    for (const [, e] of fuori) {
+      const id = String(e.cityentity_id ?? "?"), nome = (datiGrezzi.CityEntities?.[id] as { name?: unknown } | undefined)?.name;
+      fuoriPerId.set(id, [(fuoriPerId.get(id)?.[0] ?? 0) + 1, typeof nome === "string" ? nome : id]);
+    }
+    if (mostra) setFuoriCitta(fuoriPerId);
     
     try {
       const cityMap: Record<string, CityMapEntry> = preloadedData.CityMapData;
@@ -3374,6 +3385,7 @@ export default function App() {
         greatBuildingsJson: Array.from(gbs.entries()),
         matchedJson: Array.from(matched.entries()),
         unmatchedJson: Array.from(unmatched.entries()),
+        ...(fuoriPerId.size ? { fuoriCitta: Array.from(fuoriPerId.entries(), ([id, [n, nome]]) => [id, n, nome] as [string, number, string]) } : {}),
         fallbackBuildings: Array.from(fallbacks.entries()),
         currentEra,
         eraStats: Array.from(eraStatsMap.entries()),
@@ -3417,6 +3429,9 @@ export default function App() {
 
     // ── Fase Città: UnlockedAreas + CityEntities + CityMapData ──────────────
     // handleImportCityMap processa i 3 blocchi insieme (sono interdipendenti)
+    // (07/12/2026) gli alleati sotto leggono gli edifici: anche loro senza quelli della colonia
+    // (handleImportCityMap li toglie da sé e li segna per il Debug)
+    const edificiCitta = soloCittaPrincipale(parsed).dati.CityMapData;
     await handleImportCityMap(parsed, pid);
     // 2.0: città visitata = solo la mappa (inventario, alleati e magazzino della
     // città, se è una città mia, restano quelli che c'erano)
@@ -3424,7 +3439,7 @@ export default function App() {
 
     // ── Fase Alleati ────────────────────────────────────────────────────────
     const allImportedAllies: Allies.ImportedAlly[] = [];
-    const alliesFromGame = Allies.parseAllyData(parsed.allies, RARITY_FROM_GAME, parsed.CityMapData as Record<string, { cityentity_id?: unknown }>);
+    const alliesFromGame = Allies.parseAllyData(parsed.allies, RARITY_FROM_GAME, edificiCitta as Record<string, { cityentity_id?: unknown }>);
     allImportedAllies.push(...alliesFromGame);
 
     // ── Fase Inventario ─────────────────────────────────────────────────────
@@ -7953,6 +7968,24 @@ export default function App() {
                         ))}
                       </div>
                     </div>
+                    {/* (07/12/2026, utente) edifici di altre mappe (colonia) scartati all'import */}
+                    {fuoriCitta.size > 0 && (
+                      <div className="flex flex-col rounded-lg bg-slate-950 border border-violet-500/20">
+                        <span className="px-3 pt-2 pb-1 text-xs font-bold text-violet-400" title={t("debugFuoriCittaTitle", uiLang)}>
+                          {t("debugFuoriCitta", uiLang).toUpperCase()} ({[...fuoriCitta.values()].reduce((a, [n]) => a + n, 0)})
+                        </span>
+                        <div className="debug-panel-list">
+                          {[...fuoriCitta.entries()]
+                            .map(([id, [n, nome]]) => ({ id, n, name: displayName(id, nome, gameLang) }))
+                            .sort((a, b) => a.name.localeCompare(b.name))
+                            .map(({ id, n, name }, i) => (
+                            <div key={id} className={`debug-panel-entry ${i > 0 ? "mt-0.5" : ""}`}>
+                              {name}<DebugQtyBadge qty={n} colorClass="text-violet-400" />
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    )}
                   </div>
                 </div>
               )}

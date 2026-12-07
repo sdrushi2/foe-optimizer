@@ -377,6 +377,34 @@ export interface RawAlly {
  * I 5 blocchi sono tutti obbligatori per considerare un import valido —
  * vedi {@link validateBookmarkletData}.
  */
+/**
+ * (07/12/2026, utente) Solo gli edifici della città principale. FoE Helper mette in
+ * MainParser.CityMapData anche gli edifici costruiti o aggiornati in altre mappe che non conosce
+ * (la colonia della Scoperta Stellare, griglia "stellar_city", a y ≈ 1000+), finché il gioco non si
+ * ricarica: si tengono solo quelli con l'angolo dentro le espansioni sbloccate. Senza espansioni nel
+ * pacchetto non si scarta niente. `fuori` = scartati (id del pacchetto → voce), per il Debug.
+ */
+/** Voci che stanno fuori dalle espansioni anche nella città vera (municipio a parte, che è dentro):
+ *  hub delle ere future, taverna, navi degli avamposti, edifici fuori griglia (Castello, Gilda…). */
+const FUORI_MAPPA_OK = new Set(["main_building", "hub_main", "hub_part", "off_grid", "outpost_ship", "friends_tavern"]);
+export function soloCittaPrincipale<T extends { CityMapData: Record<string, CityMapEntry>; UnlockedAreas?: UnlockedArea[] }>(d: T): { dati: T; fuori: Array<[string, CityMapEntry]> } {
+  const aree = Array.isArray(d.UnlockedAreas) ? d.UnlockedAreas : [];
+  if (!aree.length || !d.CityMapData || typeof d.CityMapData !== "object") return { dati: d, fuori: [] };
+  const celle = new Set<string>();
+  for (const a of aree) {
+    const ax = Number(a.x ?? 0), ay = Number(a.y ?? 0), aw = Number(a.width ?? 4), al = Number(a.length ?? 4);
+    if (Number.isNaN(ax) || Number.isNaN(ay) || !(aw > 0) || !(al > 0)) continue;
+    for (let dx = 0; dx < aw; dx++) for (let dy = 0; dy < al; dy++) celle.add(`${ax + dx},${ay + dy}`);
+  }
+  const fuori: Array<[string, CityMapEntry]> = [];
+  const dentro: Record<string, CityMapEntry> = {};
+  for (const [k, e] of Object.entries(d.CityMapData)) {
+    if (e && !FUORI_MAPPA_OK.has(String(e.type)) && !celle.has(`${Number(e.x ?? 0)},${Number(e.y ?? 0)}`)) fuori.push([k, e]);
+    else dentro[k] = e;
+  }
+  return fuori.length ? { dati: { ...d, CityMapData: dentro }, fuori } : { dati: d, fuori };
+}
+
 export interface BookmarkletData {
   /** Versione del bookmarklet. Assente nei payload generati prima dell'introduzione del versionamento. */
   _v?: number;

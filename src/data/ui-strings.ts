@@ -1910,6 +1910,11 @@ const UI_STRINGS = {
     it: "Grandi Edifici",
     en: "Great Buildings",
   },
+  debugFuoriCitta: { it: "Fuori dalla città", en: "Outside the city" },
+  debugFuoriCittaTitle: {
+    it: "Edifici del pacchetto scartati perché non stanno nelle espansioni della città: sono di un'altra mappa (per esempio la colonia della Scoperta Stellare), che FoE Helper mescola alla città finché il gioco non si ricarica",
+    en: "Buildings in the package left out because they are not inside the city expansions: they belong to another map (for example the Stellar Discovery colony), which FoE Helper mixes into the city until the game is reloaded",
+  },
   debugUnmatchedBuildings: {
     it: "Edifici senza match",
     en: "Unmatched buildings",

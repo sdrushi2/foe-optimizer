@@ -13,6 +13,7 @@
 
 ### Correzioni
 - Planner: gli edifici fabbricati o migliorati coi kit dall'inventario hanno i valori dell'era del giocatore
+- Importazione della città: gli edifici della colonia della Scoperta Stellare, che FoE Helper mescola alla città finché il gioco non si ricarica, non finiscono più fra gli edifici della città (sono elencati nel Debug)
 - Planner › Modifica & Massimizza e Incrementa: rispettano il limite di copie in città degli edifici che ce l'hanno (Mercati Eterni: uno solo a qualsiasi livello; premi dei Campi: due), con ⚠️ accanto al nome quando la famiglia è al completo
 - Insediamenti › Ottimizza rupie e conchiglie: lavori e differenze per tipo si contano sempre rispetto al gioco, anche dopo aver applicato una soluzione, e l'Ambasciata non si sposta più per mettere al suo posto un edificio della stessa misura
 
