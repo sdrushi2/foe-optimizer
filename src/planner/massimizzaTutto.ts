@@ -41,12 +41,15 @@ interface UnitaCitta {
   mil?: number[]; stanze?: number; iq?: number[]; azioni?: number;
   /** (07/12/2026) Spedizioni: Generale + Spedizioni di una copia (0 se non conta) */
   milS?: number[];
+  /** (07/12/2026) indice in `RichiestaTutto.famiglie` se l'edificio ha un limite di copie */
+  fam?: number;
 }
 /** Una riga dell'inventario (le copie si prendono dalle scorte condivise). */
 interface UnitaInv {
   key: string; id: string; age: string; tutteLeEre: boolean; s: StatCopia;
   qty: number; consumo: Record<string, number>; costo: number; pop: number;
   mil?: number[]; stanze?: number; iq?: number[]; azioni?: number; milS?: number[];
+  fam?: number;
 }
 /** (04/12/2026) Dati dei Campi della città: totale di oggi senza gli alleati militari (con
  *  Castello, GE, Globale), % dei moltiplicativi per statistica, alleati militari (Generale +
@@ -86,6 +89,9 @@ export interface RichiestaTutto {
   tolleranza?: number;
   /** (04/12/2026, utente) al massimo tante modifiche (copie tolte + messe); 0 o assente = nessun limite */
   maxModifiche?: number;
+  /** (07/12/2026, utente) famiglie con un limite di copie in città (es. Mercati Eterni: 1 fra tutti i
+   *  livelli): `max` e `fisse` = copie in città che il motore non può togliere (non in `citta`) */
+  famiglie?: Array<{ max: number; fisse: number }>;
 }
 export interface SoluzioneTutto {
   modifiche: number;
@@ -239,9 +245,16 @@ export function massimizzaTutto(req: RichiestaTutto, avviso?: (s: SoluzioneTutto
   const usate = new Map<string, number>();
   let spazio = req.libere - req.strade, pop = req.popOggi;
   const consumi = req.inv.map((v) => Object.entries(v.consumo));
+  // (07/12/2026, utente) copie in città per famiglia con limite: le fisse + quelle delle unità − tolte + messe
+  const famiglie = req.famiglie ?? [];
+  const famOggi = famiglie.map((f, k) => f.fisse + req.citta.reduce((s, u) => s + (u.fam === k ? u.ids.length : 0), 0));
+  const famUsate = [...famOggi];
+  /** nessuna famiglia oltre il massimo (oppure non oltre quanto c'era già oggi, se la città lo supera) */
+  const famOk = () => famUsate.every((n, k) => n <= Math.max(famiglie[k]!.max, famOggi[k]!));
   const puoMettere = (i: number) => {
     const v = req.inv[i]!;
     if (messi[i]! >= v.qty) return false;
+    if (v.fam !== undefined && famUsate[v.fam]! >= famiglie[v.fam]!.max) return false;
     for (const [r, per] of consumi[i]!) if ((usate.get(r) ?? 0) + per > (req.scorte[r] ?? 0) + 1e-9) return false;
     return true;
   };
@@ -251,11 +264,13 @@ export function massimizzaTutto(req: RichiestaTutto, avviso?: (s: SoluzioneTutto
   const mettiSenzaDiario = (i: number, d: number) => {
     const v = req.inv[i]!;
     messi[i]! += d; nMod += d; spazio -= d * v.costo; pop += d * v.pop;
+    if (v.fam !== undefined) famUsate[v.fam]! += d;
     for (const [r, per] of consumi[i]!) usate.set(r, (usate.get(r) ?? 0) + d * per);
   };
   const togliSenzaDiario = (i: number, d: number) => {
     const u = req.citta[i]!;
     tolti[i]! += d; nMod += d; spazio += d * u.costo; pop -= d * u.pop;
+    if (u.fam !== undefined) famUsate[u.fam]! -= d;
   };
   const metti = (i: number, d: 1 | -1) => { mettiSenzaDiario(i, d); diario.push(1, i, d); };
   const togli = (i: number, d: 1 | -1) => { togliSenzaDiario(i, d); diario.push(0, i, d); };
@@ -268,7 +283,7 @@ export function massimizzaTutto(req: RichiestaTutto, avviso?: (s: SoluzioneTutto
   // (04/12/2026, utente) "Modifiche massime": una disposizione oltre il limite non è valida (le mosse
   // che lo sforano si scartano; faiPosto toglie solo per spazio e popolazione, poi si controlla il limite)
   const maxMod = req.maxModifiche && req.maxModifiche > 0 ? req.maxModifiche : Infinity;
-  const valido = () => postoOk() && nMod <= maxMod;
+  const valido = () => postoOk() && nMod <= maxMod && famOk();
   // (07/12/2026, utente) modi delle quattro statistiche e tolleranza di Tieni
   const modi: Record<Obiettivo, Modo> = req.modi ?? { pf: "aumenta", beni: "tieni", campi: "tieni", sped: "tieni" };
   const tol = Math.max(0, Math.min(1, req.tolleranza ?? 1));
@@ -445,7 +460,7 @@ export function massimizzaTutto(req: RichiestaTutto, avviso?: (s: SoluzioneTutto
     return attuale;
   };
 
-  const azzera = () => { tolti.fill(0); messi.fill(0); nMod = 0; usate.clear(); spazio = req.libere - req.strade; pop = req.popOggi; diario.length = 0; };
+  const azzera = () => { tolti.fill(0); messi.fill(0); nMod = 0; usate.clear(); spazio = req.libere - req.strade; pop = req.popOggi; diario.length = 0; famOggi.forEach((n, k) => { famUsate[k] = n; }); };
   /** Porta lo stato a una soluzione (da zero); falso se non si può (copie o righe in più del possibile). */
   const vaiA = (sol: { tolti: readonly number[]; messi: readonly number[] }) => {
     azzera();

@@ -3254,6 +3254,7 @@ const UI_STRINGS = {
   mmCkCaricate: { it: "Caricate {n} soluzioni.", en: "{n} solutions loaded." },
   mmCkScartate: { it: "{n} non più valide: la città è cambiata.", en: "{n} no longer valid: the city has changed." },
   mmMixPf: { it: "PF", en: "FP" },
+  plannerEditLimite: { it: (n: number) => `Non se ne possono mettere altri: in città ne ${n === 1 ? "sta al massimo uno" : `stanno al massimo ${n}`} di questa famiglia, a qualsiasi livello`, en: (n: number) => `No more can be placed: the city can hold at most ${n} of this family, at any level` },
   // (07/12/2026, utente) Massimizza: Libera, Tieni, Aumenta al posto degli slider
   mmModiTitle: { it: "Per ogni statistica: Libera = non conta, può anche scendere molto; Tieni = non sotto la tolleranza rispetto a oggi; Aumenta = come Tieni e in più farla crescere (più statistiche su Aumenta contano alla pari). Per Campi e Spedizioni conta il totale delle quattro statistiche, cercando di bilanciarle", en: "For each stat: Free = doesn't count, it may even drop a lot; Keep = not below the tolerance compared to today; Raise = like Keep and also make it grow (several stats set to Raise count equally). For GBG and Expeditions the total of the four stats counts, trying to balance them" },
   mmModoLibera: { it: "Libera", en: "Free" },

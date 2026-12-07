@@ -1,0 +1,129 @@
+{
+ "GBG24A": {
+  "max": 2,
+  "ids": [
+   "W_MultiAge_GBG24A1",
+   "W_MultiAge_GBG24A2"
+  ]
+ },
+ "GBG24C": {
+  "max": 2,
+  "ids": [
+   "W_MultiAge_GBG24C1",
+   "W_MultiAge_GBG24C2"
+  ]
+ },
+ "GBG24E": {
+  "max": 2,
+  "ids": [
+   "W_MultiAge_GBG24E1",
+   "W_MultiAge_GBG24E2"
+  ]
+ },
+ "GBG24G": {
+  "max": 2,
+  "ids": [
+   "W_MultiAge_GBG24G1",
+   "W_MultiAge_GBG24G2"
+  ]
+ },
+ "GBG25A": {
+  "max": 2,
+  "ids": [
+   "W_MultiAge_GBG25A1",
+   "W_MultiAge_GBG25A2"
+  ]
+ },
+ "GBG25C": {
+  "max": 2,
+  "ids": [
+   "W_MultiAge_GBG25C1",
+   "W_MultiAge_GBG25C2"
+  ]
+ },
+ "GBG25E": {
+  "max": 2,
+  "ids": [
+   "W_MultiAge_GBG25E1",
+   "W_MultiAge_GBG25E2"
+  ]
+ },
+ "GBG25G": {
+  "max": 2,
+  "ids": [
+   "W_MultiAge_GBG25G1",
+   "W_MultiAge_GBG25G2"
+  ]
+ },
+ "GBG26A": {
+  "max": 2,
+  "ids": [
+   "W_MultiAge_GBG26A1",
+   "W_MultiAge_GBG26A2"
+  ]
+ },
+ "GBG26C": {
+  "max": 2,
+  "ids": [
+   "W_MultiAge_GBG26C1",
+   "W_MultiAge_GBG26C2"
+  ]
+ },
+ "GBG26E": {
+  "max": 2,
+  "ids": [
+   "W_MultiAge_GBG26E1",
+   "W_MultiAge_GBG26E2"
+  ]
+ },
+ "GBG26G": {
+  "max": 2,
+  "ids": [
+   "W_MultiAge_GBG26G1",
+   "W_MultiAge_GBG26G2"
+  ]
+ },
+ "GBG27A": {
+  "max": 2,
+  "ids": [
+   "W_MultiAge_GBG27A1",
+   "W_MultiAge_GBG27A2"
+  ]
+ },
+ "GBGWatchtower2023_1": {
+  "max": 2,
+  "ids": [
+   "W_MultiAge_GBGWatchtower2023A",
+   "W_MultiAge_GBGWatchtower2023B"
+  ]
+ },
+ "GBGWatchtower2023_2": {
+  "max": 2,
+  "ids": [
+   "W_MultiAge_GBGWatchtower2023C1",
+   "W_MultiAge_GBGWatchtower2023C2"
+  ]
+ },
+ "GEX24A": {
+  "max": 2,
+  "ids": [
+   "W_MultiAge_GEX24A2TEMP"
+  ]
+ },
+ "LTE24A": {
+  "max": 1,
+  "ids": [
+   "W_MultiAge_LTE24A1",
+   "W_MultiAge_LTE24A10",
+   "W_MultiAge_LTE24A11",
+   "W_MultiAge_LTE24A2",
+   "W_MultiAge_LTE24A3",
+   "W_MultiAge_LTE24A4",
+   "W_MultiAge_LTE24A5",
+   "W_MultiAge_LTE24A6",
+   "W_MultiAge_LTE24A7",
+   "W_MultiAge_LTE24A8",
+   "W_MultiAge_LTE24A9"
+  ]
+ }
+}

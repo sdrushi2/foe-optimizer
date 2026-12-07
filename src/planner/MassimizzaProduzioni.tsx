@@ -19,7 +19,7 @@ import { formatDecimal, formatInt } from "../utils/format";
 import * as I from "../assets/icons";
 import { SET_DI_EDIFICI } from "./catene";
 import TabellaDifferenze, { Pop } from "./TabellaDifferenze";
-import { Area, BadgeKit, cambiaOrdine, Colore, Eff, Intestazione, Num, ordina, QuattroPulsanti, type Ordine } from "./elenchi";
+import { Area, BadgeKit, cambiaOrdine, Colore, Eff, Intestazione, limitiFamiglia, Num, ordina, QuattroPulsanti, type Ordine } from "./elenchi";
 import { applicaModifiche, contaModifiche, deltaModifiche, NESSUNA_MODIFICA, riepilogoCelle, type CandidatiPlanner, type CandidatoEra, type CandidatoPlanner, type Modifiche } from "./modificheCitta";
 import { popolazioneDopo, boostObiettivo, chiaveAggiunto, chiaveInv, copieDisponibili, eraInferiore, risorseUsate, obiettivo, OBIETTIVI, produce, totaleObiettivo, valoreObiettivo, vociCitta, type IdObiettivo } from "./massimizza";
 
@@ -131,6 +131,9 @@ export default function MassimizzaProduzioni({ citta, candidati, celleSbloccate,
     for (const a of m.aggiunti) u.set(chiaveAggiunto(a), (u.get(chiaveAggiunto(a)) ?? 0) + 1);
     return u;
   }, [m.aggiunti]);
+
+  // (07/12/2026, utente) famiglie con un limite di copie in città (Mercati Eterni: uno solo fra tutti i livelli)
+  const { posti, avviso: avvisoLimite } = limitiFamiglia(citta, m, uiLang);
 
   // ── Azioni
   const togli = (ids: string[], tutte: boolean) => {
@@ -263,6 +266,7 @@ export default function MassimizzaProduzioni({ citta, candidati, celleSbloccate,
                     {g.inattivo && <span className="shrink-0 text-[11px] text-slate-400" title={t("mxInattivoTitle", uiLang)}>· {t("mxInattivo", uiLang)}</span>}
                     {g.scollegato && <span className="shrink-0 text-[11px] text-slate-400" title={t("mxScollegatoTitle", uiLang)}>· {t("mxScollegato", uiLang)}</span>}
                     {etichettaEra(g.era, g.inferiore)}
+                    {k > 0 && avvisoLimite(g.entityId)}
                   </span>
                   <Area w={g.w} h={g.h} />
                   <Pop v={g.pop} className="justify-self-center" />
@@ -271,7 +275,7 @@ export default function MassimizzaProduzioni({ citta, candidati, celleSbloccate,
                   <QuattroPulsanti
                     badge={k > 0 && <span className="rounded bg-red-700 px-1 font-mono text-[11px] font-bold text-white">−{k}</span>}
                     togliTutte={restano ? () => togli(g.ids, true) : undefined} togliUna={restano ? () => togli(g.ids, false) : undefined}
-                    mettiUna={k ? () => rimetti(g.ids) : undefined} mettiTutte={k ? () => rimettiTutte(g.ids) : undefined}
+                    mettiUna={k && posti(g.entityId) > 0 ? () => rimetti(g.ids) : undefined} mettiTutte={k && posti(g.entityId) >= k ? () => rimettiTutte(g.ids) : undefined}
                     titoli={[t("mxTogliTutte", uiLang), t("mxTogliUna", uiLang), t("mxRimetti", uiLang), t("mxRimettiTutte", uiLang)]} />
                 </div>
               );
@@ -304,7 +308,7 @@ export default function MassimizzaProduzioni({ citta, candidati, celleSbloccate,
             <div className="max-h-96 overflow-y-auto">
               {destra.length === 0 && <div className="p-2 text-slate-500">{t("mxNessunProduttore", uiLang, nomeOb)}</div>}
               {[...destra, ...moltiplicatori].map((x, i) => {
-                const area = x.r.c.w * x.r.c.h, messi = usati.get(x.key) ?? 0, resta = copieDisponibili(x.r.c, messi, usate, candidati.scorte);
+                const area = x.r.c.w * x.r.c.h, messi = usati.get(x.key) ?? 0, resta = copieDisponibili(x.r.c, messi, usate, candidati.scorte), puoi = Math.min(resta, posti(x.r.c.entityId));
                 const molt = i >= destra.length;
                 return (<div key={x.key}>
                   {i === destra.length && <div className="border-t border-slate-700 px-2 py-1.5 font-bold text-violet-300">{t("mxMoltiplicatori", uiLang)}</div>}
@@ -313,6 +317,7 @@ export default function MassimizzaProduzioni({ citta, candidati, celleSbloccate,
                       <Colore c={x.r.c} />
                       <span className={`truncate ${messi ? "text-emerald-300" : "text-slate-200"}`} title={x.r.c.name}>{x.r.c.name}</span>
                       <BadgeKit c={x.r.c} mostra={candidati.mostraKit} />
+                      {avvisoLimite(x.r.c.entityId)}
                       {etichettaEra(x.r.era, x.inferiore)}
                     </span>
                     <Area w={x.r.c.w} h={x.r.c.h} />
@@ -328,7 +333,7 @@ export default function MassimizzaProduzioni({ citta, candidati, celleSbloccate,
                     <QuattroPulsanti
                       badge={messi > 0 && <span className="rounded bg-emerald-700 px-1 font-mono text-[11px] font-bold text-white">+{messi}</span>}
                       togliTutte={messi ? () => togliAggiunti(x.key) : undefined} togliUna={messi ? () => togliAggiunto(x.key) : undefined}
-                      mettiUna={resta > 0 ? () => aggiungi(x.r) : undefined} mettiTutte={resta > 0 ? () => aggiungiN(x.r, resta) : undefined}
+                      mettiUna={puoi > 0 ? () => aggiungi(x.r) : undefined} mettiTutte={puoi > 0 ? () => aggiungiN(x.r, puoi) : undefined}
                       titoli={[t("mxTogliAggiunte", uiLang), t("mxTogliAggiunta", uiLang), t("mxAggiungiUna", uiLang), t("mxAggiungiTutte", uiLang)]} />
                   </div>
                 </div>);

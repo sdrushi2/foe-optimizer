@@ -20,7 +20,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 /** File di public/data/ (stessi nomi di src/assets/ della 1.x). */
-const FILE_DATI = ["ages.csv", "buildings.csv", "allies.csv", "events.csv", "unique.csv", "kit.json", "catene.json", "pergamene.csv"] as const;
+const FILE_DATI = ["ages.csv", "buildings.csv", "allies.csv", "events.csv", "unique.csv", "kit.json", "catene.json", "pergamene.csv", "limiti.json"] as const;
 type FileDati = typeof FILE_DATI[number];
 
 export interface DatiGioco {
@@ -35,6 +35,8 @@ export interface DatiGioco {
   catene: unknown;
   /** pergamene.csv: pergamene per arrivare a ogni livello degli alleati (data/pergameneAdvisor.ts). */
   pergamene: string;
+  /** (07/12/2026) limiti.json già analizzato: copie massime in città per famiglia (data/limitiCitta.ts). */
+  limiti: unknown;
 }
 
 /** /data/manifest.json: hash (corto) del contenuto di ogni file. */
@@ -191,9 +193,9 @@ export async function caricaDatiGioco(): Promise<void> {
   };
   const testo = async (f: FileDati) => (await scarica(url(f))).text();
   const json = async (f: FileDati) => (await scarica(url(f))).json() as Promise<unknown>;
-  const [ages, buildings, allies, events, unique, kit, catene, pergamene] = await Promise.all([
+  const [ages, buildings, allies, events, unique, kit, catene, pergamene, limiti] = await Promise.all([
     testo("ages.csv"), testo("buildings.csv"), testo("allies.csv"), testo("events.csv"), testo("unique.csv"),
-    json("kit.json"), json("catene.json"), testo("pergamene.csv"),
+    json("kit.json"), json("catene.json"), testo("pergamene.csv"), json("limiti.json"),
   ]);
-  dati = { ages, buildings, allies, events, unique, kit, catene, pergamene };
+  dati = { ages, buildings, allies, events, unique, kit, catene, pergamene, limiti };
 }

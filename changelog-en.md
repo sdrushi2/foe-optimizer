@@ -13,6 +13,7 @@
 
 ### Bug Fixes
 - Planner: buildings crafted or upgraded with kits from the inventory have the values of the player's age
+- Planner › Edit & Maximize and Increase: they respect the city limit of the buildings that have one (Eternal Markets: only one at any level; GBG rewards: two), with ⚠️ next to the name when the family is full
 - Settlements › Optimize rupees and shells: work and per-type differences are always counted against the game, even after applying a solution, and the Embassy is no longer moved to put a building of the same size in its place
 
 ---

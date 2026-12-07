@@ -16,7 +16,7 @@ import { FALLBACK_ERA, ageName } from "../data/ages";
 import { anelliSenzaInizio } from "./catene";
 import TabellaDifferenze, { Pop } from "./TabellaDifferenze";
 import PannelloTps, { type Bersaglio, type UsoTps } from "./PannelloTps";
-import { Area, BadgeKit, cambiaOrdine, Colore, Eff, Intestazione, Num, ordina, QuattroPulsanti, type Ordine } from "./elenchi";
+import { Area, BadgeKit, cambiaOrdine, Colore, Eff, Intestazione, limitiFamiglia, Num, ordina, QuattroPulsanti, type Ordine } from "./elenchi";
 import { formatInt } from "../utils/format";
 import { iconPop } from "../assets/icons";
 import { MM_USO_TPS_KEY } from "../utils/storage";
@@ -199,6 +199,8 @@ export default function ModificaCitta({ citta, cittaModificata, modifiche, setMo
   /** Edifici aggiunti per entityId (da inventario e database). */
   const aggiuntiPer = new Map<string, number>();
   for (const a of modifiche.aggiunti) aggiuntiPer.set(a.c.entityId, (aggiuntiPer.get(a.c.entityId) ?? 0) + 1);
+  // (07/12/2026, utente) famiglie con un limite di copie (Mercati Eterni: uno solo fra tutti i livelli)
+  const { posti, avviso: avvisoLimite } = limitiFamiglia(citta, modifiche, uiLang);
   const pulsante = "h-6 w-6 shrink-0 rounded border text-[13px] font-bold leading-none disabled:opacity-30";
   const colonneCitta = "grid grid-cols-[minmax(0,1fr)_56px_76px_52px_52px_148px] items-center gap-x-2";
   const colonneAgg = "grid grid-cols-[minmax(0,1fr)_56px_76px_52px_52px_148px] items-center gap-x-2";
@@ -274,6 +276,7 @@ export default function ModificaCitta({ citta, cittaModificata, modifiche, setMo
                   <span className="flex min-w-0 items-center gap-1.5">
                     <Colore c={g.c} />
                     <span className={`truncate ${!k ? "text-slate-200" : restano ? "text-red-300" : "text-red-400/70 line-through"}`} title={g.name}>{g.name}</span>
+                    {k > 0 && avvisoLimite(g.entityId)}
                   </span>
                   <Area w={g.w} h={g.h} />
                   <Pop v={g.pop} className="justify-self-center" />
@@ -282,7 +285,7 @@ export default function ModificaCitta({ citta, cittaModificata, modifiche, setMo
                   <QuattroPulsanti bloccato={bloccato}
                     badge={k > 0 && <span className="rounded bg-red-700 px-1 font-mono text-[11px] font-bold text-white">−{k}</span>}
                     togliTutte={restano ? () => togli(g.ids, true) : undefined} togliUna={restano ? () => togli(g.ids) : undefined}
-                    mettiUna={k ? () => rimetti(g.ids) : undefined} mettiTutte={k ? () => rimettiTutte(g.ids) : undefined}
+                    mettiUna={k && posti(g.entityId) > 0 ? () => rimetti(g.ids) : undefined} mettiTutte={k && posti(g.entityId) >= k ? () => rimettiTutte(g.ids) : undefined}
                     titoli={[t("mxTogliTutte", uiLang), t("mxTogliUna", uiLang), t("mxRimetti", uiLang), t("mxRimettiTutte", uiLang)]} />
                 </div>
               );
@@ -354,7 +357,7 @@ export default function ModificaCitta({ citta, cittaModificata, modifiche, setMo
             {scheda === "inv" && (inventario.length === 0
               ? <div className="p-2 text-slate-500">{t(candidati.inventario.length ? "plannerEditNoResults" : "plannerEditNoInventory", uiLang)}</div>
               : inventario.map(r => {
-                const c = r.c, usati = usatiInv.get(r.key) ?? 0, resta = copieDisponibili(c, usati, usate, candidati.scorte);
+                const c = r.c, usati = usatiInv.get(r.key) ?? 0, resta = copieDisponibili(c, usati, usate, candidati.scorte), puoi = Math.min(resta, posti(c.entityId));
                 return (
                   <div key={r.key} className={`${colonneAgg} border-t border-slate-800 px-2 py-1 ${usati ? "bg-emerald-950/40" : "hover:bg-slate-900"}`}>
                     {/* nome e badge KIT / era inferiore subito dopo (come in Massimizza produzioni) */}
@@ -362,6 +365,7 @@ export default function ModificaCitta({ citta, cittaModificata, modifiche, setMo
                       <Colore c={c} />
                       <span className={`truncate ${usati ? "text-emerald-300" : "text-slate-200"}`} title={c.name}>{c.name}</span>
                       <BadgeKit c={c} mostra={candidati.mostraKit} />
+                      {avvisoLimite(c.entityId)}
                       {eraInferiore(r.era, candidati.eraGiocatore) && r.era && <span className="shrink-0 whitespace-nowrap rounded border border-orange-800 px-1 text-[10px] text-orange-300" title={t("mxEraInferiore", uiLang)}>▼ {ageName(r.era, uiLang)}</span>}
                     </span>
                     <Area w={c.w} h={c.h} />
@@ -372,7 +376,7 @@ export default function ModificaCitta({ citta, cittaModificata, modifiche, setMo
                       badge={usati > 0 && <span className="rounded bg-emerald-700 px-1 font-mono text-[11px] font-bold text-white">+{usati}</span>}
                       togliTutte={usati ? () => togliTutti(a => a.fonte === "inv" && chiaveAggiunto(a) === r.key) : undefined}
                       togliUna={usati ? () => togliUltimo(a => a.fonte === "inv" && chiaveAggiunto(a) === r.key) : undefined}
-                      mettiUna={resta > 0 ? () => aggiungi(c, "inv", r) : undefined} mettiTutte={resta > 0 ? () => aggiungiN(c, "inv", resta, r) : undefined}
+                      mettiUna={puoi > 0 ? () => aggiungi(c, "inv", r) : undefined} mettiTutte={puoi > 0 ? () => aggiungiN(c, "inv", puoi, r) : undefined}
                       titoli={[t("mxTogliAggiunte", uiLang), t("mxTogliAggiunta", uiLang), t("mxAggiungiUna", uiLang), t("mxAggiungiTutte", uiLang)]} />
                   </div>
                 );
@@ -391,6 +395,7 @@ export default function ModificaCitta({ citta, cittaModificata, modifiche, setMo
                       <span className="flex min-w-0 items-center gap-1.5">
                         <Colore c={c} />
                         <span className={`truncate ${k ? "text-emerald-300" : "text-slate-200"}`} title={c.name}>{f.name}</span>
+                        {avvisoLimite(c.entityId)}
                         {f.livelli.length > 1 && (
                           <select value={i} onChange={e => setLivelloScelto(new Map(livelloScelto).set(f.key, Number(e.currentTarget.value)))} aria-label={`${t("plannerEditLevelLabel", uiLang)} · ${f.name}`}
                             className="max-w-[9rem] shrink-0 rounded border border-slate-700 bg-slate-900 px-1 text-[12px] text-slate-200">
@@ -407,7 +412,7 @@ export default function ModificaCitta({ citta, cittaModificata, modifiche, setMo
                         badge={k > 0 && <span className="rounded bg-emerald-700 px-1 font-mono text-[11px] font-bold text-white">+{k}</span>}
                         togliTutte={k ? () => togliTutti(a => a.fonte === "db" && ids.has(a.c.entityId)) : undefined}
                         togliUna={k ? () => togliUltimo(a => a.fonte === "db" && ids.has(a.c.entityId)) : undefined}
-                        mettiUna={() => aggiungi(c, "db")}
+                        mettiUna={posti(c.entityId) > 0 ? () => aggiungi(c, "db") : undefined}
                         titoli={[t("mxTogliAggiunte", uiLang), t("mxTogliAggiunta", uiLang), t("mxAggiungiUna", uiLang), t("mxAggiungiTutte", uiLang)]} />
                     </div>
                   );

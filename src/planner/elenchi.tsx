@@ -8,7 +8,8 @@ import type { ReactNode } from "react";
 import { t, type UiLang } from "../data/ui-strings";
 import { formatDecimal } from "../utils/format";
 import { MAP_COLOR_GREAT_BUILDING, MAP_COLOR_MILITARY, MAP_COLOR_MILITARY2, MAP_COLOR_NO_ROAD_REQUIRED, MAP_COLOR_ROAD2_REQUIRED, MAP_COLOR_ROAD_REQUIRED } from "../components/cityMapPng";
-import type { CandidatoPlanner, MostraKit } from "./modificheCitta";
+import type { CandidatoPlanner, Modifiche, MostraKit } from "./modificheCitta";
+import { limiteDi } from "../data/limitiCitta";
 
 export interface Ordine<K extends string> { k: K; dir: 1 | -1 }
 
@@ -74,6 +75,23 @@ export function QuattroPulsanti({ badge, togliTutte, togliUna, mettiUna, mettiTu
       ))}
     </span>
   );
+}
+
+/** (07/12/2026, utente) Famiglie con un limite di copie in città (Mercati Eterni: uno solo fra tutti i
+ *  livelli; GBG24A…: due): `posti(id)` = quante copie se ne possono ancora mettere dopo le modifiche
+ *  (Infinity se l'edificio non ha limiti), `avviso(id)` = ⚠️ da mettere accanto al nome quando la
+ *  famiglia è al completo. */
+export function limitiFamiglia(citta: ReadonlyArray<{ entityId: string; mapEntityId: string }>, m: Modifiche, uiLang: UiLang) {
+  const n = new Map<string, number>();
+  const conta = (id: string) => { const l = limiteDi(id); if (l) n.set(l.famiglia, (n.get(l.famiglia) ?? 0) + 1); };
+  for (const b of citta) if (!m.tolti.has(b.mapEntityId)) conta(b.entityId);
+  for (const a of m.aggiunti) conta(a.c.entityId);
+  const posti = (id: string) => { const l = limiteDi(id); return l ? Math.max(0, l.max - (n.get(l.famiglia) ?? 0)) : Infinity; };
+  const avviso = (id: string): ReactNode => {
+    const l = limiteDi(id);
+    return l && posti(id) === 0 ? <span className="shrink-0 cursor-help" title={t("plannerEditLimite", uiLang, l.max) as string}>⚠️</span> : null;
+  };
+  return { posti, avviso };
 }
 
 /** (07/12/2026, utente) Badge KIT come nella tab Inventario: giallo (fabbricato coi kit) o azzurro

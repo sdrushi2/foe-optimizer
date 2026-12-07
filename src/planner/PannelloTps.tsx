@@ -25,6 +25,7 @@ import { formatDecimal, formatInt } from "../utils/format";
 import { ereBeniGruppo, unaRaccolta, type Produzione } from "../utils/produzioneCitta";
 import * as I from "../assets/icons";
 import { riepilogoCelle, type Aggiunto, type CandidatiPlanner, type CandidatoEra, type Modifiche } from "./modificheCitta";
+import { limiteDi } from "../data/limitiCitta";
 import { massimizzaTutto, unisciSoluzioni, type MilitareTutto, type Modo, type Obiettivo, type RichiestaTutto, type SoluzioneTutto } from "./massimizzaTutto";
 import LavoratoreTutto from "./lavoratoreTutto?worker&inline";
 import { cambiaOrdine, Intestazione, ordina, type Ordine } from "./elenchi";
@@ -229,7 +230,7 @@ export default function PannelloTps({ citta, m, candidati, uso, setUso, bersagli
     // città: copie uguali (stesso gruppo che produce, o che non produce) insieme; GE e municipio esclusi
     const indice = new Map(ingresso.edifici.map((e, i) => [e.id, i]));
     const riserveRah = ereBloccate.size > 0 && ingresso.ge.some(g => (g.gbRiserve ?? 0) > 0);
-    const unita = new Map<string, { ids: string[]; ed: number; gr: number; costo: number; pop: number; mil: number[]; milS: number[]; stanze: number; iq: number[]; azioni: number }>();
+    const unita = new Map<string, { eid: string; ids: string[]; ed: number; gr: number; costo: number; pop: number; mil: number[]; milS: number[]; stanze: number; iq: number[]; azioni: number }>();
     const mezzaStrada = (w: number, h: number, road: number) => (road > 0 ? Math.min(w, h) / 2 : 0);
     for (const b of citta) {
       if (b.type === "street" || b.type === "main_building" || b.isGreatBuilding) continue;
@@ -254,7 +255,7 @@ export default function PannelloTps({ citta, m, candidati, uso, setUso, bersagli
       const k = `${b.entityId}|${b.era ?? ""}|${ed}|${gr}`;
       const u = unita.get(k);
       if (u) u.ids.push(b.mapEntityId);
-      else unita.set(k, { ids: [b.mapEntityId], ed, gr, costo: b.w * b.h + mezzaStrada(b.w, b.h, b.roadLevel), pop: spenta && popCopia > 0 ? 0 : popCopia,
+      else unita.set(k, { eid: b.entityId, ids: [b.mapEntityId], ed, gr, costo: b.w * b.h + mezzaStrada(b.w, b.h, b.roadLevel), pop: spenta && popCopia > 0 ? 0 : popCopia,
         // Campi: una copia spenta (inattiva o scollegata) non dà valori; le stanze di una scollegata non contano
         mil: spenta ? [0, 0, 0, 0] : milDi(vb), milS: spenta ? [0, 0, 0, 0] : milSDi(vb), stanze: candidati.copieScollegate?.has(b.mapEntityId) ? 0 : stanzeDi(vb),
         iq: spenta ? [0, 0, 0, 0] : iqDi(vb), azioni: spenta ? 0 : vb?.iqAzioni ?? 0 });
@@ -303,9 +304,24 @@ export default function PannelloTps({ citta, m, candidati, uso, setUso, bersagli
         qty: r.c.qty ?? 0, consumo: { ...(r.c.consumo ?? {}) }, costo: r.c.w * r.c.h + mezzaStrada(r.c.w, r.c.h, r.c.roadLevel), pop: st.pop || 0,
         mil: milDi(st), milS: milSDi(st), stanze: stanzeDi(st), iq: iqDi(st), azioni: st.iqAzioni || 0 };
     });
+    // (07/12/2026, utente) famiglie con limite di copie (Mercati Eterni…): copie in città che il motore
+    // non può toccare (protette, con lucchetto, scollegate…) = tutte − quelle delle unità
+    const famIdx = new Map<string, number>(), famiglie: Array<{ max: number; fisse: number }> = [];
+    const famDi = (id: string) => {
+      const l = limiteDi(id);
+      if (!l) return undefined;
+      let k = famIdx.get(l.famiglia);
+      if (k === undefined) { k = famiglie.length; famIdx.set(l.famiglia, k); famiglie.push({ max: l.max, fisse: 0 }); }
+      return k;
+    };
+    for (const b of citta) { const k = famDi(b.entityId); if (k !== undefined) famiglie[k]!.fisse++; }
+    const famUnita = listaCitta.map(u => famDi(u.eid));
+    famUnita.forEach((k, i) => { if (k !== undefined) famiglie[k]!.fisse -= listaCitta[i]!.ids.length; });
+    const famInv = inv.map(v => famDi(v.id));
     const celle = riepilogoCelle(citta, celleSbloccate);
     const req: Omit<RichiestaTutto, "seme"> = {
-      ingresso, citta: listaCitta.map(({ ed, gr, costo, pop, ids, mil, milS, stanze, iq, azioni }) => ({ ids, ed, gr, costo, pop, mil, milS, stanze, iq, azioni })), inv, scorte: { ...(candidati.scorte ?? {}) },
+      ingresso, citta: listaCitta.map(({ ed, gr, costo, pop, ids, mil, milS, stanze, iq, azioni }, i) => ({ ids, ed, gr, costo, pop, mil, milS, stanze, iq, azioni, ...(famUnita[i] !== undefined ? { fam: famUnita[i] } : {}) })),
+      inv: inv.map((v, i) => (famInv[i] !== undefined ? { ...v, fam: famInv[i] } : v)), famiglie, scorte: { ...(candidati.scorte ?? {}) },
       militare, modi, tolleranza: tolleranza / 100, maxModifiche,
       protezioneIq: { soglia: sogliaIq / 100, azioni: protIq.azioni, rosse: protIq.rosse, blu: protIq.blu },
       bersaglio: prodConta && usaTps && scelto && stat ? { id: scelto.entityId, s: stat as unknown as Record<string, unknown>, age: scelto.era ?? eraGiocatore, tutteLeEre: isAllAgeBuildingId(scelto.entityId) } : null,

@@ -18,7 +18,7 @@ import path from "path";
 
 /** Stessa lista di FILE_DATI in src/data/datiGioco.ts: i file scaricati all'avvio
  *  (anche precaricati da index.html, vedi datiPlugin in vite.config.ts). */
-export const FILE_AVVIO = ["ages.csv", "buildings.csv", "allies.csv", "events.csv", "unique.csv", "kit.json", "catene.json", "pergamene.csv"] as const;
+export const FILE_AVVIO = ["ages.csv", "buildings.csv", "allies.csv", "events.csv", "unique.csv", "kit.json", "catene.json", "pergamene.csv", "limiti.json"] as const;
 const FILE = [...FILE_AVVIO,
   // 2.0: scaricati solo quando servono (es. datiGioco.caricaBuildingsExtra), ma con hash come gli altri
   "buildings_extra.csv", "ge.json",
@@ -235,6 +235,21 @@ export function verificaDati(dir: string): string[] {
   json("catene.json", ["edifici"]);
   json("ge.json", ["versione", "edifici"]);   // Grandi Edifici (ge.py, Prestige)
   json("castello.json", ["versione", "livelli"]);   // livelli del Castello (castello.py)
+  // (07/12/2026) copie massime in città per famiglia (buildings.py): { famiglia: { max, ids } }
+  {
+    const t = leggi("limiti.json");
+    if (t !== null) {
+      try {
+        const o = JSON.parse(t) as Record<string, { max?: unknown; ids?: unknown }>;
+        for (const [f, v] of Object.entries(o ?? {})) {
+          if (!v || typeof v.max !== "number" || v.max < 1 || !Array.isArray(v.ids) || v.ids.some(x => typeof x !== "string"))
+            errori.push(`limiti.json: famiglia ${f} senza "max" (≥ 1) o "ids"`);
+        }
+      } catch (e) {
+        errori.push(`limiti.json: JSON non valido (${(e as Error).message})`);
+      }
+    }
+  }
   json("insediamenti.json", ["versione", "insediamenti"]);   // edifici degli insediamenti (insediamenti.py)
   controllaInsediamenti(leggi("insediamenti.json"), errori);
   // valori livello per livello dei GE (wiki_ge.py): colonne e righe coerenti
