@@ -83,16 +83,6 @@ export function prefissoFile(nome: string | null | undefined): string {
  *  "-" se zero, "M" con un decimale da un milione (10279000 -> "10,3M"), "k"
  *  arrotondato all'intero per valori >= 1000 (es. 632750 -> "633k", non
  *  "632,8k"), altrimenti il numero con separatore delle migliaia. */
-/** Valori militari come nel gioco (novembre 2026, utente): da 1000 in su in
- *  migliaia con una cifra decimale ("36,7k", senza ",0"), sotto interi. */
-export function formatMilK(value: number): string {
-  if (Math.abs(Math.round(value / 100)) >= 10) {
-    const k = Math.round(value / 100) / 10;
-    return `${Number.isInteger(k) ? k : k.toFixed(1).replace(".", ",")}k`;
-  }
-  return formatInt(value);
-}
-
 export function formatProdK(value: number): string {
   if (value === 0) return "-";
   // Milioni (novembre 2026, utente): "10,3M" invece di "10279k", una cifra

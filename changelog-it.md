@@ -5,6 +5,8 @@
 - Planner › Modifica & Massimizza: scheda Spazio vuoto, per riservare rettangoli delle misure esatte, con o senza strada (bordo verde o blu sulla mappa, vuoti nel PNG)
 
 ### Aggiornamenti
+- Planner › Modifica & Massimizza: lo slider grande sceglie tra risorse e valori militari, uno slider piccolo tra PF e beni e uno nuovo tra Campi e Spedizioni; colonna Sped nelle soluzioni e sezione Spedizioni nella tabella
+- Statistiche › Valori militari: numeri interi, totale della sola modalità e colonna In battaglia (con la Globale e il bonus dei GE)
 - Città e Inventario: una riga per ogni era delle copie di un edificio, con i valori di quell'era e il badge ▼−N (ere indietro); valori militari ed efficienza beni/PF contano ogni copia alla sua era
 - Planner › Modifica & Massimizza e Incrementa: su ogni riga sempre quattro pulsanti, « − + », per togliere o mettere tutte le copie o una alla volta, e il badge KIT come nell'Inventario, con il riquadro dei kit necessari
 - Insediamenti: il lucchetto della legenda tiene in città gli edifici che ci sono (con la spunta gli ottimizzatori possono costruirne altri, senza no); gli sblocchi seguono sempre il gioco

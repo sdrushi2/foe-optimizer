@@ -35,12 +35,14 @@ export interface UnitaCitta {
   /** (04/12/2026) Campi: Generale + Campi di una copia (0 se non conta: scollegata, inattiva) e stanze militari;
    *  IQ: le quattro statistiche e le azioni in più di una copia (0 se non conta) */
   mil?: number[]; stanze?: number; iq?: number[]; azioni?: number;
+  /** (07/12/2026) Spedizioni: Generale + Spedizioni di una copia (0 se non conta) */
+  milS?: number[];
 }
 /** Una riga dell'inventario (le copie si prendono dalle scorte condivise). */
 export interface UnitaInv {
   key: string; id: string; age: string; tutteLeEre: boolean; s: StatCopia;
   qty: number; consumo: Record<string, number>; costo: number; pop: number;
-  mil?: number[]; stanze?: number; iq?: number[]; azioni?: number;
+  mil?: number[]; stanze?: number; iq?: number[]; azioni?: number; milS?: number[];
 }
 /** (04/12/2026) Dati dei Campi della città: totale di oggi senza gli alleati militari (con
  *  Castello, GE, Globale), % dei moltiplicativi per statistica, alleati militari (Generale +
@@ -50,6 +52,9 @@ export interface MilitareTutto {
   /** IQ: totale di oggi senza gli alleati militari, % dei GE per le IQ, statistiche IQ degli alleati
    *  (stesso ordine di `alleati`) e azioni in più di oggi */
   iq?: { base: number[]; pct: number[]; alleati: number[][]; azioni: number };
+  /** (07/12/2026, utente) Spedizioni: come i Campi (totale di oggi senza gli alleati militari, % dei GE,
+   *  alleati nello stesso ordine di `alleati` con Generale + Spedizioni) */
+  sped?: { base: number[]; pct: number[]; alleati: number[][] };
 }
 /** (04/12/2026, utente) IQ da proteggere: azioni, statistiche rosse (attacco e difesa dell'esercito
  *  attaccante), blu (del difensore); ognuna non sotto `soglia` × oggi (1 = non scendere). */
@@ -74,6 +79,8 @@ export interface RichiestaTutto {
   iniziali?: Array<{ tolti: number[]; messi: number[] }>;
   soloValuta?: boolean;
   alfa?: number;
+  /** (07/12/2026, utente) terzo slider: quanto contano le Spedizioni nella parte militare (0 = solo Campi) */
+  quotaSped?: number;
   /** (04/12/2026, utente) secondo slider: quota dei beni nella produzione (0 = solo PF, 1 = solo beni;
    *  assente = 0,5). La produzione è la media pesata delle variazioni % di PF e beni. */
   quotaBeni?: number;
@@ -87,6 +94,8 @@ export interface SoluzioneTutto {
   voto: number;
   /** (04/12/2026) le quattro statistiche dei Campi con i bonus, dopo (se c'è `militare`) */
   campi?: number[];
+  /** (07/12/2026) le quattro statistiche delle Spedizioni con i bonus, dopo */
+  sped?: number[];
   /** copie tolte per unità della città, copie messe per riga dell'inventario */
   tolti: number[]; messi: number[];
 }
@@ -181,15 +190,16 @@ export function valutatore(req: RichiestaTutto) {
     return { pf, beni, ...militari(tolti, messi) };
   };
   // Campi e IQ: base + copie tolte/messe + i migliori alleati nelle stanze che restano, poi i moltiplicativi
-  const mil = req.militare, iqM = mil?.iq;
+  const mil = req.militare, iqM = mil?.iq, spM = mil?.sped;
   const prefisso = (lista: number[][]) => { const p: number[][] = [[0, 0, 0, 0]]; for (const a of lista) { const u = p[p.length - 1]!; p.push([0, 1, 2, 3].map((i) => u[i]! + (a[i] ?? 0))); } return p; };
-  const prefissi = prefisso(mil?.alleati ?? []), prefissiIq = prefisso(iqM?.alleati ?? []);
-  const militari = (tolti: readonly number[], messi: readonly number[]): { campi?: number[]; iq?: number[]; azioni?: number } => {
+  const prefissi = prefisso(mil?.alleati ?? []), prefissiIq = prefisso(iqM?.alleati ?? []), prefissiSp = prefisso(spM?.alleati ?? []);
+  const militari = (tolti: readonly number[], messi: readonly number[]): { campi?: number[]; sped?: number[]; iq?: number[]; azioni?: number } => {
     if (!mil) return {};
-    const t = [...mil.base], q = iqM ? [...iqM.base] : null;
+    const t = [...mil.base], q = iqM ? [...iqM.base] : null, sp = spM ? [...spM.base] : null;
     let stanze = mil.stanze, azioni = iqM?.azioni ?? 0;
     const passa = (u: UnitaCitta | UnitaInv, x: number) => {
       if (u.mil) for (let k = 0; k < 4; k++) t[k]! += x * (u.mil[k] ?? 0);
+      if (sp && u.milS) for (let k = 0; k < 4; k++) sp[k]! += x * (u.milS[k] ?? 0);
       if (q && u.iq) for (let k = 0; k < 4; k++) q[k]! += x * (u.iq[k] ?? 0);
       stanze += x * (u.stanze ?? 0); azioni += x * (u.azioni ?? 0);
     };
@@ -199,6 +209,7 @@ export function valutatore(req: RichiestaTutto) {
     const conBonus = (v: number[], pct: number[], al: number[]) => v.map((x, k) => { const tot = x + al[k]!; return tot + Math.round(tot * (pct[k] ?? 0) / 100); });
     return {
       campi: conBonus(t, mil.pct, prefissi[n]!),
+      ...(sp && spM ? { sped: conBonus(sp, spM.pct, prefissiSp[Math.min(n, prefissiSp.length - 1)]!) } : {}),
       ...(q && iqM ? { iq: conBonus(q, iqM.pct, prefissiIq[Math.min(n, prefissiIq.length - 1)]!), azioni } : {}),
     };
   };
@@ -268,6 +279,12 @@ export function massimizzaTutto(req: RichiestaTutto, avviso?: (s: SoluzioneTutto
   const min0 = zero.campi ? Math.max(1, Math.min(...zero.campi)) : 1;
   const tot0 = zero.campi ? Math.max(1, zero.campi.reduce((s, x) => s + x, 0)) : 1;
   const deltaCampi = (c: readonly number[]) => 0.5 * (Math.min(...c) - min0) / min0 + 0.5 * (c.reduce((s, x) => s + x, 0) - tot0) / tot0;
+  // (07/12/2026, utente) Spedizioni, stesso calcolo; la parte militare è la media pesata (terzo slider)
+  const minS0 = zero.sped ? Math.max(1, Math.min(...zero.sped)) : 1;
+  const totS0 = zero.sped ? Math.max(1, zero.sped.reduce((s, x) => s + x, 0)) : 1;
+  const deltaSped = (c: readonly number[]) => 0.5 * (Math.min(...c) - minS0) / minS0 + 0.5 * (c.reduce((s, x) => s + x, 0) - totS0) / totS0;
+  const qSped = zero.sped ? Math.max(0, Math.min(1, req.quotaSped ?? 0.5)) : 0;
+  const deltaMil = (v: { campi?: number[]; sped?: number[] }) => (1 - qSped) * deltaCampi(v.campi!) + (qSped && v.sped ? qSped * deltaSped(v.sped) : 0);
   // (04/12/2026, utente) IQ protette: quanto si va sotto le soglie, in proporzione (0 = rispettate).
   // Nel punteggio è una penalità forte (il motore può passare da stati che le violano per trovare,
   // per esempio, un edificio IQ migliore in inventario); in elenco vanno solo le soluzioni che le rispettano.
@@ -276,7 +293,7 @@ export function massimizzaTutto(req: RichiestaTutto, avviso?: (s: SoluzioneTutto
     azioni: prot.azioni ? (zero.azioni ?? 0) * prot.soglia : -Infinity,
     iq: zero.iq.map((x, k) => ((k < 2 ? prot.rosse : prot.blu) ? x * prot.soglia : -Infinity)),
   } : null;
-  const violazione = (v: { pf: number; beni: number; campi?: number[]; iq?: number[]; azioni?: number }) => {
+  const violazione = (v: { pf: number; beni: number; campi?: number[]; sped?: number[]; iq?: number[]; azioni?: number }) => {
     let x = 0;
     if (minimi && v.iq) {
       x += minimi.azioni > 0 ? Math.max(0, minimi.azioni - (v.azioni ?? 0) - 1e-9) / minimi.azioni : 0;
@@ -288,6 +305,7 @@ export function massimizzaTutto(req: RichiestaTutto, avviso?: (s: SoluzioneTutto
     if (req.tuttoVerde) {
       let y = Math.max(0, zero.pf - v.pf - 1e-9) / pf0 + Math.max(0, zero.beni - v.beni - 1e-9) / beni0;
       if (v.campi && zero.campi) y += Math.max(0, tot0 - v.campi.reduce((a, b) => a + b, 0) - 1e-9) / tot0;
+      if (v.sped && zero.sped) y += Math.max(0, totS0 - v.sped.reduce((a, b) => a + b, 0) - 1e-9) / totS0;
       x += PESO_VERDE * y;
     }
     return x;
@@ -297,8 +315,8 @@ export function massimizzaTutto(req: RichiestaTutto, avviso?: (s: SoluzioneTutto
   // produzione e −11% di Campi valgono +1%, non +12%). Nel motore è moltiplicato per PF + beni di
   // oggi (stessa scala di prima per la ricottura); in elenco come percentuale (`voto`).
   const f = (x: number) => (x >= 0 ? x : PESO_PERDITE * x);
-  const voto = (v: { pf: number; beni: number; campi?: number[]; iq?: number[]; azioni?: number }) =>
-    ((1 - alfa) * f(deltaProd(v)) + (alfa && v.campi ? alfa * f(deltaCampi(v.campi)) : 0)) * prod0
+  const voto = (v: { pf: number; beni: number; campi?: number[]; sped?: number[]; iq?: number[]; azioni?: number }) =>
+    ((1 - alfa) * f(deltaProd(v)) + (alfa && v.campi ? alfa * f(deltaMil(v)) : 0)) * prod0
     - violazione(v) * prod0 * 2;
   const punteggio = () => { const v = valore(tolti, messi); return { ...v, p: voto(v) }; };
   // (05/12/2026, utente) togliere una copia dalla città e mettere dall'inventario una copia identica
@@ -316,7 +334,7 @@ export function massimizzaTutto(req: RichiestaTutto, avviso?: (s: SoluzioneTutto
     tC[j] = 1; mI[i] = 1;
     const x = valore(tC, mI);
     const uguali = (a?: readonly number[], b?: readonly number[]) => (a ?? []).every((q, k) => Math.abs(q - (b?.[k] ?? 0)) < 1e-6);
-    return Math.abs(x.pf - zero.pf) < 1e-6 && uguali(x.campi, zero.campi) && uguali(x.iq, zero.iq)
+    return Math.abs(x.pf - zero.pf) < 1e-6 && uguali(x.campi, zero.campi) && uguali(x.sped, zero.sped) && uguali(x.iq, zero.iq)
       && Math.abs((x.azioni ?? 0) - (zero.azioni ?? 0)) < 1e-6 ? [j] : [];
   }));
   const semplifica = () => {
@@ -327,14 +345,14 @@ export function massimizzaTutto(req: RichiestaTutto, avviso?: (s: SoluzioneTutto
     }
     return cambiato;
   };
-  const registra = (p0: { pf: number; beni: number; campi?: number[]; iq?: number[]; azioni?: number; p: number }) => {
+  const registra = (p0: { pf: number; beni: number; campi?: number[]; sped?: number[]; iq?: number[]; azioni?: number; p: number }) => {
     const p = semplifica() ? punteggio() : p0;
     if (violazione(p) > 0) return;
     const k = tolti.reduce((s, n) => s + n, 0) + messi.reduce((s, n) => s + n, 0);
     if (k === 0) return;
     const prec = archivio.get(k);
     if (prec && prec.punteggio >= p.p - 1e-9) return;
-    archivio.set(k, { modifiche: k, punteggio: p.p, voto: (p.p / prod0) * 100, pf: p.pf - zero.pf, beni: p.beni - zero.beni, ...(p.campi ? { campi: p.campi } : {}), tolti: [...tolti], messi: [...messi] });
+    archivio.set(k, { modifiche: k, punteggio: p.p, voto: (p.p / prod0) * 100, pf: p.pf - zero.pf, beni: p.beni - zero.beni, ...(p.campi ? { campi: p.campi } : {}), ...(p.sped ? { sped: p.sped } : {}), tolti: [...tolti], messi: [...messi] });
   };
   const elenco = () => {
     const out: SoluzioneTutto[] = [];
@@ -349,7 +367,7 @@ export function massimizzaTutto(req: RichiestaTutto, avviso?: (s: SoluzioneTutto
   // ── valore di una copia da sola (per la partenza golosa e per scegliere le mosse)
   const zeroC = new Array<number>(nC).fill(0), zeroI = new Array<number>(nI).fill(0);
   const pesoC = req.citta.map((u, i) => {
-    if (u.ed < 0 && !(alfa && (u.mil?.some((x) => x) || u.stanze))) return 0;
+    if (u.ed < 0 && !(alfa && (u.mil?.some((x) => x) || u.milS?.some((x) => x) || u.stanze))) return 0;
     zeroC[i] = 1; const v = valore(zeroC, zeroI); zeroC[i] = 0;
     return -voto(v);   // quanto si perde togliendone una
   });

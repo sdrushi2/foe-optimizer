@@ -12,7 +12,7 @@ import type { Building } from "./data/buildings";
 import { getImageUrl, noRush, isEraMutable } from "./data/buildings";
 import type { Weights, TipoEff } from "./utils/calculator";
 import { calculateEfficiency, calculateProductionEfficiency } from "./utils/calculator";
-import { formatInt, formatEff, formatDecimal, formatProdNum, formatProdPercent, formatProdK, formatMilK, isStaleField, localDateStamp } from "./utils/format";
+import { formatInt, formatEff, formatDecimal, formatProdNum, formatProdPercent, formatProdK, isStaleField, localDateStamp } from "./utils/format";
 import * as Allies from "./data/allies";
 import { parseInventory, kitTier, type InventoryEntry, type SelectionKitEntry, type UpgradeKitEntry, type SpecialKits, type InventoryStore } from "./data/inventory";
 import { parseBuildingsCsv } from "./data/buildings";
@@ -7262,19 +7262,26 @@ export default function App() {
                       <th className="py-1 px-1 text-right">{t("statColFromGB", uiLang)}</th>
                       <th className="py-1 px-1 text-right">{t("statColFromAllies", uiLang)}</th>
                       {bonusCastello && <th className="py-1 px-1 text-right" title={t("statColCastleTitle", uiLang)}>{t("statColCastle", uiLang, bonusCastello.livello)}</th>}
-                      <th className="py-1 px-1 text-right">{t("statColTotal", uiLang)}</th>
+                      <th className="py-1 px-1 text-right" title={t("statColTotalTitle", uiLang)}>{t("statColTotal", uiLang)}</th>
                       <th className="py-1 px-1 text-right" title={t("statColGbBonusTitle", uiLang)}>{t("statColGbBonus", uiLang)}</th>
-                      <th className="py-1 px-1 text-right">{t("statColTotalWithBonus", uiLang)}</th>
+                      <th className="py-1 px-1 text-right" title={t("statColTotalWithBonusTitle", uiLang)}>{t("statColTotalWithBonus", uiLang)}</th>
                     </tr>
                   </thead>
                   <tbody>
                     {statsRows.map((row, idx) => {
                       // (Castello nel totale prima dei moltiplicativi, non nelle IQ; bonus dei GE: quelli
                       // della modalità più i globali, tranne nelle IQ: vedi utils/militariCitta.ts)
-                      const { cas, totA: totalA, totD: totalD, pA, pD, bonA, bonD } = row;
+                      // (07/12/2026, utente) "totale" = solo la riga (senza la Globale: le colonne a
+                      // sinistra si sommano); "in battaglia" = con la Globale e il bonus dei GE (finA)
+                      const { pA, pD, bonA, bonD } = row;
+                      // Castello: bonus globale (come nel gioco e in FoE Helper) → solo nella riga Globale;
+                      // in battaglia per Campi e Spedizioni entra una volta sola (finA non cambia)
+                      const conGlobale = row.modalita === "battleground" || row.modalita === "guild_expedition";
+                      const cas = conGlobale ? 0 : row.cas;
+                      const totalA = row.totA - row.extraA - (row.cas - cas), totalD = row.totD - row.extraD - (row.cas - cas);
                       const colorClass = row.color === "red" ? "text-red-400" : "text-blue-400";
-                      // come nel gioco: "36,7k / 34,1k" (IQ: numeri piccoli, interi)
-                      const fm = (a: number, d: number) => row.modalita === "guild_raids" ? `${formatInt(a)} / ${formatInt(d)}` : `${formatMilK(a)} / ${formatMilK(d)}`;
+                      // (07/12/2026, utente) numeri interi col punto delle migliaia, non "36,7k"
+                      const fm = (a: number, d: number) => `${formatInt(a)} / ${formatInt(d)}`;
                       return (
                         <tr key={idx} className="border-b border-slate-800/50 last:border-0">
                           <td className={`py-0.5 px-1 font-semibold ${colorClass}`}>{row.label}</td>
@@ -7282,11 +7289,11 @@ export default function App() {
                           <td className="py-0.5 px-1 text-right font-mono text-amber-400/80">{fm(row.gA, row.gD)}</td>
                           <td className="py-0.5 px-1 text-right font-mono text-slate-400">{fm(row.aA, row.aD)}</td>
                           {bonusCastello && <td className="py-0.5 px-1 text-right font-mono text-violet-300">{cas ? fm(cas, cas) : <span className="text-slate-600">{fm(0, 0)}</span>}</td>}
-                          <td className={`py-0.5 px-1 text-right font-mono font-bold cursor-help ${colorClass}`} title={`${formatInt(totalA)} / ${formatInt(totalD)}`}>{fm(totalA, totalD)}</td>
+                          <td className={`py-0.5 px-1 text-right font-mono font-bold ${colorClass}`}>{fm(totalA, totalD)}</td>
                           <td className="py-0.5 px-1 text-right font-mono text-amber-300" title={t("statGbBonusCellTitle", uiLang, pA, pD)}>
                             {pA || pD ? <>{fm(bonA, bonD)} <span className="text-[10px] text-amber-300/70">(+{pA}%/+{pD}%)</span></> : <span className="text-slate-600">{fm(0, 0)}</span>}
                           </td>
-                          <td className={`py-0.5 px-1 text-right font-mono font-bold cursor-help ${colorClass}`} title={`${formatInt(totalA + bonA)} / ${formatInt(totalD + bonD)}`}>{fm(totalA + bonA, totalD + bonD)}</td>
+                          <td className={`py-0.5 px-1 text-right font-mono font-bold ${colorClass}`}>{fm(row.finA, row.finD)}</td>
                         </tr>
                       );
                     })}

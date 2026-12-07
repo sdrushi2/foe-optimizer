@@ -1876,12 +1876,20 @@ const UI_STRINGS = {
     en: "Multiplicative Great Building bonuses (Gold tier and Siphon): percentage applied to the total. For Battlegrounds and Expeditions the global ones are added too.",
   },
   statGbBonusCellTitle: {
-    it: (a: number, d: number) => `Attacco +${a}%, difesa +${d}% sul totale`,
-    en: (a: number, d: number) => `Attack +${a}%, defense +${d}% on the total`,
+    it: (a: number, d: number) => `Attacco +${a}%, difesa +${d}% sul totale con la Globale`,
+    en: (a: number, d: number) => `Attack +${a}%, defense +${d}% on the total with Global`,
   },
   statColTotalWithBonus: {
-    it: "totale con bonus",
-    en: "total with bonus",
+    it: "in battaglia",
+    en: "in battle",
+  },
+  statColTotalWithBonusTitle: {
+    it: "Il valore finale della modalità, come nel gioco: totale della riga più la Globale (Campi e Spedizioni) più il bonus dei GE",
+    en: "The final value for the mode, as in the game: row total plus Global (Battlegrounds and Expeditions) plus the GB bonus",
+  },
+  statColTotalTitle: {
+    it: "Somma delle colonne a sinistra: solo i valori di questa modalità, senza la Globale",
+    en: "Sum of the columns on the left: only this mode's values, without Global",
   },
   statColCastle: { it: (n: number) => `castello (liv. ${n})`, en: (n: number) => `castle (lv. ${n})` },
   statColCastleTitle: {
@@ -3157,6 +3165,13 @@ const UI_STRINGS = {
   // ── Massimizza produzioni › TPS (03/12/2026) ──────────────────────────
   // Modifica & Massimizza › righe dei Campi (04/12/2026)
   mmSchedaCampi: { it: "Campi", en: "GBG" },
+  mmSchedaSped: { it: "Sped", en: "GE" },
+  mmSchedaSpedTitolo: { it: "Spedizioni", en: "Guild Expeditions" },
+  tpsTuttoColSpedTotTitle: {
+    it: "Quanto cambia il totale delle quattro statistiche delle Spedizioni, alleati compresi",
+    en: "How the total of the four Guild Expedition stats changes, allies included",
+  },
+  mmMixMilTitle: { it: "Quanto contano Campi e Spedizioni dentro la parte militare: tutto a sinistra solo i Campi, tutto a destra solo le Spedizioni, al centro metà e metà (variazioni % rispetto a oggi). Non cambia quanto conta la parte militare rispetto a PF e beni, che decide lo slider grande", en: "How much GBG and Guild Expeditions count within the military part: all the way left only GBG, all the way right only Expeditions, in the middle half and half (% changes from today). It doesn't change how much the military part counts against FP and goods, which the big slider decides" },
   campiSottotitolo: {
     it: "Generale + Campi con alleati, Castello e bonus dei GE, come in Città › Valori militari.",
     en: "General + GBG with allies, Castle and GB bonuses, as in City › Military values.",
@@ -3219,7 +3234,7 @@ const UI_STRINGS = {
   },
   tpsTutto: { it: "Massimizza", en: "Maximize" },
   mmSliderPf: { it: "PF & beni", en: "FP & goods" },
-  mmSliderCampi: { it: "Campi", en: "GBG" },
+  mmSliderCampi: { it: "Campi & Sped", en: "GBG & GE" },
   mmColTolti: { it: "Tolti", en: "Rem." },
   mmColToltiTitle: { it: "Edifici tolti dalla città", en: "Buildings removed from the city" },
   mmColMessi: { it: "Messi", en: "Plac." },
@@ -3242,13 +3257,13 @@ const UI_STRINGS = {
   mmCkCaricate: { it: "Caricate {n} soluzioni.", en: "{n} solutions loaded." },
   mmCkScartate: { it: "{n} non più valide: la città è cambiata.", en: "{n} no longer valid: the city has changed." },
   mmTuttoVerde: { it: "ALL GREEN", en: "ALL GREEN" },
-  mmTuttoVerdeTitle: { it: "Acceso: solo soluzioni tutte verdi, cioè senza perdite di PF, di beni e del totale dei Campi rispetto a oggi", en: "On: only all-green solutions, with no loss of FP, goods or total GBG compared to today" },
+  mmTuttoVerdeTitle: { it: "Acceso: solo soluzioni tutte verdi, cioè senza perdite di PF, di beni e del totale dei Campi e delle Spedizioni rispetto a oggi", en: "On: only all-green solutions, with no loss of FP, goods or total GBG and Expeditions compared to today" },
   mmMixPf: { it: "PF", en: "FP" },
   mmMixBeni: { it: "Beni", en: "Goods" },
   mmMixTitle: { it: "Quanto contano PF e beni dentro la produzione: tutto a sinistra solo i PF, tutto a destra solo i beni, al centro metà e metà (variazioni % rispetto a oggi). Non cambia quanto conta la produzione rispetto ai Campi, che decide lo slider sopra", en: "How much FP and goods count within production: all the way left only FP, all the way right only goods, in the middle half and half (% changes from today). It doesn't change how much production counts against GBG, which the slider above decides" },
   mmSliderTitle: {
-    it: "Cosa massimizzare: tutto a sinistra solo PF e beni (sacrificando i Campi), tutto a destra solo i Campi (sacrificando PF e beni), in mezzo un equilibrio: al centro un +1% di Campi vale quanto un +1% di PF e beni",
-    en: "What to maximize: all the way left only FP and goods (sacrificing GBG), all the way right only GBG (sacrificing FP and goods), in between a balance: in the middle a +1% of GBG is worth a +1% of FP and goods",
+    it: "Cosa massimizzare: tutto a sinistra solo le risorse, PF e beni (sacrificando i valori militari), tutto a destra solo i valori militari, Campi e Spedizioni (sacrificando PF e beni), in mezzo un equilibrio: al centro un +1% militare vale quanto un +1% di PF e beni. Gli slider piccoli dicono quali risorse e quali valori militari",
+    en: "What to maximize: all the way left only resources, FP and goods (sacrificing military values), all the way right only military values, GBG and Expeditions (sacrificing FP and goods), in between a balance: in the middle a +1% military is worth a +1% of FP and goods. The small sliders say which resources and which military values",
   },
   iqProteggi: { it: "Proteggi IQ:", en: "Protect QI:" },
   iqProteggiTitle: {

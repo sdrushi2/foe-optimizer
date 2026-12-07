@@ -99,6 +99,13 @@ export function campiConBonus(righe: readonly RigaMilitare[]): [number, number, 
   return [r?.finA ?? 0, r?.finD ?? 0, b?.finA ?? 0, b?.finD ?? 0];
 }
 
+/** (07/12/2026) Le quattro statistiche delle Spedizioni in battaglia (con la Globale e i bonus dei GE). */
+export function spedConBonus(righe: readonly RigaMilitare[]): [number, number, number, number] {
+  const r = righe.find((x) => x.modalita === "guild_expedition" && x.colore === "red");
+  const b = righe.find((x) => x.modalita === "guild_expedition" && x.colore === "blue");
+  return [r?.finA ?? 0, r?.finD ?? 0, b?.finA ?? 0, b?.finD ?? 0];
+}
+
 /** Un alleato posseduto (non frammento), con le statistiche al suo livello. `casa` = mapEntityId
  *  dell'edificio che lo ospita (assente = non ospitato); `attivo` = conta oggi (ospitato in un
  *  edificio collegato); `tipo`: "M" militare, "S" scienza (stanze dello stesso tipo). */

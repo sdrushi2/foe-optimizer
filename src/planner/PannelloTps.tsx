@@ -29,7 +29,7 @@ import { massimizzaTutto, unisciSoluzioni, type MilitareTutto, type RichiestaTut
 import LavoratoreTutto from "./lavoratoreTutto?worker&inline";
 import { cambiaOrdine, Intestazione, ordina, type Ordine } from "./elenchi";
 import type { AlleatoMilitare } from "../utils/militariCitta";
-import { campiConBonus, iqConBonus } from "../utils/militariCitta";
+import { campiConBonus, iqConBonus, spedConBonus } from "../utils/militariCitta";
 import { MM_ERE_BLOCCATE_KEY, MM_PARAMETRI_KEY, MM_QUOTA_BENI_KEY } from "../utils/storage";
 
 /** Durata di una ricerca di MASSIMIZZA TUTTO (si può fermare prima). */
@@ -38,14 +38,14 @@ const DURATA_TUTTO_MS = Infinity;
 const leggiQuotaBeni = (): number => { try { const x = localStorage.getItem(MM_QUOTA_BENI_KEY), v = Number(x); return x !== null && Number.isInteger(v) && v >= 0 && v <= 100 ? v : 50; } catch { return 50; } };
 /** (05/12/2026, utente) parametri del pannello ricordati: ogni campo letto solo se del tipo giusto,
  *  altrimenti vale quello di base. */
-type Parametri = { tuttoVerde: boolean; slider: number; maxModifiche: number; usaTps: boolean; conLimitati: boolean; soloSenzaStrada: boolean; protMil: boolean;
+type Parametri = { tuttoVerde: boolean; slider: number; quotaSped: number; maxModifiche: number; usaTps: boolean; conLimitati: boolean; soloSenzaStrada: boolean; protMil: boolean;
   protIq: { azioni: boolean; rosse: boolean; blu: boolean }; sogliaIq: number; protProd: { adm: boolean; mod: boolean; rin: boolean; imm: boolean } };
-const PARAMETRI_BASE: Parametri = { tuttoVerde: false, slider: 50, maxModifiche: 0, usaTps: false, conLimitati: false, soloSenzaStrada: false, protMil: true,
+const PARAMETRI_BASE: Parametri = { tuttoVerde: false, slider: 50, quotaSped: 50, maxModifiche: 0, usaTps: false, conLimitati: false, soloSenzaStrada: false, protMil: true,
   protIq: { azioni: true, rosse: true, blu: true }, sogliaIq: 100, protProd: { adm: false, mod: false, rin: false, imm: false } };
 const leggiParametri = (): Parametri => {
   let v: Record<string, unknown> = {};
   try { const x: unknown = JSON.parse(localStorage.getItem(MM_PARAMETRI_KEY) ?? "{}"); if (x && typeof x === "object") v = x as Record<string, unknown>; } catch { /* storage non disponibile o guasto */ }
-  const num = (k: "slider" | "maxModifiche" | "sogliaIq", ok: (n: number) => boolean) => (typeof v[k] === "number" && ok(v[k] as number) ? v[k] as number : PARAMETRI_BASE[k]);
+  const num = (k: "slider" | "quotaSped" | "maxModifiche" | "sogliaIq", ok: (n: number) => boolean) => (typeof v[k] === "number" && ok(v[k] as number) ? v[k] as number : PARAMETRI_BASE[k]);
   const bool = (k: "usaTps" | "conLimitati" | "soloSenzaStrada" | "protMil" | "tuttoVerde") => (typeof v[k] === "boolean" ? v[k] as boolean : PARAMETRI_BASE[k]);
   const flags = <T extends Record<string, boolean>>(x: unknown, base: T): T => {
     const o = { ...base };
@@ -53,7 +53,7 @@ const leggiParametri = (): Parametri => {
     return o;
   };
   return {
-    slider: num("slider", n => n >= 0 && n <= 100), maxModifiche: num("maxModifiche", n => Number.isInteger(n) && n >= 0 && n <= 999),
+    slider: num("slider", n => n >= 0 && n <= 100), quotaSped: num("quotaSped", n => n >= 0 && n <= 100), maxModifiche: num("maxModifiche", n => Number.isInteger(n) && n >= 0 && n <= 999),
     sogliaIq: num("sogliaIq", n => [100, 90, 75, 50].includes(n)),
     tuttoVerde: bool("tuttoVerde"), usaTps: bool("usaTps"), conLimitati: bool("conLimitati"), soloSenzaStrada: bool("soloSenzaStrada"), protMil: bool("protMil"),
     protIq: flags(v.protIq, PARAMETRI_BASE.protIq), protProd: flags(v.protProd, PARAMETRI_BASE.protProd),
@@ -166,6 +166,8 @@ export default function PannelloTps({ citta, m, candidati, uso, setUso, bersagli
   /** (04/12/2026, utente) un solo MASSIMIZZA con lo slider: 0 = solo PF e beni, 100 = solo Campi, in
    *  mezzo una media (motore: alfa = slider / 100) */
   const [slider, setSlider] = useState(par0.slider);
+  /** (07/12/2026, utente) terzo slider: Campi ↔ Spedizioni dentro la parte militare (ricordato) */
+  const [quotaSped, setQuotaSped] = useState(par0.quotaSped);
   // (05/12/2026, utente) ALL GREEN: solo soluzioni senza perdite di PF, beni e Campi (spento di base)
   const [tuttoVerde, setTuttoVerde] = useState(par0.tuttoVerde);
   /** (04/12/2026, utente) IQ protette (tutte, al 100% di oggi, di base) */
@@ -189,9 +191,9 @@ export default function PannelloTps({ citta, m, candidati, uso, setUso, bersagli
     return n;
   });
   useEffect(() => {
-    const p: Parametri = { tuttoVerde, slider, maxModifiche, usaTps, conLimitati, soloSenzaStrada, protMil, protIq, sogliaIq, protProd };
+    const p: Parametri = { tuttoVerde, slider, quotaSped, maxModifiche, usaTps, conLimitati, soloSenzaStrada, protMil, protIq, sogliaIq, protProd };
     try { localStorage.setItem(MM_PARAMETRI_KEY, JSON.stringify(p)); } catch { /* storage non disponibile */ }
-  }, [tuttoVerde, slider, maxModifiche, usaTps, conLimitati, soloSenzaStrada, protMil, protIq, sogliaIq, protProd]);
+  }, [tuttoVerde, slider, quotaSped, maxModifiche, usaTps, conLimitati, soloSenzaStrada, protMil, protIq, sogliaIq, protProd]);
   const lavoratori = useRef<Worker[]>([]);
   /** copie della città per unità e righe dell'inventario della ricerca in corso (per ricostruire le modifiche) */
   const mappa = useRef<{ citta: string[][]; inv: CandidatoEra[] } | null>(null);
@@ -218,11 +220,12 @@ export default function PannelloTps({ citta, m, candidati, uso, setUso, bersagli
     if (!ingresso || !valori) return null;
     const stanzeDi = (b?: Building | null) => (b && b.ally > 0 && (b.allyType || "M") === "M" ? b.ally : 0);
     const milDi = (b?: Building | null) => (b ? [0, 1, 2, 3].map(i => (b.general[i] ?? 0) + (b.gbg[i] ?? 0)) : [0, 0, 0, 0]);
+    const milSDi = (b?: Building | null) => (b ? [0, 1, 2, 3].map(i => (b.general[i] ?? 0) + (b.sped[i] ?? 0)) : [0, 0, 0, 0]);
     const iqDi = (b?: Building | null) => (b ? [0, 1, 2, 3].map(i => b.iq[i] ?? 0) : [0, 0, 0, 0]);
     // città: copie uguali (stesso gruppo che produce, o che non produce) insieme; GE e municipio esclusi
     const indice = new Map(ingresso.edifici.map((e, i) => [e.id, i]));
     const riserveRah = ereBloccate.size > 0 && ingresso.ge.some(g => (g.gbRiserve ?? 0) > 0);
-    const unita = new Map<string, { ids: string[]; ed: number; gr: number; costo: number; pop: number; mil: number[]; stanze: number; iq: number[]; azioni: number }>();
+    const unita = new Map<string, { ids: string[]; ed: number; gr: number; costo: number; pop: number; mil: number[]; milS: number[]; stanze: number; iq: number[]; azioni: number }>();
     const mezzaStrada = (w: number, h: number, road: number) => (road > 0 ? Math.min(w, h) / 2 : 0);
     for (const b of citta) {
       if (b.type === "street" || b.type === "main_building" || b.isGreatBuilding) continue;
@@ -249,7 +252,7 @@ export default function PannelloTps({ citta, m, candidati, uso, setUso, bersagli
       if (u) u.ids.push(b.mapEntityId);
       else unita.set(k, { ids: [b.mapEntityId], ed, gr, costo: b.w * b.h + mezzaStrada(b.w, b.h, b.roadLevel), pop: spenta && popCopia > 0 ? 0 : popCopia,
         // Campi: una copia spenta (inattiva o scollegata) non dà valori; le stanze di una scollegata non contano
-        mil: spenta ? [0, 0, 0, 0] : milDi(vb), stanze: candidati.copieScollegate?.has(b.mapEntityId) ? 0 : stanzeDi(vb),
+        mil: spenta ? [0, 0, 0, 0] : milDi(vb), milS: spenta ? [0, 0, 0, 0] : milSDi(vb), stanze: candidati.copieScollegate?.has(b.mapEntityId) ? 0 : stanzeDi(vb),
         iq: spenta ? [0, 0, 0, 0] : iqDi(vb), azioni: spenta ? 0 : vb?.iqAzioni ?? 0 });
     }
     // un gruppo non può perdere più copie di quelle che producono
@@ -259,12 +262,16 @@ export default function PannelloTps({ citta, m, candidati, uso, setUso, bersagli
     const rR = righeMil.find(r => r.modalita === "battleground" && r.colore === "red"), rB = righeMil.find(r => r.modalita === "battleground" && r.colore === "blue");
     const quattro = (st: AlleatoMilitare["stats"]) => [0, 1, 2, 3].map(i => (st.general[i] ?? 0) + (st.gbg[i] ?? 0));
     const quattroIq = (st: AlleatoMilitare["stats"]) => [0, 1, 2, 3].map(i => st.iq[i] ?? 0);
+    const quattroS = (st: AlleatoMilitare["stats"]) => [0, 1, 2, 3].map(i => (st.general[i] ?? 0) + (st.sped[i] ?? 0));
     const somma4 = (q: number[]) => q.reduce((s, x) => s + x, 0);
-    // alleati militari dal più forte nei Campi (lo stesso ordine per i loro valori IQ)
-    const militariAll = (candidati.alleatiMilitari ?? []).filter(a => a.tipo === "M").sort((a, z) => somma4(quattro(z.stats)) - somma4(quattro(a.stats)));
+    // alleati militari dal più forte nei Campi e nelle Spedizioni, pesati col terzo slider (lo stesso ordine per IQ e Spedizioni)
+    const qs = quotaSped / 100, forza = (st: AlleatoMilitare["stats"]) => (1 - qs) * somma4(quattro(st)) + qs * somma4(quattroS(st));
+    const militariAll = (candidati.alleatiMilitari ?? []).filter(a => a.tipo === "M").sort((a, z) => forza(z.stats) - forza(a.stats));
     const attivi = militariAll.filter(a => a.attivo);
     const attiviOggi = attivi.reduce((acc, a) => quattro(a.stats).map((x, i) => acc[i]! + x), [0, 0, 0, 0]);
     const attiviOggiIq = attivi.reduce((acc, a) => quattroIq(a.stats).map((x, i) => acc[i]! + x), [0, 0, 0, 0]);
+    const attiviOggiS = attivi.reduce((acc, a) => quattroS(a.stats).map((x, i) => acc[i]! + x), [0, 0, 0, 0]);
+    const sR = righeMil.find(r => r.modalita === "guild_expedition" && r.colore === "red"), sB = righeMil.find(r => r.modalita === "guild_expedition" && r.colore === "blue");
     const qR = righeMil.find(r => r.modalita === "guild_raids" && r.colore === "red"), qB = righeMil.find(r => r.modalita === "guild_raids" && r.colore === "blue");
     const militare: MilitareTutto | undefined = rR && rB ? {
       base: [rR.totA, rR.totD, rB.totA, rB.totD].map((x, i) => x - attiviOggi[i]!),
@@ -273,6 +280,9 @@ export default function PannelloTps({ citta, m, candidati, uso, setUso, bersagli
       stanze: candidati.stanzeMilitariOggi ?? 0,
       ...(qR && qB ? { iq: { base: [qR.totA, qR.totD, qB.totA, qB.totD].map((x, i) => x - attiviOggiIq[i]!), pct: [qR.pA, qR.pD, qB.pA, qB.pD],
         alleati: militariAll.map(a => quattroIq(a.stats)), azioni: candidati.azioniIqOggi ?? 0 } } : {}),
+      // (07/12/2026, utente) Spedizioni come i Campi
+      ...(sR && sB ? { sped: { base: [sR.totA, sR.totD, sB.totA, sB.totD].map((x, i) => x - attiviOggiS[i]!), pct: [sR.pA, sR.pD, sB.pA, sB.pD],
+        alleati: militariAll.map(a => quattroS(a.stats)) } } : {}),
     } : undefined;
     if (alfa > 0 && !militare) return null;
     const listaCitta = [...unita.values()].filter(u => u.ids.length);
@@ -285,12 +295,12 @@ export default function PannelloTps({ citta, m, candidati, uso, setUso, bersagli
       const st = valori(r.c.entityId, "inv", r.era)!.b;
       return { key: r.key, id: r.c.entityId, age: r.era ?? eraGiocatore, tutteLeEre: isAllAgeBuildingId(r.c.entityId), s: st as unknown as Record<string, unknown>,
         qty: r.c.qty ?? 0, consumo: { ...(r.c.consumo ?? {}) }, costo: r.c.w * r.c.h + mezzaStrada(r.c.w, r.c.h, r.c.roadLevel), pop: st.pop || 0,
-        mil: milDi(st), stanze: stanzeDi(st), iq: iqDi(st), azioni: st.iqAzioni || 0 };
+        mil: milDi(st), milS: milSDi(st), stanze: stanzeDi(st), iq: iqDi(st), azioni: st.iqAzioni || 0 };
     });
     const celle = riepilogoCelle(citta, celleSbloccate);
     const req: Omit<RichiestaTutto, "seme"> = {
-      ingresso, citta: listaCitta.map(({ ed, gr, costo, pop, ids, mil, stanze, iq, azioni }) => ({ ids, ed, gr, costo, pop, mil, stanze, iq, azioni })), inv, scorte: { ...(candidati.scorte ?? {}) },
-      militare, alfa, quotaBeni: quotaBeni / 100, maxModifiche, tuttoVerde,
+      ingresso, citta: listaCitta.map(({ ed, gr, costo, pop, ids, mil, milS, stanze, iq, azioni }) => ({ ids, ed, gr, costo, pop, mil, milS, stanze, iq, azioni })), inv, scorte: { ...(candidati.scorte ?? {}) },
+      militare, alfa, quotaBeni: quotaBeni / 100, quotaSped: quotaSped / 100, maxModifiche, tuttoVerde,
       protezioneIq: { soglia: sogliaIq / 100, azioni: protIq.azioni, rosse: protIq.rosse, blu: protIq.blu },
       bersaglio: alfa < 1 && usaTps && scelto && stat ? { id: scelto.entityId, s: stat as unknown as Record<string, unknown>, age: scelto.era ?? eraGiocatore, tutteLeEre: isAllAgeBuildingId(scelto.entityId) } : null,
       popOggi: candidati.popolazioneLibera ?? 1e12, libere: celle.libere, strade: celle.stradeAttuali, tempoMs: DURATA_TUTTO_MS,
@@ -359,7 +369,7 @@ export default function PannelloTps({ citta, m, candidati, uso, setUso, bersagli
     const dati = {
       formato: "foe-optimizer-massimizza", versione: 1, data: new Date().toISOString(),
       citta: id ?? null, secondi: secondiPrima + secondiRef.current,
-      impostazioni: { slider, quotaBeni, maxModifiche, tuttoVerde, usaTps, conLimitati, soloSenzaStrada, protMil, protIq, sogliaIq, protProd,
+      impostazioni: { slider, quotaBeni, quotaSped, maxModifiche, tuttoVerde, usaTps, conLimitati, soloSenzaStrada, protMil, protIq, sogliaIq, protProd,
         ereBloccate: [...ereBloccate], uso, bersaglio },
       soluzioni: soluzioni.map(x => aIdentita(x, mp)),
     };
@@ -389,6 +399,7 @@ export default function PannelloTps({ citta, m, candidati, uso, setUso, bersagli
     const f = (v: unknown, k: string) => (v && typeof v === "object" && typeof (v as Record<string, unknown>)[k] === "boolean" ? (v as Record<string, boolean>)[k]! : undefined);
     const sl = num(im.slider, n => n >= 0 && n <= 100); if (sl !== undefined) setSlider(sl);
     const qb = num(im.quotaBeni, n => n >= 0 && n <= 100); if (qb !== undefined) cambiaQuotaBeni(qb);
+    const qs = num(im.quotaSped, n => n >= 0 && n <= 100); if (qs !== undefined) setQuotaSped(qs);
     const mm = num(im.maxModifiche, n => Number.isInteger(n) && n >= 0 && n <= 999); if (mm !== undefined) setMaxModifiche(mm);
     const so = num(im.sogliaIq, n => [100, 90, 75, 50].includes(n)); if (so !== undefined) setSogliaIq(so);
     for (const [v, set] of [[im.tuttoVerde, setTuttoVerde], [im.usaTps, setUsaTps], [im.conLimitati, setConLimitati], [im.soloSenzaStrada, setSoloSenzaStrada], [im.protMil, setProtMil]] as const) {
@@ -446,23 +457,27 @@ export default function PannelloTps({ citta, m, candidati, uso, setUso, bersagli
     return { tolti, aggiunti };
   };
   /** Ordinamento delle soluzioni (intestazioni cliccabili): di partenza per numero di modifiche. */
-  const [ordSol, setOrdSol] = useState<Ordine<"nTolti" | "nMessi" | "modifiche" | "pf" | "beni" | "voto" | "dCampi">>({ k: "voto", dir: -1 }); // (05/12/2026, utente) di base per Voto, dal migliore
-  const clicSol = (k: "nTolti" | "nMessi" | "modifiche" | "pf" | "beni" | "voto" | "dCampi") => setOrdSol(o => cambiaOrdine(o, k, x => (x === "modifiche" ? 1 : -1)));
+  const [ordSol, setOrdSol] = useState<Ordine<"nTolti" | "nMessi" | "modifiche" | "pf" | "beni" | "voto" | "dCampi" | "dSped">>({ k: "voto", dir: -1 }); // (05/12/2026, utente) di base per Voto, dal migliore
+  const clicSol = (k: "nTolti" | "nMessi" | "modifiche" | "pf" | "beni" | "voto" | "dCampi" | "dSped") => setOrdSol(o => cambiaOrdine(o, k, x => (x === "modifiche" ? 1 : -1)));
   // (04/12/2026, utente) ogni soluzione con quanto cambia il minimo dei Campi (alleati compresi)
   // (04/12/2026, utente) colonna Campi: sempre la variazione del totale delle quattro statistiche
   const totaleCampiOggi = useMemo(() => campiConBonus(candidati.militariOggi ?? []).reduce((a, x) => a + x, 0), [candidati.militariOggi]);
+  const totaleSpedOggi = useMemo(() => spedConBonus(candidati.militariOggi ?? []).reduce((a, x) => a + x, 0), [candidati.militariOggi]);
   const conCampi = useMemo(() => diradate.map(s => {
     const m2 = valori && candidati.militariConModifiche ? daSoluzione(s) : null;
-    const c = m2 && valori && candidati.militariConModifiche ? campiConBonus(candidati.militariConModifiche(m2, valori).righe) : null;
+    const righe = m2 && valori && candidati.militariConModifiche ? candidati.militariConModifiche(m2, valori).righe : null;
+    const c = righe ? campiConBonus(righe) : null, sp = righe ? spedConBonus(righe) : null;
     const dCampi = c ? c.reduce((a, x) => a + x, 0) - totaleCampiOggi : 0;
+    // (07/12/2026, utente) colonna Sped: variazione del totale delle quattro statistiche delle Spedizioni
+    const dSped = sp ? sp.reduce((a, x) => a + x, 0) - totaleSpedOggi : 0;
     // (05/12/2026, utente) edifici tolti e messi, per le colonne Tolti e Messi
     const nTolti = s.tolti.reduce((a, x) => a + x, 0), nMessi = s.messi.reduce((a, x) => a + x, 0);
-    return { ...s, dCampi, nTolti, nMessi };
+    return { ...s, dCampi, dSped, nTolti, nMessi };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }), [diradate, valori, candidati.militariConModifiche, totaleCampiOggi]);
+  }), [diradate, valori, candidati.militariConModifiche, totaleCampiOggi, totaleSpedOggi]);
   const ordinate = useMemo(() => ordina(conCampi, ordSol.dir, x => x[ordSol.k], x => String(x.modifiche).padStart(5, "0")), [conCampi, ordSol]);
   /** Colonne della tabella delle soluzioni (intestazione e righe uguali). */
-  const colonneSol = "grid grid-cols-[2.25rem_2.25rem_minmax(0,1fr)_3.5rem_3.75rem_3.75rem_3.75rem] gap-x-1";
+  const colonneSol = "grid grid-cols-[2.25rem_2.25rem_minmax(0,1fr)_3.5rem_3.75rem_3.75rem_3.75rem_3.75rem] gap-x-1";
   /** Carica una soluzione nelle liste (copie tolte e messe). */
   const scegli = (sol: SoluzioneTutto) => {
     const m2 = daSoluzione(sol);
@@ -476,6 +491,8 @@ export default function PannelloTps({ citta, m, candidati, uso, setUso, bersagli
   // ── Righe dei Campi (04/12/2026): le quattro statistiche con i bonus e il totale (il minimo tolto: confondeva)
   const campiOggi = campiConBonus(candidati.militariOggi ?? []);
   const campiDopo = militariDopo ? campiConBonus(militariDopo.righe) : campiOggi;
+  const spedOggi = spedConBonus(candidati.militariOggi ?? []);
+  const spedDopo = militariDopo ? spedConBonus(militariDopo.righe) : spedOggi;
   const somma = (q: readonly number[]) => q.reduce((a, x) => a + x, 0);
   type RigaMil = { k: string; icona?: string; nome: string; o: number; d: number; colore?: "red" | "blue"; evid?: boolean; titolo?: string; titoloGruppo?: { icona: string; nome: string; titolo: string } };
   // (04/12/2026, utente) le IQ: azioni in più e le quattro statistiche con i bonus dei GE
@@ -495,6 +512,13 @@ export default function PannelloTps({ citta, m, candidati, uso, setUso, bersagli
     { k: "c2", icona: I.iconCampiAtk_D, nome: t("campiAttBlu", uiLang) as string, o: campiOggi[2], d: campiDopo[2], colore: "blue" },
     { k: "c3", icona: I.iconCampiDef_D, nome: t("campiDifBlu", uiLang) as string, o: campiOggi[3], d: campiDopo[3], colore: "blue" },
     { k: "ctot", icona: I.iconCampi, nome: t("campiTotale", uiLang) as string, o: somma(campiOggi), d: somma(campiDopo), evid: true },
+    // (07/12/2026, utente) Spedizioni, subito sotto i Campi e nello stesso formato
+    { k: "s0", icona: I.iconSpedAtk_A, nome: t("campiAttRosso", uiLang) as string, o: spedOggi[0], d: spedDopo[0], colore: "red",
+      titoloGruppo: { icona: I.iconSpedizioni, nome: t("mmSchedaSpedTitolo", uiLang) as string, titolo: t("tpsTuttoColSpedTotTitle", uiLang) as string } },
+    { k: "s1", icona: I.iconSpedDef_A, nome: t("campiDifRosso", uiLang) as string, o: spedOggi[1], d: spedDopo[1], colore: "red" },
+    { k: "s2", icona: I.iconSpedAtk_D, nome: t("campiAttBlu", uiLang) as string, o: spedOggi[2], d: spedDopo[2], colore: "blue" },
+    { k: "s3", icona: I.iconSpedDef_D, nome: t("campiDifBlu", uiLang) as string, o: spedOggi[3], d: spedDopo[3], colore: "blue" },
+    { k: "stot", icona: I.iconSpedizioni, nome: t("campiTotale", uiLang) as string, o: somma(spedOggi), d: somma(spedDopo), evid: true },
     ...righeIq,
   ];
 
@@ -711,6 +735,25 @@ export default function PannelloTps({ citta, m, candidati, uso, setUso, bersagli
           {t("mmTuttoVerde", uiLang)}
         </button>
         </div>
+        {/* (07/12/2026, utente) terzo slider: quanto contano Campi e Spedizioni dentro la parte militare */}
+        <div className="mt-2 flex items-end gap-2">
+        <div className={`min-w-0 flex-1 ${slider === 0 ? "opacity-40" : ""}`} title={t("mmMixMilTitle", uiLang)}>
+          <div className="flex justify-between text-[11px] font-bold uppercase tracking-wide">
+            <span className={quotaSped < 50 ? "text-red-300" : "text-slate-500"}>{t("mmSchedaCampi", uiLang)}</span>
+            <span className="text-slate-400">{`${100 - quotaSped} / ${quotaSped}`}</span>
+            <span className={quotaSped > 50 ? "text-sky-300" : "text-slate-500"}>{t("mmSchedaSped", uiLang)}</span>
+          </div>
+          <input type="range" min={0} max={100} step={10} value={quotaSped} disabled={cercando} aria-label={t("mmMixMilTitle", uiLang)}
+            onInput={e => setQuotaSped(Number(e.currentTarget.value))} className="w-full accent-red-400 disabled:opacity-40" />
+        </div>
+        {/* (05/12/2026, utente) kit Immagazzina edificio in inventario: servono per togliere senza vendere */}
+        {candidati.kitImmagazzina !== undefined && (
+          <span className="flex shrink-0 items-center gap-1 rounded border border-slate-700 bg-slate-900 px-1.5 py-0.5 font-mono text-[12px] text-slate-200"
+            title={t("mmKitImmTitle", uiLang)}>
+            {formatInt(candidati.kitImmagazzina)}<img src={I.iconImm} alt={t("prodStoreBuilding", uiLang)} className="h-4 w-4 object-contain" />
+          </span>
+        )}
+        </div>
         {/* (04/12/2026, utente) al massimo tante modifiche (0 = nessun limite) */}
         <div className="mt-2 flex items-center gap-1.5">
         <label className="flex items-center gap-1.5 text-[12px] text-slate-300" title={t("mmMaxModTitle", uiLang)}>
@@ -721,13 +764,6 @@ export default function PannelloTps({ citta, m, candidati, uso, setUso, bersagli
             className="w-10 rounded border border-slate-700 bg-slate-900 px-1 py-0.5 text-right font-mono text-slate-200 disabled:opacity-40" />
           <span className="text-slate-500">{maxModifiche === 0 ? t("mmMaxModZero", uiLang) : ""}</span>
         </label>
-        {/* (05/12/2026, utente) kit Immagazzina edificio in inventario: servono per togliere senza vendere */}
-        {candidati.kitImmagazzina !== undefined && (
-          <span className="ml-auto flex items-center gap-1 rounded border border-slate-700 bg-slate-900 px-1.5 py-0.5 font-mono text-[12px] text-slate-200"
-            title={t("mmKitImmTitle", uiLang)}>
-            {formatInt(candidati.kitImmagazzina)}<img src={I.iconImm} alt={t("prodStoreBuilding", uiLang)} className="h-4 w-4 object-contain" />
-          </span>
-        )}
         </div>
         {/* (04/12/2026, utente) IQ da proteggere: le soluzioni non le fanno scendere sotto la soglia */}
         <div className="mt-2 flex flex-wrap items-center gap-1.5 text-[12px]" title={t("iqProteggiTitle", uiLang)}>
@@ -806,7 +842,7 @@ export default function PannelloTps({ citta, m, candidati, uso, setUso, bersagli
       {/* (04/12/2026, utente) soluzioni a destra, alte quanto la tabella a sinistra (l'avvertenza è sotto i comandi) */}
       {/* sempre presente (anche vuota), così le colonne non si spostano quando arrivano le soluzioni */}
       {(
-        <div className="relative my-2 min-h-[24.75rem] w-[23.5rem] shrink-0 self-stretch">
+        <div className="relative my-2 min-h-[24.75rem] w-[27.5rem] shrink-0 self-stretch">
           <div className="absolute inset-0 flex flex-col rounded border border-slate-800">
             {/* (05/12/2026, utente) checkpoint: prima riga, sopra l'intestazione */}
             <div className="flex items-center gap-1.5 border-b border-slate-800 bg-slate-900 px-2 py-1 text-[11px]">
@@ -832,6 +868,7 @@ export default function PannelloTps({ citta, m, candidati, uso, setUso, bersagli
                 <Intestazione o={ordSol} k="pf" testo="PF" onClic={clicSol} uiLang={uiLang} destra />
                 <Intestazione o={ordSol} k="beni" testo={t("tpsTuttoColBeni", uiLang) as string} onClic={clicSol} uiLang={uiLang} destra />
                 <span title={t("tpsTuttoColCampiTotTitle", uiLang) as string}><Intestazione o={ordSol} k="dCampi" testo={t("mmSchedaCampi", uiLang) as string} onClic={clicSol} uiLang={uiLang} destra /></span>
+                <span title={t("tpsTuttoColSpedTotTitle", uiLang) as string}><Intestazione o={ordSol} k="dSped" testo={t("mmSchedaSped", uiLang) as string} onClic={clicSol} uiLang={uiLang} destra /></span>
                 <span title={t("tpsTuttoColVotoTitle", uiLang) as string}><Intestazione o={ordSol} k="voto" testo={t("tpsTuttoColVoto", uiLang) as string} onClic={clicSol} uiLang={uiLang} destra /></span>
               </div>
               {ordinate.map(sol => (
@@ -848,6 +885,7 @@ export default function PannelloTps({ citta, m, candidati, uso, setUso, bersagli
                   <span className={`text-right ${sol.pf >= 0 ? "text-emerald-300" : "text-red-400"}`}>{sol.pf >= 0 ? "+" : "−"}{formatInt(Math.abs(Math.round(sol.pf)))}</span>
                   <span className={`text-right ${sol.beni >= 0 ? "text-emerald-300" : "text-red-400"}`}>{sol.beni >= 0 ? "+" : "−"}{formatInt(Math.abs(Math.round(sol.beni)))}</span>
                   <span className={`text-right ${Math.round(sol.dCampi) > 0 ? "text-emerald-300" : Math.round(sol.dCampi) < 0 ? "text-red-400" : "text-slate-500"}`}>{Math.round(sol.dCampi) === 0 ? "0" : `${sol.dCampi > 0 ? "+" : "−"}${formatInt(Math.abs(Math.round(sol.dCampi)))}`}</span>
+                  <span className={`text-right ${Math.round(sol.dSped) > 0 ? "text-emerald-300" : Math.round(sol.dSped) < 0 ? "text-red-400" : "text-slate-500"}`}>{Math.round(sol.dSped) === 0 ? "0" : `${sol.dSped > 0 ? "+" : "−"}${formatInt(Math.abs(Math.round(sol.dSped)))}`}</span>
                   <span className={`text-right font-bold ${sol.voto > 0 ? "text-amber-200" : "text-red-400"}`}>{sol.voto >= 0 ? "+" : "−"}{formatDecimal(Math.abs(sol.voto), 1)}%</span>
                 </button>
               ))}

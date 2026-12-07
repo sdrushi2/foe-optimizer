@@ -1578,18 +1578,6 @@ export default function PlannerView({ cityMapBuildings: cittaProfilo, cityMapUnl
         </div>
       )}
       {videoAperto && <div className="px-3 pt-2"><VideoTutorial uiLang={uiLang} /></div>}
-      {pannelloModifica && !esterna && (
-        <ModificaCitta citta={cittaVera} cittaModificata={cityMapBuildings} modifiche={modifiche} setModifiche={setModifiche}
-          candidati={candidati} celleSbloccate={problem.cells.size} scollegati={scollegatiIniziali} bloccato={running && !paused} inCorsa={running}
-          onChiudi={() => setPannelloModifica(false)} visitata={visitata} uiLang={uiLang} />
-      )}
-      {pannelloMassimizza && !esterna && !visitata && (
-        <MassimizzaProduzioni citta={cittaVera} candidati={candidati} celleSbloccate={problem.cells.size - celleSpazi(modifiche)}
-          stato={statoMassimizza} setStato={setStatoMassimizza} scollegati={scollegatiIniziali} daCollegare={scollegatiDaCollegare}
-          bloccato={running && !paused} inCorsa={running}
-          onApplica={m => { setModifiche({ ...m, ...(modifiche.spazi?.length ? { spazi: modifiche.spazi } : {}) }); setPannelloMassimizza(false); setPannelloModifica(true); }}
-          onChiudi={() => setPannelloMassimizza(false)} uiLang={uiLang} />
-      )}
       {problem.geRifornimento.length > 0 && militari > 0 && (
         // Militari da collegare comunque alla strada (solo con Alcatraz / Nave,
         // gli unici casi in cui si può scegliere): sempre visibile, senza
@@ -1654,6 +1642,20 @@ export default function PlannerView({ cityMapBuildings: cittaProfilo, cityMapUnl
             );
           })}
         </div>
+      )}
+      {/* (07/12/2026, utente) gli interruttori (militari, scollegati, anelli staccati) stanno prima
+          dei pannelli Modifica & Massimizza e Incrementa, all'inizio della pagina */}
+      {pannelloModifica && !esterna && (
+        <ModificaCitta citta={cittaVera} cittaModificata={cityMapBuildings} modifiche={modifiche} setModifiche={setModifiche}
+          candidati={candidati} celleSbloccate={problem.cells.size} scollegati={scollegatiIniziali} bloccato={running && !paused} inCorsa={running}
+          onChiudi={() => setPannelloModifica(false)} visitata={visitata} uiLang={uiLang} />
+      )}
+      {pannelloMassimizza && !esterna && !visitata && (
+        <MassimizzaProduzioni citta={cittaVera} candidati={candidati} celleSbloccate={problem.cells.size - celleSpazi(modifiche)}
+          stato={statoMassimizza} setStato={setStatoMassimizza} scollegati={scollegatiIniziali} daCollegare={scollegatiDaCollegare}
+          bloccato={running && !paused} inCorsa={running}
+          onApplica={m => { setModifiche({ ...m, ...(modifiche.spazi?.length ? { spazi: modifiche.spazi } : {}) }); setPannelloMassimizza(false); setPannelloModifica(true); }}
+          onChiudi={() => setPannelloMassimizza(false)} uiLang={uiLang} />
       )}
       {mancanti && (
         <div className="fixed-tooltip max-w-sm border border-red-700/60"
