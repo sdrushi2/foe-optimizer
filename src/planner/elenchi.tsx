@@ -8,7 +8,7 @@ import type { ReactNode } from "react";
 import { t, type UiLang } from "../data/ui-strings";
 import { formatDecimal } from "../utils/format";
 import { MAP_COLOR_GREAT_BUILDING, MAP_COLOR_MILITARY, MAP_COLOR_MILITARY2, MAP_COLOR_NO_ROAD_REQUIRED, MAP_COLOR_ROAD2_REQUIRED, MAP_COLOR_ROAD_REQUIRED } from "../components/cityMapPng";
-import type { CandidatoPlanner } from "./modificheCitta";
+import type { CandidatoPlanner, MostraKit } from "./modificheCitta";
 
 export interface Ordine<K extends string> { k: K; dir: 1 | -1 }
 
@@ -55,4 +55,37 @@ export function Colore({ c }: { c: Pick<CandidatoPlanner, "roadLevel" | "isGreat
   const col = c.isGreatBuilding ? MAP_COLOR_GREAT_BUILDING : c.isMilitary ? (c.roadLevel >= 2 ? MAP_COLOR_MILITARY2 : MAP_COLOR_MILITARY)
     : c.roadLevel >= 2 ? MAP_COLOR_ROAD2_REQUIRED : c.roadLevel > 0 ? MAP_COLOR_ROAD_REQUIRED : MAP_COLOR_NO_ROAD_REQUIRED;
   return <span className="inline-block h-2.5 w-2.5 shrink-0 rounded-sm" style={{ background: col }} />;
+}
+
+/** (07/12/2026, utente) Sempre quattro pulsanti, in quest'ordine: « togli tutte, − togli una,
+ *  + metti una, » metti tutte. Un'azione assente = pulsante spento. `badge` (−N / +N) prima. */
+export function QuattroPulsanti({ badge, togliTutte, togliUna, mettiUna, mettiTutte, titoli, bloccato = false }: {
+  badge?: ReactNode; togliTutte?: () => void; togliUna?: () => void; mettiUna?: () => void; mettiTutte?: () => void;
+  titoli: readonly [string, string, string, string]; bloccato?: boolean;
+}) {
+  const base = "h-6 w-6 shrink-0 rounded border text-[13px] font-bold leading-none disabled:opacity-30";
+  const rosso = `${base} border-red-800 text-red-300 hover:bg-red-950`, verde = `${base} border-emerald-700 text-emerald-300 hover:bg-emerald-950`;
+  const voci: Array<[string, (() => void) | undefined, string]> = [["«", togliTutte, rosso], ["−", togliUna, rosso], ["+", mettiUna, verde], ["»", mettiTutte, verde]];
+  return (
+    <span className="flex items-center justify-end gap-1">
+      {badge}
+      {voci.map(([segno, azione, classe], i) => (
+        <button key={segno} type="button" disabled={bloccato || !azione} onClick={azione} title={titoli[i]} aria-label={titoli[i]} className={classe}>{segno}</button>
+      ))}
+    </span>
+  );
+}
+
+/** (07/12/2026, utente) Badge KIT come nella tab Inventario: giallo (fabbricato coi kit) o azzurro
+ *  INV + KIT (già in inventario, migliorato); passandoci sopra lo stesso riquadro dei kit necessari. */
+export function BadgeKit({ c, mostra }: { c: Pick<CandidatoPlanner, "daKit" | "kit">; mostra?: MostraKit }) {
+  if (!c.daKit) return null;
+  const k = c.kit, inv = k?.badge === "INV_UPGRADED";
+  return (
+    <span className={`inline-block shrink-0 cursor-help rounded border px-1 font-mono text-[11px] font-bold ${inv ? "border-sky-800 bg-sky-950/60 text-sky-300" : "border-amber-500/40 bg-amber-500/15 text-amber-400"}`}
+      onMouseEnter={e => { if (!k || !mostra) return; const r = e.currentTarget.getBoundingClientRect(); const { badge: _b, ...dati } = k; mostra({ x: r.left, y: r.bottom, ...dati }); }}
+      onMouseLeave={() => mostra?.(null)}>
+      {inv ? "INV + KIT" : "KIT"}
+    </span>
+  );
 }

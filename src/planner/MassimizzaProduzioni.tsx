@@ -19,7 +19,7 @@ import { formatDecimal, formatInt } from "../utils/format";
 import * as I from "../assets/icons";
 import { SET_DI_EDIFICI } from "./catene";
 import TabellaDifferenze, { Pop } from "./TabellaDifferenze";
-import { Area, cambiaOrdine, Colore, Eff, Intestazione, Num, ordina, type Ordine } from "./elenchi";
+import { Area, BadgeKit, cambiaOrdine, Colore, Eff, Intestazione, Num, ordina, QuattroPulsanti, type Ordine } from "./elenchi";
 import { applicaModifiche, contaModifiche, deltaModifiche, NESSUNA_MODIFICA, riepilogoCelle, type CandidatiPlanner, type CandidatoEra, type CandidatoPlanner, type Modifiche } from "./modificheCitta";
 import { popolazioneDopo, boostObiettivo, chiaveAggiunto, chiaveInv, copieDisponibili, eraInferiore, risorseUsate, obiettivo, OBIETTIVI, produce, totaleObiettivo, valoreObiettivo, vociCitta, type IdObiettivo } from "./massimizza";
 
@@ -145,6 +145,15 @@ export default function MassimizzaProduzioni({ citta, candidati, celleSbloccate,
   };
   const aggiungi = (r: CandidatoEra) =>
     setM({ ...m, aggiunti: [...m.aggiunti, { uid: `mx-${Date.now().toString(36)}-${++contatoreUid}`, c: r.c, fonte: "inv", riga: r.key, ...(r.era ? { era: r.era } : {}) }] });
+  const rimettiTutte = (ids: string[]) => {
+    const tolti = new Set(m.tolti);
+    for (const id of ids) tolti.delete(id);
+    setM({ ...m, tolti });
+  };
+  /** (07/12/2026) » : tutte le copie disponibili in una volta; « : via tutte quelle aggiunte. */
+  const aggiungiN = (r: CandidatoEra, n: number) =>
+    setM({ ...m, aggiunti: [...m.aggiunti, ...Array.from({ length: n }, () => ({ uid: `mx-${Date.now().toString(36)}-${++contatoreUid}`, c: r.c, fonte: "inv" as const, riga: r.key, ...(r.era ? { era: r.era } : {}) }))] });
+  const togliAggiunti = (key: string) => setM({ ...m, aggiunti: m.aggiunti.filter(a => chiaveAggiunto(a) !== key) });
   const togliAggiunto = (key: string) => {
     const i = m.aggiunti.map(chiaveAggiunto).lastIndexOf(key);
     if (i >= 0) setM({ ...m, aggiunti: m.aggiunti.filter((_, j) => j !== i) });
@@ -195,9 +204,8 @@ export default function MassimizzaProduzioni({ citta, candidati, celleSbloccate,
   const etichettaEra = (era: string | undefined, inferiore: boolean) => inferiore && era
     ? <span className="shrink-0 whitespace-nowrap rounded border border-orange-800 px-1 text-[10px] text-orange-300" title={t("mxEraInferiore", uiLang)}>▼ {ageName(era, uiLang)}</span>
     : null;
-  const pulsante = "h-6 w-6 shrink-0 rounded border text-[13px] font-bold leading-none disabled:opacity-30";
-  const colonneL = "grid grid-cols-[minmax(0,1fr)_56px_76px_52px_52px_116px] items-center gap-x-2";
-  const colonneR = "grid grid-cols-[minmax(0,1fr)_56px_76px_64px_52px_52px_88px] items-center gap-x-2";
+  const colonneL = "grid grid-cols-[minmax(0,1fr)_56px_76px_52px_52px_148px] items-center gap-x-2";
+  const colonneR = "grid grid-cols-[minmax(0,1fr)_56px_76px_64px_52px_52px_148px] items-center gap-x-2";
 
   return (
     <div className="mx-3 mt-3 rounded border-2 border-emerald-600/70 bg-slate-950/70 p-3 text-[13px]">
@@ -260,15 +268,11 @@ export default function MassimizzaProduzioni({ citta, candidati, celleSbloccate,
                   <Pop v={g.pop} className="justify-self-center" />
                   <Eff v={g.eff} />
                   <Num className="text-slate-200">{restano}</Num>
-                  <span className="flex items-center justify-end gap-1">
-                    {k > 0 && <span className="rounded bg-red-700 px-1 font-mono text-[11px] font-bold text-white">−{k}</span>}
-                    {k > 0 && <button type="button" onClick={() => rimetti(g.ids)} title={t("mxRimetti", uiLang)}
-                      className={`${pulsante} border-slate-600 text-slate-300 hover:bg-slate-800`}>↺</button>}
-                    <button type="button" disabled={!restano} onClick={() => togli(g.ids, true)} title={t("mxTogliTutte", uiLang)} aria-label={t("mxTogliTutte", uiLang)}
-                      className={`${pulsante} border-red-800 text-red-300 hover:bg-red-950`}>«</button>
-                    <button type="button" disabled={!restano} onClick={() => togli(g.ids, false)} title={t("mxTogliUna", uiLang)} aria-label={t("mxTogliUna", uiLang)}
-                      className={`${pulsante} border-red-800 text-red-300 hover:bg-red-950`}>−</button>
-                  </span>
+                  <QuattroPulsanti
+                    badge={k > 0 && <span className="rounded bg-red-700 px-1 font-mono text-[11px] font-bold text-white">−{k}</span>}
+                    togliTutte={restano ? () => togli(g.ids, true) : undefined} togliUna={restano ? () => togli(g.ids, false) : undefined}
+                    mettiUna={k ? () => rimetti(g.ids) : undefined} mettiTutte={k ? () => rimettiTutte(g.ids) : undefined}
+                    titoli={[t("mxTogliTutte", uiLang), t("mxTogliUna", uiLang), t("mxRimetti", uiLang), t("mxRimettiTutte", uiLang)]} />
                 </div>
               );
             })}
@@ -308,7 +312,7 @@ export default function MassimizzaProduzioni({ citta, candidati, celleSbloccate,
                     <span className="flex min-w-0 items-center gap-1.5">
                       <Colore c={x.r.c} />
                       <span className={`truncate ${messi ? "text-emerald-300" : "text-slate-200"}`} title={x.r.c.name}>{x.r.c.name}</span>
-                      {x.r.c.daKit && <span className="shrink-0 rounded border border-teal-700 px-1 text-[10px] font-bold text-teal-300" title={t("mxKitTitle", uiLang)}>KIT</span>}
+                      <BadgeKit c={x.r.c} mostra={candidati.mostraKit} />
                       {etichettaEra(x.r.era, x.inferiore)}
                     </span>
                     <Area w={x.r.c.w} h={x.r.c.h} />
@@ -321,13 +325,11 @@ export default function MassimizzaProduzioni({ citta, candidati, celleSbloccate,
                       <Num className="text-amber-200">{num(x.v)}</Num>
                     </>}
                     <Num className="text-slate-200">{resta}</Num>
-                    <span className="flex items-center justify-end gap-1">
-                      {messi > 0 && <span className="rounded bg-emerald-700 px-1 font-mono text-[11px] font-bold text-white">+{messi}</span>}
-                      {messi > 0 && <button type="button" onClick={() => togliAggiunto(x.key)} title={t("mxTogliAggiunta", uiLang)} aria-label={t("mxTogliAggiunta", uiLang)}
-                        className={`${pulsante} border-slate-600 text-slate-300 hover:bg-slate-800`}>−</button>}
-                      <button type="button" disabled={resta <= 0} onClick={() => aggiungi(x.r)} title={t("mxAggiungiUna", uiLang)} aria-label={t("mxAggiungiUna", uiLang)}
-                        className={`${pulsante} border-emerald-700 text-emerald-300 hover:bg-emerald-950`}>+</button>
-                    </span>
+                    <QuattroPulsanti
+                      badge={messi > 0 && <span className="rounded bg-emerald-700 px-1 font-mono text-[11px] font-bold text-white">+{messi}</span>}
+                      togliTutte={messi ? () => togliAggiunti(x.key) : undefined} togliUna={messi ? () => togliAggiunto(x.key) : undefined}
+                      mettiUna={resta > 0 ? () => aggiungi(x.r) : undefined} mettiTutte={resta > 0 ? () => aggiungiN(x.r, resta) : undefined}
+                      titoli={[t("mxTogliAggiunte", uiLang), t("mxTogliAggiunta", uiLang), t("mxAggiungiUna", uiLang), t("mxAggiungiTutte", uiLang)]} />
                   </div>
                 </div>);
               })}

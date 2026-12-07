@@ -16,7 +16,7 @@ import { FALLBACK_ERA, ageName } from "../data/ages";
 import { anelliSenzaInizio } from "./catene";
 import TabellaDifferenze, { Pop } from "./TabellaDifferenze";
 import PannelloTps, { type Bersaglio, type UsoTps } from "./PannelloTps";
-import { Area, cambiaOrdine, Colore, Eff, Intestazione, Num, ordina, type Ordine } from "./elenchi";
+import { Area, BadgeKit, cambiaOrdine, Colore, Eff, Intestazione, Num, ordina, QuattroPulsanti, type Ordine } from "./elenchi";
 import { formatInt } from "../utils/format";
 import { iconPop } from "../assets/icons";
 import { MM_USO_TPS_KEY } from "../utils/storage";
@@ -117,6 +117,15 @@ export default function ModificaCitta({ citta, cittaModificata, modifiche, setMo
     const tolti = new Set(modifiche.tolti); tolti.delete(id);
     setModifiche({ ...modifiche, tolti });
   };
+  const rimettiTutte = (ids: string[]) => {
+    const tolti = new Set(modifiche.tolti);
+    for (const id of ids) tolti.delete(id);
+    setModifiche({ ...modifiche, tolti });
+  };
+  /** (07/12/2026) » : `n` copie in una volta. */
+  const aggiungiN = (c: CandidatoPlanner, fonte: Aggiunto["fonte"], n: number, r?: CandidatoEra) =>
+    setModifiche({ ...modifiche, aggiunti: [...modifiche.aggiunti, ...Array.from({ length: n }, (): Aggiunto => ({ uid: `${Date.now().toString(36)}-${++contatoreUid}`, c, fonte, ...(r ? { riga: r.key } : {}), ...(r?.era ? { era: r.era } : {}) }))] });
+  const togliTutti = (cond: (a: Aggiunto) => boolean) => setModifiche({ ...modifiche, aggiunti: modifiche.aggiunti.filter(a => !cond(a)) });
   const aggiungi = (c: CandidatoPlanner, fonte: Aggiunto["fonte"], r?: CandidatoEra) =>
     setModifiche({ ...modifiche, aggiunti: [...modifiche.aggiunti, { uid: `${Date.now().toString(36)}-${++contatoreUid}`, c, fonte, ...(r ? { riga: r.key } : {}), ...(r?.era ? { era: r.era } : {}) }] });
   // (07/12/2026, utente) spazi vuoti: restano con le soluzioni di Massimizza (Ripristina città li toglie)
@@ -156,9 +165,11 @@ export default function ModificaCitta({ citta, cittaModificata, modifiche, setMo
       copieDisponibili(r.c, usatiInv.get(r.key) ?? 0, usate, candidati.scorte)), r => r.c.name), r => (usatiInv.get(r.key) ?? 0) > 0);
   }, [righeInv, q, ordineAgg, usatiInv, usate, candidati.scorte]); // eslint-disable-line react-hooks/exhaustive-deps
   const database = useMemo(() => {
-    if (q.length < 2) return [];
-    const l = candidati.database.filter(f => norm(f.name).includes(q) || f.livelli.some(x => norm(x.name).includes(q)));
+    // (07/12/2026, utente) le famiglie con edifici già aggiunti restano sempre in elenco (in cima),
+    // qualunque sia la ricerca: si vede sempre cosa si è messo dal database
     const messi = new Set(modifiche.aggiunti.filter(a => a.fonte === "db").map(a => a.c.entityId));
+    const l = candidati.database.filter(f => f.livelli.some(x => messi.has(x.entityId))
+      || (q.length >= 2 && (norm(f.name).includes(q) || f.livelli.some(x => norm(x.name).includes(q)))));
     return primaModificati(ordina(l, ordineAgg.dir, f => { const c = f.livelli[livelloDi(f)]!;
       return valoreOrdine(ordineAgg.k, f.name, c.w, c.h, popDi(c.entityId, "db"), candidati.efficienza.get(c.entityId), ordineAgg.dir, 0); }, f => f.name), f => f.livelli.some(x => messi.has(x.entityId)));
   }, [candidati.database, q, ordineAgg, livelloScelto, modifiche.aggiunti]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -189,8 +200,8 @@ export default function ModificaCitta({ citta, cittaModificata, modifiche, setMo
   const aggiuntiPer = new Map<string, number>();
   for (const a of modifiche.aggiunti) aggiuntiPer.set(a.c.entityId, (aggiuntiPer.get(a.c.entityId) ?? 0) + 1);
   const pulsante = "h-6 w-6 shrink-0 rounded border text-[13px] font-bold leading-none disabled:opacity-30";
-  const colonneCitta = "grid grid-cols-[minmax(0,1fr)_56px_76px_52px_52px_116px] items-center gap-x-2";
-  const colonneAgg = "grid grid-cols-[minmax(0,1fr)_56px_76px_52px_52px_88px] items-center gap-x-2";
+  const colonneCitta = "grid grid-cols-[minmax(0,1fr)_56px_76px_52px_52px_148px] items-center gap-x-2";
+  const colonneAgg = "grid grid-cols-[minmax(0,1fr)_56px_76px_52px_52px_148px] items-center gap-x-2";
 
   return (
     <div className="mx-3 mt-3 rounded border-2 border-teal-600/70 bg-slate-950/70 p-3 text-[13px]">
@@ -268,15 +279,11 @@ export default function ModificaCitta({ citta, cittaModificata, modifiche, setMo
                   <Pop v={g.pop} className="justify-self-center" />
                   <Eff v={candidati.efficienza.get(g.entityId)} />
                   <Num className="text-slate-200">{restano}</Num>
-                  <span className="flex items-center justify-end gap-1">
-                    {k > 0 && <span className="rounded bg-red-700 px-1 font-mono text-[11px] font-bold text-white">−{k}</span>}
-                    {k > 0 && <button type="button" disabled={bloccato} onClick={() => rimetti(g.ids)} title={t("plannerEditUndo", uiLang)}
-                      className={`${pulsante} border-slate-600 text-slate-300 hover:bg-slate-800`}>↺</button>}
-                    <button type="button" disabled={bloccato || !restano} onClick={() => togli(g.ids, true)} title={t("mxTogliTutte", uiLang)} aria-label={t("mxTogliTutte", uiLang)}
-                      className={`${pulsante} border-red-800 text-red-300 hover:bg-red-950`}>«</button>
-                    <button type="button" disabled={bloccato || !restano} onClick={() => togli(g.ids)} title={t("plannerEditRemove", uiLang)} aria-label={t("plannerEditRemove", uiLang)}
-                      className={`${pulsante} border-red-800 text-red-300 hover:bg-red-950`}>−</button>
-                  </span>
+                  <QuattroPulsanti bloccato={bloccato}
+                    badge={k > 0 && <span className="rounded bg-red-700 px-1 font-mono text-[11px] font-bold text-white">−{k}</span>}
+                    togliTutte={restano ? () => togli(g.ids, true) : undefined} togliUna={restano ? () => togli(g.ids) : undefined}
+                    mettiUna={k ? () => rimetti(g.ids) : undefined} mettiTutte={k ? () => rimettiTutte(g.ids) : undefined}
+                    titoli={[t("mxTogliTutte", uiLang), t("mxTogliUna", uiLang), t("mxRimetti", uiLang), t("mxRimettiTutte", uiLang)]} />
                 </div>
               );
             })}
@@ -354,26 +361,24 @@ export default function ModificaCitta({ citta, cittaModificata, modifiche, setMo
                     <span className="flex min-w-0 items-center gap-1.5">
                       <Colore c={c} />
                       <span className={`truncate ${usati ? "text-emerald-300" : "text-slate-200"}`} title={c.name}>{c.name}</span>
-                      {c.daKit && <span className="shrink-0 rounded border border-teal-700 px-1 text-[10px] font-bold text-teal-300" title={t("mxKitTitle", uiLang)}>KIT</span>}
+                      <BadgeKit c={c} mostra={candidati.mostraKit} />
                       {eraInferiore(r.era, candidati.eraGiocatore) && r.era && <span className="shrink-0 whitespace-nowrap rounded border border-orange-800 px-1 text-[10px] text-orange-300" title={t("mxEraInferiore", uiLang)}>▼ {ageName(r.era, uiLang)}</span>}
                     </span>
                     <Area w={c.w} h={c.h} />
                     <Pop v={popDi(c.entityId, "inv", r.era)} className="justify-self-center" />
                     <Eff v={candidati.efficienza.get(c.entityId)} />
                     <Num className="text-slate-200">{resta}</Num>
-                    <span className="flex items-center justify-end gap-1">
-                      {usati > 0 && <span className="rounded bg-emerald-700 px-1 font-mono text-[11px] font-bold text-white">+{usati}</span>}
-                      {usati > 0 && <button type="button" disabled={bloccato} onClick={() => togliUltimo(a => a.fonte === "inv" && chiaveAggiunto(a) === r.key)}
-                        title={t("mxTogliAggiunta", uiLang)} aria-label={t("mxTogliAggiunta", uiLang)} className={`${pulsante} border-slate-600 text-slate-300 hover:bg-slate-800`}>−</button>}
-                      <button type="button" disabled={bloccato || resta <= 0} onClick={() => aggiungi(c, "inv", r)} title={t("plannerEditAddOne", uiLang)} aria-label={t("plannerEditAddOne", uiLang)}
-                        className={`${pulsante} border-emerald-700 text-emerald-300 hover:bg-emerald-950`}>+</button>
-                    </span>
+                    <QuattroPulsanti bloccato={bloccato}
+                      badge={usati > 0 && <span className="rounded bg-emerald-700 px-1 font-mono text-[11px] font-bold text-white">+{usati}</span>}
+                      togliTutte={usati ? () => togliTutti(a => a.fonte === "inv" && chiaveAggiunto(a) === r.key) : undefined}
+                      togliUna={usati ? () => togliUltimo(a => a.fonte === "inv" && chiaveAggiunto(a) === r.key) : undefined}
+                      mettiUna={resta > 0 ? () => aggiungi(c, "inv", r) : undefined} mettiTutte={resta > 0 ? () => aggiungiN(c, "inv", resta, r) : undefined}
+                      titoli={[t("mxTogliAggiunte", uiLang), t("mxTogliAggiunta", uiLang), t("mxAggiungiUna", uiLang), t("mxAggiungiTutte", uiLang)]} />
                   </div>
                 );
               }))}
-            {scheda === "db" && (q.length < 2
-              ? <div className="p-2 text-slate-500">{t("plannerEditTypeToSearch", uiLang)}</div>
-              : database.length === 0 ? <div className="p-2 text-slate-500">{t("plannerEditNoResults", uiLang)}</div>
+            {scheda === "db" && (database.length === 0
+              ? <div className="p-2 text-slate-500">{t(q.length < 2 ? "plannerEditTypeToSearch" : "plannerEditNoResults", uiLang)}</div>
               : <>
                 {database.slice(0, LIMITE_RISULTATI).map(f => {
                   const i = livelloDi(f);
@@ -397,17 +402,18 @@ export default function ModificaCitta({ citta, cittaModificata, modifiche, setMo
                       <Pop v={popDi(c.entityId, "db")} className="justify-self-center" />
                       <Eff v={candidati.efficienza.get(c.entityId)} />
                       <span />
-                      <span className="flex items-center justify-end gap-1">
-                        {k > 0 && <span className="rounded bg-emerald-700 px-1 font-mono text-[11px] font-bold text-white">+{k}</span>}
-                        {k > 0 && <button type="button" disabled={bloccato} onClick={() => togliUltimo(a => a.fonte === "db" && ids.has(a.c.entityId))}
-                          title={t("mxTogliAggiunta", uiLang)} aria-label={t("mxTogliAggiunta", uiLang)} className={`${pulsante} border-slate-600 text-slate-300 hover:bg-slate-800`}>−</button>}
-                        <button type="button" disabled={bloccato} onClick={() => aggiungi(c, "db")} title={t("plannerEditAddOne", uiLang)} aria-label={t("plannerEditAddOne", uiLang)}
-                          className={`${pulsante} border-emerald-700 text-emerald-300 hover:bg-emerald-950`}>+</button>
-                      </span>
+                      {/* dal database non c'è un numero di copie: » resta spento */}
+                      <QuattroPulsanti bloccato={bloccato}
+                        badge={k > 0 && <span className="rounded bg-emerald-700 px-1 font-mono text-[11px] font-bold text-white">+{k}</span>}
+                        togliTutte={k ? () => togliTutti(a => a.fonte === "db" && ids.has(a.c.entityId)) : undefined}
+                        togliUna={k ? () => togliUltimo(a => a.fonte === "db" && ids.has(a.c.entityId)) : undefined}
+                        mettiUna={() => aggiungi(c, "db")}
+                        titoli={[t("mxTogliAggiunte", uiLang), t("mxTogliAggiunta", uiLang), t("mxAggiungiUna", uiLang), t("mxAggiungiTutte", uiLang)]} />
                     </div>
                   );
                 })}
                 {database.length > LIMITE_RISULTATI && <div className="p-2 text-slate-500">{t("plannerEditMoreResults", uiLang, database.length - LIMITE_RISULTATI)}</div>}
+                {q.length < 2 && <div className="border-t border-slate-800 p-2 text-slate-500">{t("plannerEditTypeToSearch", uiLang)}</div>}
               </>)}
           </div>
           </>}

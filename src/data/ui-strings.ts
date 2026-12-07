@@ -3131,6 +3131,9 @@ const UI_STRINGS = {
   mxRimetti: { it: "Rimetti una copia", en: "Put one copy back" },
   mxAggiungiUna: { it: "Aggiungi una copia", en: "Add one copy" },
   mxTogliAggiunta: { it: "Togli una copia aggiunta", en: "Remove one added copy" },
+  mxRimettiTutte: { it: "Rimetti tutte le copie", en: "Put all copies back" },
+  mxTogliAggiunte: { it: "Togli tutte le copie aggiunte", en: "Remove all added copies" },
+  mxAggiungiTutte: { it: "Aggiungi tutte le copie disponibili", en: "Add all available copies" },
   mxAlleato: { it: "alleato", en: "ally" },
   mxAlleatoTitle: { it: "Ospita un alleato: togliendolo lo perdi", en: "Hosts an ally: removing it loses the ally" },
   mxInattivo: { it: "inattivo", en: "inactive" },
@@ -3139,10 +3142,6 @@ const UI_STRINGS = {
   mxScollegatoTitle: { it: "Scollegato dalla strada: oggi non produce", en: "Not connected to a road: it doesn't produce now" },
   mxSetTitle: { it: "Fa parte di un set: togliendolo il set perde il bonus", en: "Part of a set: removing it loses the set bonus" },
   mxEraInferiore: { it: "Era inferiore alla tua", en: "Older than your era" },
-  mxKitTitle: {
-    it: "Si costruisce con i kit: usandoli, gli edifici che hanno bisogno degli stessi kit spariscono dalla lista",
-    en: "Built with kits: once you use them, buildings that need the same kits disappear from the list",
-  },
   mxEffNota: {
     it: "L'efficienza (con i tuoi pesi) è solo un'informazione: decidi tu cosa togliere. « toglie tutte le copie della riga.",
     en: "Efficiency (with your weights) is only for information: you decide what to remove. « removes every copy in the row.",
@@ -3335,7 +3334,6 @@ const UI_STRINGS = {
     it: (l: number, s: number) => `Sulla carta c'è spazio (${l} celle libere per le strade, oggi la città ne usa ${s}), ma non è detto che gli edifici aggiunti ci stiano: dipende da quanto il Planner riesce a ottimizzare.`,
     en: (l: number, s: number) => `On paper there is room (${l} free cells for roads, the city uses ${s} now), but the added buildings may not fit: it depends on how well the Planner can optimize.`,
   },
-  plannerEditUndo: { it: "Annulla questa modifica", en: "Undo this change" },
   plannerEditDeltaTitle: { it: "Cosa cambia con queste modifiche", en: "What these changes do" },
   plannerEditDeltaArea: { it: "Celle occupate dagli edifici", en: "Cells taken by buildings" },
   plannerEditDeltaEraMax: {
@@ -3353,7 +3351,6 @@ const UI_STRINGS = {
   plannerEditInCity: { it: "In città", en: "In the city" },
   plannerEditSearch: { it: "Cerca…", en: "Search…" },
   plannerEditLevelLabel: { it: "Livello", en: "Level" },
-  plannerEditRemove: { it: "Togli un edificio", en: "Remove one building" },
   plannerEditAdd: { it: "Aggiungi", en: "Add" },
   plannerEditFromInventory: { it: "Inventario", en: "Inventory" },
   plannerSpaceTab: { it: "Spazio vuoto", en: "Empty space" },
@@ -3373,7 +3370,6 @@ const UI_STRINGS = {
     it: "Inventario vuoto: importalo con la bacchetta magica.",
     en: "Empty inventory: import it with the magic wand.",
   },
-  plannerEditAddOne: { it: "Aggiungi un edificio", en: "Add one building" },
   plannerEditTypeToSearch: {
     it: "Scrivi almeno 2 lettere per cercare nel database (anche Grandi Edifici, eventi, negozi).",
     en: "Type at least 2 letters to search the database (Great Buildings, events, shops too).",

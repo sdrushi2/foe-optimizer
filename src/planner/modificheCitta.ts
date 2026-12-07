@@ -35,7 +35,14 @@ export interface CandidatoPlanner {
   consumo?: Readonly<Record<string, number>>;
   /** Si fabbrica o si migliora con i kit (badge KIT). */
   daKit?: boolean;
+  /** (07/12/2026, utente) Come il badge della tab Inventario: fabbricato (KIT) o già in inventario e
+   *  migliorato (INV + KIT), con i kit usati, l'edificio di partenza e le scelte del kit di selezione. */
+  kit?: InfoKit;
 }
+
+export interface InfoKit { badge: "FAB" | "INV_UPGRADED"; kitsUsed: string[]; sourceId?: string; sourceLv?: number; choices?: string[] }
+/** Dati del riquadro "Kit necessari" della tab Inventario (null = chiudi). */
+export type MostraKit = (v: ({ x: number; y: number } & Omit<InfoKit, "badge">) | null) => void;
 
 /** Famiglia del database: un edificio con tutti i suoi livelli (catena di upgrade). */
 export interface FamigliaPlanner {
@@ -88,6 +95,8 @@ export interface CandidatiPlanner {
   stanzeMilitariOggi?: number;
   /** (05/12/2026, utente) kit Immagazzina edificio in inventario (servono per togliere senza vendere). */
   kitImmagazzina?: number;
+  /** (07/12/2026, utente) Apre il riquadro dei kit della tab Inventario (badge KIT delle righe). */
+  mostraKit?: MostraKit;
   /** (05/12/2026) Di quale città si tratta (giocatore e mondo): per i checkpoint di MASSIMIZZA. */
   identita?: { playerId: number | null; nome: string; mondo?: string };
 }

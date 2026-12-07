@@ -977,6 +977,9 @@ type ProcessedBuilding = Building & {
   /** Città / Inventario, filtri Era / Beni dell'era: era della copia posseduta mostrata
    *  (kitCount = quante copie a quell'era). */
   _eraCopia?: number;
+  /** (07/12/2026) Riga di un'era vecchia: la stessa riga ai valori dell'era attuale (confronto
+   *  "se aggiorni" dell'icona degli edifici vecchi). */
+  _attuale?: ProcessedBuilding;
   /** Inventario › Beni dell'era: colonna che dà i beni dell'era scelta (evidenziata). */
   _beniEvid?: "beni" | "benip" | "benis";
   isFromKit?: boolean;
@@ -1556,6 +1559,62 @@ const BuildingRow = memo(function BuildingRow({
             );
           })()}
         </span>
+        {/* (07/12/2026, utente) copie di un'era vecchia: quante ere indietro (il nome dell'era nel suggerimento) */}
+        {b._eraCopia !== undefined && b._eraCopia < currentEraId && (() => {
+          // (07/12/2026, utente) in Città il badge apre il confronto "se aggiorni" di queste copie
+          // (prima c'era un triangolino rosso a parte, con tutte le ere insieme)
+          const conPannello = activeTab === "propria_citta" && !b._isMergedInventory && isOutdated
+            && !(b.isGreatBuilding || b.isInactive || b.isMilitary || !b.cityEntityId);
+          return (
+            <span className={`ml-1.5 inline-block shrink-0 whitespace-nowrap rounded border border-orange-800 px-1 text-[10px] text-orange-300${conPannello ? " cursor-help" : ""}`}
+              title={conPannello ? undefined : ageName(AGES_BY_ID.get(b._eraCopia)?.age ?? "", gameLang)}
+              onMouseEnter={!conPannello ? undefined : (e) => {
+                const r = e.currentTarget.getBoundingClientRect();
+                // Confronto "se aggiorni": per ogni era obsoleta in cui possiedo
+                // copie, calcolo i campi che cambierebbero passando ai valori
+                // dell'era corrente (b ha già i valori correnti via applyEraStats).
+                const groups = instanceEraStats;
+                const bRec = (b._attuale ?? b) as unknown as { [k: string]: unknown };
+                const goodsFields = ["beni", "benip", "benis", "benib", "benig"];
+                const eraComparisons = groups
+                  // (07/12/2026, utente) solo le copie di questa riga (la sua era)
+                  .filter(([eraAge]) => AGE_BY_CODE.get(eraAge)?.id === b._eraCopia)
+                  .map(([eraAge, count, stats]) => {
+                    const oldRec = stats as unknown as { [k: string]: unknown };
+                    const diffs: EraDiffEntry[] = [];
+                    let goodsInvolved = false; // beni>0 in una delle due ere → il tipo di bene cambia comunque con l'era
+                    for (const f of DIFF_FIELDS) {
+                      const from = f.get(oldRec);
+                      const to = f.get(bRec);
+                      if (goodsFields.includes(f.key) && (from > 0 || to > 0)) goodsInvolved = true;
+                      if (from !== to) {
+                        diffs.push({ key: f.key, icon: f.icon ?? "", emoji: f.emoji, labelKey: f.labelKey, from, to });
+                      }
+                    }
+                    const eraId = AGE_BY_CODE.get(eraAge)?.id ?? -1;
+                    return { eraId, eraName: ageName(eraAge, gameLang), count, diffs, goodsInvolved };
+                  })
+                  .sort((a, b2) => a.eraId - b2.eraId);
+                setOutdatedTooltip({
+                  x: r.left,
+                  y: r.bottom,
+                  minLevel,
+                  allLevels: allLevelsForEntity ?? [minLevel],
+                  currentEraId,
+                  oneUpKit: specialKits.oneUpKit,
+                  renovationKit: specialKits.renovationKit,
+                  oneUpKitName: specialKits.oneUpKitName,
+                  renovationKitName: specialKits.renovationKitName,
+                  isUpgradable: !!upgradeBadge,
+                  upgradableTargets: upgradeBadge?.targets ?? [],
+                  upgradableKits: upgradeBadge?.kits ?? [],
+                  eraComparisons,
+                });
+              }}
+              onMouseLeave={conPannello ? () => setOutdatedTooltip(null) : undefined}
+            >▼−{currentEraId - b._eraCopia}</span>
+          );
+        })()}
         {onReport && b.isGreatBuilding && (
           <button type="button" onClick={e => { e.stopPropagation(); onReport(b.cityEntityId); }}
             className="ml-1.5 inline-flex flex-shrink-0 items-center rounded border border-slate-700 bg-slate-900 px-1 py-px text-amber-300 hover:border-amber-500"
@@ -1649,64 +1708,6 @@ const BuildingRow = memo(function BuildingRow({
               onMouseLeave={() => setUpgradeTooltip(null)}
             >
               {t("upgradableBadge", uiLang)}
-            </span>
-          );
-        })()}
-        {activeTab === "propria_citta" && !b._isMergedInventory && (() => {
-          if (b.isGreatBuilding || b.isInactive || b.isMilitary || !b.cityEntityId) return null;
-          if (!isOutdated) return null;
-          const minLvl = minLevel;
-          return (
-            <span
-              className="ml-2 inline-block flex-shrink-0 cursor-help "
-              onMouseEnter={(e) => {
-                const r = e.currentTarget.getBoundingClientRect();
-                // Confronto "se aggiorni": per ogni era obsoleta in cui possiedo
-                // copie, calcolo i campi che cambierebbero passando ai valori
-                // dell'era corrente (b ha già i valori correnti via applyEraStats).
-                const groups = instanceEraStats;
-                const bRec = b as unknown as { [k: string]: unknown };
-                const goodsFields = ["beni", "benip", "benis", "benib", "benig"];
-                const eraComparisons = groups
-                  .filter(([eraAge]) => {
-                    const eraId = AGE_BY_CODE.get(eraAge)?.id ?? -1;
-                    return eraId >= 0 && eraId < currentEraId; // solo ere più vecchie
-                  })
-                  .map(([eraAge, count, stats]) => {
-                    const oldRec = stats as unknown as { [k: string]: unknown };
-                    const diffs: EraDiffEntry[] = [];
-                    let goodsInvolved = false; // beni>0 in una delle due ere → il tipo di bene cambia comunque con l'era
-                    for (const f of DIFF_FIELDS) {
-                      const from = f.get(oldRec);
-                      const to = f.get(bRec);
-                      if (goodsFields.includes(f.key) && (from > 0 || to > 0)) goodsInvolved = true;
-                      if (from !== to) {
-                        diffs.push({ key: f.key, icon: f.icon ?? "", emoji: f.emoji, labelKey: f.labelKey, from, to });
-                      }
-                    }
-                    const eraId = AGE_BY_CODE.get(eraAge)?.id ?? -1;
-                    return { eraId, eraName: ageName(eraAge, gameLang), count, diffs, goodsInvolved };
-                  })
-                  .sort((a, b2) => a.eraId - b2.eraId);
-                setOutdatedTooltip({
-                  x: r.left,
-                  y: r.bottom,
-                  minLevel: minLvl,
-                  allLevels: allLevelsForEntity ?? [minLvl],
-                  currentEraId,
-                  oneUpKit: specialKits.oneUpKit,
-                  renovationKit: specialKits.renovationKit,
-                  oneUpKitName: specialKits.oneUpKitName,
-                  renovationKitName: specialKits.renovationKitName,
-                  isUpgradable: !!upgradeBadge,
-                  upgradableTargets: upgradeBadge?.targets ?? [],
-                  upgradableKits: upgradeBadge?.kits ?? [],
-                  eraComparisons,
-                });
-              }}
-              onMouseLeave={() => setOutdatedTooltip(null)}
-            >
-              <svg viewBox="0 0 8 8" width="8" fill="#D35"><path d="M0 0l4 8 4-8H0z"/></svg>
             </span>
           );
         })()}
@@ -5305,7 +5306,9 @@ export default function App() {
       const c: CandidatoPlanner = {
         entityId: b.cityEntityId, name: displayName(b.cityEntityId, b.name, gameLang), ...d, roadLevel: roadDi(b.cityEntityId, b.road),
         isGreatBuilding: !!b.isGreatBuilding, isMilitary: militare(b.cityEntityId, b.isMilitary), qty, consumo,
-        ...(kit ? { daKit: true } : {}), ...(b._invLevel ? { level: b._invLevel } : {}),
+        ...(kit ? { daKit: true, kit: { badge: b._invBadge as "FAB" | "INV_UPGRADED", kitsUsed: b._fabKitsUsed ?? [],
+          ...(b._fabSourceId ? { sourceId: b._fabSourceId } : {}), ...(b._fabSourceLv ? { sourceLv: b._fabSourceLv } : {}), ...(b._fabChoices ? { choices: b._fabChoices } : {}) } } : {}),
+        ...(b._invLevel ? { level: b._invLevel } : {}),
       };
       let resto = qty;
       if (puro) {
@@ -5339,7 +5342,7 @@ export default function App() {
       inventarioEre, scorte, eraGiocatore: currentEra || FALLBACK_ERA, ...(popolazioneLibera !== undefined ? { popolazioneLibera } : {}),
       inventario: [...inv.values()].sort((a, b) => a.name.localeCompare(b.name)),
       database: [...famiglie.values()].sort((a, b) => a.name.localeCompare(b.name)),
-      efficienza, valori, alleati, eraMassima,
+      efficienza, valori, alleati, eraMassima, mostraKit: setFabTooltip,
     };
   }, [cityMapBuildings, processedInventoryKitBuildings, processedBuildings, processedGreatBuildings, gameLang, uiLang, currentEra, fallbackBuildings, entityInstanceEraStats, applyEraStats, importedAllies, copieInventario, playerResources, inventoryMatched, inventoryUnmatched, inventoryUpgradeKits, inventorySelectionKits]);
 
@@ -5368,6 +5371,30 @@ export default function App() {
     return m;
   }, [entityLevelsList, entityInstanceEraStats, eraStats, currentEra]);
   const ereCitta = useMemo(() => [...new Set([...copieCitta.values()].flatMap(c => c.map(x => x.era)))].sort((a, b) => a - b), [copieCitta]);
+  /** (07/12/2026, utente) Copie collegate di un edificio della città divise per era, coi valori di
+   *  quell'era: [valori, copie]. Le scollegate si tolgono dalla loro era (istanzeScollegate); con i
+   *  profili vecchi senza quel dato, o per gli edifici senza ere (GE, Era automatica, militari), una
+   *  voce sola all'era attuale come prima. Le copie senza era nota restano all'era attuale. */
+  const scollegatePerEraId = useMemo(() => {
+    const m = new Map<string, Map<number, number>>();
+    for (const [, id, lv] of istanzeScollegate ?? []) { const e = m.get(id) ?? new Map<number, number>(); e.set(lv, (e.get(lv) ?? 0) + 1); m.set(id, e); }
+    return m;
+  }, [istanzeScollegate]);
+  const copieCollegatePerEra = useCallback(<T extends Building>(b: T, n: number): Array<[T, number]> => {
+    const copie = copieCitta.get(b.cityEntityId), attuale = applyEraStats(b);
+    if (!copie?.length || (!istanzeScollegate && (cityEntityDisconnected.get(b.cityEntityId) ?? 0) > 0)) return [[attuale, n]];
+    const scol = scollegatePerEraId.get(b.cityEntityId), eraOra = AGE_BY_CODE.get(currentEra)?.id ?? -1;
+    const out: Array<[T, number]> = [];
+    let messe = 0;
+    for (const c of copie) {
+      const k = Math.max(0, c.n - (scol?.get(c.era) ?? 0));
+      if (!k) continue;
+      out.push([c.era === eraOra || !c.stats ? attuale : conStatsEra(b, c.stats), k]);
+      messe += k;
+    }
+    if (n > messe) out.push([attuale, n - messe]);
+    return out;
+  }, [copieCitta, applyEraStats, istanzeScollegate, cityEntityDisconnected, scollegatePerEraId, currentEra]);
   const ereBeniCitta = useMemo(() => ereDeiBeni(copieCitta), [copieCitta]);
   useEffect(() => { if (eraCitta !== null && !ereCitta.includes(eraCitta)) setEraCitta(null); }, [ereCitta, eraCitta]);
   useEffect(() => { if (beniEraCitta !== null && !ereBeniCitta.includes(beniEraCitta)) setBeniEraCitta(null); }, [ereBeniCitta, beniEraCitta]);
@@ -5476,7 +5503,7 @@ export default function App() {
     const somma = (b: Building, n: number) => { for (const k of ["general", "gbg", "sped", "iq"] as K[]) for (let i = 0; i < 4; i++) tot[k][i]! += (b[k][i] ?? 0) * n; };
     for (const b of BUILDINGS_FROM_CSV) {
       if (b.isInactive || b.isGreatBuilding || !cityEntityIds.has(b.cityEntityId)) continue;
-      somma(applyEraStats(b), copieCollegate(b.cityEntityId));
+      for (const [x, n] of copieCollegatePerEra(b, copieCollegate(b.cityEntityId))) somma(x, n);
     }
     for (const b of fallbackBuildings.values()) if (cityEntityIds.has(b.cityEntityId)) somma(b, copieCollegate(b.cityEntityId));
     let boostMil = 0, boostSci = 0;
@@ -5493,7 +5520,7 @@ export default function App() {
       for (let i = 0; i < 4; i++) { tot.general[i]! += s.computedGeneral[i] ?? 0; tot.gbg[i]! += s.computedGbg[i] ?? 0; tot.sped[i]! += s.computedSped[i] ?? 0; tot.iq[i]! += s.computedIq[i] ?? 0; }
     }
     return tot;
-  }, [cityEntityIds, applyEraStats, fallbackBuildings, processedGreatBuildings, importedAllies, copieCollegate, geCollegato, alleatoAttivo]);
+  }, [cityEntityIds, fallbackBuildings, processedGreatBuildings, importedAllies, copieCollegate, copieCollegatePerEra, geCollegato, alleatoAttivo]);
 
 
   // Efficienza beni / PF (10/11/2026): produzione di base della città su cui contano i
@@ -5504,11 +5531,11 @@ export default function App() {
     const somma = (b: Building, n: number) => { beni += (b.beni + b.benip + b.benis) * n; pf += b.fp * n; };
     for (const b of BUILDINGS_FROM_CSV) {
       if (b.isInactive || b.isGreatBuilding || !cityEntityIds.has(b.cityEntityId)) continue;
-      somma(applyEraStats(b), copieCollegate(b.cityEntityId));
+      for (const [x, n] of copieCollegatePerEra(b, copieCollegate(b.cityEntityId))) somma(x, n);
     }
     for (const b of fallbackBuildings.values()) if (cityEntityIds.has(b.cityEntityId)) somma(b, copieCollegate(b.cityEntityId));
     return { beni, pf };
-  }, [cityEntityIds, applyEraStats, fallbackBuildings, copieCollegate]);
+  }, [cityEntityIds, fallbackBuildings, copieCollegate, copieCollegatePerEra]);
 
   /** Contributo dei moltiplicativi di un GE (utente, 06/11): Generali = %
    *  globale × totale Generali; Campi / Spedizioni = % della modalità × (Generali +
@@ -5560,30 +5587,40 @@ export default function App() {
     });
     // scheda Città: contributo dei moltiplicativi dei GE (prima del Bonus GE, sui valori base)
     const conContributo = activeTab === "propria_citta" ? base.map(contributoGe) : base;
-    const finale = pct ? conContributo.map(b => conBonusGe(b, pct, weights) ?? b) : conContributo;
-    // Inventario › filtri Era / Beni dell'era: solo edifici POSSEDUTI (righe raw- di
-    // Solo pronti o badge INV; quelli fatti con i kit nascono all'era attuale), una
-    // riga per ogni era delle copie che soddisfa i filtri, con i valori di quell'era
-    // (stessa cosa nella Città, sulle copie piazzate: una riga per era, ×N copie di quell'era)
+    const conBonus = (l: ProcessedBuilding[]) => (pct ? l.map(b => conBonusGe(b, pct, weights) ?? b) : l);
+    // (07/12/2026, utente) Città e Inventario: una riga per ogni era delle copie possedute, con i
+    // valori di quell'era e ×N copie (badge ▼−N sulle ere vecchie). Restano una riga sola, all'era
+    // attuale, GE, Era automatica, Età del bronzo, militari e (Inventario) le righe fatte coi kit.
+    // Filtri Era / Beni dell'era: solo le copie possedute che li soddisfano (come prima).
     const inCitta = activeTab === "propria_citta";
-    if (!inCitta && activeTab !== "inventario") return finale;
+    if (!inCitta && activeTab !== "inventario") return conBonus(conContributo);
     const fEra = inCitta ? eraCitta : eraInventario, fBeni = inCitta ? beniEraCitta : beniEraInventario;
-    if (fEra === null && fBeni === null) return finale;
-    const copie = inCitta ? copieCitta : copieInventario;
+    const filtri = fEra !== null || fBeni !== null;
     const out: ProcessedBuilding[] = [];
-    for (const b of finale) {
-      if (inCitta ? b._isMergedInventory : !b.id.startsWith("raw-")) continue; // (Inventario: sorgente processedInventoryRawBuildings, vedi filterSourceBuildings)
-      for (const c of copie.get(b.cityEntityId) ?? []) {
+    for (const b of conContributo) {
+      const daInventario = !inCitta || !!b._isMergedInventory;
+      // con i filtri: Città solo le copie piazzate, Inventario solo le righe raw- (vedi filterSourceBuildings)
+      if (filtri && (inCitta ? b._isMergedInventory : !b.id.startsWith("raw-"))) continue;
+      const posseduta = !daInventario || b.id.startsWith("raw-") || (b as InventoryRowBuilding)._invBadge === "INV";
+      const copie = posseduta ? (daInventario ? copieInventario : copieCitta).get(b.cityEntityId) : undefined;
+      if (!copie?.length) { if (!filtri) out.push(b); continue; }
+      let messe = 0;
+      for (const c of copie) {
         if (fEra !== null && c.era !== fEra) continue;
         const col = fBeni !== null ? colonnaBeniEra(c.stats, c.era, fBeni) : null;
         if (fBeni !== null && !col) continue;
-        const nb = c.stats ? conStatsEra(b, c.stats) : b;
-        out.push({ ...nb, id: `${b.id}@${c.era}`, kitCount: c.n, currentEff: c.stats ? calculateEfficiency(nb, weights) : b.currentEff,
-          _eraCopia: c.era, ...(col ? { _beniEvid: col } : {}) });
+        // all'era attuale la riga com'è (valori già portati all'era del giocatore)
+        const nb = c.era === currentEraId || !c.stats ? b : conStatsEra(b, c.stats);
+        out.push({ ...nb, id: `${b.id}@${c.era}`, kitCount: c.n, currentEff: nb === b ? b.currentEff : calculateEfficiency(nb, weights),
+          _eraCopia: c.era, ...(nb !== b ? { _attuale: b } : {}), ...(col ? { _beniEvid: col } : {}) });
+        messe += c.n;
       }
+      // copie senza era nota (es. Età del bronzo) in una riga all'era attuale
+      const tutte = daInventario ? (b.kitCount ?? 1) : (importedCityEntityLookup.get(b.cityEntityId) ?? 0);
+      if (!filtri && tutte > messe) out.push({ ...b, id: `${b.id}@${currentEraId}+`, kitCount: tutte - messe, _eraCopia: currentEraId });
     }
-    return out;
-  }, [filterSourceBuildings, activeTab, applyEraStats, gameNames, gameLang, uiLang, weights, bonusGeTabella, pctBonusGe, contributoGe, eraInventario, beniEraInventario, copieInventario, eraCitta, beniEraCitta, copieCitta]);
+    return conBonus(out);
+  }, [filterSourceBuildings, activeTab, applyEraStats, gameNames, gameLang, uiLang, weights, bonusGeTabella, pctBonusGe, contributoGe, eraInventario, beniEraInventario, copieInventario, eraCitta, beniEraCitta, copieCitta, currentEraId, importedCityEntityLookup]);
 
   const filteredBuildings = useMemo(() => {
     // Tipo di efficienza (10/11/2026): con beni / PF / beni di gilda la colonna EFF
@@ -6428,7 +6465,8 @@ export default function App() {
   // + i livelli in più dei GE, senza i filtri della scheda Alleati (prima il pannello li seguiva).
   const ingressoMilitari = useMemo<IngressoMilitari>(() => {
     const edifici: Array<IngressoMilitari["edifici"][number]> = [];
-    for (const b of cityBuildings) edifici.push({ general: b.general, gbg: b.gbg, sped: b.sped, iq: b.iq, iqAzioni: b.iqAzioni, copie: copieCollegate(b.cityEntityId) });
+    // (07/12/2026) ogni copia ai valori della sua era
+    for (const b0 of cityBuildings) for (const [b, copie] of copieCollegatePerEra(b0, copieCollegate(b0.cityEntityId))) edifici.push({ general: b.general, gbg: b.gbg, sped: b.sped, iq: b.iq, iqAzioni: b.iqAzioni, copie });
     for (const b of fallbackBuildings.values()) if (cityEntityIds.has(b.cityEntityId)) edifici.push({ general: b.general, gbg: b.gbg, sped: b.sped, iq: b.iq, iqAzioni: b.iqAzioni, copie: copieCollegate(b.cityEntityId) });
     const ge = processedGreatBuildings.filter(geCollegato).map(g => ({ general: g.general, gbg: g.gbg, sped: g.sped, iq: g.iq, iqAzioni: g.iqAzioni, moltiplicativi: g.gbMoltiplicativi }));
     const alleati: Array<IngressoMilitari["alleati"][number]> = [];
@@ -6442,7 +6480,7 @@ export default function App() {
     const lc = livelloCastello !== null ? livelliCastello?.find(l => l.livello === livelloCastello) : undefined;
     const castello = lc ? { att: lc.bonus.att_def_boost_attacker ?? 0, dif: lc.bonus.att_def_boost_defender ?? 0 } : null;
     return { edifici, ge, alleati, castello };
-  }, [cityBuildings, fallbackBuildings, cityEntityIds, copieCollegate, processedGreatBuildings, geCollegato, importedAllies, alleatoAttivo, boostAlleati, livelloCastello, livelliCastello]);
+  }, [cityBuildings, fallbackBuildings, cityEntityIds, copieCollegate, copieCollegatePerEra, processedGreatBuildings, geCollegato, importedAllies, alleatoAttivo, boostAlleati, livelloCastello, livelliCastello]);
   const militariOggi = useMemo(() => calcolaMilitari(ingressoMilitari), [ingressoMilitari]);
   const azioniIqOggi = useMemo(() => azioniIq(ingressoMilitari), [ingressoMilitari]);
 
@@ -8873,6 +8911,7 @@ export default function App() {
         const { oneUpKit, renovationKit, oneUpKitName, renovationKitName, isUpgradable, upgradableTargets, upgradableKits, currentEraId, allLevels, eraComparisons } = outdatedTooltip;
         // Copie più vecchie dell'era corrente (per il conteggio nell'header).
         const outdatedCopies = allLevels.filter(lvl => lvl < currentEraId);
+        const unaSola = eraComparisons.length === 1 ? eraComparisons[0]! : null;
         // Colonne della griglia diff: non serve riservare 4 colonne larghe se il
         // blocco con più differenze ne ha solo 1, 2 o 3. Il popup si restringe
         // di conseguenza invece di apparire sproporzionato per pochi valori.
@@ -8908,21 +8947,29 @@ export default function App() {
               };
             })()}
           >
-            <div className="mb-1.5 flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wide text-red-400">
-              {outdatedCopies.length} {outdatedCopies.length === 1 ? t("oldBuildingSingular", uiLang) : t("oldBuildingPlural", uiLang)}
-            </div>
+            {/* (07/12/2026, utente) dal badge ▼−N di una riga: una sola era, titolo con le sue copie */}
+            {unaSola ? (
+              <div className="mb-1.5 text-[11px] font-bold uppercase tracking-wide text-red-400">
+                {unaSola.count} {unaSola.count === 1 ? t("copySingular", uiLang) : t("copyPlural", uiLang)} {t("fromEraWord", uiLang)} {unaSola.eraName}
+                <span className="font-normal normal-case text-slate-400"> ({currentEraId - unaSola.eraId === 1 ? t("eraDiffSingular", uiLang) : t("eraDiffPlural", uiLang, currentEraId - unaSola.eraId)})</span>
+              </div>
+            ) : (
+              <div className="mb-1.5 flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wide text-red-400">
+                {outdatedCopies.length} {outdatedCopies.length === 1 ? t("oldBuildingSingular", uiLang) : t("oldBuildingPlural", uiLang)}
+              </div>
+            )}
             {eraComparisons.length > 0 && (
               <div className="mt-1 space-y-1.5">
                 <p className="text-[10px] font-bold uppercase tracking-wide text-emerald-400">
                   {t("upgradeToEraTitle", uiLang, currentEraName)}
                 </p>
                 {eraComparisons.map((cmp) => (
-                  <div key={cmp.eraId} className="rounded border border-slate-700/40 bg-slate-950/40 px-1.5 py-1">
-                    <p className="mb-1 text-[10px] text-slate-400">
+                  <div key={cmp.eraId} className={unaSola ? "" : "rounded border border-slate-700/40 bg-slate-950/40 px-1.5 py-1"}>
+                    {!unaSola && <p className="mb-1 text-[10px] text-slate-400">
                       <span className="font-semibold text-red-300">{cmp.count} {cmp.count === 1 ? t("copySingular", uiLang) : t("copyPlural", uiLang)}</span>
                       {" "}{t("fromEraWord", uiLang)} <span className="text-slate-300">{cmp.eraName}</span>
                       {" "}<span className="text-slate-400">({currentEraId - cmp.eraId === 1 ? t("eraDiffSingular", uiLang) : t("eraDiffPlural", uiLang, currentEraId - cmp.eraId)})</span>
-                    </p>
+                    </p>}
                     <div className={`grid ${gridColsClass} gap-x-0.5 gap-y-0.5`}>
                       {/* Riordina SOLO per la visualizzazione (non tocca
                           cmp.diffs altrove, es. nel calcolo di goodsInvolved):
