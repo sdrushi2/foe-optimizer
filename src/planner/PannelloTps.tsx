@@ -42,9 +42,9 @@ const MODI: readonly Modo[] = ["libera", "tieni", "aumenta"];
 const TOLLERANZE = [100, 99, 98, 95, 90] as const;
 /** (05/12/2026, utente) parametri del pannello ricordati: ogni campo letto solo se del tipo giusto,
  *  altrimenti vale quello di base. */
-type Parametri = { modi: Record<Obiettivo, Modo>; tolleranza: number; maxModifiche: number; usaTps: boolean; conLimitati: boolean; soloSenzaStrada: boolean; protMil: boolean;
+type Parametri = { modi: Record<Obiettivo, Modo>; bilancia: { campi: boolean; sped: boolean }; tolleranza: number; maxModifiche: number; usaTps: boolean; conLimitati: boolean; soloSenzaStrada: boolean; protMil: boolean;
   protIq: { azioni: boolean; rosse: boolean; blu: boolean }; sogliaIq: number; protProd: { adm: boolean; mod: boolean; rin: boolean; imm: boolean } };
-const PARAMETRI_BASE: Parametri = { modi: { pf: "aumenta", beni: "tieni", campi: "tieni", sped: "tieni" }, tolleranza: 100, maxModifiche: 0, usaTps: false, conLimitati: false, soloSenzaStrada: false, protMil: true,
+const PARAMETRI_BASE: Parametri = { modi: { pf: "aumenta", beni: "tieni", campi: "tieni", sped: "tieni" }, bilancia: { campi: false, sped: false }, tolleranza: 100, maxModifiche: 0, usaTps: false, conLimitati: false, soloSenzaStrada: false, protMil: true,
   protIq: { azioni: true, rosse: true, blu: true }, sogliaIq: 100, protProd: { adm: false, mod: false, rin: false, imm: false } };
 /** modi letti da un oggetto qualsiasi: ogni statistica col suo valore se valido, altrimenti quello di base */
 const leggiModi = (x: unknown): Record<Obiettivo, Modo> => {
@@ -63,7 +63,7 @@ const leggiParametri = (): Parametri => {
     return o;
   };
   return {
-    modi: leggiModi(v.modi), tolleranza: num("tolleranza", n => (TOLLERANZE as readonly number[]).includes(n)), maxModifiche: num("maxModifiche", n => Number.isInteger(n) && n >= 0 && n <= 999),
+    modi: leggiModi(v.modi), bilancia: flags(v.bilancia, PARAMETRI_BASE.bilancia), tolleranza: num("tolleranza", n => (TOLLERANZE as readonly number[]).includes(n)), maxModifiche: num("maxModifiche", n => Number.isInteger(n) && n >= 0 && n <= 999),
     sogliaIq: num("sogliaIq", n => [100, 90, 75, 50].includes(n)),
     usaTps: bool("usaTps"), conLimitati: bool("conLimitati"), soloSenzaStrada: bool("soloSenzaStrada"), protMil: bool("protMil"),
     protIq: flags(v.protIq, PARAMETRI_BASE.protIq), protProd: flags(v.protProd, PARAMETRI_BASE.protProd),
@@ -177,7 +177,10 @@ export default function PannelloTps({ citta, m, candidati, uso, setUso, bersagli
    *  (non conta), Tieni (non sotto la tolleranza) o Aumenta (Tieni + farla crescere) */
   const [modi, setModi] = useState(par0.modi);
   const [tolleranza, setTolleranza] = useState(par0.tolleranza);
-  const nAumenta = OBIETTIVI.filter(k => modi[k] === "aumenta").length;
+  // (07/12/2026, utente) ⚖️ Bilancia Campi / Spedizioni: le quattro statistiche il più uguali possibile
+  const [bilancia, setBilancia] = useState(par0.bilancia);
+  const nAumenta = OBIETTIVI.filter(k => modi[k] === "aumenta").length
+    + (bilancia.campi && modi.campi !== "libera" ? 1 : 0) + (bilancia.sped && modi.sped !== "libera" ? 1 : 0);
   const prodConta = modi.pf !== "libera" || modi.beni !== "libera";
   /** (04/12/2026, utente) IQ protette (tutte, al 100% di oggi, di base) */
   const [protIq, setProtIq] = useState(par0.protIq);
@@ -197,9 +200,9 @@ export default function PannelloTps({ citta, m, candidati, uso, setUso, bersagli
     return n;
   });
   useEffect(() => {
-    const p: Parametri = { modi, tolleranza, maxModifiche, usaTps, conLimitati, soloSenzaStrada, protMil, protIq, sogliaIq, protProd };
+    const p: Parametri = { modi, bilancia, tolleranza, maxModifiche, usaTps, conLimitati, soloSenzaStrada, protMil, protIq, sogliaIq, protProd };
     try { localStorage.setItem(MM_PARAMETRI_KEY, JSON.stringify(p)); } catch { /* storage non disponibile */ }
-  }, [modi, tolleranza, maxModifiche, usaTps, conLimitati, soloSenzaStrada, protMil, protIq, sogliaIq, protProd]);
+  }, [modi, bilancia, tolleranza, maxModifiche, usaTps, conLimitati, soloSenzaStrada, protMil, protIq, sogliaIq, protProd]);
   const lavoratori = useRef<Worker[]>([]);
   /** copie della città per unità e righe dell'inventario della ricerca in corso (per ricostruire le modifiche) */
   const mappa = useRef<{ citta: string[][]; inv: CandidatoEra[] } | null>(null);
@@ -322,7 +325,7 @@ export default function PannelloTps({ citta, m, candidati, uso, setUso, bersagli
     const req: Omit<RichiestaTutto, "seme"> = {
       ingresso, citta: listaCitta.map(({ ed, gr, costo, pop, ids, mil, milS, stanze, iq, azioni }, i) => ({ ids, ed, gr, costo, pop, mil, milS, stanze, iq, azioni, ...(famUnita[i] !== undefined ? { fam: famUnita[i] } : {}) })),
       inv: inv.map((v, i) => (famInv[i] !== undefined ? { ...v, fam: famInv[i] } : v)), famiglie, scorte: { ...(candidati.scorte ?? {}) },
-      militare, modi, tolleranza: tolleranza / 100, maxModifiche,
+      militare, modi, bilancia, tolleranza: tolleranza / 100, maxModifiche,
       protezioneIq: { soglia: sogliaIq / 100, azioni: protIq.azioni, rosse: protIq.rosse, blu: protIq.blu },
       bersaglio: prodConta && usaTps && scelto && stat ? { id: scelto.entityId, s: stat as unknown as Record<string, unknown>, age: scelto.era ?? eraGiocatore, tutteLeEre: isAllAgeBuildingId(scelto.entityId) } : null,
       popOggi: candidati.popolazioneLibera ?? 1e12, libere: celle.libere, strade: celle.stradeAttuali, tempoMs: DURATA_TUTTO_MS,
@@ -391,7 +394,7 @@ export default function PannelloTps({ citta, m, candidati, uso, setUso, bersagli
     const dati = {
       formato: "foe-optimizer-massimizza", versione: 1, data: new Date().toISOString(),
       citta: id ?? null, secondi: secondiPrima + secondiRef.current,
-      impostazioni: { modi, tolleranza, maxModifiche, usaTps, conLimitati, soloSenzaStrada, protMil, protIq, sogliaIq, protProd,
+      impostazioni: { modi, bilancia, tolleranza, maxModifiche, usaTps, conLimitati, soloSenzaStrada, protMil, protIq, sogliaIq, protProd,
         ereBloccate: [...ereBloccate], uso, bersaglio },
       soluzioni: soluzioni.map(x => aIdentita(x, mp)),
     };
@@ -420,6 +423,7 @@ export default function PannelloTps({ citta, m, candidati, uso, setUso, bersagli
     const bool = (v: unknown) => (typeof v === "boolean" ? v : undefined);
     const f = (v: unknown, k: string) => (v && typeof v === "object" && typeof (v as Record<string, unknown>)[k] === "boolean" ? (v as Record<string, boolean>)[k]! : undefined);
     if (im.modi && typeof im.modi === "object") setModi(leggiModi(im.modi));
+    setBilancia(b => ({ campi: f(im.bilancia, "campi") ?? b.campi, sped: f(im.bilancia, "sped") ?? b.sped }));
     const tl = num(im.tolleranza, n => (TOLLERANZE as readonly number[]).includes(n)); if (tl !== undefined) setTolleranza(tl);
     const mm = num(im.maxModifiche, n => Number.isInteger(n) && n >= 0 && n <= 999); if (mm !== undefined) setMaxModifiche(mm);
     const so = num(im.sogliaIq, n => [100, 90, 75, 50].includes(n)); if (so !== undefined) setSogliaIq(so);
@@ -747,6 +751,12 @@ export default function PannelloTps({ citta, m, candidati, uso, setUso, bersagli
                   </button>
                 ))}
               </div>
+              {/* (07/12/2026, utente) ⚖️ Bilancia: solo per Campi e Spedizioni, spento con Libera */}
+              {(k === "campi" || k === "sped") ? (
+                <button type="button" aria-pressed={bilancia[k]} disabled={cercando || modi[k] === "libera"} onClick={() => setBilancia(b => ({ ...b, [k]: !b[k] }))}
+                  title={t("mmBilanciaTitle", uiLang)} aria-label={t("mmBilanciaTitle", uiLang)}
+                  className={`h-6 w-7 shrink-0 rounded border text-[13px] leading-none disabled:opacity-30 ${bilancia[k] && modi[k] !== "libera" ? "border-amber-400 bg-amber-800/70" : "border-slate-700 bg-slate-900 grayscale"}`}>⚖️</button>
+              ) : <span className="w-7 shrink-0" />}
             </div>
           ))}
         </div>
@@ -901,7 +911,8 @@ export default function PannelloTps({ citta, m, candidati, uso, setUso, bersagli
                   <span className={`text-right ${Math.round(sol.dSped) > 0 ? "text-emerald-300" : Math.round(sol.dSped) < 0 ? "text-red-400" : "text-slate-500"}`}>{Math.round(sol.dSped) === 0 ? "0" : `${sol.dSped > 0 ? "+" : "−"}${formatInt(Math.abs(Math.round(sol.dSped)))}`}</span>
                   {/* (07/12/2026, utente) Voto in punti (100 = il massimo raggiungibile); passandoci sopra, da dove viene */}
                   <span className={`text-right font-bold ${sol.voto > 0 ? "text-amber-200" : "text-red-400"}`}
-                    title={sol.parti ? (t("tpsTuttoVotoParti", uiLang) as string).replace("{pf}", formatDecimal(sol.parti.pf, 1)).replace("{beni}", formatDecimal(sol.parti.beni, 1)).replace("{campi}", formatDecimal(sol.parti.campi, 1)).replace("{sped}", formatDecimal(sol.parti.sped, 1)) : undefined}>
+                    title={sol.parti ? (t("tpsTuttoVotoParti", uiLang) as string).replace("{pf}", formatDecimal(sol.parti.pf, 1)).replace("{beni}", formatDecimal(sol.parti.beni, 1)).replace("{campi}", formatDecimal(sol.parti.campi, 1)).replace("{sped}", formatDecimal(sol.parti.sped, 1))
+                      + (sol.parti.bilC || sol.parti.bilS ? (t("tpsTuttoVotoBilancia", uiLang) as string).replace("{c}", formatDecimal(sol.parti.bilC ?? 0, 1)).replace("{s}", formatDecimal(sol.parti.bilS ?? 0, 1)) : "") : undefined}>
                     {sol.voto >= 0 ? "+" : "−"}{formatDecimal(Math.abs(sol.voto), 1)}</span>
                 </button>
               ))}

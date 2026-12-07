@@ -5,7 +5,7 @@
 - Planner › Modifica & Massimizza: scheda Spazio vuoto, per riservare rettangoli delle misure esatte, con o senza strada (bordo verde o blu sulla mappa, vuoti nel PNG)
 
 ### Aggiornamenti
-- Planner › Modifica & Massimizza: al posto degli slider e di ALL GREEN, per PF, beni, Campi e Spedizioni scegli Libera, Tieni (con una tolleranza) o Aumenta; il Voto misura ogni statistica su Aumenta rispetto a quanto si può ottenere (passandoci sopra, da dove viene); colonna Sped nelle soluzioni e sezione Spedizioni nella tabella
+- Planner › Modifica & Massimizza: al posto degli slider e di ALL GREEN, per PF, beni, Campi e Spedizioni scegli Libera, Tieni (con una tolleranza) o Aumenta, e con ⚖️ Bilancia rendi le quattro statistiche di Campi e Spedizioni il più uguali possibile; il Voto misura ogni statistica su Aumenta rispetto a quanto si può ottenere (passandoci sopra, da dove viene); colonna Sped nelle soluzioni e sezione Spedizioni nella tabella
 - Statistiche › Valori militari: numeri interi, totale della sola modalità e colonna In battaglia (con la Globale e il bonus dei GE)
 - Città e Inventario: una riga per ogni era delle copie di un edificio, con i valori di quell'era e il badge ▼−N (ere indietro); valori militari ed efficienza beni/PF contano ogni copia alla sua era
 - Planner › Modifica & Massimizza e Incrementa: su ogni riga sempre quattro pulsanti, « − + », per togliere o mettere tutte le copie o una alla volta, e il badge KIT come nell'Inventario, con il riquadro dei kit necessari

@@ -18,7 +18,8 @@
 //  (07/12/2026, utente) Cosa conta lo decide `modi`: per PF, beni, Campi e Spedizioni
 //  Libera (non conta), Tieni (non sotto `tolleranza` × oggi; Campi e Spedizioni sul
 //  totale delle quattro statistiche) o Aumenta (Tieni + farla crescere). Il Voto è la
-//  media delle statistiche su Aumenta, ognuna come frazione del massimo raggiungibile.
+//  media delle statistiche su Aumenta, ognuna come frazione del massimo raggiungibile;
+//  ⚖️ Bilancia (Campi, Spedizioni) aggiunge l'obiettivo "quattro statistiche più uguali".
 //  Variazione di Campi e Spedizioni (lo scopo è bilanciare rosso e blu): metà la
 //  variazione % della più bassa delle quattro statistiche + metà quella del totale.
 // ─────────────────────────────────────────────────────────────────────────────
@@ -26,6 +27,9 @@
 import { arrotondaBoost, beniConBonus, calcolaProduzione, unaRaccolta, type IngressoProduzione, type StatCopia } from "../utils/produzioneCitta";
 
 export type Obiettivo = "pf" | "beni" | "campi" | "sped";
+/** obiettivi del Voto: le quattro statistiche più i due Bilancia */
+type Chiave = Obiettivo | "bilC" | "bilS";
+const CHIAVI: readonly Chiave[] = ["pf", "beni", "campi", "sped", "bilC", "bilS"];
 export type Modo = "libera" | "tieni" | "aumenta";
 
 /** Copie uguali della città (stesso edificio, era e stato): si tolgono a una a una. */
@@ -85,6 +89,9 @@ export interface RichiestaTutto {
   soloValuta?: boolean;
   /** (07/12/2026, utente) per ogni statistica: libera, tieni o aumenta (assente = PF aumenta, il resto tieni) */
   modi?: Record<Obiettivo, Modo>;
+  /** (07/12/2026, utente) ⚖️ Bilancia: rendere le quattro statistiche di Campi / Spedizioni il più
+   *  uguali possibile (obiettivo in più, alla pari con gli Aumenta; solo se non sono su Libera) */
+  bilancia?: { campi: boolean; sped: boolean };
   /** (07/12/2026, utente) Tieni e Aumenta: non sotto tolleranza × oggi (1 = mai sotto oggi) */
   tolleranza?: number;
   /** (04/12/2026, utente) al massimo tante modifiche (copie tolte + messe); 0 o assente = nessun limite */
@@ -99,7 +106,7 @@ export interface SoluzioneTutto {
   /** (07/12/2026) Voto in punti: 100 = il massimo raggiungibile su tutti gli obiettivi pesati */
   voto: number;
   /** (07/12/2026) da dove viene il Voto: la parte di PF, beni, Campi e Spedizioni (sommate = Voto) */
-  parti?: { pf: number; beni: number; campi: number; sped: number };
+  parti?: { pf: number; beni: number; campi: number; sped: number; bilC: number; bilS: number };
   /** (04/12/2026) le quattro statistiche dei Campi con i bonus, dopo (se c'è `militare`) */
   campi?: number[];
   /** (07/12/2026) le quattro statistiche delle Spedizioni con i bonus, dopo */
@@ -302,21 +309,30 @@ export function massimizzaTutto(req: RichiestaTutto, avviso?: (s: SoluzioneTutto
   // (07/12/2026, utente) ogni statistica su Aumenta si misura rispetto a quanto si può ottenere: la
   // variazione % diviso la migliore trovata massimizzando quella statistica da sola (`calibra`, partenza
   // golosa, con gli stessi vincoli). Più statistiche su Aumenta contano alla pari. Minimo 1%.
-  const scala: Record<Obiettivo, number> = { pf: 1, beni: 1, campi: 1, sped: 1 };
-  const rel = (v: { pf: number; beni: number; campi?: number[]; sped?: number[] }): Record<Obiettivo, number> => ({
+  // (07/12/2026, utente) squilibrio delle quattro statistiche: distanza media dalla loro media, in
+  // frazione della media (0 = tutte uguali). Bilancia = quanto si riduce rispetto a oggi.
+  const squilibrio = (c: readonly number[]) => { const m = c.reduce((s, x) => s + x, 0) / c.length; return m > 0 ? c.reduce((s, x) => s + Math.abs(x - m), 0) / c.length / m : 0; };
+  const sqC0 = zero.campi ? squilibrio(zero.campi) : 0, sqS0 = zero.sped ? squilibrio(zero.sped) : 0;
+  const scala: Record<Chiave, number> = { pf: 1, beni: 1, campi: 1, sped: 1, bilC: 1, bilS: 1 };
+  const rel = (v: { pf: number; beni: number; campi?: number[]; sped?: number[] }): Record<Chiave, number> => ({
     pf: (v.pf - zero.pf) / pf0, beni: (v.beni - zero.beni) / beni0,
     campi: v.campi && zero.campi ? deltaCampi(v.campi) : 0, sped: v.sped && zero.sped ? deltaSped(v.sped) : 0,
+    bilC: v.campi && zero.campi ? sqC0 - squilibrio(v.campi) : 0, bilS: v.sped && zero.sped ? sqS0 - squilibrio(v.sped) : 0,
   });
   const esiste: Record<Obiettivo, boolean> = { pf: true, beni: true, campi: haCampi, sped: haSped };
-  const nAumenta = (["pf", "beni", "campi", "sped"] as const).filter((k) => esiste[k] && modi[k] === "aumenta").length;
-  const pesoOb: Record<Obiettivo, number> = { pf: 0, beni: 0, campi: 0, sped: 0 };
-  for (const k of ["pf", "beni", "campi", "sped"] as const) if (esiste[k] && modi[k] === "aumenta") pesoOb[k] = 1 / nAumenta;
+  const attivo: Record<Chiave, boolean> = {
+    pf: modi.pf === "aumenta", beni: modi.beni === "aumenta", campi: haCampi && modi.campi === "aumenta", sped: haSped && modi.sped === "aumenta",
+    bilC: haCampi && !!req.bilancia?.campi && modi.campi !== "libera", bilS: haSped && !!req.bilancia?.sped && modi.sped !== "libera",
+  };
+  const nAumenta = CHIAVI.filter((k) => attivo[k]).length;
+  const pesoOb: Record<Chiave, number> = { pf: 0, beni: 0, campi: 0, sped: 0, bilC: 0, bilS: 0 };
+  for (const k of CHIAVI) if (attivo[k]) pesoOb[k] = 1 / nAumenta;
   // (07/12/2026) dividere per la scala ingrandisce gli obiettivi: la penalità dei vincoli si ingrandisce
   // allo stesso modo (altrimenti un grande guadagno di PF "compra" una perdita di Campi e la ricerca
   // passa il tempo fra soluzioni non valide: banco, Campi su Tieni, PF +840 invece di +7.500)
   let amplia = 1;
   /** durante `calibra`: l'obiettivo da massimizzare da solo */
-  let solo: Obiettivo | null = null;
+  let solo: Chiave | null = null;
   // (04/12/2026, utente) IQ protette: quanto si va sotto le soglie, in proporzione (0 = rispettate).
   // Nel punteggio è una penalità forte (il motore può passare da stati che le violano per trovare,
   // per esempio, un edificio IQ migliore in inventario); in elenco vanno solo le soluzioni che le rispettano.
@@ -351,18 +367,18 @@ export function massimizzaTutto(req: RichiestaTutto, avviso?: (s: SoluzioneTutto
   // (in unità degli obiettivi, quindi × `amplia`; banco: 0,05 non spostava niente, la più bassa dei
   // Campi scendeva del 3% a totale fermo)
   const BILANCIA = 0.5;
-  const bilanciaC = (v: { campi?: number[] }) => (v.campi && haCampi && modi.campi === "tieni" ? amplia * BILANCIA * Math.min(0, (Math.min(...v.campi) - min0) / min0) : 0);
-  const bilanciaS = (v: { sped?: number[] }) => (v.sped && haSped && modi.sped === "tieni" ? amplia * BILANCIA * Math.min(0, (Math.min(...v.sped) - minS0) / minS0) : 0);
+  const bilanciaC = (v: { campi?: number[] }) => (v.campi && haCampi && modi.campi === "tieni" && !attivo.bilC ? amplia * BILANCIA * Math.min(0, (Math.min(...v.campi) - min0) / min0) : 0);
+  const bilanciaS = (v: { sped?: number[] }) => (v.sped && haSped && modi.sped === "tieni" && !attivo.bilS ? amplia * BILANCIA * Math.min(0, (Math.min(...v.sped) - minS0) / minS0) : 0);
   /** parti del Voto: ogni statistica su Aumenta come frazione del suo massimo, già pesata (Campi e
    *  Spedizioni su Tieni: il premio o la penalità del bilanciamento) */
   const parti = (v: { pf: number; beni: number; campi?: number[]; sped?: number[] }) => {
-    const r = rel(v), n = (k: Obiettivo) => pesoOb[k] * r[k] / scala[k];
-    return { pf: n("pf"), beni: n("beni"), campi: n("campi") + bilanciaC(v), sped: n("sped") + bilanciaS(v) };
+    const r = rel(v), n = (k: Chiave) => pesoOb[k] * r[k] / scala[k];
+    return { pf: n("pf"), beni: n("beni"), campi: n("campi") + bilanciaC(v), sped: n("sped") + bilanciaS(v), bilC: n("bilC"), bilS: n("bilS") };
   };
   const voto = (v: { pf: number; beni: number; campi?: number[]; sped?: number[]; iq?: number[]; azioni?: number }) => {
     let x: number;
     if (solo) x = rel(v)[solo];
-    else { const p = parti(v); x = p.pf + p.beni + p.campi + p.sped; }
+    else { const p = parti(v); x = p.pf + p.beni + p.campi + p.sped + p.bilC + p.bilS; }
     return (x - violazione(v) * 2 * (solo ? 1 : amplia)) * SCALA;
   };
   const punteggio = () => { const v = valore(tolti, messi); return { ...v, p: voto(v) }; };
@@ -400,7 +416,7 @@ export function massimizzaTutto(req: RichiestaTutto, avviso?: (s: SoluzioneTutto
     if (k === 0) return;
     const prec = archivio.get(k);
     if (prec && prec.punteggio >= p.p - 1e-9) return;
-    archivio.set(k, { modifiche: k, punteggio: p.p, voto: (p.p / SCALA) * 100, parti: (() => { const q = parti(p); return { pf: q.pf * 100, beni: q.beni * 100, campi: q.campi * 100, sped: q.sped * 100 }; })(), pf: p.pf - zero.pf, beni: p.beni - zero.beni, ...(p.campi ? { campi: p.campi } : {}), ...(p.sped ? { sped: p.sped } : {}), tolti: [...tolti], messi: [...messi] });
+    archivio.set(k, { modifiche: k, punteggio: p.p, voto: (p.p / SCALA) * 100, parti: (() => { const q = parti(p); return { pf: q.pf * 100, beni: q.beni * 100, campi: q.campi * 100, sped: q.sped * 100, bilC: q.bilC * 100, bilS: q.bilS * 100 }; })(), pf: p.pf - zero.pf, beni: p.beni - zero.beni, ...(p.campi ? { campi: p.campi } : {}), ...(p.sped ? { sped: p.sped } : {}), tolti: [...tolti], messi: [...messi] });
   };
   const elenco = () => {
     const out: SoluzioneTutto[] = [];
@@ -471,12 +487,13 @@ export function massimizzaTutto(req: RichiestaTutto, avviso?: (s: SoluzioneTutto
   };
   // (07/12/2026, utente) calibrazione: per ogni obiettivo che pesa, la partenza golosa da sola dice
   // quanto si può guadagnare (deterministica: uguale in tutti i worker, quindi i voti si confrontano)
-  for (const k of ["pf", "beni", "campi", "sped"] as const) {
+  // (Bilancia: minimo 0,2 punti di squilibrio, che di solito è qualche %)
+  for (const k of CHIAVI) {
     if (pesoOb[k] <= 0) continue;
     solo = k; azzera(); prepara(); golosa();
-    scala[k] = Math.max(0.01, rel(punteggio())[k]);
+    scala[k] = Math.max(k === "bilC" || k === "bilS" ? 0.002 : 0.01, rel(punteggio())[k]);
   }
-  amplia = Math.max(1, ...(["pf", "beni", "campi", "sped"] as const).filter((k) => pesoOb[k] > 0).map((k) => pesoOb[k] / scala[k]));
+  amplia = Math.max(1, ...CHIAVI.filter((k) => pesoOb[k] > 0).map((k) => pesoOb[k] / scala[k]));
   solo = null; azzera(); prepara();
   // (05/12/2026) checkpoint: le soluzioni caricate si ricalcolano con le impostazioni di adesso
   for (const sol of req.iniziali ?? []) { diario.length = 0; if (vaiA(sol) && valido()) registra(punteggio()); }

@@ -3263,6 +3263,7 @@ const UI_STRINGS = {
   // (07/12/2026, utente) Massimizza: Libera, Tieni, Aumenta al posto degli slider
   mmModiTitle: { it: "Per ogni statistica: Libera = non conta, può anche scendere molto; Tieni = non sotto la tolleranza rispetto a oggi; Aumenta = come Tieni e in più farla crescere (più statistiche su Aumenta contano alla pari). Per Campi e Spedizioni conta il totale delle quattro statistiche, cercando di bilanciarle", en: "For each stat: Free = doesn't count, it may even drop a lot; Keep = not below the tolerance compared to today; Raise = like Keep and also make it grow (several stats set to Raise count equally). For GBG and Expeditions the total of the four stats counts, trying to balance them" },
   mmModoLibera: { it: "Libera", en: "Free" },
+  mmBilanciaTitle: { it: "Bilancia: rende le quattro statistiche (attacco e difesa, rossi e blu) il più uguali possibile. Conta come un Aumenta in più; con Libera è spento", en: "Balance: makes the four stats (attack and defense, red and blue) as equal as possible. It counts as one more Raise; off with Free" },
   mmModoTieni: { it: "Tieni", en: "Keep" },
   mmModoAumenta: { it: "Aumenta", en: "Raise" },
   mmModoLiberaTitle: { it: "Non conta: può anche scendere molto", en: "Doesn't count: it may even drop a lot" },
@@ -3270,7 +3271,7 @@ const UI_STRINGS = {
   mmModoAumentaTitle: { it: "Non deve scendere sotto la tolleranza e Massimizza cerca di farla crescere", en: "Must not drop below the tolerance and Maximize tries to make it grow" },
   mmTolleranza: { it: "Tolleranza Tieni:", en: "Keep tolerance:" },
   mmTolleranzaTitle: { it: "Le statistiche su Tieni e Aumenta non scendono sotto questa percentuale di oggi (100% = mai sotto oggi)", en: "Stats set to Keep and Raise don't drop below this percentage of today (100% = never below today)" },
-  mmNessunAumenta: { it: "Metti almeno una statistica su Aumenta", en: "Set at least one stat to Raise" },
+  mmNessunAumenta: { it: "Metti almeno una statistica su Aumenta o accendi un Bilancia", en: "Set at least one stat to Raise or turn on a Balance" },
   mmMixBeni: { it: "Beni", en: "Goods" },
   iqProteggi: { it: "Proteggi IQ:", en: "Protect QI:" },
   iqProteggiTitle: {
@@ -3315,6 +3316,7 @@ const UI_STRINGS = {
     en: "How much the stats set to Raise grow, in points: each counts as a fraction of the most it can reach aiming at it alone, and several stats set to Raise count equally; 100 = the most on all of them. For GBG and GE half the lowest stat and half the total of the four count",
   },
   tpsTuttoVotoParti: { it: "PF {pf} · Beni {beni} · Campi {campi} · Sped {sped}", en: "FP {pf} · Goods {beni} · GBG {campi} · GE {sped}" },
+  tpsTuttoVotoBilancia: { it: " · Bilancia Campi {c} · Bilancia Sped {s}", en: " · Balance GBG {c} · Balance GE {s}" },
   tpsTuttoScegli: { it: "Usa questa soluzione: sostituisce le modifiche attuali", en: "Use this solution: it replaces the current changes" },
   tpsColDiff: { it: "Differenza", en: "Difference" },
   tpsColDiffTitle: { it: "Finale meno \"Oggi con TPS\": quanto guadagni (verde) o perdi (rosso) al giorno con le modifiche", en: "Final minus \"Today with FSPs\": what you gain (green) or lose (red) per day with the changes" },
