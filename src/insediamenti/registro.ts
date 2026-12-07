@@ -112,8 +112,9 @@ export interface ConfigInsediamento {
    * oppure qui con l'id ID_MUNICIPIO se nella partenza va spostata (Pirati).
    */
   partenzaConsigliata?: Array<{ id: string; row: number; col: number }>;
-  /** `inSviluppo`: avviso accanto alla valuta (30/11/2026: una chiave per insediamento). */
-  testi: { comeImportare: UiKey; visitaPrima: UiKey; helperNonSupportato: UiKey; nessunMunicipio: UiKey; inSviluppo: UiKey };
+  /** `inSviluppo`: avviso accanto alla valuta (30/11/2026: una chiave per insediamento; 08/12/2026:
+   *  assente = planner completo, niente avviso). */
+  testi: { comeImportare: UiKey; visitaPrima: UiKey; helperNonSupportato: UiKey; nessunMunicipio: UiKey; inSviluppo?: UiKey };
 }
 
 // ── Definizioni (solo ciò che il gioco non dice) ────────────────────────────
@@ -315,7 +316,7 @@ const MUGHAL: DefInsediamento = {
     visitaPrima: "mughalImportVisitOutpostFirst",
     helperNonSupportato: "mughalImportHelperUnsupported",
     nessunMunicipio: "mughalImportNoTownhall",
-    inSviluppo: "insediamentoInSviluppoMughal",
+    // (08/12/2026, utente) planner dei Mughal completo: niente avviso "in sviluppo"
   },
 };
 

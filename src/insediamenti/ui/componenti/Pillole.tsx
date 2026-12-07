@@ -131,10 +131,12 @@ export default function Pillole({ baseline, buildings, cfg, costiValuta, display
 
         {/* (25/11/2026) Avviso breve sulla riga delle pillole, subito dopo la valuta (26/11/2026:
             prima su una riga sua). 29/11/2026: anche nei Pirati, senza "Versione preliminare". */}
-        <div role="note" className="flex min-h-7 items-center gap-1.5 rounded border border-violet-400/50 bg-violet-500/15 px-2.5 py-0.5 text-[12px] text-violet-100">
-          <Construction size={14} className="shrink-0 text-violet-300" aria-hidden="true" />
-          <span>{t(cfg.testi.inSviluppo, uiLang)}</span>
-        </div>
+        {cfg.testi.inSviluppo && (
+          <div role="note" className="flex min-h-7 items-center gap-1.5 rounded border border-violet-400/50 bg-violet-500/15 px-2.5 py-0.5 text-[12px] text-violet-100">
+            <Construction size={14} className="shrink-0 text-violet-300" aria-hidden="true" />
+            <span>{t(cfg.testi.inSviluppo, uiLang)}</span>
+          </div>
+        )}
 
         {/* (30/11/2026, utente) planner vuoto (niente import, o insediamento importato ma non ancora
             iniziato: solo l'Ambasciata): suggerimento della partenza consigliata */}

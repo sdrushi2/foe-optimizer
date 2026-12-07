@@ -2,22 +2,19 @@
 
 ## Versione 2.040 (07/12/2026)
 ### Novità
-- Planner › Modifica & Massimizza: scheda Spazio vuoto, per riservare rettangoli delle misure esatte, con o senza strada (bordo verde o blu sulla mappa, vuoti nel PNG)
+- Planner › Modifica & Massimizza: scheda Spazio vuoto per riservare aree in città
+- Insediamenti › Mughal: il planner è completo
 
 ### Aggiornamenti
-- Planner › Modifica & Massimizza: al posto degli slider e di ALL GREEN, per PF, beni, Campi e Spedizioni scegli Libera, Tieni (con una tolleranza) o Aumenta, e con ⚖️ Bilancia rendi le quattro statistiche di Campi e Spedizioni il più uguali possibile; il Voto misura ogni statistica su Aumenta rispetto a quanto si può ottenere (passandoci sopra, da dove viene); colonna Sped nelle soluzioni e sezione Spedizioni nella tabella
-- Statistiche › Valori militari: numeri interi, totale della sola modalità e colonna In battaglia (con la Globale e il bonus dei GE)
-- Città e Inventario: una riga per ogni era delle copie di un edificio, con i valori di quell'era e il badge ▼−N (ere indietro); valori militari ed efficienza beni/PF contano ogni copia alla sua era
-- Planner › Modifica & Massimizza e Incrementa: su ogni riga sempre quattro pulsanti, « − + », per togliere o mettere tutte le copie o una alla volta, e il badge KIT come nell'Inventario, con il riquadro dei kit necessari
-- Insediamenti: il lucchetto della legenda tiene in città gli edifici che ci sono (con la spunta gli ottimizzatori possono costruirne altri, senza no); gli sblocchi seguono sempre il gioco
-- Insediamenti › Ultima missione: per ogni tipo la variazione rispetto al gioco (come in Ottimizza diplomazia), colonne Attesa (quanto aspettare per costruire gli edifici che mancano) e Lavori al posto di sentieri, collegati e popolazione; la ★ va alla soluzione con meno attesa, poi meno lavori; con Blocca l'Ambasciata acceso l'Ambasciata resta dov'è
-- Insediamenti › Ottimizza diplomazia: spento quando tutte le tappe della diplomazia sono già sbloccate
+- Planner › Modifica & Massimizza: per PF, beni, Campi e Spedizioni scegli Libera, Tieni o Aumenta, con ⚖️ Bilancia per pareggiare attacco e difesa
+- Città e Inventario: una riga per ogni era delle copie di un edificio
+- Statistiche › Valori militari: numeri interi e colonna In battaglia
+- Insediamenti › Ultima missione: colonne Attesa e Lavori e variazione per tipo
 
 ### Correzioni
-- Planner: gli edifici fabbricati o migliorati coi kit dall'inventario hanno i valori dell'era del giocatore
-- Importazione della città: gli edifici della colonia della Scoperta Stellare, che FoE Helper mescola alla città finché il gioco non si ricarica, non finiscono più fra gli edifici della città (sono elencati nel Debug)
-- Planner › Modifica & Massimizza e Incrementa: rispettano il limite di copie in città degli edifici che ce l'hanno (Mercati Eterni: uno solo a qualsiasi livello; premi dei Campi: due), con ⚠️ accanto al nome quando la famiglia è al completo
-- Insediamenti › Ottimizza rupie e conchiglie: lavori e differenze per tipo si contano sempre rispetto al gioco, anche dopo aver applicato una soluzione, e l'Ambasciata non si sposta più per mettere al suo posto un edificio della stessa misura
+- Planner: rispettato il limite di copie in città (es. Mercati Eterni) e i valori dell'era del giocatore per gli edifici dai kit
+- Importazione: niente più edifici della colonia stellare fra quelli della città
+- Insediamenti: lavori sempre contati rispetto al gioco
 
 ---
 

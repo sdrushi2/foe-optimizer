@@ -924,10 +924,6 @@ const UI_STRINGS = {
   mughalColProduzioneTitle: { it: (v: string) => `${v} prodotte ogni 5 ore, tra parentesi la differenza con la mappa di partenza`, en: (v: string) => `${v} produced every 5 hours, in brackets the difference from the starting map` },
   mughalColProduzione: { it: "Prod. /5h", en: "Prod. /5h" },
   mughalColPopTitle: { it: "Popolazione libera della soluzione", en: "Free population of the solution" },
-  insediamentoInSviluppoMughal: {
-    it: "Il planner dei Mughal è ancora in sviluppo ed è incompleto.",
-    en: "The Mughal planner is still in development and incomplete.",
-  },
   insediamentoInSviluppoPirati: {
     it: "Il planner dei Pirati è ancora in sviluppo ed è incompleto.",
     en: "The Pirates planner is still in development and incomplete.",

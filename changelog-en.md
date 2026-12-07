@@ -2,22 +2,19 @@
 
 ## Version 2.040 (07/12/2026)
 ### New
-- Planner › Edit & Maximize: Empty space tab, to reserve rectangles of the exact size, with or without road (green or blue border on the map, empty in the PNG)
+- Planner › Edit & Maximize: Empty space tab to reserve areas in the city
+- Settlements › Mughal: the planner is complete
 
 ### Update
-- Planner › Edit & Maximize: instead of the sliders and ALL GREEN, set FP, goods, GBG and Expeditions to Free, Keep (with a tolerance) or Raise, and with ⚖️ Balance make the four GBG and Expedition stats as equal as possible; the Score measures each stat set to Raise against how much can be reached (hover it to see where it comes from); GE column in the solutions and Expeditions section in the table
-- Stats › Military values: full numbers, total of the mode alone and In battle column (with Global and the GB bonus)
-- City and Inventory: one row for each age of a building's copies, with that age's values and the ▼−N badge (ages behind); military values and goods/FP efficiency count each copy at its own age
-- Planner › Edit & Maximize and Boost: every row always has four buttons, « − + », to remove or place all copies or one at a time, and the KIT badge as in the Inventory, with the required kits box
-- Settlements: the legend padlock keeps the buildings that are in the city (ticked the optimizers may build more, unticked they don't); unlocks always follow the game
-- Settlements › Last mission: for each type the change from the game (as in Optimize diplomacy), Wait (how long until the missing buildings are built) and Jobs columns instead of paths, connected and population; the ★ goes to the solution with the shortest wait, then fewest jobs; with Lock the Embassy on the Embassy stays where it is
-- Settlements › Optimize diplomacy: turned off when every diplomacy stage is already unlocked
+- Planner › Edit & Maximize: set FP, goods, GBG and Expeditions to Free, Keep or Raise, with ⚖️ Balance to even out attack and defense
+- City and Inventory: one row for each age of a building's copies
+- Stats › Military values: full numbers and In battle column
+- Settlements › Last mission: Wait and Jobs columns and change per type
 
 ### Bug Fixes
-- Planner: buildings crafted or upgraded with kits from the inventory have the values of the player's age
-- City import: buildings of the Stellar Discovery colony, which FoE Helper mixes into the city until the game is reloaded, no longer end up among the city buildings (they are listed in Debug)
-- Planner › Edit & Maximize and Increase: they respect the city limit of the buildings that have one (Eternal Markets: only one at any level; GBG rewards: two), with ⚠️ next to the name when the family is full
-- Settlements › Optimize rupees and shells: work and per-type differences are always counted against the game, even after applying a solution, and the Embassy is no longer moved to put a building of the same size in its place
+- Planner: city limit respected (e.g. Eternal Markets) and player's age values for buildings from kits
+- Import: no more Stellar colony buildings among the city ones
+- Settlements: jobs always counted against the game
 
 ---
 
