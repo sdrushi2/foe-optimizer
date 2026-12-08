@@ -3,6 +3,7 @@
 ## Version 2.041 (08/12/2026)
 ### Update
 - Settlements › Pirates: no roads, with Optimize doubloons and Optimize diplomacy as in Polynesia
+- Planner › Edit & Maximize: the best solutions for FP, Goods, Fields and Expeditions always stay at the top of the list
 - Planner › Edit & Maximize: in Protect productions the puzzle protects every building that produces fragments
 - Planner › Edit and Increase: puzzle icon with the fragments produced, as in City and Inventory
 - Planner › Edit (one row per age in the In the city list) and PNG with the changes: the age next to the buildings, if older than yours; "Database" only for the ones from the Database

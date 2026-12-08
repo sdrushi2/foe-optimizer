@@ -113,6 +113,26 @@ export interface SoluzioneTutto {
   sped?: number[];
   /** copie tolte per unità della città, copie messe per riga dell'inventario */
   tolti: number[]; messi: number[];
+  /** (08/12/2026, utente) "Fab Four": la soluzione valida con più PF, beni, Campi o Spedizioni
+   *  (a qualsiasi numero di modifiche); assente nelle soluzioni dell'elenco per numero di modifiche. */
+  campione?: Obiettivo;
+}
+
+/** (08/12/2026) Misura di una soluzione per i Fab Four (Campi e Spedizioni: totale delle quattro). */
+function misuraCampione(s: SoluzioneTutto, k: Obiettivo): number | null {
+  if (k === "pf" || k === "beni") return s[k];
+  const q = s[k];
+  return q ? q.reduce((a, x) => a + x, 0) : null;
+}
+const OBIETTIVI_TUTTI: readonly Obiettivo[] = ["pf", "beni", "campi", "sped"];
+/** Tiene in `c` la soluzione se batte il campione di qualche statistica (a parità, meno modifiche). */
+function provaCampione(c: Map<Obiettivo, SoluzioneTutto>, s: SoluzioneTutto) {
+  for (const k of OBIETTIVI_TUTTI) {
+    const v = misuraCampione(s, k);
+    if (v === null || v <= 0) continue;
+    const p = c.get(k), vp = p ? misuraCampione(p, k)! : -Infinity;
+    if (v > vp + 1e-9 || (Math.abs(v - vp) <= 1e-9 && p && s.modifiche < p.modifiche)) c.set(k, { ...s, campione: k });
+  }
 }
 
 /** Generatore pseudocasuale con seme (mulberry32). */
@@ -244,6 +264,7 @@ export function massimizzaTutto(req: RichiestaTutto, avviso?: (s: SoluzioneTutto
   const nC = req.citta.length, nI = req.inv.length;
   const zero = valore(new Array(nC).fill(0), new Array(nI).fill(0));
   const archivio = new Map<number, SoluzioneTutto>();
+  const campioni = new Map<Obiettivo, SoluzioneTutto>();
 
   // ── stato corrente e vincoli
   const tolti = new Array<number>(nC).fill(0), messi = new Array<number>(nI).fill(0);
@@ -450,9 +471,40 @@ export function massimizzaTutto(req: RichiestaTutto, avviso?: (s: SoluzioneTutto
     if (violazione(p) > 0) return;
     const k = tolti.reduce((s, n) => s + n, 0) + messi.reduce((s, n) => s + n, 0);
     if (k === 0) return;
+    const sol = soluzione(p, k);
+    provaCampione(campioni, sol);
     const prec = archivio.get(k);
     if (prec && prec.punteggio >= p.p - 1e-9) return;
-    archivio.set(k, { modifiche: k, punteggio: p.p, voto: (p.p / SCALA) * 100, parti: (() => { const q = parti(p); return { pf: q.pf * 100, beni: q.beni * 100, campi: q.campi * 100, sped: q.sped * 100, bilC: q.bilC * 100, bilS: q.bilS * 100 }; })(), pf: p.pf - zero.pf, beni: p.beni - zero.beni, ...(p.campi ? { campi: p.campi } : {}), ...(p.sped ? { sped: p.sped } : {}), tolti: [...tolti], messi: [...messi] });
+    archivio.set(k, sol);
+  };
+  const soluzione = (p: { pf: number; beni: number; campi?: number[]; sped?: number[]; p: number }, k: number): SoluzioneTutto =>
+    ({ modifiche: k, punteggio: p.p, voto: (p.p / SCALA) * 100, parti: (() => { const q = parti(p); return { pf: q.pf * 100, beni: q.beni * 100, campi: q.campi * 100, sped: q.sped * 100, bilC: q.bilC * 100, bilS: q.bilS * 100 }; })(), pf: p.pf - zero.pf, beni: p.beni - zero.beni, ...(p.campi ? { campi: p.campi } : {}), ...(p.sped ? { sped: p.sped } : {}), tolti: [...tolti], messi: [...messi] });
+  /** (08/12/2026, utente) Fab Four: ogni stato valido attraversato dalla ricerca (anche se la ricottura
+   *  lo scarta) può diventare il campione di una statistica; la copia si fa solo se lo batte davvero. */
+  const controllaCampioni = (p: { pf: number; beni: number; campi?: number[]; sped?: number[]; p: number }) => {
+    if (solo || violazione(p) > 0) return;
+    const k = nMod;
+    if (k === 0) return;
+    const prova = { pf: p.pf - zero.pf, beni: p.beni - zero.beni, campi: p.campi, sped: p.sped, modifiche: k } as SoluzioneTutto;
+    if (!OBIETTIVI_TUTTI.some(o => { const v = misuraCampione(prova, o), c = campioni.get(o); return v !== null && v > 0 && (!c || v > misuraCampione(c, o)! + 1e-9 || (v >= misuraCampione(c, o)! - 1e-9 && k < c.modifiche)); })) return;
+    const prima = new Map(campioni);
+    provaCampione(campioni, soluzione(p, k));
+    for (const [o, c] of campioni) if (prima.get(o) !== c) grezzi.add(c);
+  };
+  /** I campioni presi durante la ricottura non sono passati da `semplifica` (scambi inutili): si
+   *  puliscono prima di mandarli al pannello, poi si torna allo stato della ricerca. */
+  const grezzi = new WeakSet<SoluzioneTutto>();
+  const pulisci = () => {
+    if (![...campioni.values()].some(c => grezzi.has(c))) return;
+    const ora = { tolti: [...tolti], messi: [...messi] };
+    for (const [o, c] of campioni) {
+      if (!grezzi.has(c)) continue;
+      grezzi.delete(c);
+      if (!vaiA(c) || !semplifica()) continue;
+      const p = punteggio();
+      if (violazione(p) <= 0 && nMod > 0) campioni.set(o, { ...soluzione(p, nMod), campione: o });
+    }
+    vaiA(ora); diario.length = 0;
   };
   const elenco = () => {
     const out: SoluzioneTutto[] = [];
@@ -463,6 +515,8 @@ export function massimizzaTutto(req: RichiestaTutto, avviso?: (s: SoluzioneTutto
     }
     return out;
   };
+  /** Elenco più i Fab Four (quello che va al pannello). */
+  const conCampioni = () => { pulisci(); return [...elenco(), ...campioni.values()]; };
 
   // ── valore di una copia da sola (per la partenza golosa e per scegliere le mosse)
   const zeroC = new Array<number>(nC).fill(0), zeroI = new Array<number>(nI).fill(0);
@@ -533,7 +587,7 @@ export function massimizzaTutto(req: RichiestaTutto, avviso?: (s: SoluzioneTutto
   solo = null; azzera(); prepara();
   // (05/12/2026) checkpoint: le soluzioni caricate si ricalcolano con le impostazioni di adesso
   for (const sol of req.iniziali ?? []) { diario.length = 0; if (vaiA(sol) && valido()) registra(punteggio()); }
-  if (req.soloValuta) return elenco();
+  if (req.soloValuta) return conCampioni();
   if (req.iniziali?.length) vaiA({ tolti: new Array<number>(nC).fill(0), messi: new Array<number>(nI).fill(0) });
 
   const fine = Date.now() + req.tempoMs;
@@ -565,6 +619,7 @@ export function massimizzaTutto(req: RichiestaTutto, avviso?: (s: SoluzioneTutto
       faiPosto(true);
     }
     const nuovo = valido() ? punteggio() : null;
+    if (nuovo) controllaCampioni(nuovo);
     if (nuovo && (nuovo.p >= attuale || rnd() < Math.exp((nuovo.p - attuale) / temp))) {
       attuale = nuovo.p;
       registra(nuovo);
@@ -584,20 +639,26 @@ export function massimizzaTutto(req: RichiestaTutto, avviso?: (s: SoluzioneTutto
       }
       attuale = punteggio().p;
     }
-    if (avviso && Date.now() - ultimoAvviso > 500) { ultimoAvviso = Date.now(); avviso(elenco()); }
+    if (avviso && Date.now() - ultimoAvviso > 500) { ultimoAvviso = Date.now(); avviso(conCampioni()); }
   }
-  return elenco();
+  return conCampioni();
 }
 
 /** Unisce i risultati di più worker: per ogni numero di modifiche la migliore, poi solo
  *  quelle che guadagnano più di tutte quelle con meno modifiche. */
 export function unisciSoluzioni(liste: SoluzioneTutto[][]): SoluzioneTutto[] {
   const per = new Map<number, SoluzioneTutto>();
-  for (const l of liste) for (const s of l) { const p = per.get(s.modifiche); if (!p || p.punteggio < s.punteggio) per.set(s.modifiche, s); }
+  const campioni = new Map<Obiettivo, SoluzioneTutto>();
+  for (const l of liste) for (const s of l) {
+    // (08/12/2026, utente) Fab Four: il migliore per statistica fra tutti i worker
+    provaCampione(campioni, { ...s, campione: undefined });
+    if (s.campione) continue;
+    const p = per.get(s.modifiche); if (!p || p.punteggio < s.punteggio) per.set(s.modifiche, s);
+  }
   const out: SoluzioneTutto[] = [];
   for (const s of [...per.values()].sort((a, b) => a.modifiche - b.modifiche)) {
     if (out.length && s.punteggio <= out[out.length - 1]!.punteggio + 1e-6) continue;
     out.push(s);
   }
-  return out;
+  return [...out, ...OBIETTIVI_TUTTI.flatMap(k => { const c = campioni.get(k); return c ? [c] : []; })];
 }

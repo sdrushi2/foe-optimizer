@@ -34,6 +34,8 @@ import { campiConBonus, iqConBonus, spedConBonus } from "../utils/militariCitta"
 import { MM_ERE_BLOCCATE_KEY, MM_PARAMETRI_KEY } from "../utils/storage";
 import { inUnSet } from "../data/setEdifici";
 
+/** (08/12/2026) Identità di una soluzione (copie tolte e messe per indice): evidenzia quella scelta. */
+const chiaveSol = (s: SoluzioneTutto) => s.tolti.join(",") + "|" + s.messi.join(",");
 /** Durata di una ricerca di MASSIMIZZA TUTTO (si può fermare prima). */
 /** (04/12/2026, utente) la ricerca va avanti finché non si preme Ferma. */
 const DURATA_TUTTO_MS = Infinity;
@@ -172,7 +174,7 @@ export default function PannelloTps({ citta, m, candidati, uso, setUso, bersagli
   /** (04/12/2026, utente) Uso dei TPS prodotti (spento di default, utente 04/12): spento, niente colonne dei TPS e la
    *  Differenza (e MASSIMIZZA PF & BENI) guardano solo la produzione della città. */
   const [usaTps, setUsaTps] = useState(par0.usaTps);
-  const [scelta, setScelta] = useState<number | null>(null);
+  const [scelta, setScelta] = useState<string | null>(null);
   /** (04/12/2026) cosa ha cercato l'ultima ricerca (PF e beni o Campi) e la misura dei Campi */
   /** (07/12/2026, utente) al posto degli slider e di ALL GREEN: per PF, beni, Campi e Spedizioni Libera
    *  (non conta), Tieni (non sotto la tolleranza) o Aumenta (Tieni + farla crescere) */
@@ -466,11 +468,24 @@ export default function PannelloTps({ citta, m, candidati, uso, setUso, bersagli
    *  (con centinaia di soluzioni la lista resterebbe illeggibile). */
   const diradate = useMemo(() => {
     const out: SoluzioneTutto[] = [];
-    soluzioni.forEach((s, i) => {
+    const normali = soluzioni.filter(s => !s.campione);
+    normali.forEach((s, i) => {
       const ult = out[out.length - 1];
-      if (!ult || i === soluzioni.length - 1 || s.punteggio >= ult.punteggio * 1.03) out.push(s);
+      if (!ult || i === normali.length - 1 || s.punteggio >= ult.punteggio * 1.03) out.push(s);
     });
     return out;
+  }, [soluzioni]);
+  /** (08/12/2026, utente) Fab Four in cima: la migliore per PF, beni, Campi e Spedizioni; una riga sola
+   *  se la stessa soluzione vince in più statistiche. */
+  const fabFour = useMemo(() => {
+    const per = new Map<string, { s: SoluzioneTutto; vince: Obiettivo[] }>();
+    for (const k of OBIETTIVI) {
+      const s = soluzioni.find(x => x.campione === k);
+      if (!s) continue;
+      const c = chiaveSol(s), g = per.get(c);
+      if (g) g.vince.push(k); else per.set(c, { s, vince: [k] });
+    }
+    return [...per.values()];
   }, [soluzioni]);
   /** Le modifiche di una soluzione (copie tolte e messe). */
   const daSoluzione = (sol: SoluzioneTutto): Modifiche | null => {
@@ -492,7 +507,7 @@ export default function PannelloTps({ citta, m, candidati, uso, setUso, bersagli
   // (04/12/2026, utente) colonna Campi: sempre la variazione del totale delle quattro statistiche
   const totaleCampiOggi = useMemo(() => campiConBonus(candidati.militariOggi ?? []).reduce((a, x) => a + x, 0), [candidati.militariOggi]);
   const totaleSpedOggi = useMemo(() => spedConBonus(candidati.militariOggi ?? []).reduce((a, x) => a + x, 0), [candidati.militariOggi]);
-  const conCampi = useMemo(() => diradate.map(s => {
+  const arricchisci = (s: SoluzioneTutto) => {
     const m2 = valori && candidati.militariConModifiche ? daSoluzione(s) : null;
     const righe = m2 && valori && candidati.militariConModifiche ? candidati.militariConModifiche(m2, valori).righe : null;
     const c = righe ? campiConBonus(righe) : null, sp = righe ? spedConBonus(righe) : null;
@@ -502,8 +517,11 @@ export default function PannelloTps({ citta, m, candidati, uso, setUso, bersagli
     // (05/12/2026, utente) edifici tolti e messi, per le colonne Tolti e Messi
     const nTolti = s.tolti.reduce((a, x) => a + x, 0), nMessi = s.messi.reduce((a, x) => a + x, 0);
     return { ...s, dCampi, dSped, nTolti, nMessi };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }), [diradate, valori, candidati.militariConModifiche, totaleCampiOggi, totaleSpedOggi]);
+  };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const conCampi = useMemo(() => diradate.map(arricchisci), [diradate, valori, candidati.militariConModifiche, totaleCampiOggi, totaleSpedOggi]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const fabRighe = useMemo(() => fabFour.map(f => ({ ...arricchisci(f.s), vince: f.vince })), [fabFour, valori, candidati.militariConModifiche, totaleCampiOggi, totaleSpedOggi]);
   const ordinate = useMemo(() => ordina(conCampi, ordSol.dir, x => x[ordSol.k], x => String(x.modifiche).padStart(5, "0")), [conCampi, ordSol]);
   /** Colonne della tabella delle soluzioni (intestazione e righe uguali). */
   const colonneSol = "grid grid-cols-[2.25rem_2.25rem_minmax(0,1fr)_3.5rem_3.75rem_3.75rem_3.75rem_3.75rem] gap-x-1";
@@ -511,7 +529,7 @@ export default function PannelloTps({ citta, m, candidati, uso, setUso, bersagli
   const scegli = (sol: SoluzioneTutto) => {
     const m2 = daSoluzione(sol);
     if (!m2) return;
-    setScelta(sol.modifiche);
+    setScelta(chiaveSol(sol));
     onSoluzione(m2);
   };
 
@@ -904,9 +922,13 @@ export default function PannelloTps({ citta, m, candidati, uso, setUso, bersagli
                 <span title={t("tpsTuttoColSpedTotTitle", uiLang) as string}><Intestazione o={ordSol} k="dSped" testo={t("mmSchedaSped", uiLang) as string} onClic={clicSol} uiLang={uiLang} destra /></span>
                 <span title={t("tpsTuttoColVotoTitle", uiLang) as string}><Intestazione o={ordSol} k="voto" testo={t("tpsTuttoColVoto", uiLang) as string} onClic={clicSol} uiLang={uiLang} destra /></span>
               </div>
-              {ordinate.map(sol => (
-                <button key={sol.modifiche} type="button" disabled={bloccato} onClick={() => scegli(sol)} title={t(bloccato ? "plannerEditCityLocked" : "tpsTuttoScegli", uiLang)}
-                  className={`${colonneSol} w-full border-t border-slate-800 px-2 py-1 text-left font-mono text-[12px] hover:bg-slate-800 ${scelta === sol.modifiche ? "bg-emerald-950/60" : ""}`}>
+              {[...fabRighe.map(f => ({ sol: f, vince: f.vince, ultima: f === fabRighe[fabRighe.length - 1] })), ...ordinate.map(sol => ({ sol, vince: [] as Obiettivo[], ultima: false }))].map(({ sol, vince, ultima }) => {
+                // (08/12/2026, utente) Fab Four: la cella della statistica vinta evidenziata
+                const fab = (k: Obiettivo) => (vince.includes(k) ? " rounded bg-amber-500/20 px-0.5 font-bold ring-1 ring-amber-400/60" : "");
+                return (
+                <button key={(vince.length ? "fab-" + vince.join("-") : "n-") + sol.modifiche} type="button" disabled={bloccato} onClick={() => scegli(sol)}
+                  title={t(bloccato ? "plannerEditCityLocked" : "tpsTuttoScegli", uiLang) + (vince.length ? "\n" + vince.map(k => (t("mmFabFour", uiLang) as string).replace("{x}", k === "pf" ? "PF" : t(k === "beni" ? "tpsTuttoColBeni" : k === "campi" ? "mmSchedaCampi" : "mmSchedaSped", uiLang) as string)).join("\n") : "")}
+                  className={`${colonneSol} w-full border-t border-slate-800 px-2 py-1 text-left font-mono text-[12px] hover:bg-slate-800 ${vince.length ? "bg-amber-950/20" : ""} ${ultima ? "border-b-2 border-b-amber-800/70" : ""} ${scelta === chiaveSol(sol) ? "!bg-emerald-950/60" : ""}`}>
                   {/* (05/12/2026, utente) più edifici tolti che kit Immagazzina: rosso, e il suggerimento dice quanti si perdono */}
                   {(() => {
                     const kit = candidati.kitImmagazzina, oltre = kit !== undefined && sol.nTolti > kit ? sol.nTolti - kit : 0;
@@ -915,17 +937,18 @@ export default function PannelloTps({ citta, m, candidati, uso, setUso, bersagli
                   })()}
                   <span className="text-center text-slate-300">{sol.nMessi}</span>
                   <span className="text-center text-slate-200">{sol.modifiche}</span>
-                  <span className={`text-right ${sol.pf >= 0 ? "text-emerald-300" : "text-red-400"}`}>{sol.pf >= 0 ? "+" : "−"}{formatInt(Math.abs(Math.round(sol.pf)))}</span>
-                  <span className={`text-right ${sol.beni >= 0 ? "text-emerald-300" : "text-red-400"}`}>{sol.beni >= 0 ? "+" : "−"}{formatInt(Math.abs(Math.round(sol.beni)))}</span>
-                  <span className={`text-right ${Math.round(sol.dCampi) > 0 ? "text-emerald-300" : Math.round(sol.dCampi) < 0 ? "text-red-400" : "text-slate-500"}`}>{Math.round(sol.dCampi) === 0 ? "0" : `${sol.dCampi > 0 ? "+" : "−"}${formatInt(Math.abs(Math.round(sol.dCampi)))}`}</span>
-                  <span className={`text-right ${Math.round(sol.dSped) > 0 ? "text-emerald-300" : Math.round(sol.dSped) < 0 ? "text-red-400" : "text-slate-500"}`}>{Math.round(sol.dSped) === 0 ? "0" : `${sol.dSped > 0 ? "+" : "−"}${formatInt(Math.abs(Math.round(sol.dSped)))}`}</span>
+                  <span className={`text-right ${sol.pf >= 0 ? "text-emerald-300" : "text-red-400"}${fab("pf")}`}>{sol.pf >= 0 ? "+" : "−"}{formatInt(Math.abs(Math.round(sol.pf)))}</span>
+                  <span className={`text-right ${sol.beni >= 0 ? "text-emerald-300" : "text-red-400"}${fab("beni")}`}>{sol.beni >= 0 ? "+" : "−"}{formatInt(Math.abs(Math.round(sol.beni)))}</span>
+                  <span className={`text-right ${Math.round(sol.dCampi) > 0 ? "text-emerald-300" : Math.round(sol.dCampi) < 0 ? "text-red-400" : "text-slate-500"}${fab("campi")}`}>{Math.round(sol.dCampi) === 0 ? "0" : `${sol.dCampi > 0 ? "+" : "−"}${formatInt(Math.abs(Math.round(sol.dCampi)))}`}</span>
+                  <span className={`text-right ${Math.round(sol.dSped) > 0 ? "text-emerald-300" : Math.round(sol.dSped) < 0 ? "text-red-400" : "text-slate-500"}${fab("sped")}`}>{Math.round(sol.dSped) === 0 ? "0" : `${sol.dSped > 0 ? "+" : "−"}${formatInt(Math.abs(Math.round(sol.dSped)))}`}</span>
                   {/* (07/12/2026, utente) Voto in punti (100 = il massimo raggiungibile); passandoci sopra, da dove viene */}
                   <span className={`text-right font-bold ${sol.voto > 0 ? "text-amber-200" : "text-red-400"}`}
                     title={sol.parti ? (t("tpsTuttoVotoParti", uiLang) as string).replace("{pf}", formatDecimal(sol.parti.pf, 1)).replace("{beni}", formatDecimal(sol.parti.beni, 1)).replace("{campi}", formatDecimal(sol.parti.campi, 1)).replace("{sped}", formatDecimal(sol.parti.sped, 1))
                       + (sol.parti.bilC || sol.parti.bilS ? (t("tpsTuttoVotoBilancia", uiLang) as string).replace("{c}", formatDecimal(sol.parti.bilC ?? 0, 1)).replace("{s}", formatDecimal(sol.parti.bilS ?? 0, 1)) : "") : undefined}>
                     {sol.voto >= 0 ? "+" : "−"}{formatDecimal(Math.abs(sol.voto), 1)}</span>
                 </button>
-              ))}
+                );
+              })}
             </div>
           </div>
         </div>
