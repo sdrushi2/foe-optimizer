@@ -3,6 +3,11 @@
 ## Version 2.041 (08/12/2026)
 ### Update
 - Settlements › Pirates: no roads, with Optimize doubloons and Optimize diplomacy as in Polynesia
+- Planner › Edit (one row per age in the In the city list) and PNG with the changes: the age next to the buildings, if older than yours; "Database" only for the ones from the Database
+
+### Bug Fixes
+- Planner › Edit & Maximize: it no longer removes a building from the city to place one from the inventory that is worth less or the same
+- Settlements › Optimize diplomacy: a single ★, on the solution with the shortest wait and rebuild
 
 ---
 ## Version 2.040 (07/12/2026)

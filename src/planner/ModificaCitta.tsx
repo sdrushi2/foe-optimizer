@@ -21,7 +21,7 @@ import { formatInt } from "../utils/format";
 import { iconPop } from "../assets/icons";
 import { MM_USO_TPS_KEY } from "../utils/storage";
 import { celleSpazi, contaCambi, contaModifiche, deltaModifiche, NESSUNA_MODIFICA, riepilogoCelle, type Aggiunto, type CandidatiPlanner, type CandidatoEra, type CandidatoPlanner, type FamigliaPlanner, type Modifiche } from "./modificheCitta";
-import { chiaveAggiunto, copieDisponibili, eraInferiore, popolazioneDopo, risorseUsate } from "./massimizza";
+import { chiaveAggiunto, chiaveInv, copieDisponibili, eraInferiore, popolazioneDopo, risorseUsate } from "./massimizza";
 
 interface Props {
   /** Città vera (senza modifiche). */
@@ -90,14 +90,15 @@ export default function ModificaCitta({ citta, cittaModificata, modifiche, setMo
   /** Popolazione di una copia (colonna Pop.). */
   const popDi = (id: string, fonte: "citta" | "inv" | "db", era?: string) => candidati.valori?.(id, fonte, era)?.b.pop;
 
-  // ── Colonna "In città": edifici raggruppati per tipo (municipio e strade esclusi)
+  // ── Colonna "In città": edifici raggruppati per tipo (municipio e strade esclusi); (08/12/2026, utente)
+  // una riga per era, come in Incrementa, col badge ▼ quando l'era è più vecchia di quella del giocatore
   const gruppi = useMemo(() => {
-    const m = new Map<string, { entityId: string; name: string; w: number; h: number; ids: string[]; era?: string; pop?: number; c: Pick<CandidatoPlanner, "roadLevel" | "isGreatBuilding" | "isMilitary"> }>();
+    const m = new Map<string, { key: string; entityId: string; name: string; w: number; h: number; ids: string[]; era?: string; pop?: number; c: Pick<CandidatoPlanner, "roadLevel" | "isGreatBuilding" | "isMilitary"> }>();
     for (const b of citta) {
       if (b.type === "street" || b.type === "main_building") continue;
-      const g = m.get(b.entityId);
+      const key = chiaveInv(b.entityId, b.era), g = m.get(key);
       if (g) g.ids.push(b.mapEntityId);
-      else m.set(b.entityId, { entityId: b.entityId, name: b.name, w: b.w, h: b.h, ids: [b.mapEntityId], era: b.era, pop: popDi(b.entityId, "citta", b.era), c: { roadLevel: b.roadLevel ?? 1, isGreatBuilding: b.isGreatBuilding, isMilitary: b.isMilitary } });
+      else m.set(key, { key, entityId: b.entityId, name: b.name, w: b.w, h: b.h, ids: [b.mapEntityId], era: b.era, pop: popDi(b.entityId, "citta", b.era), c: { roadLevel: b.roadLevel ?? 1, isGreatBuilding: b.isGreatBuilding, isMilitary: b.isMilitary } });
     }
     return [...m.values()];
   }, [citta, candidati.valori]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -272,10 +273,11 @@ export default function ModificaCitta({ citta, cittaModificata, modifiche, setMo
             {gruppiVisibili.map(g => {
               const k = g.ids.filter(i => modifiche.tolti.has(i)).length, restano = g.ids.length - k;
               return (
-                <div key={g.entityId} className={`${colonneCitta} border-t border-slate-800 px-2 py-1 ${k ? "bg-red-950/40" : "hover:bg-slate-900"}`}>
+                <div key={g.key} className={`${colonneCitta} border-t border-slate-800 px-2 py-1 ${k ? "bg-red-950/40" : "hover:bg-slate-900"}`}>
                   <span className="flex min-w-0 items-center gap-1.5">
                     <Colore c={g.c} />
                     <span className={`truncate ${!k ? "text-slate-200" : restano ? "text-red-300" : "text-red-400/70 line-through"}`} title={g.name}>{g.name}</span>
+                    {eraInferiore(g.era, candidati.eraGiocatore) && g.era && <span className="shrink-0 whitespace-nowrap rounded border border-orange-800 px-1 text-[10px] text-orange-300" title={t("mxEraInferiore", uiLang)}>▼ {ageName(g.era, uiLang)}</span>}
                     {k > 0 && avvisoLimite(g.entityId)}
                   </span>
                   <Area w={g.w} h={g.h} />

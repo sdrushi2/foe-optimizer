@@ -9,7 +9,7 @@ import type { ConfigInsediamento } from "../../registro";
 import { type Dispatch, type RefObject, type SetStateAction, useCallback, useEffect, useRef, useState } from "react";
 import { t, type UiLang } from "../../../data/ui-strings";
 import { formatInt } from "../../../utils/format";
-import { type RichiestaDiplomazia, type TentativoDipl, type TipoDipl, lavoriTra, posizioniAmbasciataDipl, totaleLavori, unisciDiplomazia } from "../../motori/diplomazia";
+import { type RichiestaDiplomazia, type TentativoDipl, type TipoDipl, chiaveTentativoDipl, lavoriTra, posizioniAmbasciataDipl, unisciDiplomazia } from "../../motori/diplomazia";
 import { type RichiestaOttimizzatore, type Tentativo, type TipoOttimizzatore, posizioniAmbasciata, unisciTentativi } from "../../motori/produzione";
 
 /** (28/11/2026) Interruttore "Blocca l'Ambasciata" degli ottimizzatori, salvato al contrario:
@@ -461,7 +461,7 @@ export function useOttimizzatori({ cfg, sbloccato, escluso, tenuto, buildings, g
     setPlacements(pl);
     setStatus(layoutStatus(nb, pl));
     lastSolvedRef.current = { buildings: nb.map((b) => ({ ...b })), placements: pl.map((p) => ({ ...p })) };
-    setSceltoDipl(tt.pesantiTolti + ":" + tt.mediTolti + ":" + totaleLavori(tt.lavori));
+    setSceltoDipl(chiaveTentativoDipl(tt));
   };
   // ── Ultima missione (04/12/2026, utente; Mughal: 1500 di diplomazia) ────────
   // Tutto demolito, strade comprese; si può costruire ogni edificio che dà diplomazia o popolazione,

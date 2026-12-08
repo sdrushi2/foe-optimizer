@@ -1,7 +1,7 @@
 // Riquadro Soluzioni di Ottimizza diplomazia (28/11/2026, tolto da PlannerInsediamento.tsx)
 import { Handshake } from "lucide-react";
 import { ID_MUNICIPIO } from "../../disposizione";
-import { type TentativoDipl, totaleLavori } from "../../motori/diplomazia";
+import { type TentativoDipl, chiaveTentativoDipl, totaleLavori } from "../../motori/diplomazia";
 import { cx } from "../comuni";
 import { formatInt } from "../../../utils/format";
 import { t, type UiLang } from "../../../data/ui-strings";
@@ -54,7 +54,7 @@ export default function SoluzioniDiplomazia({ applicaDiplomazia, buildings, cfg,
         const soglia = partenzaDipl?.soglia ?? sogliaDipl;
         // (28/11/2026, utente) la soluzione migliore: meno Haveli e Shanti demoliti, poi meno
         // manifatture tolte, infine meno lavori. Segnata con ★ e sfondo ambra.
-        const chiaveDipl = (tt: TentativoDipl) => tt.pesantiTolti + ":" + tt.mediTolti + ":" + totaleLavori(tt.lavori);
+        const chiaveDipl = chiaveTentativoDipl;
         const manifTolte = (tt: TentativoDipl) => Math.max(0, conta(partenzaDipl?.perTipo, "manif") - conta(tt.conti, "manif"));
         // (05/12/2026, utente) Attesa (costruzione più lunga fra i nuovi) e Ricostr. (residenze tolte, poi
         // produttori e manifatture tolti), calcolate dal motore. ★ = Attesa + Ricostr. più bassa, poi i
@@ -68,7 +68,6 @@ export default function SoluzioniDiplomazia({ applicaDiplomazia, buildings, cfg,
           const i = a.findIndex((v, j) => v !== b[j]);
           return i >= 0 && a[i] < b[i] ? tt : m;
         }, null);
-        const chiaveMigliore = migliore ? chiaveDipl(migliore) : "";
         return (
           <section className="mb-2 flex shrink-0 flex-col rounded border border-sky-400/40 bg-sky-500/10 p-2 text-xs sm:max-h-[50%] sm:min-h-0">
             <div className="mb-1 flex items-center gap-2">
@@ -97,7 +96,7 @@ export default function SoluzioniDiplomazia({ applicaDiplomazia, buildings, cfg,
                 <tbody>
                   {tentativiDipl.map((tt) => {
                     const k = chiaveDipl(tt);
-                    const top = k === chiaveMigliore;
+                    const top = tt === migliore;
                     return (
                       <tr key={k} onClick={() => applicaDiplomazia(tt)}
                         className={cx("cursor-pointer border-t border-slate-700/50", sceltoDipl === k ? "bg-sky-500/30" : top ? "bg-amber-400/15 hover:bg-amber-400/25" : "hover:bg-sky-500/15")}

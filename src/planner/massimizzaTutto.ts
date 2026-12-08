@@ -400,11 +400,47 @@ export function massimizzaTutto(req: RichiestaTutto, avviso?: (s: SoluzioneTutto
     return Math.abs(x.pf - zero.pf) < 1e-6 && uguali(x.campi, zero.campi) && uguali(x.sped, zero.sped) && uguali(x.iq, zero.iq)
       && Math.abs((x.azioni ?? 0) - (zero.azioni ?? 0)) < 1e-6 ? [j] : [];
   }));
+  // (08/12/2026, segnalazione di un utente) lo stesso per una copia in città MIGLIORE o uguale a quella
+  // messa dall'inventario (es. tolti 2 Orafi Celtici Beati, hub senza strada, e messo un Orafo Favoloso
+  // che chiede strada e vale meno in tutto): la ricerca non lo sistema da sola, perché servirebbero due
+  // passi insieme (togliere il nuovo, rimettere quello in città) e il primo da solo peggiora il voto.
+  // `dominanti[i]` = unità della città che valgono almeno quanto la riga i in PF, beni (±2 di
+  // arrotondamento), ognuna delle statistiche di Campi, Spedizioni e IQ e azioni (contributi di una copia
+  // da sola). Lo scambio si annulla solo se resta valido (spazio, popolazione, famiglie) e il punteggio
+  // non scende (con Bilancia una copia più forte potrebbe sbilanciare).
+  const contributo = (v: { pf: number; beni: number; campi?: number[]; sped?: number[]; iq?: number[]; azioni?: number }, segno: number) => ({
+    pf: segno * (v.pf - zero.pf), beni: segno * (v.beni - zero.beni), azioni: segno * ((v.azioni ?? 0) - (zero.azioni ?? 0)),
+    campi: (v.campi ?? []).map((q, k) => segno * (q - (zero.campi?.[k] ?? 0))),
+    sped: (v.sped ?? []).map((q, k) => segno * (q - (zero.sped?.[k] ?? 0))),
+    iq: (v.iq ?? []).map((q, k) => segno * (q - (zero.iq?.[k] ?? 0))),
+  });
+  const dominanti: number[][] = (() => {
+    const unoC = req.citta.map((_, j) => { const tC = new Array<number>(nC).fill(0); tC[j] = 1; return contributo(valore(tC, new Array<number>(nI).fill(0)), -1); });
+    const unoI = req.inv.map((_, i) => { const mI = new Array<number>(nI).fill(0); mI[i] = 1; return contributo(valore(new Array<number>(nC).fill(0), mI), 1); });
+    const almeno = (a: readonly number[], b: readonly number[]) => b.every((q, k) => (a[k] ?? 0) >= q - 1e-6);
+    return unoI.map((ci, i) => req.citta.flatMap((u, j) => {
+      if (u.ed < 0 || gemelli[i]!.includes(j)) return [];
+      const cj = unoC[j]!;
+      return cj.pf >= ci.pf - 1e-6 && cj.beni >= ci.beni - 2 && cj.azioni >= ci.azioni - 1e-6
+        && almeno(cj.campi, ci.campi) && almeno(cj.sped, ci.sped) && almeno(cj.iq, ci.iq) ? [j] : [];
+    }));
+  })();
   const semplifica = () => {
     let cambiato = false;
     for (let i = 0; i < nI; i++) {
       if (!messi[i]) continue;
       for (const j of gemelli[i]!) while (messi[i]! > 0 && tolti[j]! > 0) { mettiSenzaDiario(i, -1); togliSenzaDiario(j, -1); cambiato = true; }
+    }
+    for (let i = 0; i < nI; i++) {
+      for (const j of dominanti[i]!) {
+        while (messi[i]! > 0 && tolti[j]! > 0) {
+          const prima = punteggio().p;
+          mettiSenzaDiario(i, -1); togliSenzaDiario(j, -1);
+          if (valido() && punteggio().p >= prima - 1e-9) { cambiato = true; continue; }
+          togliSenzaDiario(j, 1); mettiSenzaDiario(i, 1);
+          break;
+        }
+      }
     }
     return cambiato;
   };

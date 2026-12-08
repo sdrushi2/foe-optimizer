@@ -411,6 +411,14 @@ function contaLavori(req: RichiestaDiplomazia, amb: { row: number; col: number }
   return lavoriTra(req.ora ?? [], req.colonne, req.idStrada, req.ambasciataOra, amb, pezzi, strade);
 }
 
+/** (08/12/2026, bug dell'utente) chiave di una soluzione nella lista: oltre a residenze tolte e lavori
+ *  anche i conti per tipo e la posizione dell'Ambasciata (due soluzioni con gli stessi tolti e lavori
+ *  ma un'attesa diversa avevano la stessa chiave: due ★ e due righe evidenziate insieme). */
+export function chiaveTentativoDipl(tt: { pesantiTolti: number; mediTolti: number; lavori: Lavori; conti: Record<string, number>; ambasciata: { row: number; col: number } }): string {
+  const conti = Object.entries(tt.conti).filter(([, n]) => n).sort(([a], [b]) => (a < b ? -1 : 1)).map(([id, n]) => id + "=" + n).join(",");
+  return `${tt.pesantiTolti}:${tt.mediTolti}:${totaleLavori(tt.lavori)}:${tt.ambasciata.row},${tt.ambasciata.col}:${conti}`;
+}
+
 /** (08/12/2026) Lavori fra la disposizione di adesso (`ora`, strade comprese, Ambasciata a `ambOra`) e
  *  una nuova (`pezzi` + `strade`, Ambasciata ad `amb`): anche per l'Ultima missione. */
 export function lavoriTra(ora: ReadonlyArray<{ id: string; row: number; col: number }>, C: number, idStrada: string | undefined, ambOra: { row: number; col: number } | undefined,

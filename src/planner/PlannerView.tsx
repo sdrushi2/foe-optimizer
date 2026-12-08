@@ -9,6 +9,7 @@
 //  valgono per tutti; l'utente sceglie la disposizione che preferisce.
 // ─────────────────────────────────────────────────────────────────────────────
 
+import { ageName } from "../data/ages";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { CityMapBuilding } from "../data/cityMap";
 import { buildPlannerProblem, eMilitare, GE_RIFORNIMENTO_MILITARE, runPlaceholderPlanner, tipiMilitari, toccaStradaZona, type PlannerBuilding, type PlannerFrame, type PlannerProblem } from "./engine";
@@ -30,7 +31,7 @@ import { cittaDaEditor } from "./editorPonte";
 import VideoTutorial from "./VideoTutorial";
 import ModificaCitta from "./ModificaCitta";
 import MassimizzaProduzioni, { STATO_MASSIMIZZA_INIZIALE, type StatoMassimizza } from "./MassimizzaProduzioni";
-import { popolazioneDopo } from "./massimizza";
+import { eraInferiore, popolazioneDopo } from "./massimizza";
 import { applicaModifiche, celleSpazi, contaCambi, contaModifiche, eNuovo, eSpazio, NESSUNA_MODIFICA, type CandidatiPlanner, type Modifiche } from "./modificheCitta";
 import { celleBlocchi, richiedeDueCorsie, verificaDueCorsie, type Nucleo } from "./dueCorsie";
 
@@ -1320,9 +1321,14 @@ export default function PlannerView({ cityMapBuildings: cittaProfilo, cityMapUnl
       return [...m.values()].sort((a, b) => a.v.name.localeCompare(b.v.name))
         .map(({ v, n }) => `${n > 1 ? `${n}× ` : ""}${v.name}  (${v.w}×${v.h})${v.extra ? ` · ${v.extra}` : ""}`);
     };
-    const tolti = cittaVera.filter(b => modifiche.tolti.has(b.mapEntityId));
+    // (08/12/2026, utente) accanto al nome l'era della copia quando non è quella del giocatore (in città e
+    // in inventario ci possono essere copie di ere diverse) e "Database" per gli edifici dal Database;
+    // "Inventario" non si scrive più (è il caso normale)
+    const eraDiversa = (era?: string) => (era && eraInferiore(era, candidati.eraGiocatore) ? ageName(era, uiLang) : "");
+    const extra = (...parti: string[]) => parti.filter(Boolean).join(" · ") || undefined;
+    const tolti = cittaVera.filter(b => modifiche.tolti.has(b.mapEntityId)).map(b => ({ ...b, extra: extra(eraDiversa(b.era)) }));
     const celle = (l: Array<{ w: number; h: number }>) => l.reduce((t, b) => t + b.w * b.h, 0);
-    const aggiunti = modifiche.aggiunti.map(a => ({ ...a.c, extra: t(a.fonte === "inv" ? "plannerEditFromInventory" : "plannerEditFromDatabase", uiLang) }));
+    const aggiunti = modifiche.aggiunti.map(a => ({ ...a.c, extra: extra(eraDiversa(a.era), a.fonte === "db" ? t("plannerEditFromDatabase", uiLang) as string : "") }));
     return contaCambi(modifiche) ? {
       titolo: t("plannerPngChangesTitle", uiLang),
       tolti: { titolo: t("plannerPngRemovedTitle", uiLang, tolti.length, celle(tolti)), voci: voci(tolti) },
