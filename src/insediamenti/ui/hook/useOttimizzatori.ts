@@ -202,6 +202,9 @@ export function useOttimizzatori({ cfg, sbloccato, escluso, tenuto, buildings, g
     // Ambasciata ferma: tutti i worker sulla stessa posizione, con semi diversi
     const fissa = req.ambasciataFissa;
     const posizioni = fissa ? [fissa] : posizioniAmbasciata(req);
+    // (08/12/2026, utente) la posizione di adesso c'è sempre (la riduzione per simmetria poteva toglierla)
+    const o = req.ambasciataOra;
+    if (!fissa && o && !posizioni.some((p) => p.row === o.row && p.col === o.col)) posizioni.push({ row: o.row, col: o.col });
     const quanti = Math.max(1, Math.min(4, (navigator.hardwareConcurrency || 4) - 1, fissa ? 4 : posizioni.length));
     const liste: Tentativo[][] = Array.from({ length: quanti }, () => []);
     let finiti = 0;
@@ -237,6 +240,11 @@ export function useOttimizzatori({ cfg, sbloccato, escluso, tenuto, buildings, g
     // e le colonne per tipo contavano da lì (7 lavori invece di 5)
     const rif = hasImportedCity && baseline.placements.length ? baseline.placements : placements;
     const scollegatiRif = rif === placements ? scollegati : nonCollegati(rif, opt);
+    // (08/12/2026, utente) senza strade il motore tiene una soluzione per numero di lavori, contati
+    // come la colonna Lavori (rispetto al gioco)
+    const ambRif = rif.find((p) => p.buildingId === ID_MUNICIPIO);
+    req.rifLavori = { edifici: rif.filter((p) => p.buildingId !== opt.strada && p.buildingId !== ID_MUNICIPIO).map((p) => ({ id: p.buildingId, row: p.row, col: p.col })),
+      ...(ambRif ? { ambasciata: { row: ambRif.row, col: ambRif.col } } : {}) };
     let valutaOraPartenza = 0, collegatePartenza = 0;
     const perTipo: Record<string, number> = {};
     for (const p of rif) {
@@ -283,7 +291,7 @@ export function useOttimizzatori({ cfg, sbloccato, escluso, tenuto, buildings, g
     setPlacements(pl);
     setStatus(layoutStatus(nb, pl));
     lastSolvedRef.current = { buildings: nb.map((b) => ({ ...b })), placements: pl.map((p) => ({ ...p })) };
-    setTentativoScelto(tt.strade);
+    setTentativoScelto(tt.lavori ?? tt.strade);
   };
 
   // ── Ottimizzatore della diplomazia (28/11/2026, Mughal) ───────────────────

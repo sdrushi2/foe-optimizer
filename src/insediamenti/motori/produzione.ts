@@ -92,6 +92,9 @@ export interface RichiestaOttimizzatore {
   ambasciataOra?: { row: number; col: number };
   /** (30/11/2026) Insediamento senza strade (Polinesia): tutti collegati, nessuna rete da cercare. */
   senzaStrade?: boolean;
+  /** (08/12/2026, utente) Senza strade: i lavori di ogni soluzione si contano rispetto a questa mappa
+   *  (quella del gioco, come la colonna Lavori); senza, rispetto a `edificiOra` e `ambasciataOra`. */
+  rifLavori?: { edifici: Array<{ id: string; row: number; col: number }>; ambasciata?: { row: number; col: number } };
   /** Ripresa dalla pausa (26/11/2026): reti dei tentativi già trovati, da cui la ricerca riparte. */
   partenze?: Array<{ ambasciata: { row: number; col: number }; strade: Array<{ row: number; col: number }> }>;
 }
@@ -118,6 +121,9 @@ export interface Tentativo {
   collegate: Record<string, number>;
   /** Strade già costruite in più, parcheggiate in caselle vuote (non collegano niente). */
   parcheggiate: Array<{ row: number; col: number }>;
+  /** (08/12/2026, utente) Senza strade: lavori rispetto a `rifLavori` (nuovi, spostati, tolti,
+   *  Ambasciata spostata compresa). C'è un tentativo per numero di lavori. */
+  lavori?: number;
 }
 
 // ── utilità ────────────────────────────────────────────────────────────────
@@ -211,6 +217,9 @@ class Valutatore {
   /** (30/11/2026, senza strade) seme del disturbo del riempimento goloso; 0 = nessun disturbo.
    *  Lo stesso seme dà sempre la stessa disposizione (anche nella bisezione dei produttori). */
   seme = 0;
+  /** (08/12/2026, utente) quanto vale tenere un edificio al posto di adesso: 1,005 = solo a parità;
+   *  di più nei giri "prudenti" (senza strade), per trovare disposizioni con pochi lavori. */
+  pesoOra = 1.005;
   /** (02/12/2026) "id:casella" degli edifici di adesso (`edificiOra`). */
   private ora: Set<string>;
   constructor(req: RichiestaOttimizzatore, amb: { row: number; col: number }) {
@@ -312,7 +321,7 @@ class Valutatore {
             if (r + tipo.h === R || occ[(r + tipo.h) * C + c + j]) contatto++;
           }
           // (02/12/2026) a parità (meno di una casella coperta) vince il posto di adesso
-          const score = coperte * 10 - contatto - (rnd ? rnd() * (tipo.w + tipo.h) : 0) - (this.ora.has(tipo.id + ":" + (r * C + c)) ? 3 : 0);
+          const score = coperte * 10 - contatto - (rnd ? rnd() * (tipo.w + tipo.h) : 0) - (this.ora.has(tipo.id + ":" + (r * C + c)) ? 3 + (this.pesoOra - 1.005) * 200 : 0);
           if (score < bestScore) { bestScore = score; best = r * C + c; }
         }
         if (best < 0) return { valido: false, valutaOra: 0, bordo };
@@ -381,7 +390,7 @@ class Valutatore {
     const disturbo = new Float64Array(nC).fill(1);
     if (rnd) for (let a = 0; a < nC; a++) disturbo[a] = 0.85 + rnd() * 0.3;
     // (02/12/2026) spinta minima (+0,5%) per i posti di adesso: decide solo i casi quasi alla pari
-    if (this.ora.size) for (let a = 0; a < nC; a++) if (this.ora.has(res[cT[a]!]!.id + ":" + (cR[a]! * C + cC[a]!))) disturbo[a] *= 1.005;
+    if (this.ora.size) for (let a = 0; a < nC; a++) if (this.ora.has(res[cT[a]!]!.id + ":" + (cR[a]! * C + cC[a]!))) disturbo[a] *= this.pesoOra;
     const vivo = new Uint8Array(nC).fill(1);
     const morti: number[] = [];
     let rupie = 0;
@@ -724,7 +733,36 @@ function potaStrade(req: Pick<RichiestaOttimizzatore, "righe" | "colonne" | "lib
   return rete;
 }
 
-type Archivio = Map<number, { valutaOra: number; amb: { row: number; col: number }; strade: number[]; seme?: number }>;
+type Archivio = Map<number, { valutaOra: number; amb: { row: number; col: number }; strade: number[]; seme?: number; pesoOra?: number }>;
+
+/** (08/12/2026, utente) Senza strade: una disposizione completa, già ritoccata come quelle mostrate
+ *  (Ambasciata e edifici della stessa misura rimessi al loro posto), e i suoi lavori. */
+function disposizioneSenzaStrade(req: RichiestaOttimizzatore, amb: { row: number; col: number }, seme: number, pesoOra: number) {
+  const v = new Valutatore(req, amb);
+  v.seme = seme; v.pesoOra = pesoOra;
+  const val = v.valuta([], true);
+  if (!val.valido) return null;
+  const ambF = rimettiAmbasciata(req, amb, [], val.edifici!);
+  rimettiAlPosto(val.edifici!, req.edificiOra);
+  return { val, amb: ambF, lavori: contaLavori(req, ambF, val.edifici!) };
+}
+
+/** Lavori rispetto a `rifLavori` (o alla mappa di adesso): come la colonna Lavori del planner. */
+function contaLavori(req: RichiestaOttimizzatore, amb: { row: number; col: number }, edifici: ReadonlyArray<{ id: string; row: number; col: number }>): number {
+  const rif = req.rifLavori ?? { edifici: req.edificiOra ?? [], ambasciata: req.ambasciataOra };
+  const prima = new Map<string, Set<number>>(), dopo = new Map<string, number[]>();
+  for (const p of rif.edifici) { let x = prima.get(p.id); if (!x) prima.set(p.id, (x = new Set())); x.add(p.row * req.colonne + p.col); }
+  for (const e of edifici) { let x = dopo.get(e.id); if (!x) dopo.set(e.id, (x = [])); x.push(e.row * req.colonne + e.col); }
+  let n = 0;
+  for (const id of new Set([...prima.keys(), ...dopo.keys()])) {
+    const a = prima.get(id) ?? new Set<number>(), b = dopo.get(id) ?? [];
+    const fermi = b.filter((k) => a.has(k)).length;
+    n += Math.max(a.size, b.length) - fermi;
+  }
+  const o = rif.ambasciata;
+  if (o && (o.row !== amb.row || o.col !== amb.col)) n++;
+  return n;
+}
 
 function registra(archivi: Archivio[], amb: { row: number; col: number }, strade: number[], s: number, seme?: number) {
   if (s <= -1e5) return;
@@ -834,6 +872,7 @@ function ricuoci(req: RichiestaOttimizzatore, amb: { row: number; col: number },
  *  parità di resa, quindi prima si potano tutti, poi per ogni numero di strade si tiene il
  *  migliore e infine solo quelli che producono più di tutti i tentativi con meno strade. */
 function tentativi(req: RichiestaOttimizzatore, archivio: Archivio): Tentativo[] {
+  if (req.senzaStrade) return tentativiSenzaStrade(req, archivio);
   const potati = new Map<number, { amb: { row: number; col: number }; strade: number[]; val: Valutazione; vuote: number[] }>();
   for (const [k, a] of archivio) {
     if (req.maxStrade !== undefined && k > req.maxStrade) continue;   // troppe strade per le rupie
@@ -876,6 +915,23 @@ function tentativi(req: RichiestaOttimizzatore, archivio: Archivio): Tentativo[]
       celleStrada: strade.map((s) => ({ row: Math.floor(s / req.colonne), col: s % req.colonne })),
       edifici: val.edifici!, popolazione: val.popolazione!, collegate, parcheggiate,
     });
+  }
+  return out;
+}
+
+/** (08/12/2026, utente) Senza strade l'archivio è per numero di lavori: per ognuno la disposizione
+ *  ricostruita (stesso seme e stesso peso dei posti di adesso), poi solo quelle che producono più di
+ *  tutte quelle con meno lavori. */
+function tentativiSenzaStrade(req: RichiestaOttimizzatore, archivio: Archivio): Tentativo[] {
+  const out: Tentativo[] = [];
+  for (const [k, a] of [...archivio.entries()].sort((x, y) => x[0] - y[0])) {
+    if (out.length && a.valutaOra <= out[out.length - 1]!.valutaOra + 1e-9) continue;
+    const d = disposizioneSenzaStrade(req, a.amb, a.seme ?? 0, a.pesoOra ?? 1.005);
+    if (!d || d.lavori !== k) continue;
+    const collegate: Record<string, number> = {};
+    const conRupie = [...req.residenze, ...(req.produttori ?? [])];
+    for (const e of d.val.edifici!) if (conRupie.some((r) => r.id === e.id)) collegate[e.id] = (collegate[e.id] ?? 0) + 1;
+    out.push({ strade: 0, lavori: k, valutaOra: d.val.valutaOra, ambasciata: d.amb, celleStrada: [], edifici: d.val.edifici!, popolazione: d.val.popolazione!, collegate, parcheggiate: [] });
   }
   return out;
 }
@@ -942,23 +998,34 @@ export function ottimizza(req: RichiestaOttimizzatore, progresso?: (t: Tentativo
  *  dell'Ambasciata col riempimento goloso puro; 2. le migliori (e quelle delle soluzioni da cui si
  *  riprende), a giri, col riempimento disturbato da semi sempre nuovi, finché c'è tempo. */
 function senzaStrade(req: RichiestaOttimizzatore, pos: Array<{ row: number; col: number }>, rng: () => number, scadenza: number, archivio: Archivio, avvisa: () => void): Tentativo[] {
+  // (08/12/2026, utente) archivio per numero di lavori: la migliore produzione per ognuno
+  const prova = (p: { row: number; col: number }, seme: number, pesoOra: number) => {
+    const d = disposizioneSenzaStrade(req, p, seme, pesoOra);
+    if (!d) return -1e9;
+    const prec = archivio.get(d.lavori);
+    if (!prec || d.val.valutaOra > prec.valutaOra + 1e-9) archivio.set(d.lavori, { valutaOra: d.val.valutaOra, amb: p, strade: [], seme, pesoOra });
+    return d.val.valutaOra;
+  };
   const qualita = pos.map((p) => {
-    const s = punteggio(new Valutatore(req, p).valuta([], false));
-    registra([archivio], p, [], s);
+    const s = prova(p, 0, 1.005);
     avvisa();
     return { p, q: s };
   });
   qualita.sort((a, b) => b.q - a.q);
   const daPartenze = (req.partenze ?? []).map((pt) => pos.find((x) => x.row === pt.ambasciata.row && x.col === pt.ambasciata.col))
     .filter((p): p is { row: number; col: number } => !!p);
-  const migliori = [...new Set([...daPartenze, ...qualita.slice(0, Math.max(3, Math.ceil(pos.length / 4))).map((x) => x.p)])];
-  const valutatori = new Map(migliori.map((p) => [p, new Valutatore(req, p)]));
+  // (08/12/2026, utente) la posizione di adesso dell'Ambasciata sempre fra quelle approfondite
+  const ora = req.ambasciataOra ? pos.find((x) => x.row === req.ambasciataOra!.row && x.col === req.ambasciataOra!.col) : undefined;
+  const migliori = [...new Set([...daPartenze, ...(ora ? [ora] : []), ...qualita.slice(0, Math.max(3, Math.ceil(pos.length / 4))).map((x) => x.p)])];
+  // giri normali (i posti di adesso contano solo a parità) e "prudenti" (tenerli vale qualcosa)
+  const PESI = [1.005, 1.005, 1.03, 1.1, 1.3, 2];
   let giro = 0;
   while (Date.now() < scadenza && migliori.length) {
     const p = migliori[giro % migliori.length]!;
-    const v = valutatori.get(p)!;
-    v.seme = 1 + Math.floor(rng() * 2147483646);
-    registra([archivio], p, [], punteggio(v.valuta([], false)), v.seme);
+    const peso = PESI[Math.floor(rng() * PESI.length)]!;
+    prova(p, 1 + Math.floor(rng() * 2147483646), peso);
+    // prudente senza disturbo: la disposizione più vicina a quella di adesso
+    if (peso > 1.005 && rng() < 0.1) prova(p, 0, peso);
     giro++;
     avvisa();
   }
@@ -968,13 +1035,15 @@ function senzaStrade(req: RichiestaOttimizzatore, pos: Array<{ row: number; col:
 /** Unisce i tentativi di più worker: per ogni numero di strade il migliore, poi solo quelli
  *  che producono più di tutti i tentativi con meno strade. */
 export function unisciTentativi(liste: Tentativo[][]): Tentativo[] {
+  // (08/12/2026) senza strade la chiave è il numero di lavori
+  const chiave = (t: Tentativo) => t.lavori ?? t.strade;
   const perK = new Map<number, Tentativo>();
   for (const l of liste) for (const t of l) {
-    const p = perK.get(t.strade);
-    if (!p || t.valutaOra > p.valutaOra + 1e-9) perK.set(t.strade, t);
+    const p = perK.get(chiave(t));
+    if (!p || t.valutaOra > p.valutaOra + 1e-9) perK.set(chiave(t), t);
   }
   const out: Tentativo[] = [];
-  for (const t of [...perK.values()].sort((a, b) => a.strade - b.strade)) {
+  for (const t of [...perK.values()].sort((a, b) => chiave(a) - chiave(b))) {
     if (!out.length || t.valutaOra > out[out.length - 1]!.valutaOra + 1e-9) out.push(t);
   }
   return out;

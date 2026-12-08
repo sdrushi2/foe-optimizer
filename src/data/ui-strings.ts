@@ -868,6 +868,10 @@ const UI_STRINGS = {
     it: (t: number, n: number, s: number) => `${t} da togliere, ${n} da costruire, ${s} da spostare`,
     en: (t: number, n: number, s: number) => `${t} to remove, ${n} to build, ${s} to move`,
   },
+  mughalProdMigliore: {
+    it: (v: string) => `La soluzione che produce più ${v}; a parità, quella con meno lavori`,
+    en: (v: string) => `The solution that produces the most ${v}; on a tie, the one with less work`,
+  },
   mughalDiplMigliore: {
     it: "La soluzione migliore: demolisce meno Haveli e Shanti, poi meno manifatture, infine fa meno lavori",
     en: "The best solution: demolishes the fewest Haveli and Shanti, then the fewest factories, then needs the least work",

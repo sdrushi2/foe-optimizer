@@ -69,7 +69,9 @@ export default function SoluzioniProduzione({ applicaTentativo, baseline, buildi
             // una strada in più (o spostare tutto) non serve
             // (30/11/2026) non se la mappa di adesso non è confrontabile (manifatture aggiunte col +)
             && (!partenzaOtt?.confrontabile || prod5(tt.valutaOra) > prod5(partenzaOtt.valutaOra)))
-          .sort((x, y) => y.valutaOra - x.valutaOra || x.strade - y.strade);
+          .sort((x, y) => y.valutaOra - x.valutaOra || x.strade - y.strade || (x.lavori ?? 0) - (y.lavori ?? 0));
+        // (08/12/2026, utente) ★ = più valuta, a parità meno strade e meno lavori (la prima)
+        const migliore = visibili[0];
         // (28/11/2026, utente) tutte, non più le 10 migliori: con Continua sparivano quelle con
         // poche strade (spesso le più comode); il riquadro Soluzioni ha la sua barra di scorrimento
         const ordineTipi = [...opt.residenze, ...opt.produttori];
@@ -102,6 +104,7 @@ export default function SoluzioniProduzione({ applicaTentativo, baseline, buildi
               <div className="min-h-0 overflow-y-auto"><table className="w-full border-collapse font-mono text-[11px]">
                 <thead>
                   <tr className="sticky top-0 bg-slate-900 text-[10.5px] text-slate-400">
+                    <th className="w-3 px-0.5 py-0.5" />
                     {conStrade && <th className="px-1 py-0.5 text-right font-medium">{t("mughalColStrade", uiLang)}</th>}
                     {conStrade && <th className="px-1 py-0.5 text-right font-medium" title={t("mughalColRimasteTitle", uiLang)}>{t("mughalColRimaste", uiLang)}</th>}
                     {tipi.map((id) => <th key={id} className="px-1 py-0.5 text-right font-medium" title={t("mughalColTipoTitle", uiLang, nomi.get(id) ?? id, comando)}>{corti.get(id) ?? id}</th>)}
@@ -115,7 +118,8 @@ export default function SoluzioniProduzione({ applicaTentativo, baseline, buildi
                     // (28/11/2026, utente) costo delle strade nuove al posto delle rupie che restano
                     const nuove = Math.max(0, tt.strade - giaFatte);
                     const spesa = nuove * costo;
-                    const scelto = tentativoScelto === tt.strade;
+                    const scelto = tentativoScelto === (tt.lavori ?? tt.strade);
+                    const top = tt === migliore;
                     // differenza con lo scenario di partenza (la mappa quando hai premuto Ottimizza)
                     const diff = (n: number, buonoSePiu: boolean) => {
                       if (!partenzaOtt || n === 0) return null;
@@ -123,11 +127,12 @@ export default function SoluzioniProduzione({ applicaTentativo, baseline, buildi
                       return <span className={cx("ml-0.5", buono ? "text-green-400/80" : "text-red-400/80")}>({n > 0 ? "+" : "−"}{formatInt(Math.abs(n))})</span>;
                     };
                     return (
-                      <tr key={tt.strade} onClick={() => applicaTentativo(tt)}
-                        className={cx("cursor-pointer border-t border-slate-700/50", scelto ? "bg-violet-500/30" : "hover:bg-violet-500/15")}
+                      <tr key={tt.strade + ":" + (tt.lavori ?? "")} onClick={() => applicaTentativo(tt)}
+                        className={cx("cursor-pointer border-t border-slate-700/50", scelto ? "bg-violet-500/30" : top ? "bg-amber-400/15 hover:bg-amber-400/25" : "hover:bg-violet-500/15")}
                         title={[Object.entries(totali(tt)).filter(([id]) => ordineTipi.includes(id))
                           .map(([id, n]) => t("mughalTipoCollegati", uiLang, nomi.get(id) ?? id, n, tt.collegate[id] ?? 0) as string).join(" · "),
                           tt.parcheggiate.length ? (t("mughalParcheggiate", uiLang, tt.parcheggiate.length) as string) : ""].filter(Boolean).join("\n")}>
+                        <td className="px-0.5 py-0.5 text-center text-amber-300" title={top ? t("mughalProdMigliore", uiLang, valuta) as string : undefined}>{top ? "★" : ""}</td>
                         {conStrade && <td className="px-1 py-0.5 text-right text-slate-200">{tt.strade}{partenzaOtt && diff(tt.strade - partenzaOtt.strade, false)}</td>}
                         {conStrade && <td className={cx("px-1 py-0.5 text-right", spesa === 0 ? "text-slate-500" : "text-amber-300")}
                           title={t("mughalCostoStrade", uiLang, nuove, formatInt(costo), saldo === null ? null : formatInt(saldo - spesa)) as string}>{formatInt(spesa)}</td>}
