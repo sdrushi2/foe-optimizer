@@ -16,7 +16,7 @@ import { FALLBACK_ERA, ageName } from "../data/ages";
 import { anelliSenzaInizio } from "./catene";
 import TabellaDifferenze, { Pop } from "./TabellaDifferenze";
 import PannelloTps, { type Bersaglio, type UsoTps } from "./PannelloTps";
-import { Area, BadgeKit, cambiaOrdine, Colore, Eff, Intestazione, limitiFamiglia, Num, ordina, QuattroPulsanti, type Ordine } from "./elenchi";
+import { Area, BadgeFrammenti, BadgeKit, cambiaOrdine, Colore, Eff, Intestazione, limitiFamiglia, Num, ordina, QuattroPulsanti, type Ordine } from "./elenchi";
 import { formatInt } from "../utils/format";
 import { iconPop } from "../assets/icons";
 import { MM_USO_TPS_KEY } from "../utils/storage";
@@ -277,6 +277,7 @@ export default function ModificaCitta({ citta, cittaModificata, modifiche, setMo
                   <span className="flex min-w-0 items-center gap-1.5">
                     <Colore c={g.c} />
                     <span className={`truncate ${!k ? "text-slate-200" : restano ? "text-red-300" : "text-red-400/70 line-through"}`} title={g.name}>{g.name}</span>
+                    <BadgeFrammenti id={g.entityId} f={candidati.frammenti} />
                     {eraInferiore(g.era, candidati.eraGiocatore) && g.era && <span className="shrink-0 whitespace-nowrap rounded border border-orange-800 px-1 text-[10px] text-orange-300" title={t("mxEraInferiore", uiLang)}>▼ {ageName(g.era, uiLang)}</span>}
                     {k > 0 && avvisoLimite(g.entityId)}
                   </span>
@@ -367,6 +368,7 @@ export default function ModificaCitta({ citta, cittaModificata, modifiche, setMo
                       <Colore c={c} />
                       <span className={`truncate ${usati ? "text-emerald-300" : "text-slate-200"}`} title={c.name}>{c.name}</span>
                       <BadgeKit c={c} mostra={candidati.mostraKit} />
+                      <BadgeFrammenti id={c.entityId} f={candidati.frammenti} />
                       {avvisoLimite(c.entityId)}
                       {eraInferiore(r.era, candidati.eraGiocatore) && r.era && <span className="shrink-0 whitespace-nowrap rounded border border-orange-800 px-1 text-[10px] text-orange-300" title={t("mxEraInferiore", uiLang)}>▼ {ageName(r.era, uiLang)}</span>}
                     </span>
@@ -397,6 +399,7 @@ export default function ModificaCitta({ citta, cittaModificata, modifiche, setMo
                       <span className="flex min-w-0 items-center gap-1.5">
                         <Colore c={c} />
                         <span className={`truncate ${k ? "text-emerald-300" : "text-slate-200"}`} title={c.name}>{f.name}</span>
+                        <BadgeFrammenti id={c.entityId} f={candidati.frammenti} />
                         {avvisoLimite(c.entityId)}
                         {f.livelli.length > 1 && (
                           <select value={i} onChange={e => setLivelloScelto(new Map(livelloScelto).set(f.key, Number(e.currentTarget.value)))} aria-label={`${t("plannerEditLevelLabel", uiLang)} · ${f.name}`}

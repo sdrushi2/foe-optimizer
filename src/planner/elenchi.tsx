@@ -8,7 +8,8 @@ import type { ReactNode } from "react";
 import { t, type UiLang } from "../data/ui-strings";
 import { formatDecimal } from "../utils/format";
 import { MAP_COLOR_GREAT_BUILDING, MAP_COLOR_MILITARY, MAP_COLOR_MILITARY2, MAP_COLOR_NO_ROAD_REQUIRED, MAP_COLOR_ROAD2_REQUIRED, MAP_COLOR_ROAD_REQUIRED } from "../components/cityMapPng";
-import type { CandidatoPlanner, Modifiche, MostraKit } from "./modificheCitta";
+import type { CandidatoPlanner, InfoFrammenti, Modifiche, MostraKit } from "./modificheCitta";
+import { iconFragment } from "../assets/icons";
 import { limiteDi } from "../data/limitiCitta";
 
 export interface Ordine<K extends string> { k: K; dir: 1 | -1 }
@@ -92,6 +93,16 @@ export function limitiFamiglia(citta: ReadonlyArray<{ entityId: string; mapEntit
     return l && posti(id) === 0 ? <span className="shrink-0 cursor-help" title={t("plannerEditLimite", uiLang, l.max) as string}>⚠️</span> : null;
   };
   return { posti, avviso };
+}
+
+/** (08/12/2026, utente) Puzzle "Produce frammenti di:" come in Città e Inventario (riquadro passando sopra). */
+export function BadgeFrammenti({ id, f }: { id: string; f?: InfoFrammenti }) {
+  if (!f?.produce(id)) return null;
+  return (
+    <img src={iconFragment} alt="" className="h-4 w-4 shrink-0 cursor-help object-contain"
+      onMouseEnter={e => { const r = e.currentTarget.getBoundingClientRect(); f.mostra(id, r.left, r.bottom); }}
+      onMouseLeave={() => f.nascondi()} />
+  );
 }
 
 /** (07/12/2026, utente) Badge KIT come nella tab Inventario: giallo (fabbricato coi kit) o azzurro

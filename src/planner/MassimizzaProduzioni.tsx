@@ -19,7 +19,7 @@ import { formatDecimal, formatInt } from "../utils/format";
 import * as I from "../assets/icons";
 import { SET_DI_EDIFICI } from "./catene";
 import TabellaDifferenze, { Pop } from "./TabellaDifferenze";
-import { Area, BadgeKit, cambiaOrdine, Colore, Eff, Intestazione, limitiFamiglia, Num, ordina, QuattroPulsanti, type Ordine } from "./elenchi";
+import { Area, BadgeFrammenti, BadgeKit, cambiaOrdine, Colore, Eff, Intestazione, limitiFamiglia, Num, ordina, QuattroPulsanti, type Ordine } from "./elenchi";
 import { applicaModifiche, contaModifiche, deltaModifiche, NESSUNA_MODIFICA, riepilogoCelle, type CandidatiPlanner, type CandidatoEra, type CandidatoPlanner, type Modifiche } from "./modificheCitta";
 import { popolazioneDopo, boostObiettivo, chiaveAggiunto, chiaveInv, copieDisponibili, eraInferiore, risorseUsate, obiettivo, OBIETTIVI, produce, totaleObiettivo, valoreObiettivo, vociCitta, type IdObiettivo } from "./massimizza";
 
@@ -265,6 +265,7 @@ export default function MassimizzaProduzioni({ citta, candidati, celleSbloccate,
                     {g.set && <span className="shrink-0 text-[11px] text-amber-400" title={t("mxSetTitle", uiLang)}>· set</span>}
                     {g.inattivo && <span className="shrink-0 text-[11px] text-slate-400" title={t("mxInattivoTitle", uiLang)}>· {t("mxInattivo", uiLang)}</span>}
                     {g.scollegato && <span className="shrink-0 text-[11px] text-slate-400" title={t("mxScollegatoTitle", uiLang)}>· {t("mxScollegato", uiLang)}</span>}
+                    <BadgeFrammenti id={g.entityId} f={candidati.frammenti} />
                     {etichettaEra(g.era, g.inferiore)}
                     {k > 0 && avvisoLimite(g.entityId)}
                   </span>
@@ -317,6 +318,7 @@ export default function MassimizzaProduzioni({ citta, candidati, celleSbloccate,
                       <Colore c={x.r.c} />
                       <span className={`truncate ${messi ? "text-emerald-300" : "text-slate-200"}`} title={x.r.c.name}>{x.r.c.name}</span>
                       <BadgeKit c={x.r.c} mostra={candidati.mostraKit} />
+                      <BadgeFrammenti id={x.r.c.entityId} f={candidati.frammenti} />
                       {avvisoLimite(x.r.c.entityId)}
                       {etichettaEra(x.r.era, x.inferiore)}
                     </span>

@@ -3,6 +3,7 @@
 ## Versione 2.041 (08/12/2026)
 ### Aggiornamenti
 - Insediamenti › Pirati: senza strade, con Ottimizza dobloni e Ottimizza diplomazia come in Polinesia
+- Planner › Modifica e Incrementa: icona del puzzle con i frammenti prodotti, come in Città e Inventario
 - Planner › Modifica (una riga per era nella lista In città) e PNG con le modifiche: accanto agli edifici l'era, se è più vecchia della tua; "Database" solo per quelli dal Database
 
 ### Correzioni

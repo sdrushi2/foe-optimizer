@@ -520,6 +520,33 @@ const DA_FRAMMENTI = new Map<string, FonteFrammenti[]>();
   for (const l of DA_FRAMMENTI.values()) for (const f of l) f.produttori.sort((a, b) => a.perGiorno - b.perGiorno || a.id.localeCompare(b.id));
 }
 
+/** (08/12/2026) Voci del riquadro "Produce frammenti di:" (tabelle e Planner › Modifica, Incrementa). */
+function vociFrammenti(lista: readonly FragmentProduced[], uiLang: UiLang) {
+  return lista.map((f) => ({
+    name: f.kind === "building"
+      ? displayName(f.id, ITALIAN_NAMES.get(f.id) ?? f.id, uiLang)
+      : kitName(f.id, uiLang),
+    options: f.kind === "kit" && KIT_RAW.selectionKits[f.id]
+      ? selectionKitOptionNames(f.id, uiLang)
+      : undefined,
+    // "(prodotti/richiesti)": entrambi opzionali — producedAmount
+    // manca solo su dati storici pre-agosto-2026 senza ":amount"
+    // nel token; requiredAmount manca per i kit/edifici non
+    // ottenibili per frammenti (es. solo acquisto/evento).
+    // Mostrato SOLO se entrambi presenti: un singolo numero
+    // isolato ("4/?" o "?/15") sarebbe più confuso che utile.
+    // Due fonti diverse per requiredAmount a seconda del kind:
+    // kit -> KIT_RAW (selectionKits/buildingUpgrades); building
+    // -> requiredFragmentsByBuilding (un edificio che assembla
+    // un altro edificio, es. W_MultiAge_FALL23F2 -> frammenti
+    // di W_MultiAge_FALL23D2, non copribile da kit.json).
+    producedAmount: f.amountPerCollection,
+    requiredAmount: f.kind === "kit"
+      ? (KIT_RAW.selectionKits[f.id]?.requiredFragments ?? KIT_RAW.buildingUpgrades[f.id]?.requiredFragments)
+      : KIT_RAW.requiredFragmentsByBuilding?.[f.id],
+  }));
+}
+
 const kitName = (kitId: string, lang: Lang = "it"): string => {
   const names = KIT_NAMES.get(kitId);
   return names?.[lang] ?? names?.en ?? kitId;
@@ -1802,29 +1829,7 @@ const BuildingRow = memo(function BuildingRow({
                 setFragmentTooltip({
                   x: r.left,
                   y: r.bottom,
-                  produced: fragmentsProduced.map((f) => ({
-                    name: f.kind === "building"
-                      ? displayName(f.id, ITALIAN_NAMES.get(f.id) ?? f.id, uiLang)
-                      : kitName(f.id, uiLang),
-                    options: f.kind === "kit" && KIT_RAW.selectionKits[f.id]
-                      ? selectionKitOptionNames(f.id, uiLang)
-                      : undefined,
-                    // "(prodotti/richiesti)": entrambi opzionali — producedAmount
-                    // manca solo su dati storici pre-agosto-2026 senza ":amount"
-                    // nel token; requiredAmount manca per i kit/edifici non
-                    // ottenibili per frammenti (es. solo acquisto/evento).
-                    // Mostrato SOLO se entrambi presenti: un singolo numero
-                    // isolato ("4/?" o "?/15") sarebbe più confuso che utile.
-                    // Due fonti diverse per requiredAmount a seconda del kind:
-                    // kit -> KIT_RAW (selectionKits/buildingUpgrades); building
-                    // -> requiredFragmentsByBuilding (un edificio che assembla
-                    // un altro edificio, es. W_MultiAge_FALL23F2 -> frammenti
-                    // di W_MultiAge_FALL23D2, non copribile da kit.json).
-                    producedAmount: f.amountPerCollection,
-                    requiredAmount: f.kind === "kit"
-                      ? (KIT_RAW.selectionKits[f.id]?.requiredFragments ?? KIT_RAW.buildingUpgrades[f.id]?.requiredFragments)
-                      : KIT_RAW.requiredFragmentsByBuilding?.[f.id],
-                  })),
+                  produced: vociFrammenti(fragmentsProduced, uiLang),
                 });
               }}
               onMouseLeave={() => setFragmentTooltip(null)}
@@ -5358,6 +5363,12 @@ export default function App() {
       inventario: [...inv.values()].sort((a, b) => a.name.localeCompare(b.name)),
       database: [...famiglie.values()].sort((a, b) => a.name.localeCompare(b.name)),
       efficienza, valori, alleati, eraMassima, mostraKit: setFabTooltip,
+      // (08/12/2026, utente) puzzle "Produce frammenti di:" anche nelle liste del Planner
+      frammenti: {
+        produce: (id: string) => (FRAGMENTS_PRODUCED.get(id)?.length ?? 0) > 0,
+        mostra: (id: string, x: number, y: number) => { const l = FRAGMENTS_PRODUCED.get(id); if (l?.length) setFragmentTooltip({ x, y, produced: vociFrammenti(l, uiLang) }); },
+        nascondi: () => setFragmentTooltip(null),
+      },
     };
   }, [cityMapBuildings, processedInventoryKitBuildings, processedBuildings, processedGreatBuildings, gameLang, uiLang, currentEra, fallbackBuildings, entityInstanceEraStats, applyEraStats, importedAllies, copieInventario, playerResources, inventoryMatched, inventoryUnmatched, inventoryUpgradeKits, inventorySelectionKits]);
 

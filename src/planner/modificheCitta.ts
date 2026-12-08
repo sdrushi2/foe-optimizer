@@ -42,6 +42,8 @@ export interface CandidatoPlanner {
 
 interface InfoKit { badge: "FAB" | "INV_UPGRADED"; kitsUsed: string[]; sourceId?: string; sourceLv?: number; choices?: string[] }
 /** Dati del riquadro "Kit necessari" della tab Inventario (null = chiudi). */
+/** (08/12/2026) Puzzle "Produce frammenti di:" nelle liste del Planner (App mostra il riquadro). */
+export interface InfoFrammenti { produce: (id: string) => boolean; mostra: (id: string, x: number, y: number) => void; nascondi: () => void }
 export type MostraKit = (v: ({ x: number; y: number } & Omit<InfoKit, "badge">) | null) => void;
 
 /** Famiglia del database: un edificio con tutti i suoi livelli (catena di upgrade). */
@@ -97,6 +99,8 @@ export interface CandidatiPlanner {
   kitImmagazzina?: number;
   /** (07/12/2026, utente) Apre il riquadro dei kit della tab Inventario (badge KIT delle righe). */
   mostraKit?: MostraKit;
+  /** (08/12/2026, utente) edifici che producono frammenti: icona del puzzle e riquadro come in Città */
+  frammenti?: InfoFrammenti;
   /** (05/12/2026) Di quale città si tratta (giocatore e mondo): per i checkpoint di MASSIMIZZA. */
   identita?: { playerId: number | null; nome: string; mondo?: string };
 }
