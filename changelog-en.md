@@ -4,6 +4,7 @@
 ### Update
 - Settlements › Pirates: no roads, like Polynesia
 - Settlements › Optimize doubloons and shells: one solution for each amount of work
+- Planner › Maximize: a ? button that explains every control in plain words
 - Planner › Maximize: the best for FP, Goods, Fields and Expeditions at the top; the puzzle protects fragment producers
 - Planner › Edit and PNG: the age of buildings older than yours
 

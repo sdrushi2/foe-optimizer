@@ -13,8 +13,9 @@
 //  usare (anche se viene dal database o se lo togli dalla città). Galassia esclusa.
 // ─────────────────────────────────────────────────────────────────────────────
 
-import { Fragment, useEffect, useMemo, useRef, useState } from "react";
-import { AlertTriangle, Lock, LockOpen } from "lucide-react";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { AlertTriangle, CircleHelp, Lock, LockOpen } from "lucide-react";
+import AiutoMassimizza from "./AiutoMassimizza";
 import type { CityMapBuilding } from "../data/cityMap";
 import type { Building } from "../data/buildings";
 import { noRush } from "../data/buildings";
@@ -175,6 +176,9 @@ export default function PannelloTps({ citta, m, candidati, uso, setUso, bersagli
    *  Differenza (e MASSIMIZZA PF & BENI) guardano solo la produzione della città. */
   const [usaTps, setUsaTps] = useState(par0.usaTps);
   const [scelta, setScelta] = useState<string | null>(null);
+  // (08/12/2026, utente) pannello "Come funziona Massimizza"
+  const [aiuto, setAiuto] = useState(false);
+  const chiudiAiuto = useCallback(() => setAiuto(false), []);
   /** (04/12/2026) cosa ha cercato l'ultima ricerca (PF e beni o Campi) e la misura dei Campi */
   /** (07/12/2026, utente) al posto degli slider e di ALL GREEN: per PF, beni, Campi e Spedizioni Libera
    *  (non conta), Tieni (non sotto la tolleranza) o Aumenta (Tieni + farla crescere) */
@@ -599,7 +603,9 @@ export default function PannelloTps({ citta, m, candidati, uso, setUso, bersagli
   );
 
   return (
-    <div className="mt-3 rounded border border-amber-800/70">
+    <div className="relative mt-3 rounded border border-amber-800/70">
+      {/* (08/12/2026, utente) "?": come funziona Massimizza, sopra tutto il pannello */}
+      {aiuto && <AiutoMassimizza uiLang={uiLang} onChiudi={chiudiAiuto} />}
       {/* (04/12/2026, utente) un pannello solo, senza titolo: produzione PF e beni e, sotto, i Campi */}
       <div className="flex flex-wrap items-start justify-center gap-3">
       <div className="min-w-0">
@@ -749,13 +755,20 @@ export default function PannelloTps({ citta, m, candidati, uso, setUso, bersagli
       {/* MASSIMIZZA TUTTO: pulsantone e soluzioni trovate */}
       <div className="w-80 shrink-0 p-2">
         {/* (04/12/2026, utente) un solo pulsantone; lo slider sotto decide cosa conta */}
+        {/* (08/12/2026, utente) a destra del pulsantone il "?" grande: come funziona Massimizza */}
+        <div className="flex items-stretch gap-2">
         <button type="button" onClick={cercando ? fermaTutto : avviaTutto}
           disabled={!cercando && (!candidati.ingressoProduzione || nAumenta === 0 || (prodConta && usaTps && !scelto))}
           title={t(nAumenta === 0 ? "mmNessunAumenta" : "tpsTuttoTitle", uiLang)}
-          className={`w-full rounded-lg border-2 px-3 py-4 text-xl font-extrabold uppercase tracking-wider disabled:cursor-not-allowed disabled:opacity-40 ${cercando
+          className={`min-w-0 flex-1 rounded-lg border-2 px-3 py-4 text-xl font-extrabold uppercase tracking-wider disabled:cursor-not-allowed disabled:opacity-40 ${cercando
             ? "border-amber-500 bg-amber-900/60 text-amber-100 hover:bg-amber-800/60" : "border-emerald-400 bg-emerald-700 text-white shadow-lg shadow-emerald-900/50 hover:bg-emerald-600"}`}>
           {cercando ? `${t("tpsTuttoFerma", uiLang)} · ${Math.floor((secondiPrima + secondi) / 60)}:${String((secondiPrima + secondi) % 60).padStart(2, "0")}` : t("tpsTutto", uiLang)}
         </button>
+        <button type="button" onClick={() => setAiuto(true)} title={t("mmAiutoApri", uiLang)} aria-label={t("mmAiutoApri", uiLang)}
+          className="flex w-16 shrink-0 items-center justify-center rounded-lg border-2 border-amber-500/70 bg-amber-900/30 text-amber-200 hover:bg-amber-800/50">
+          <CircleHelp size={32} aria-hidden="true" />
+        </button>
+        </div>
         {/* (07/12/2026, utente) per ogni statistica: Libera, Tieni o Aumenta */}
         <div className="mt-2 space-y-1" title={t("mmModiTitle", uiLang)}>
           {OBIETTIVI.map(k => (

@@ -4,6 +4,7 @@
 ### Aggiornamenti
 - Insediamenti › Pirati: senza strade, come la Polinesia
 - Insediamenti › Ottimizza dobloni e conchiglie: una soluzione per numero di lavori
+- Planner › Massimizza: pulsante ? che spiega in modo semplice tutti i comandi
 - Planner › Massimizza: in cima le migliori per PF, Beni, Campi e Spedizioni; il puzzle protegge chi produce frammenti
 - Planner › Modifica e PNG: l'era degli edifici più vecchi della tua
 
