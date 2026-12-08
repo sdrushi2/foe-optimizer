@@ -2964,8 +2964,8 @@ const UI_STRINGS = {
       : `The imported settlement (${faction}) is not supported yet: for now there are Pirates and Mughals.`,
   },
   piratiImportNoTownhall: {
-    it: "Nessun municipio dei Pirati (H_Pirates_Townhall) trovato nel payload: assicurati di essere sulla schermata dell'Insediamento dei Pirati quando usi la bacchetta.",
-    en: "No Pirate townhall (H_Pirates_Townhall) found in the payload: make sure you're on the Pirate Outpost screen when using the wand.",
+    it: "Nei dati non c'è l'Ambasciata dei Pirati (H_Pirates_Townhall): assicurati di essere nell'insediamento dei Pirati quando usi la bacchetta.",
+    en: "The data holds no Pirate Embassy (H_Pirates_Townhall): make sure you are in the Pirate settlement when you use the wand.",
   },
   piratiImportUnrecognized: {
     it: (count: number, ids: string) => `Importato, ma ${count} tipo/i di edificio non riconosciuto/i: ${ids}`,
@@ -2997,8 +2997,8 @@ const UI_STRINGS = {
     en: "Removing it would isolate other expansions from the rest of the map.",
   },
   piratiExpansionLockedTownhallTitle: {
-    it: "Contiene il Municipio: spostalo altrove prima di rimuovere questa espansione.",
-    en: "It contains the Townhall: move it elsewhere before removing this expansion.",
+    it: "Contiene l'Ambasciata: spostala altrove prima di rimuovere questa espansione.",
+    en: "It contains the Embassy: move it elsewhere before removing this expansion.",
   },
   // Esiti di removeExpansion quando il blocco richiuso conteneva edifici (vedi
   // layoutAfterBlockRemoval in PlannerInsediamento.tsx): spostati in uno spazio libero,
@@ -3035,7 +3035,7 @@ const UI_STRINGS = {
   // (spazio minimo): non è sempre la prima parola del nome completo, a
   // differenza del vecchio comportamento (name.split(" ")[0]) — scelto a
   // mano per lingua così anche l'inglese resta riconoscibile.
-  piratiBuildingMunicipioShort: { it: "Municipio", en: "Townhall" },
+  piratiBuildingMunicipioShort: { it: "Ambasciata", en: "Embassy" },
   piratiBuildingPescatoreShort: { it: "Pesci", en: "Fish" },
   piratiBuildingSpezieShort: { it: "Spezie", en: "Spices" },
   piratiBuildingRumShort: { it: "Rum", en: "Rum" },

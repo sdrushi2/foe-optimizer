@@ -11,6 +11,7 @@
 ### Bug Fixes
 - Planner › Edit & Maximize: it no longer removes a building from the city to place one from the inventory that is worth less or the same
 - Planner › Maximize and Increase: they no longer suggest set buildings, which only give their bonuses with the other pieces next to them
+- Settlements › Pirates: the main building is called Embassy, as in the other settlements
 - Settlements › Optimize diplomacy: a single ★, on the solution with the shortest wait and rebuild
 
 ---
