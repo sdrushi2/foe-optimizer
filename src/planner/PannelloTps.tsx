@@ -44,9 +44,9 @@ const TOLLERANZE = [100, 99, 98, 95, 90] as const;
 /** (05/12/2026, utente) parametri del pannello ricordati: ogni campo letto solo se del tipo giusto,
  *  altrimenti vale quello di base. */
 type Parametri = { modi: Record<Obiettivo, Modo>; bilancia: { campi: boolean; sped: boolean }; tolleranza: number; maxModifiche: number; usaTps: boolean; conLimitati: boolean; soloSenzaStrada: boolean; protMil: boolean;
-  protIq: { azioni: boolean; rosse: boolean; blu: boolean }; sogliaIq: number; protProd: { adm: boolean; mod: boolean; rin: boolean; imm: boolean } };
+  protIq: { azioni: boolean; rosse: boolean; blu: boolean }; sogliaIq: number; protProd: { adm: boolean; mod: boolean; rin: boolean; imm: boolean; tutti: boolean } };
 const PARAMETRI_BASE: Parametri = { modi: { pf: "aumenta", beni: "tieni", campi: "tieni", sped: "tieni" }, bilancia: { campi: false, sped: false }, tolleranza: 100, maxModifiche: 0, usaTps: false, conLimitati: false, soloSenzaStrada: false, protMil: true,
-  protIq: { azioni: true, rosse: true, blu: true }, sogliaIq: 100, protProd: { adm: false, mod: false, rin: false, imm: false } };
+  protIq: { azioni: true, rosse: true, blu: true }, sogliaIq: 100, protProd: { adm: false, mod: false, rin: false, imm: false, tutti: false } };
 /** modi letti da un oggetto qualsiasi: ogni statistica col suo valore se valido, altrimenti quello di base */
 const leggiModi = (x: unknown): Record<Obiettivo, Modo> => {
   const o = { ...PARAMETRI_BASE.modi };
@@ -255,6 +255,8 @@ export default function PannelloTps({ citta, m, candidati, uso, setUso, bersagli
       }
       const vb = valori(b.entityId, "citta", b.era)?.b;
       if (vb && PROD_PROTETTE.some(k => protProd[k] && (vb[k] ?? 0) > 0)) continue;
+      // (08/12/2026, utente) puzzle: protetti TUTTI gli edifici che danno frammenti (come l'icona in Città)
+      if (protProd.tutti && candidati.frammenti?.produce(b.entityId)) continue;
       const popCopia = vb?.pop ?? 0;
       const k = `${b.entityId}|${b.era ?? ""}|${ed}|${gr}`;
       const u = unita.get(k);
@@ -433,7 +435,7 @@ export default function PannelloTps({ citta, m, candidati, uso, setUso, bersagli
       const b = bool(v); if (b !== undefined) set(b);
     }
     setProtIq(p => ({ azioni: f(im.protIq, "azioni") ?? p.azioni, rosse: f(im.protIq, "rosse") ?? p.rosse, blu: f(im.protIq, "blu") ?? p.blu }));
-    setProtProd(p => ({ adm: f(im.protProd, "adm") ?? p.adm, mod: f(im.protProd, "mod") ?? p.mod, rin: f(im.protProd, "rin") ?? p.rin, imm: f(im.protProd, "imm") ?? p.imm }));
+    setProtProd(p => ({ adm: f(im.protProd, "adm") ?? p.adm, mod: f(im.protProd, "mod") ?? p.mod, rin: f(im.protProd, "rin") ?? p.rin, imm: f(im.protProd, "imm") ?? p.imm, tutti: f(im.protProd, "tutti") ?? p.tutti }));
     if (Array.isArray(im.ereBloccate)) {
       const n = new Set(im.ereBloccate.filter((x): x is number => typeof x === "number"));
       setEreBloccate(n);
@@ -820,6 +822,12 @@ export default function PannelloTps({ citta, m, candidati, uso, setUso, bersagli
               </button>
             );
           })}
+          {/* (08/12/2026, utente) tutti gli edifici che danno frammenti, di qualsiasi cosa */}
+          <button type="button" aria-pressed={protProd.tutti} aria-label={t("prodAllFragments", uiLang) as string} title={t("prodAllFragments", uiLang) as string} disabled={cercando}
+            onClick={() => setProtProd(p => ({ ...p, tutti: !p.tutti }))}
+            className={`rounded border p-0.5 disabled:opacity-40 ${protProd.tutti ? "border-amber-400 bg-amber-900/50" : "border-slate-700"}`}>
+            <img src={I.iconFragment} alt="" className={`h-6 w-6 object-contain ${protProd.tutti ? "" : "opacity-40 grayscale"}`} />
+          </button>
         </div>
         {/* (04/12/2026, utente) edifici militari protetti: di default il motore non li toglie */}
         <label className="mt-2 flex cursor-pointer items-center gap-2 text-[12px] text-slate-300" title={t("protMilTitle", uiLang)}>

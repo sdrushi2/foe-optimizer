@@ -1456,6 +1456,7 @@ const UI_STRINGS = {
     it: "Frammenti di Immagazzina edificio",
     en: "Fragments of Store Building",
   },
+  prodAllFragments: { it: "Tutti gli edifici che producono frammenti", en: "All buildings that produce fragments" },
 
   // ── Nomi brevi di sezione (senza emoji), usati dentro boostTitle() ───
   sectionGeneral: {
