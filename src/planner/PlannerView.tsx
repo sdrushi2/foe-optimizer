@@ -1315,20 +1315,19 @@ export default function PlannerView({ cityMapBuildings: cittaProfilo, cityMapUnl
   /** Riquadro delle modifiche per il PNG (Planner ed editor): undefined se la
    *  città non è modificata ("Modifica città"). */
   const riepilogoPng = (): RiepilogoPng | undefined => {
-    const voci = (l: Array<{ name: string; w: number; h: number; extra?: string }>) => {
+    const voci = (l: Array<{ name: string; w: number; h: number; eraPng?: string; nota?: string }>) => {
       const m = new Map<string, { v: (typeof l)[number]; n: number }>();
-      for (const v of l) { const k = `${v.name}|${v.w}x${v.h}|${v.extra ?? ""}`; const e = m.get(k); if (e) e.n++; else m.set(k, { v, n: 1 }); }
+      for (const v of l) { const k = `${v.name}|${v.w}x${v.h}|${v.eraPng ?? ""}|${v.nota ?? ""}`; const e = m.get(k); if (e) e.n++; else m.set(k, { v, n: 1 }); }
       return [...m.values()].sort((a, b) => a.v.name.localeCompare(b.v.name))
-        .map(({ v, n }) => `${n > 1 ? `${n}× ` : ""}${v.name}  (${v.w}×${v.h})${v.extra ? ` · ${v.extra}` : ""}`);
+        .map(({ v, n }) => ({ testo: `${n > 1 ? `${n}× ` : ""}${v.name}  (${v.w}×${v.h})`, ...(v.eraPng ? { era: v.eraPng } : {}), ...(v.nota ? { nota: v.nota } : {}) }));
     };
     // (08/12/2026, utente) accanto al nome l'era della copia quando non è quella del giocatore (in città e
     // in inventario ci possono essere copie di ere diverse) e "Database" per gli edifici dal Database;
     // "Inventario" non si scrive più (è il caso normale)
     const eraDiversa = (era?: string) => (era && eraInferiore(era, candidati.eraGiocatore) ? ageName(era, uiLang) : "");
-    const extra = (...parti: string[]) => parti.filter(Boolean).join(" · ") || undefined;
-    const tolti = cittaVera.filter(b => modifiche.tolti.has(b.mapEntityId)).map(b => ({ ...b, extra: extra(eraDiversa(b.era)) }));
+    const tolti = cittaVera.filter(b => modifiche.tolti.has(b.mapEntityId)).map(b => ({ ...b, eraPng: eraDiversa(b.era) }));
     const celle = (l: Array<{ w: number; h: number }>) => l.reduce((t, b) => t + b.w * b.h, 0);
-    const aggiunti = modifiche.aggiunti.map(a => ({ ...a.c, extra: extra(eraDiversa(a.era), a.fonte === "db" ? t("plannerEditFromDatabase", uiLang) as string : "") }));
+    const aggiunti = modifiche.aggiunti.map(a => ({ ...a.c, eraPng: eraDiversa(a.era), nota: a.fonte === "db" ? t("plannerEditFromDatabase", uiLang) as string : "" }));
     return contaCambi(modifiche) ? {
       titolo: t("plannerPngChangesTitle", uiLang),
       tolti: { titolo: t("plannerPngRemovedTitle", uiLang, tolti.length, celle(tolti)), voci: voci(tolti) },

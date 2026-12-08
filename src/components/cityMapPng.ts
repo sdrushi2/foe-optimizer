@@ -13,10 +13,12 @@ import type { UnlockedArea } from "../data/bookmarklet";
 /** Edificio o tessera strada da disegnare (CityMapBuilding è compatibile).
  *  `colore` (facoltativo) sostituisce il colore calcolato dalle categorie. */
 /** Riquadro delle modifiche (Planner, "Modifica città"): testi già tradotti. */
+/** (08/12/2026, utente) voce del riquadro: testo, era della copia (in giallo) e nota (es. "Database"). */
+export type VocePng = string | { testo: string; era?: string; nota?: string };
 export interface RiepilogoPng {
   titolo: string;
-  tolti: { titolo: string; voci: string[] };
-  aggiunti: { titolo: string; voci: string[] };
+  tolti: { titolo: string; voci: VocePng[] };
+  aggiunti: { titolo: string; voci: VocePng[] };
   /** Riga in fondo (es. "sulla mappa gli aggiunti hanno il bordo bianco"). */
   nota?: string;
 }
@@ -265,7 +267,22 @@ export function renderCityMapPng(
       ctx.fillText(c.titolo, x, y, colonna);
       ctx.font = `${Math.round(18 * u)}px sans-serif`;
       ctx.fillStyle = "#e5e7eb";
-      c.voci.forEach((v, i) => ctx.fillText(v, x, y + INTESTAZIONE + i * RIGA, colonna));
+      c.voci.forEach((v, i) => {
+        const yy = y + INTESTAZIONE + i * RIGA;
+        if (typeof v === "string") { ctx.fillStyle = "#e5e7eb"; ctx.fillText(v, x, yy, colonna); return; }
+        // testo bianco, poi " · era" in giallo e " · nota" in grigio, finché c'è posto nella colonna
+        let xx = x;
+        const pezzo = (s: string, colore: string) => {
+          const resta = x + colonna - xx;
+          if (resta <= 0) return;
+          ctx.fillStyle = colore;
+          ctx.fillText(s, xx, yy, resta);
+          xx += Math.min(resta, ctx.measureText(s).width);
+        };
+        pezzo(v.testo, "#e5e7eb");
+        if (v.era) { pezzo("  ·  ", "#e5e7eb"); pezzo(v.era, "#facc15"); }
+        if (v.nota) { pezzo("  ·  ", "#e5e7eb"); pezzo(v.nota, "#9ca3af"); }
+      });
       if (!c.voci.length) { ctx.fillStyle = "rgba(255,255,255,0.45)"; ctx.fillText("—", x, y + INTESTAZIONE, colonna); }
     };
     scrivi(riepilogo.tolti, x0 + 16 * u, "#f87171");
