@@ -29,6 +29,13 @@ const ICONE: ReadonlyMap<string, string> = new Map(
     .map(([file, url]) => [file.slice(file.lastIndexOf("/") + 1, -4), url] as const),
 );
 
+/** (08/12/2026, utente) L'edificio fa parte di un set? Massimizza e Incrementa non li
+ *  propongono: il Planner non sa metterli accanto agli altri pezzi del set e i loro
+ *  bonus (massimi, in tabella) da soli non ci sono. */
+export function inUnSet(entityId: string): boolean {
+  return SET_DI.has(entityId);
+}
+
 /** Set di un edificio: nome nella lingua scelta e icona del gioco (null = non fa parte di un set). */
 export function setEdificio(entityId: string, lang: UiLang): { nome: string; icona: string | null } | null {
   const id = SET_DI.get(entityId);

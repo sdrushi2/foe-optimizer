@@ -8,6 +8,7 @@
 
 ### Correzioni
 - Planner › Modifica & Massimizza: non toglie più un edificio dalla città per mettere dall'inventario uno che vale meno o uguale
+- Planner › Massimizza e Incrementa: non propongono più gli edifici dei set, che danno i loro bonus solo con gli altri pezzi accanto
 - Insediamenti › Ottimizza diplomazia: una sola ★, sulla soluzione con meno attesa e ricostruzione
 
 ---

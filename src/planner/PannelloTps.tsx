@@ -32,6 +32,7 @@ import { cambiaOrdine, Intestazione, ordina, type Ordine } from "./elenchi";
 import type { AlleatoMilitare } from "../utils/militariCitta";
 import { campiConBonus, iqConBonus, spedConBonus } from "../utils/militariCitta";
 import { MM_ERE_BLOCCATE_KEY, MM_PARAMETRI_KEY } from "../utils/storage";
+import { inUnSet } from "../data/setEdifici";
 
 /** Durata di una ricerca di MASSIMIZZA TUTTO (si può fermare prima). */
 /** (04/12/2026, utente) la ricerca va avanti finché non si preme Ferma. */
@@ -299,7 +300,8 @@ export default function PannelloTps({ citta, m, candidati, uso, setUso, bersagli
     // (03/12/2026, utente) senza i limitati, se non chiesti: una città "strutturale" non conta su chi scade
     const righe = (candidati.inventarioEre ?? []).filter(r => {
       const st = !r.c.isGreatBuilding && (r.c.qty ?? 0) > 0 ? valori(r.c.entityId, "inv", r.era)?.b : undefined;
-      return !!st && (conLimitati || !(st.time > 0)) && !(soloSenzaStrada && r.c.roadLevel > 0);
+      // (08/12/2026, utente) mai gli edifici dei set: i loro bonus valgono solo con il set accanto
+      return !!st && !inUnSet(r.c.entityId) && (conLimitati || !(st.time > 0)) && !(soloSenzaStrada && r.c.roadLevel > 0);
     });
     const inv = righe.map(r => {
       const st = valori(r.c.entityId, "inv", r.era)!.b;

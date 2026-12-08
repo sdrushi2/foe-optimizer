@@ -19,6 +19,7 @@ import { formatDecimal, formatInt } from "../utils/format";
 import * as I from "../assets/icons";
 import { SET_DI_EDIFICI } from "./catene";
 import TabellaDifferenze, { Pop } from "./TabellaDifferenze";
+import { inUnSet } from "../data/setEdifici";
 import { Area, BadgeFrammenti, BadgeKit, cambiaOrdine, Colore, Eff, Intestazione, limitiFamiglia, Num, ordina, QuattroPulsanti, type Ordine } from "./elenchi";
 import { applicaModifiche, contaModifiche, deltaModifiche, NESSUNA_MODIFICA, riepilogoCelle, type CandidatiPlanner, type CandidatoEra, type CandidatoPlanner, type Modifiche } from "./modificheCitta";
 import { popolazioneDopo, boostObiettivo, chiaveAggiunto, chiaveInv, copieDisponibili, eraInferiore, risorseUsate, obiettivo, OBIETTIVI, produce, totaleObiettivo, valoreObiettivo, vociCitta, type IdObiettivo } from "./massimizza";
@@ -116,7 +117,8 @@ export default function MassimizzaProduzioni({ citta, candidati, celleSbloccate,
     const moltiplicatori: typeof produttori = [];
     for (const r of fonte) {
       const b = valori?.(r.c.entityId, "inv", r.era)?.b;
-      if (!b) continue;
+      // (08/12/2026, utente) mai gli edifici dei set: i loro bonus valgono solo con il set accanto
+      if (!b || inUnSet(r.c.entityId)) continue;
       const riga = { key: r.key, r, v: valoreObiettivo(b, ob), boost: boostObiettivo(b, ob), inferiore: eraInferiore(r.era, candidati.eraGiocatore), pop: b.pop };
       if (riga.v > 0) produttori.push(riga);
       else if (riga.boost > 0) moltiplicatori.push(riga);
