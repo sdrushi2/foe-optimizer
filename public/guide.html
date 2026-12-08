@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>FoE Optimizer 2.0 Guide – How to Use the Tool</title>
-    <meta name="description" content="A complete guide to FoE Optimizer 2.0: importing your city with the wand, reading efficiency, optimizing inventory and allies, redesigning your city with the Planner, planning the Pirate Settlement.">
+    <meta name="description" content="A complete guide to FoE Optimizer 2.0: importing your city with the wand, reading efficiency, optimizing inventory and allies, redesigning your city with the Planner, planning the settlements (Mughals, Polynesia, Pirates).">
     <meta name="robots" content="index, follow">
     <meta name="theme-color" content="#1a1a2e">
     <meta name="color-scheme" content="dark light">
@@ -520,7 +520,7 @@
           <div class="tabcard">
             <span class="emoji">⚓</span>
             <h4>Settlements</h4>
-            <p>Plan the Pirate Settlement: where each building goes in the space you have.</p>
+            <p>Plan the Mughal, Polynesia and Pirate settlements: currency, diplomacy and where each building goes.</p>
           </div>
         </div>
 
@@ -599,7 +599,7 @@
           <tbody>
             <tr><td class="k">Your city</td><td>Map and buildings, inventory, allies and resource storage (Scrolls, Valor Tokens…).</td></tr>
             <tr><td class="k">Another player's city</td><td>Click the bookmark while visiting their city: it is added as a <strong>visited city</strong>. Map only: the game doesn't show other players' inventory and allies.</td></tr>
-            <tr><td class="k">Pirate Settlement</td><td>If you opened it during the game session, it comes along with the city and you'll find it in the Settlements tab.</td></tr>
+            <tr><td class="k">Settlement</td><td>If you opened it during the game session, it comes along with the city and you'll find it in the Settlements tab.</td></tr>
           </tbody>
         </table>
 
@@ -870,19 +870,32 @@
       <!-- ═══════════════════════════════════════════════════════ -->
       <section id="tab-settlements">
         <h2>⚓ 11. Settlements</h2>
-        <p class="lede">Plan the Pirate Settlement.</p>
+        <p class="lede">Plan the cultural settlements: Mughals, Polynesia and Pirates.</p>
 
-        <p>Visit your Pirate Settlement in the game, then use the wand: its map (expansions, buildings, obstacles) comes along with the city. The tool works out where to put the buildings you choose in the space you have.</p>
+        <p>Visit the settlement in the game, then import your city with the wand or the extension: its map (expansions, buildings, obstacles, currency and the diplomacy stages already unlocked) comes along with the city. At the top choose the settlement; the ones that can't be planned yet are greyed out. Below the ribbon you see the area used, free population, diplomacy and the settlement currency (rupees, shells or doubloons). In the Mughals buildings need a road; in Polynesia and the Pirates they don't.</p>
+
+        <h3>The legend</h3>
         <table>
           <tbody>
-            <tr><td class="k">Solve / Stop</td><td>Looks for a layout that fits all the chosen buildings; Stop interrupts it.</td></tr>
-            <tr><td class="k">Auto</td><td>When you add a building that doesn't fit straight away, it tries to solve by itself; if it can't, it removes that building.</td></tr>
-            <tr><td class="k">Undo</td><td>Goes back to the state right after the last import.</td></tr>
-            <tr><td class="k">Reset</td><td>Brings the settlement back to how it is in the game: from the FoE Optimizer Bridge extension if it has it, otherwise from the last import; with no import, to the empty scenario. Changes and attempts are lost.</td></tr>
+            <tr><td class="k">Checkbox</td><td>Ticked, the optimizers may build that building; unticked they don't. Buildings still locked in the game are greyed out: unlocks always follow the game.</td></tr>
+            <tr><td class="k">Padlock</td><td>Keeps the buildings of that type already in the settlement: the optimizers don't remove them (ticked they may build more, unticked they don't).</td></tr>
+            <tr><td class="k">− / +</td><td>On goods buildings: how many to place. Residences and the buildings that produce the currency are chosen by the optimizer.</td></tr>
+          </tbody>
+        </table>
+
+        <h3>The optimizers</h3>
+        <table>
+          <tbody>
+            <tr><td class="k">Recommended start</td><td>The first layout to build in a newly founded settlement, filling the starting blocks. It's only a guide to look at: the planner doesn't change.</td></tr>
+            <tr><td class="k">Optimize rupees / shells / doubloons</td><td>Looks for the layout that produces the most currency with the goods buildings you chose, adding unlocked residences and producers. In the Mughals it suggests one solution for each number of roads. It keeps going until you press Pause; pressing again resumes where it was.</td></tr>
+            <tr><td class="k">Optimize diplomacy</td><td>Pick the stage to reach with the bubbles: it looks for a way to get there removing as few large buildings as possible. It only builds the diplomacy buildings that take a few seconds; it keeps or moves the others. In the solutions you see the change per type, the <strong>Wait</strong> (how long to build what's missing) and the <strong>Jobs</strong> (buildings to remove, build and move). It turns off once every stage is unlocked.</td></tr>
+            <tr><td class="k">Last mission</td><td>Mughals only: the layout that reaches the diplomacy of the last mission with the current space, rebuilding the city from scratch. The ★ goes to the solution with the shortest wait and, on a tie, the fewest jobs.</td></tr>
+            <tr><td class="k">Lock the Embassy</td><td>Mughals only: on, the optimizers leave the Embassy where it is, since moving it in the game takes long. Without roads (Polynesia, Pirates) the Embassy can always move.</td></tr>
+            <tr><td class="k">Reset</td><td>Brings the settlement back to how it is in the game, as of the last import. One optimizer at a time: Reset also switches to the other one.</td></tr>
             <tr><td class="k">Expansions</td><td><strong>Add</strong> unlocks a 4×4 area (click a green slot), <strong>Remove</strong> closes one (click a red area).</td></tr>
           </tbody>
         </table>
-        <p>On the map you can drag the town hall and buildings to move or swap them, and click a cell to mark it as an obstacle (or clear it).</p>
+        <p>Clicking a solution shows it on the map next to the game one, with the list of changes: in red the buildings to remove, in white the new ones. On the map you can drag the Embassy and the buildings to move or swap them, and click a cell to mark it as an obstacle (or clear it).</p>
       </section>
 
       <hr class="sep">

@@ -175,7 +175,29 @@ const PIRATI: DefInsediamento = {
     baseBlocchi: BASE_UNLOCKED_BLOCK_KEYS,
     ancora: "pirati",
   },
-  solver: true,
+  // (08/12/2026, utente) i Pirati nuovi (live dal 08/12/2026) sono come la Polinesia: nessun edificio
+  // chiede la strada, tappe della diplomazia negli advancements. Niente più "Ottimizza strade" (solver):
+  // Ottimizza dobloni (motore senza strade) e Ottimizza diplomazia, stessi motori della Polinesia
+  solver: false,
+  ottimizzatore: {
+    residenze: ["amaca", "capanno", "baracca"], produttori: ["imbarcazione", "brigantino", "galeone"], senzaStrada: [],
+    soloDiplomazia: ["molo", "molo_lungo", "molo_largo", "grande_molo", "imbarcazione", "brigantino", "galeone"],
+    diplomazia: {
+      titolo: "piratiOttimizzaDiplTitle",
+      // tappe e sblocchi dagli advancements del gioco (città dell'utente del 08/12/2026); Molo lungo e
+      // Molo largo hanno lo stesso tech_id (piers) e si sbloccano insieme a 280
+      soglie: [32, 120, 195, 280, 375, 480, 595, 720, 855, 1000],
+      livelli: ["imbarcazione", "spezie", "capanno", "molo_lungo", "rum", "brigantino", "cannoni", "baracca", "galeone", "grande_molo"],
+      // come in Polinesia solo quello che si costruisce in 5 secondi: il Molo piccolo
+      costruibili: ["molo"],
+      pesi: { capanno: 1, baracca: 2 },
+      catene: [],
+    },
+  },
+  sblocchi: {
+    prefisso: "_Pirates_",
+    senzaCasella: [],
+  },
   // (30/11/2026, utente) partenza consigliata: i 5 blocchi pieni, il Palazzo spostato di 2 a destra
   //   . . . . a a M M M M a a     M Palazzo 4×6, a Amaca 2×2, P Pescatore 3×4
   //   . . . . a a M M M M a a     (il blocco in alto a sinistra non è aperto)
@@ -191,7 +213,8 @@ const PIRATI: DefInsediamento = {
     { id: "amaca", row: 4, col: 10 }, { id: "amaca", row: 6, col: 10 }, { id: "amaca", row: 6, col: 6 }, { id: "amaca", row: 6, col: 8 },
     { id: "pescatore", row: 4, col: 0 }, { id: "pescatore", row: 4, col: 3 },
   ],
-  valuta: { etichetta: "piratiDoubloonsLabel", titolo: "piratiDoubloonsTitle" },
+  // dobloni di partenza: 3.500 (utente, 08/12/2026)
+  valuta: { etichetta: "piratiDoubloonsLabel", titolo: "piratiDoubloonsTitle", iniziale: 3500, titoloIniziale: "piratiDoubloonsStartTitle" },
   testi: {
     comeImportare: "piratiImportHowToHintPrefix",
     visitaPrima: "piratiImportVisitOutpostFirst",

@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Guida a FoE Optimizer 2.0 – Come usare il tool</title>
-    <meta name="description" content="Guida completa a FoE Optimizer 2.0: importare la città con la bacchetta, leggere l'efficienza, ottimizzare inventario e alleati, ridisegnare la città con il Planner, pianificare l'Insediamento dei Pirati.">
+    <meta name="description" content="Guida completa a FoE Optimizer 2.0: importare la città con la bacchetta, leggere l'efficienza, ottimizzare inventario e alleati, ridisegnare la città con il Planner, pianificare gli insediamenti (Mughal, Polinesia, Pirati).">
     <meta name="robots" content="index, follow">
     <meta name="theme-color" content="#1a1a2e">
     <meta name="color-scheme" content="dark light">
@@ -520,7 +520,7 @@
           <div class="tabcard">
             <span class="emoji">⚓</span>
             <h4>Insediamenti</h4>
-            <p>Pianifica l'Insediamento dei Pirati: dove mettere ogni edificio nello spazio che hai.</p>
+            <p>Pianifica gli insediamenti Mughal, Polinesia e Pirati: valuta, diplomazia e dove mettere ogni edificio.</p>
           </div>
         </div>
 
@@ -599,7 +599,7 @@
           <tbody>
             <tr><td class="k">La tua città</td><td>Mappa ed edifici, inventario, alleati e magazzino delle risorse (Pergamene, Gettoni Valore…).</td></tr>
             <tr><td class="k">La città di un altro</td><td>Clicca il segnalibro mentre visiti la sua città: entra come <strong>città visitata</strong>. Solo la mappa: il gioco non mostra inventario e alleati degli altri giocatori.</td></tr>
-            <tr><td class="k">Insediamento dei Pirati</td><td>Se l'hai aperto nella sessione di gioco, arriva insieme alla città e lo trovi nella scheda Insediamenti.</td></tr>
+            <tr><td class="k">Insediamento</td><td>Se l'hai aperto nella sessione di gioco, arriva insieme alla città e lo trovi nella scheda Insediamenti.</td></tr>
           </tbody>
         </table>
 
@@ -870,19 +870,32 @@
       <!-- ═══════════════════════════════════════════════════════ -->
       <section id="tab-insediamenti">
         <h2>⚓ 11. Insediamenti</h2>
-        <p class="lede">Pianifica l'Insediamento dei Pirati.</p>
+        <p class="lede">Pianifica gli insediamenti culturali: Mughal, Polinesia e Pirati.</p>
 
-        <p>Visita il tuo Insediamento dei Pirati nel gioco, poi usa la bacchetta: la sua mappa (espansioni, edifici, ostacoli) arriva insieme alla città. Il tool cerca dove mettere gli edifici che scegli nello spazio che hai.</p>
+        <p>Visita l'insediamento nel gioco, poi importa la città con la bacchetta o con l'estensione: la sua mappa (espansioni, edifici, ostacoli, valuta e tappe della diplomazia già sbloccate) arriva insieme alla città. In alto scegli l'insediamento; quelli che non si possono ancora pianificare sono spenti. Sotto il nastro vedi area occupata, popolazione libera, diplomazia e la valuta dell'insediamento (rupie, conchiglie o dobloni). Nei Mughal gli edifici chiedono la strada; in Polinesia e nei Pirati no.</p>
+
+        <h3>La legenda</h3>
         <table>
           <tbody>
-            <tr><td class="k">Risolvi / Stop</td><td>Cerca una disposizione che faccia stare tutti gli edifici scelti; Stop la interrompe.</td></tr>
-            <tr><td class="k">Auto</td><td>Quando aggiungi un edificio che non trova subito posto, prova a risolvere da sola; se non ci riesce, lo toglie.</td></tr>
-            <tr><td class="k">Annulla</td><td>Torna allo stato subito dopo l'ultimo import.</td></tr>
-            <tr><td class="k">Reset</td><td>Riporta l'insediamento a com'è nel gioco: dall'estensione FoE Optimizer Bridge se ce l'ha, altrimenti dall'ultimo import; senza nessun import, allo scenario vuoto. Le modifiche e i tentativi vanno persi.</td></tr>
+            <tr><td class="k">Casella</td><td>Spuntata, gli ottimizzatori possono costruire quell'edificio; senza spunta non ne costruiscono. Gli edifici ancora bloccati nel gioco sono spenti: gli sblocchi seguono sempre il gioco.</td></tr>
+            <tr><td class="k">Lucchetto</td><td>Tiene in città gli edifici di quel tipo che ci sono già: gli ottimizzatori non li tolgono (con la spunta possono costruirne altri, senza no).</td></tr>
+            <tr><td class="k">− / +</td><td>Sulle manifatture: quante metterne. Le residenze e gli edifici che producono la valuta li sceglie l'ottimizzatore.</td></tr>
+          </tbody>
+        </table>
+
+        <h3>Gli ottimizzatori</h3>
+        <table>
+          <tbody>
+            <tr><td class="k">Partenza consigliata</td><td>La prima disposizione da fare in un insediamento appena fondato, che riempie i blocchi di partenza. È solo un aiuto da consultare: il planner non cambia.</td></tr>
+            <tr><td class="k">Ottimizza rupie / conchiglie / dobloni</td><td>Cerca la disposizione che produce più valuta con le manifatture che hai scelto, aggiungendo residenze e produttori sbloccati. Nei Mughal propone una soluzione per ogni numero di strade. Continua finché non premi Pausa; ripremendo riprende da dove era.</td></tr>
+            <tr><td class="k">Ottimizza diplomazia</td><td>Scegli con le bolle la tappa da raggiungere: cerca come arrivarci togliendo meno edifici grandi possibile. Costruisce solo gli edifici di diplomazia che si fanno in pochi secondi; gli altri li tiene o li sposta. Nelle soluzioni vedi la variazione per tipo, l'<strong>Attesa</strong> (quanto aspettare per costruire quello che manca) e i <strong>Lavori</strong> (edifici da togliere, costruire e spostare). Si spegne quando hai sbloccato tutte le tappe.</td></tr>
+            <tr><td class="k">Ultima missione</td><td>Solo Mughal: la disposizione che arriva alla diplomazia dell'ultima missione con lo spazio di adesso, ricostruendo la città da capo. La ★ va alla soluzione con meno attesa e, a parità, meno lavori.</td></tr>
+            <tr><td class="k">Blocca l'Ambasciata</td><td>Solo Mughal: acceso, gli ottimizzatori lasciano l'Ambasciata dov'è, perché spostarla nel gioco è lungo. Senza strade (Polinesia, Pirati) l'Ambasciata si sposta sempre.</td></tr>
+            <tr><td class="k">Reset</td><td>Riporta l'insediamento a com'è nel gioco, all'ultimo import. Un ottimizzatore alla volta: Reset serve anche per passare all'altro.</td></tr>
             <tr><td class="k">Espansioni</td><td><strong>Aggiungi</strong> sblocca un'area 4×4 (clic su uno slot verde), <strong>Rimuovi</strong> ne richiude una (clic su un'area rossa).</td></tr>
           </tbody>
         </table>
-        <p>Sulla mappa puoi trascinare il municipio e gli edifici per spostarli o scambiarli, e cliccare una cella per segnarla come ostacolo (o toglierlo).</p>
+        <p>Cliccando una soluzione la vedi sulla mappa accanto a quella del gioco, con l'elenco delle variazioni: in rosso gli edifici da togliere, in bianco quelli nuovi. Sulla mappa puoi trascinare l'Ambasciata e gli edifici per spostarli o scambiarli, e cliccare una cella per segnarla come ostacolo (o toglierlo).</p>
       </section>
 
       <hr class="sep">

@@ -1,5 +1,10 @@
 # Novità di FoE Optimizer
 
+## Versione 2.041 (08/12/2026)
+### Aggiornamenti
+- Insediamenti › Pirati: senza strade, con Ottimizza dobloni e Ottimizza diplomazia come in Polinesia
+
+---
 ## Versione 2.040 (07/12/2026)
 ### Novità
 - Planner › Modifica & Massimizza: scheda Spazio vuoto per riservare aree in città

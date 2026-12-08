@@ -824,6 +824,10 @@ const UI_STRINGS = {
     it: (n: string) => `Ultima missione: arrivare ad almeno ${n} di diplomazia con lo spazio di adesso. Rade al suolo la città, strade comprese, sposta l'Ambasciata dove serve e la ricostruisce con residenze, diplomatici, Canali e Vialetti, anche quelli non ancora sbloccati, senza manifatture. Funzionano senza strada, ma per costruirli serve: con il margine sopra la soglia posa sentieri per collegarne il più possibile, prima Chahar bagh e Haveli. Una soluzione per ogni numero di Chahar bagh, col minimo di Haveli. Reset torna alla città del gioco`,
     en: (n: string) => `Last mission: reach at least ${n} diplomacy with the current space. It razes the city, roads included, moves the Embassy where needed and rebuilds it with residences, diplomacy buildings, Canals and Alleys, locked ones too, no goods buildings. They work without a road, but building them needs one: with the margin above the threshold it lays paths to reach as many as possible, Chahar baghs and Havelis first. One solution for each number of Chahar baghs, with the fewest Havelis. Reset goes back to the city in the game`,
   },
+  piratiOttimizzaDiplTitle: {
+    it: "Cerca come arrivare alla diplomazia scelta togliendo meno edifici grandi possibile (prima i Piccoli capanni, poi le Baracche). Toglie manifatture e Posti dell'amaca se serve, non aggiunge residenze e può spostare tutto (il Palazzo solo con Blocca l'Ambasciata spento). Costruisce solo Moli piccoli: niente Moli lunghi, Moli larghi, Grandi moli, Imbarcazioni, Brigantini o Galeoni nuovi, che richiedono almeno mezz'ora, ma tiene o sposta quelli che ci sono",
+    en: "Looks for a way to reach the chosen diplomacy removing as few large buildings as possible (Small Sheds first, then Barracks). It removes goods buildings and Hammock Places if needed, adds no residences and can move everything (the Palace only with Lock the Embassy off). It only builds Small Piers: no new Long Piers, Wide Piers, Big Piers, Small Cutters, Brigs or Galleons, which take at least half an hour, but it keeps or moves the existing ones",
+  },
   polinesiaOttimizzaDiplTitle: {
     it: "Cerca come arrivare alla diplomazia scelta togliendo meno edifici grandi possibile (prima le Palafitte, poi le Capanne della famiglia). Toglie manifatture e Piccole capanne se serve, non aggiunge residenze e può spostare tutto (l'Ambasciata solo con Blocca l'Ambasciata spento). Costruisce solo Totem mascherati: niente Statue, Totem della natura, Palcoscenici, Aree di cottura o Magazzini nuovi, che richiedono almeno mezz'ora, ma tiene o sposta quelli che ci sono",
     en: "Looks for a way to reach the chosen diplomacy removing as few large buildings as possible (Pile Dwellings first, then Family Huts). It removes goods buildings and Small Huts if needed, adds no residences and can move everything (the Embassy only with Lock the Embassy off). It only builds Masked Totems: no new Statues, Nature Totems, Dance Stages, Cooking Areas or Royal Storage Huts, which take at least half an hour, but it keeps or moves the existing ones",
@@ -967,6 +971,10 @@ const UI_STRINGS = {
   polinesiaShellsTitle: {
     it: (saldo: string) => `Conchiglie nell'insediamento: ${saldo} (dall'ultimo import).`,
     en: (saldo: string) => `Shells in the settlement: ${saldo} (from the last import).`,
+  },
+  piratiDoubloonsStartTitle: {
+    it: (saldo: string) => `Dobloni di partenza dell'insediamento: ${saldo}. Con l'import qui compaiono i dobloni che hai davvero.`,
+    en: (saldo: string) => `Starting Doubloons of the settlement: ${saldo}. With the import your real Doubloons appear here.`,
   },
   polinesiaShellsStartTitle: {
     it: (saldo: string) => `Conchiglie di partenza dell'insediamento: ${saldo}. Con l'import qui compaiono le conchiglie che hai davvero.`,

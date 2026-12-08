@@ -1,5 +1,10 @@
 # FoE Optimizer Changelog
 
+## Version 2.041 (08/12/2026)
+### Update
+- Settlements › Pirates: no roads, with Optimize doubloons and Optimize diplomacy as in Polynesia
+
+---
 ## Version 2.040 (07/12/2026)
 ### New
 - Planner › Edit & Maximize: Empty space tab to reserve areas in the city
