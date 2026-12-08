@@ -2,18 +2,14 @@
 
 ## Versione 2.041 (08/12/2026)
 ### Aggiornamenti
-- Insediamenti › Pirati: senza strade, con Ottimizza dobloni e Ottimizza diplomazia come in Polinesia
-- Planner › Modifica & Massimizza: in cima alle soluzioni restano sempre le migliori per PF, Beni, Campi e Spedizioni
-- Planner › Modifica & Massimizza: in Proteggi produzioni il puzzle protegge tutti gli edifici che producono frammenti
-- Planner › Modifica e Incrementa: icona del puzzle con i frammenti prodotti, come in Città e Inventario
-- Planner › Modifica (una riga per era nella lista In città) e PNG con le modifiche: accanto agli edifici l'era, se è più vecchia della tua; "Database" solo per quelli dal Database
+- Insediamenti › Pirati: senza strade, come la Polinesia
+- Insediamenti › Ottimizza dobloni e conchiglie: una soluzione per numero di lavori
+- Planner › Massimizza: in cima le migliori per PF, Beni, Campi e Spedizioni; il puzzle protegge chi produce frammenti
+- Planner › Modifica e PNG: l'era degli edifici più vecchi della tua
 
 ### Correzioni
-- Planner › Modifica & Massimizza: non toglie più un edificio dalla città per mettere dall'inventario uno che vale meno o uguale
-- Planner › Massimizza e Incrementa: non propongono più gli edifici dei set, che danno i loro bonus solo con gli altri pezzi accanto
-- Insediamenti › Ottimizza dobloni e conchiglie: una soluzione per ogni numero di lavori, anche quelle che lasciano quasi tutto com'è, e la ★ sulla migliore
-- Insediamenti › Pirati: l'edificio principale si chiama Ambasciata, come negli altri insediamenti
-- Insediamenti › Ottimizza diplomazia: una sola ★, sulla soluzione con meno attesa e ricostruzione
+- Planner › Massimizza: niente più scambi che peggiorano né edifici dei set
+- Insediamenti: Ambasciata anche nei Pirati, una sola ★ in Ottimizza diplomazia
 
 ---
 ## Versione 2.040 (07/12/2026)

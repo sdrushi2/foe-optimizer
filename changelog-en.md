@@ -2,18 +2,14 @@
 
 ## Version 2.041 (08/12/2026)
 ### Update
-- Settlements › Pirates: no roads, with Optimize doubloons and Optimize diplomacy as in Polynesia
-- Planner › Edit & Maximize: the best solutions for FP, Goods, Fields and Expeditions always stay at the top of the list
-- Planner › Edit & Maximize: in Protect productions the puzzle protects every building that produces fragments
-- Planner › Edit and Increase: puzzle icon with the fragments produced, as in City and Inventory
-- Planner › Edit (one row per age in the In the city list) and PNG with the changes: the age next to the buildings, if older than yours; "Database" only for the ones from the Database
+- Settlements › Pirates: no roads, like Polynesia
+- Settlements › Optimize doubloons and shells: one solution for each amount of work
+- Planner › Maximize: the best for FP, Goods, Fields and Expeditions at the top; the puzzle protects fragment producers
+- Planner › Edit and PNG: the age of buildings older than yours
 
 ### Bug Fixes
-- Planner › Edit & Maximize: it no longer removes a building from the city to place one from the inventory that is worth less or the same
-- Planner › Maximize and Increase: they no longer suggest set buildings, which only give their bonuses with the other pieces next to them
-- Settlements › Optimize doubloons and shells: one solution for each amount of work, including those that leave almost everything as it is, and the ★ on the best one
-- Settlements › Pirates: the main building is called Embassy, as in the other settlements
-- Settlements › Optimize diplomacy: a single ★, on the solution with the shortest wait and rebuild
+- Planner › Maximize: no more swaps for the worse, no set buildings
+- Settlements: Embassy in the Pirates too, a single ★ in Optimize diplomacy
 
 ---
 ## Version 2.040 (07/12/2026)
