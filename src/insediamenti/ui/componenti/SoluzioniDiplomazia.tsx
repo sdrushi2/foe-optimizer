@@ -68,6 +68,14 @@ export default function SoluzioniDiplomazia({ applicaDiplomazia, buildings, cfg,
           const i = a.findIndex((v, j) => v !== b[j]);
           return i >= 0 && a[i] < b[i] ? tt : m;
         }, null);
+        // (09/12/2026, utente) righe in ordine di Attesa, poi Ricostr., poi Lavori (a parità i criteri
+        // della ★): così la ★ sta quasi sempre in cima
+        const ordine = (tt: TentativoDipl) => [tt.attesa ?? 0, tt.ricostr ?? 0, totaleLavori(tt.lavori), tt.pesantiTolti, tt.mediTolti, manifTolte(tt)];
+        const ordinati = [...tentativiDipl].sort((x, y) => {
+          const a = ordine(x), b = ordine(y);
+          const i = a.findIndex((v, j) => v !== b[j]);
+          return i < 0 ? 0 : a[i]! - b[i]!;
+        });
         return (
           <section className="mb-2 flex shrink-0 flex-col rounded border border-sky-400/40 bg-sky-500/10 p-2 text-xs sm:max-h-[50%] sm:min-h-0">
             <div className="mb-1 flex items-center gap-2">
@@ -94,7 +102,7 @@ export default function SoluzioniDiplomazia({ applicaDiplomazia, buildings, cfg,
                   </tr>
                 </thead>
                 <tbody>
-                  {tentativiDipl.map((tt) => {
+                  {ordinati.map((tt) => {
                     const k = chiaveDipl(tt);
                     const top = tt === migliore;
                     return (

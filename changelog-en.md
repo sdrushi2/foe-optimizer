@@ -10,7 +10,7 @@
 
 ### Bug Fixes
 - Planner › Maximize: no more swaps for the worse, no set buildings
-- Settlements: Embassy in the Pirates too, a single ★ in Optimize diplomacy
+- Settlements: Embassy in the Pirates too; Optimize diplomacy with a single ★, sorted by wait, rebuild and work
 
 ---
 ## Version 2.040 (07/12/2026)

@@ -10,7 +10,7 @@
 
 ### Correzioni
 - Planner › Massimizza: niente più scambi che peggiorano né edifici dei set
-- Insediamenti: Ambasciata anche nei Pirati, una sola ★ in Ottimizza diplomazia
+- Insediamenti: Ambasciata anche nei Pirati; Ottimizza diplomazia con una sola ★, in ordine di attesa, ricostruzione e lavori
 
 ---
 ## Versione 2.040 (07/12/2026)
