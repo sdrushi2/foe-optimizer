@@ -929,7 +929,7 @@ export default function PannelloTps({ citta, m, candidati, uso, setUso, bersagli
                 <span className="flex justify-center" title={t("mmColToltiTitle", uiLang) as string}><Intestazione o={ordSol} k="nTolti" testo={t("mmColTolti", uiLang) as string} onClic={clicSol} uiLang={uiLang} centro /></span>
                 <span className="flex justify-center" title={t("mmColMessiTitle", uiLang) as string}><Intestazione o={ordSol} k="nMessi" testo={t("mmColMessi", uiLang) as string} onClic={clicSol} uiLang={uiLang} centro /></span>
                 <span className="flex justify-center" title={t("tpsTuttoColModifiche", uiLang) as string}><Intestazione o={ordSol} k="modifiche" testo={t("tpsTuttoColModificheCorto", uiLang) as string} onClic={clicSol} uiLang={uiLang} centro /></span>
-                <Intestazione o={ordSol} k="pf" testo="PF" onClic={clicSol} uiLang={uiLang} destra />
+                <Intestazione o={ordSol} k="pf" testo={t("mmMixPf", uiLang) as string} onClic={clicSol} uiLang={uiLang} destra />
                 <Intestazione o={ordSol} k="beni" testo={t("tpsTuttoColBeni", uiLang) as string} onClic={clicSol} uiLang={uiLang} destra />
                 <span title={t("tpsTuttoColCampiTotTitle", uiLang) as string}><Intestazione o={ordSol} k="dCampi" testo={t("mmSchedaCampi", uiLang) as string} onClic={clicSol} uiLang={uiLang} destra /></span>
                 <span title={t("tpsTuttoColSpedTotTitle", uiLang) as string}><Intestazione o={ordSol} k="dSped" testo={t("mmSchedaSped", uiLang) as string} onClic={clicSol} uiLang={uiLang} destra /></span>
@@ -940,7 +940,7 @@ export default function PannelloTps({ citta, m, candidati, uso, setUso, bersagli
                 const fab = (k: Obiettivo) => (vince.includes(k) ? " rounded bg-amber-500/20 px-0.5 font-bold ring-1 ring-amber-400/60" : "");
                 return (
                 <button key={(vince.length ? "fab-" + vince.join("-") : "n-") + sol.modifiche} type="button" disabled={bloccato} onClick={() => scegli(sol)}
-                  title={t(bloccato ? "plannerEditCityLocked" : "tpsTuttoScegli", uiLang) + (vince.length ? "\n" + vince.map(k => (t("mmFabFour", uiLang) as string).replace("{x}", k === "pf" ? "PF" : t(k === "beni" ? "tpsTuttoColBeni" : k === "campi" ? "mmSchedaCampi" : "mmSchedaSped", uiLang) as string)).join("\n") : "")}
+                  title={t(bloccato ? "plannerEditCityLocked" : "tpsTuttoScegli", uiLang) + (vince.length ? "\n" + vince.map(k => (t("mmFabFour", uiLang) as string).replace("{x}", t(k === "pf" ? "mmMixPf" : k === "beni" ? "tpsTuttoColBeni" : k === "campi" ? "mmSchedaCampi" : "mmSchedaSped", uiLang) as string)).join("\n") : "")}
                   className={`${colonneSol} w-full border-t border-slate-800 px-2 py-1 text-left font-mono text-[12px] hover:bg-slate-800 ${vince.length ? "bg-amber-950/20" : ""} ${ultima ? "border-b-2 border-b-amber-800/70" : ""} ${scelta === chiaveSol(sol) ? "!bg-emerald-950/60" : ""}`}>
                   {/* (05/12/2026, utente) più edifici tolti che kit Immagazzina: rosso, e il suggerimento dice quanti si perdono */}
                   {(() => {

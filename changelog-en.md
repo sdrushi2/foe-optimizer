@@ -9,7 +9,7 @@
 - Planner › Edit and PNG: the age of buildings older than yours
 
 ### Bug Fixes
-- Planner › Maximize: no more swaps for the worse, no set buildings
+- Planner › Maximize: no more swaps for the worse, no set buildings; FP instead of PF in the solutions
 - Settlements: Embassy in the Pirates too; Optimize diplomacy with a single ★, sorted by wait, rebuild and work
 
 ---
