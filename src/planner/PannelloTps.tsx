@@ -931,9 +931,9 @@ export default function PannelloTps({ citta, m, candidati, uso, setUso, bersagli
                 <span className="flex justify-center" title={t("tpsTuttoColModifiche", uiLang) as string}><Intestazione o={ordSol} k="modifiche" testo={t("tpsTuttoColModificheCorto", uiLang) as string} onClic={clicSol} uiLang={uiLang} centro /></span>
                 <Intestazione o={ordSol} k="pf" testo={t("mmMixPf", uiLang) as string} onClic={clicSol} uiLang={uiLang} destra />
                 <Intestazione o={ordSol} k="beni" testo={t("tpsTuttoColBeni", uiLang) as string} onClic={clicSol} uiLang={uiLang} destra />
-                <span title={t("tpsTuttoColCampiTotTitle", uiLang) as string}><Intestazione o={ordSol} k="dCampi" testo={t("mmSchedaCampi", uiLang) as string} onClic={clicSol} uiLang={uiLang} destra /></span>
-                <span title={t("tpsTuttoColSpedTotTitle", uiLang) as string}><Intestazione o={ordSol} k="dSped" testo={t("mmSchedaSped", uiLang) as string} onClic={clicSol} uiLang={uiLang} destra /></span>
-                <span title={t("tpsTuttoColVotoTitle", uiLang) as string}><Intestazione o={ordSol} k="voto" testo={t("tpsTuttoColVoto", uiLang) as string} onClic={clicSol} uiLang={uiLang} destra /></span>
+                <span className="flex justify-end" title={t("tpsTuttoColCampiTotTitle", uiLang) as string}><Intestazione o={ordSol} k="dCampi" testo={t("mmSchedaCampi", uiLang) as string} onClic={clicSol} uiLang={uiLang} destra /></span>
+                <span className="flex justify-end" title={t("tpsTuttoColSpedTotTitle", uiLang) as string}><Intestazione o={ordSol} k="dSped" testo={t("mmSchedaSped", uiLang) as string} onClic={clicSol} uiLang={uiLang} destra /></span>
+                <span className="flex justify-end" title={t("tpsTuttoColVotoTitle", uiLang) as string}><Intestazione o={ordSol} k="voto" testo={t("tpsTuttoColVoto", uiLang) as string} onClic={clicSol} uiLang={uiLang} destra /></span>
               </div>
               {[...fabRighe.map(f => ({ sol: f, vince: f.vince, ultima: f === fabRighe[fabRighe.length - 1] })), ...ordinate.map(sol => ({ sol, vince: [] as Obiettivo[], ultima: false }))].map(({ sol, vince, ultima }) => {
                 // (08/12/2026, utente) Fab Four: la cella della statistica vinta evidenziata
