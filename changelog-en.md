@@ -1,5 +1,11 @@
 # FoE Optimizer Changelog
 
+## Version 2.043 (10/12/2026)
+### Update
+- Settlements: the wand recognizes the imported settlement and opens the right planner by itself
+
+---
+
 ## Version 2.041 (08/12/2026)
 ### Update
 - Settlements › Pirates: no roads, like Polynesia

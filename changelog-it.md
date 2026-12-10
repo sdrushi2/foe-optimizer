@@ -1,5 +1,11 @@
 # Novità di FoE Optimizer
 
+## Versione 2.043 (10/12/2026)
+### Aggiornamenti
+- Insediamenti: la bacchetta riconosce l'insediamento importato e apre da sola il planner giusto
+
+---
+
 ## Versione 2.041 (08/12/2026)
 ### Aggiornamenti
 - Insediamenti › Pirati: senza strade, come la Polinesia

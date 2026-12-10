@@ -49,7 +49,7 @@ import { cittaDaJson } from "./data/cittaDaJson";
 import { messaggioErroreJson } from "./data/erroriJson";
 import { senzaEstensioni } from "./utils/dispositivo";
 import { insediamentoCitta, salvaInsediamentoCitta, type InsediamentoSalvato } from "./data/insediamentoCitta";
-import { ID_INSEDIAMENTI, idDaFazione, type IdInsediamento } from "./insediamenti/ids";
+import { ID_INSEDIAMENTI, idDaFazione, idDaTestoBacchetta, type IdInsediamento } from "./insediamenti/ids";
 import { definizioniDalPonte, dimenticaVisitateTolte, improntaDati, improntaInsediamento, pacchettiPonte, pacchettoPonte, chiavePonteUltimo, risincronizzaPonte, segnaVisitataTolta, usePaginaVisibile, usePonte, visitataTolta, type PacchettoPonte } from "./data/ponte";
 
 /** Nessun edificio evidenziato (Mappa della città da JSON nel Planner). */
@@ -4213,7 +4213,18 @@ export default function App() {
       // Esito (successo/errore) mostrato SOLO dal toast interno di PlannerInsediamento
       // (importMessage, testo colorato nella toolbar): nessun alert() qui,
       // sarebbe un doppione dello stesso messaggio. Lo stesso per i Mughal.
-      plannerDi(insediamento)?.importFromClipboardText(text);
+      // (10/12/2026, utente) si può avere un solo insediamento: la bacchetta riconosce quello
+      // importato e passa da sola al suo planner (aprendolo, se non era mai stato aperto)
+      const tipo = idDaTestoBacchetta(text) ?? insediamento;
+      if (tipo !== insediamento) {
+        scegliInsediamento(tipo);
+        for (let i = 0; i < 150 && !plannerDi(tipo); i++) await new Promise(r => setTimeout(r, 100));
+        // il cambio di insediamento rifà la scelta di cosa mostrare (effetto del ponte qui sotto,
+        // che agisce dopo 1 s: planner vuoto, foto o insediamento salvato): l'import della
+        // bacchetta viene dopo, così vince lui
+        await new Promise(r => setTimeout(r, 1300));
+      }
+      plannerDi(tipo)?.importFromClipboardText(text);
       return;
     }
 

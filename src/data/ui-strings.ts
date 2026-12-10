@@ -2962,10 +2962,12 @@ const UI_STRINGS = {
   piratiImportUnsupportedFaction: {
     it: (faction: string) => faction === "Mughals" ? "Questo è l'insediamento Mughal: aprilo con il pulsante Mughal nel nastro."
       : faction === "Pirates" ? "Questo è l'Insediamento dei Pirati: aprilo con il pulsante Pirati nel nastro."
-      : `L'insediamento importato (${faction}) non è ancora supportato: per ora ci sono Pirati e Mughal.`,
+      : faction === "Polynesia" ? "Questo è l'insediamento della Polinesia: aprilo con il pulsante Polinesia nel nastro."
+      : `L'insediamento importato (${faction}) non è ancora supportato: per ora ci sono Pirati, Mughal e Polinesia.`,
     en: (faction: string) => faction === "Mughals" ? "This is the Mughal settlement: open it with the Mughals button in the ribbon."
       : faction === "Pirates" ? "This is the Pirate Settlement: open it with the Pirates button in the ribbon."
-      : `The imported settlement (${faction}) is not supported yet: for now there are Pirates and Mughals.`,
+      : faction === "Polynesia" ? "This is the Polynesia settlement: open it with the Polynesia button in the ribbon."
+      : `The imported settlement (${faction}) is not supported yet: for now there are Pirates, Mughals and Polynesia.`,
   },
   piratiImportNoTownhall: {
     it: "Nei dati non c'è l'Ambasciata dei Pirati (H_Pirates_Townhall): assicurati di essere nell'insediamento dei Pirati quando usi la bacchetta.",
