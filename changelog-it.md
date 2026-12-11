@@ -1,5 +1,11 @@
 # Novità di FoE Optimizer
 
+## Versione 2.044 (11/12/2026)
+### Correzioni
+- Città e Planner: le strade non collegate al municipio non contano più, né per i "connessi inutilmente" né nella Configurazione attuale
+
+---
+
 ## Versione 2.043 (10/12/2026)
 ### Aggiornamenti
 - Insediamenti: la bacchetta riconosce l'insediamento importato e apre da sola il planner giusto

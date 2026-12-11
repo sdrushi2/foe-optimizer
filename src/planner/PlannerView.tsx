@@ -34,6 +34,7 @@ import MassimizzaProduzioni, { STATO_MASSIMIZZA_INIZIALE, type StatoMassimizza }
 import { eraInferiore, popolazioneDopo } from "./massimizza";
 import { applicaModifiche, celleSpazi, contaCambi, contaModifiche, eNuovo, eSpazio, NESSUNA_MODIFICA, type CandidatiPlanner, type Modifiche } from "./modificheCitta";
 import { celleBlocchi, richiedeDueCorsie, verificaDueCorsie, type Nucleo } from "./dueCorsie";
+import { senzaStradeIsolate } from "../data/stradeCollegate";
 
 interface Props {
   cityMapBuildings: readonly CityMapBuilding[];
@@ -301,7 +302,9 @@ export default function PlannerView({ cityMapBuildings: cittaProfilo, cityMapUnl
   const esterna = esternaProp ?? null;
   /** Città vera (profilo o JSON esterno) e modifiche temporanee ("Modifica città"):
    *  il Planner lavora sulla città modificata. */
-  const cittaVera: readonly CityMapBuilding[] = esterna?.buildings ?? cittaProfilo;
+  // (11/12/2026, utente) senza le strade isolate (non collegate al municipio): nel gioco è come
+  // se non ci fossero, e la "Configurazione attuale" non deve disporre edifici attorno a loro
+  const cittaVera: readonly CityMapBuilding[] = useMemo(() => senzaStradeIsolate(esterna?.buildings ?? cittaProfilo), [esterna, cittaProfilo]);
   const [modifiche, setModifiche] = useState<Modifiche>(() => (chiaveModifiche && MODIFICHE_RICORDATE.get(chiaveModifiche)) || NESSUNA_MODIFICA);
   // (04/12/2026, utente) le modifiche restano cambiando scheda: si tolgono solo con "Ripristina città"
   useEffect(() => {
@@ -347,8 +350,10 @@ export default function PlannerView({ cityMapBuildings: cittaProfilo, cityMapUnl
   const problemaBase = useMemo(() => {
     if (!esterna) return buildPlannerProblem(cityMapBuildings, celle, militariCollegati, senzaStrada);
     // L'export JSON non ha le posizioni delle strade, solo il loro numero.
-    return { ...buildPlannerProblem(cityMapBuildings, celle, militariCollegati), originalRoadCells: esterna.strade };
-  }, [esterna, cityMapBuildings, celle, militariCollegati, senzaStrada]);
+    // (11/12/2026) le strade isolate non contano nemmeno fra quelle della città di partenza
+    const celleStrada = (l: readonly CityMapBuilding[]) => l.reduce((t, x) => t + (x.type === "street" ? x.w * x.h : 0), 0);
+    return { ...buildPlannerProblem(cityMapBuildings, celle, militariCollegati), originalRoadCells: Math.max(0, esterna.strade - (celleStrada(esterna.buildings) - celleStrada(cittaVera))) };
+  }, [esterna, cityMapBuildings, celle, militariCollegati, senzaStrada, cittaVera]);
   /** Anelli di catena staccati in città (21/11/2026, richiesta dell'utente):
    *  avviso con un interruttore per tipo di anello; acceso (default, regola
    *  "tutti gli anelli collegati") = il Planner li attacca, spento = restano

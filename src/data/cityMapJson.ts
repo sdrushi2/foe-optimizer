@@ -36,6 +36,7 @@ import { BuildingModel } from "../models/BuildingModel";
 import { isGreatBuildingId, isInactiveBuildingId, isMilitaryBuildingId } from "./buildingClassification";
 import { datiGioco } from "./datiGioco";
 import { parseBuildingsCsv } from "./buildings";
+import { celleStradeCollegate } from "./stradeCollegate";
 
 interface MapEntryJson { id: number | string; cityentity_id: string; type: string; x: number; y: number }
 interface EntityJson { id: string; name: string; type: string; width: number; length: number; requirements?: { street_connection_level: number } }
@@ -356,9 +357,8 @@ export function leggiCitta(dati: unknown): CittaLetta {
  *  che NON richiedono strada ma ne toccano una su un lato. Nei file JSON il
  *  dato non c'è: si ricalcola dalla mappa. */
 function segnaStradeInutili(buildings: CityMapBuilding[]): void {
-  const strada = new Set<string>();
-  for (const b of buildings) if (b.type === "street")
-    for (let i = 0; i < b.w; i++) for (let j = 0; j < b.h; j++) strada.add(`${b.x + i},${b.y + j}`);
+  // (11/12/2026, utente) solo le strade collegate al municipio: una isolata non conta
+  const strada = celleStradeCollegate(buildings);
   for (const b of buildings) {
     if (b.type === "street" || b.type === "main_building" || (b.roadLevel ?? 0) > 0) continue;
     let tocca = false;

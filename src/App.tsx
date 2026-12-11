@@ -45,6 +45,7 @@ import { useTema } from "./ui/theme";
 import type { RibbonGroup } from "./ui/ribbon/Ribbon";
 import type { CittaEsterna } from "./planner/PlannerView";
 import { impostaCatalogoExtra, impostaMetaExport, leggiCittaJson } from "./data/cityMapJson";
+import { celleStradeCollegate, type PezzoMappa } from "./data/stradeCollegate";
 import { cittaDaJson } from "./data/cittaDaJson";
 import { messaggioErroreJson } from "./data/erroriJson";
 import { senzaEstensioni } from "./utils/dispositivo";
@@ -2967,7 +2968,7 @@ export default function App() {
         return [Number(width) || 1, Number(length) || 1];
       };
 
-      const grid = new Map<string, string>();
+      const pezziMappa: PezzoMappa[] = [];
       for (const key in cityMap) {
         const entry = cityMap[key];
         if (!entry || typeof entry !== "object") continue;
@@ -2977,12 +2978,11 @@ export default function App() {
         const entityId = entry.cityentity_id ? String(entry.cityentity_id) : null;
         if (!entityId) continue;
         const [w, l] = getEntitySize(entityId);
-        for (let dx = 0; dx < w; dx++) {
-          for (let dy = 0; dy < l; dy++) {
-            grid.set(`${ex + dx},${ey + dy}`, String(entry.type ?? ""));
-          }
-        }
+        pezziMappa.push({ type: String(entry.type ?? ""), x: ex, y: ey, w, h: l });
       }
+      // (11/12/2026, utente) "Connessi inutilmente" solo con una strada collegata al municipio:
+      // un tratto isolato è come se non ci fosse
+      const stradeCollegate = celleStradeCollegate(pezziMappa);
 
       for (const key in cityMap) {
         const entry = cityMap[key];
@@ -3003,7 +3003,7 @@ export default function App() {
             const y = ey + dy;
             const neighbors: Array<[number, number]> = [[-1,0],[1,0],[0,-1],[0,1]];
             for (const [ox, oy] of neighbors) {
-              if (grid.get(`${x + ox},${y + oy}`) === "street") {
+              if (stradeCollegate.has(`${x + ox},${y + oy}`)) {
                 touchesStreet = true;
                 break;
               }

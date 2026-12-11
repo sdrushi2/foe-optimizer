@@ -1,5 +1,11 @@
 # FoE Optimizer Changelog
 
+## Version 2.044 (11/12/2026)
+### Bug Fixes
+- City and Planner: roads not connected to the town hall no longer count, neither for "needlessly connected" nor in the Current layout
+
+---
+
 ## Version 2.043 (10/12/2026)
 ### Update
 - Settlements: the wand recognizes the imported settlement and opens the right planner by itself
