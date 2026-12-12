@@ -14,7 +14,7 @@ import type { UnlockedArea } from "../data/bookmarklet";
  *  `colore` (facoltativo) sostituisce il colore calcolato dalle categorie. */
 /** Riquadro delle modifiche (Planner, "Modifica città"): testi già tradotti. */
 /** (08/12/2026, utente) voce del riquadro: testo, era della copia (in giallo) e nota (es. "Database"). */
-export type VocePng = string | { testo: string; era?: string; nota?: string };
+type VocePng = string | { testo: string; era?: string; nota?: string };
 export interface RiepilogoPng {
   titolo: string;
   tolti: { titolo: string; voci: VocePng[] };
