@@ -69,7 +69,13 @@ export default function Legenda({ buildingCategories, buildings, tenuto, cambiaT
                   <th className="px-1 pb-1 text-right font-medium">{t("piratiColPop", uiLang)}</th>
                   <th className="px-1 pb-1 text-right font-medium">{t("piratiColDiplomacy", uiLang)}</th>
                   {valuta && <th className="px-1 pb-1 text-right font-medium" title={t("piratiColCurrencyTitle", uiLang, valuta) as string}>{valuta}</th>}
-                  <th className="px-1 pb-1 text-right font-medium">{t("piratiColCount", uiLang)}</th>
+                  <th className="px-1 pb-1 font-medium">
+                    {/* (12/12/2026, utente) "N." sopra il numero: stesse caselle della cella (numero e pulsante + da w-5) */}
+                    <div className="flex items-center justify-end gap-1">
+                      <span className="w-5 text-center">{t("piratiColCount", uiLang)}</span>
+                      <span className="w-5" aria-hidden="true" />
+                    </div>
+                  </th>
                 </tr>
               </thead>
               {buildingCategories.map((category) => {
