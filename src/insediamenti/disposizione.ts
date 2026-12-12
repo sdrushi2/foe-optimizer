@@ -182,6 +182,19 @@ export function valutaOraDi(b: { currency?: { prod?: Array<[number, number]> } }
  *  collegate = raggiungibili da quelle attaccate all'Ambasciata). (28/11/2026) Con le caselle in un
  *  insieme di numeri: prima ogni edificio scorreva tutte le strade collegate, chiavi testuali
  *  comprese. */
+/** (12/12/2026) Valuta prodotta ogni 5 ore da una disposizione: residenze e produttori collegati
+ *  (come il riquadro Variazioni e la pillola della valuta). */
+export function valuta5hDi(l: Placement[], opt: { residenze: string[]; produttori: string[]; strada?: string; senzaStrada: string[] },
+  edifici: ReadonlyArray<{ id: string; currency?: { prod?: Array<[number, number]> } }>): number {
+  const staccati = nonCollegati(l, opt);
+  let tot = 0;
+  for (const p of l) {
+    if (!(opt.residenze.includes(p.buildingId) || opt.produttori.includes(p.buildingId)) || staccati.has(p)) continue;
+    tot += valutaOraDi(edifici.find((b) => b.id === p.buildingId)) * ORE_RACCOLTA;
+  }
+  return tot;
+}
+
 export function nonCollegati(placements: Placement[], opt: { strada?: string; senzaStrada: string[] } | undefined): Set<Placement> {
   const out = new Set<Placement>();
   // (30/11/2026) senza strade (Polinesia) niente da collegare

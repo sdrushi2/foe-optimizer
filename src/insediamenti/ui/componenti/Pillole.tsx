@@ -19,6 +19,8 @@ export interface PropsPillole {
   maxArea: number;
   obstacleArea: number;
   saldoValuta: number | null;
+  /** (12/12/2026, utente) Valuta prodotta ogni 5 ore dalla mappa di adesso; null = nessun ottimizzatore. */
+  produzione5h: number | null;
   stats: { steps: number; time: number; } | null;
   status: "idle" | "solving" | "success" | "interrupted";
   timedOutRef: RefObject<boolean>;
@@ -34,7 +36,7 @@ export interface PropsPillole {
   onPartenza?: () => void;
 }
 
-export default function Pillole({ baseline, buildings, cfg, costiValuta, displaySteps, hasImportedCity, importMessage, isSolving, maxArea, obstacleArea, saldoValuta, stats, status, timedOutRef, totalArea, totalDiplomazia, totalPopProvided, totalPopRequired, nonPiazzati, uiLang, onPartenza }: PropsPillole) {
+export default function Pillole({ baseline, buildings, cfg, costiValuta, displaySteps, hasImportedCity, importMessage, isSolving, maxArea, obstacleArea, saldoValuta, produzione5h, stats, status, timedOutRef, totalArea, totalDiplomazia, totalPopProvided, totalPopRequired, nonPiazzati, uiLang, onPartenza }: PropsPillole) {
   const ottValuta = cfg.ottimizzatore && cfg.valuta && !cfg.ottimizzatore.inArrivo?.includes("produzione")
     ? t("r2PiOttimizza", uiLang, t(cfg.valuta.etichetta, uiLang) as string) as string : null;
   return (
@@ -60,42 +62,28 @@ export default function Pillole({ baseline, buildings, cfg, costiValuta, display
           </div>
         )}
 
-        {/* Pillole AREA/POP con barra di riempimento: un div assoluto dietro al
-            testo, largo in percentuale rispetto al massimo, che riempie da
-            sinistra come una progress bar. */}
-        <div
-          className={cx(
-            "relative flex h-7 items-center gap-1.5 rounded border px-2.5 overflow-hidden",
-            totalArea > maxArea ? "border-red-500/50 bg-red-500/10" : "border-slate-700/60 bg-slate-800/40"
-          )}
-          title={obstacleArea > 0 ? t("piratiAreaOccupiedWithObstaclesTitle", uiLang, obstacleArea) : t("piratiAreaOccupiedTitle", uiLang)}
-        >
-          <div
-            className={cx("absolute inset-y-0 left-0 transition-all", totalArea > maxArea ? "bg-red-500/25" : "bg-amber-500/20")}
-            style={{ width: `${maxArea > 0 ? Math.min(100, (totalArea / maxArea) * 100) : 0}%` }}
-          />
-          <span className="relative font-semibold uppercase text-slate-400">{t("piratiAreaLabel", uiLang)}</span>
-          <span className={cx("relative font-mono font-bold", totalArea > maxArea ? "text-red-400" : "text-amber-400")}>
-            {totalArea}/{maxArea}
-          </span>
-        </div>
-
-        <div
-          className={cx(
-            "relative flex h-7 items-center gap-1.5 rounded border px-2.5 overflow-hidden",
-            totalPopRequired > totalPopProvided ? "border-red-500/50 bg-red-500/10" : "border-slate-700/60 bg-slate-800/40"
-          )}
-          title={t("piratiPopOccupiedTitle", uiLang)}
-        >
-          <div
-            className={cx("absolute inset-y-0 left-0 transition-all", totalPopRequired > totalPopProvided ? "bg-red-500/25" : "bg-emerald-500/20")}
-            style={{ width: `${totalPopProvided > 0 ? Math.min(100, (totalPopRequired / totalPopProvided) * 100) : 0}%` }}
-          />
-          <span className="relative font-semibold uppercase text-slate-400">{t("piratiPopLabel", uiLang)}</span>
-          <span className={cx("relative font-mono font-bold", totalPopRequired > totalPopProvided ? "text-red-400" : "text-emerald-400")}>
-            {totalPopRequired}/{totalPopProvided}
-          </span>
-        </div>
+        {/* (12/12/2026, utente) AREA e POP come DIPL e la valuta: prima quella LIBERA, tra parentesi
+            in grigio il conto (occupata/totale); rosse se si va oltre. Niente più barra. */}
+        {(() => {
+          const areaLibera = maxArea - totalArea, popLibera = totalPopProvided - totalPopRequired;
+          const pillola = (etichetta: string, libera: number, conto: string, titolo: string, colori: { bordo: string; testo: string; valore: string }) => (
+            <div className={cx("flex h-7 items-center gap-1.5 rounded border px-2.5", libera < 0 ? "border-red-500/60 bg-red-500/15" : colori.bordo)} title={titolo}>
+              <span className={cx("font-semibold uppercase", libera < 0 ? "text-red-200" : colori.testo)}>{etichetta}</span>
+              <span className={cx("font-mono font-bold", libera < 0 ? "text-red-400" : colori.valore)}>{formatInt(libera)}</span>
+              <span className="font-mono text-slate-500">({conto})</span>
+            </div>
+          );
+          return (
+            <>
+              {pillola(t("piratiAreaLabel", uiLang) as string, areaLibera, `${formatInt(totalArea)}/${formatInt(maxArea)}`,
+                obstacleArea > 0 ? t("piratiAreaOccupiedWithObstaclesTitle", uiLang, obstacleArea) as string : t("piratiAreaOccupiedTitle", uiLang) as string,
+                { bordo: "border-indigo-400/50 bg-indigo-500/10", testo: "text-indigo-200", valore: "text-indigo-300" })}
+              {pillola(t("piratiPopLabel", uiLang) as string, popLibera, `${formatInt(totalPopRequired)}/${formatInt(totalPopProvided)}`,
+                t("piratiPopOccupiedTitle", uiLang) as string,
+                { bordo: "border-emerald-500/40 bg-emerald-500/10", testo: "text-emerald-200", valore: "text-emerald-300" })}
+            </>
+          );
+        })()}
 
         {/* (26/11/2026) Diplomazia: serve come soglia per gli sblocchi */}
         <div className="flex h-7 items-center gap-1.5 rounded border border-sky-500/40 bg-sky-500/10 px-2.5" title={t("insDiplomaziaTitle", uiLang)}>
@@ -125,6 +113,12 @@ export default function Pillole({ baseline, buildings, cfg, costiValuta, display
               <span className={cx("font-mono font-bold", rosso ? "text-red-400" : "text-amber-300")}>
                 {saldoValuta === null ? "—" : spesa > 0 ? `${n(saldoValuta)} − ${n(spesa)} = ${n(resto ?? 0)}` : n(saldoValuta)}
               </span>
+              {/* (12/12/2026, utente) quanta ne produce la mappa di adesso ogni 5 ore */}
+              {produzione5h !== null && (
+                <span className="font-mono font-bold text-amber-300" title={t("confrontoValuta", uiLang, t(v.etichetta, uiLang) as string) as string}>
+                  ({n(Math.round(produzione5h))}<span className="font-normal text-slate-500">/5h</span>)
+                </span>
+              )}
             </div>
           );
         })()}

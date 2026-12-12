@@ -2891,13 +2891,13 @@ const UI_STRINGS = {
     en: (n: number) => `${n.toLocaleString()} steps`,
   },
   piratiAreaLabel: { it: "Area", en: "Area" },
-  piratiAreaOccupiedTitle: { it: "Area occupata", en: "Occupied area" },
+  piratiAreaOccupiedTitle: { it: "Area libera; tra parentesi occupata/totale", en: "Free area; in brackets occupied/total" },
   piratiAreaOccupiedWithObstaclesTitle: {
-    it: (n: number) => `Area occupata (-${n} per ostacoli)`,
-    en: (n: number) => `Occupied area (-${n} for obstacles)`,
+    it: (n: number) => `Area libera; tra parentesi occupata/totale (totale già senza ${n} caselle di ostacoli)`,
+    en: (n: number) => `Free area; in brackets occupied/total (total already without ${n} obstacle tiles)`,
   },
   piratiPopLabel: { it: "Pop", en: "Pop" },
-  piratiPopOccupiedTitle: { it: "Popolazione occupata", en: "Occupied population" },
+  piratiPopOccupiedTitle: { it: "Popolazione libera; tra parentesi usata/disponibile", en: "Free population; in brackets used/available" },
   piratiTimedOutMessage: {
     it: "Tempo massimo superato, nessuna soluzione trovata",
     en: "Maximum time exceeded, no solution found",

@@ -1,5 +1,11 @@
 # Novità di FoE Optimizer
 
+## Versione 2.045 (12/12/2026)
+### Aggiornamenti
+- Insediamenti: accanto alla valuta anche quanta ne produce la mappa ogni 5 ore; AREA e POP mostrano quella libera
+
+---
+
 ## Versione 2.044 (11/12/2026)
 ### Correzioni
 - Città e Planner: le strade non collegate al municipio non contano più, né per i "connessi inutilmente" né nella Configurazione attuale

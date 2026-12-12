@@ -35,7 +35,7 @@ import { FrecciaConfronto, MappaSolaLettura, RiepilogoConfronto } from "./Confro
 import { caricaSblocchi, salvaSblocchi, type StatoSblocchi } from "../importa/sblocchi";
 import { configInsediamento, type IdInsediamento } from "../registro";
 import { caricaCatalogo, insediamentoCatalogo } from "../catalogo";
-import { ID_MUNICIPIO, nonCollegati, type SolvedSnapshot } from "../disposizione";
+import { ID_MUNICIPIO, nonCollegati, valuta5hDi, type SolvedSnapshot } from "../disposizione";
 import SoluzioniUltima from "./componenti/SoluzioniUltima";
 import SoluzioniDiplomazia from "./componenti/SoluzioniDiplomazia";
 import SoluzioniProduzione from "./componenti/SoluzioniProduzione";
@@ -152,6 +152,8 @@ const PlannerInsediamento = forwardRef<PlannerInsediamentoHandle, PlannerInsedia
     });
   };
   const [placements, setPlacements] = useState<Placement[]>(INITIAL_PLACEMENTS);
+  // (12/12/2026, utente) valuta prodotta ogni 5 ore dalla mappa di adesso, nella pillola della valuta
+  const produzione5h = useMemo(() => cfg.ottimizzatore && cfg.valuta ? valuta5hDi(placements, cfg.ottimizzatore, INITIAL_BUILDINGS) : null, [cfg, placements, INITIAL_BUILDINGS]);
   const [obstacles, setObstacles] = useState<Set<string>>(new Set());
   const [expansions, setExpansions] = useState<Set<string>>(new Set());
   // Espansioni provenienti da un import: non rimovibili con "Rimuovi EXP" (non
@@ -322,7 +324,7 @@ const PlannerInsediamento = forwardRef<PlannerInsediamentoHandle, PlannerInsedia
 
   return (
     <div className="h-full min-h-0 flex flex-col font-sans">
-      <Pillole baseline={baseline} buildings={buildings} cfg={cfg} costiValuta={costiValuta} displaySteps={displaySteps} hasImportedCity={hasImportedCity} importMessage={importMessage} isSolving={isSolving} maxArea={maxArea} obstacleArea={obstacleArea} saldoValuta={saldoValuta} stats={stats} status={status} timedOutRef={timedOutRef} totalArea={totalArea} totalDiplomazia={totalDiplomazia} totalPopProvided={totalPopProvided} totalPopRequired={totalPopRequired} nonPiazzati={nonPiazzati} uiLang={uiLang} onPartenza={cfg.partenzaConsigliata && !partenzaAperta ? () => setPartenzaAperta(true) : undefined} />
+      <Pillole baseline={baseline} buildings={buildings} cfg={cfg} costiValuta={costiValuta} displaySteps={displaySteps} hasImportedCity={hasImportedCity} importMessage={importMessage} isSolving={isSolving} maxArea={maxArea} obstacleArea={obstacleArea} saldoValuta={saldoValuta} produzione5h={produzione5h} stats={stats} status={status} timedOutRef={timedOutRef} totalArea={totalArea} totalDiplomazia={totalDiplomazia} totalPopProvided={totalPopProvided} totalPopRequired={totalPopRequired} nonPiazzati={nonPiazzati} uiLang={uiLang} onPartenza={cfg.partenzaConsigliata && !partenzaAperta ? () => setPartenzaAperta(true) : undefined} />
 
       {/* Layout affiancato (colonna edifici + planner) da 'sm' in su.
           h-full/min-h-0 propagano il vincolo di altezza REALE di App.tsx

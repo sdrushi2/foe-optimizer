@@ -1,5 +1,11 @@
 # FoE Optimizer Changelog
 
+## Version 2.045 (12/12/2026)
+### Update
+- Settlements: next to the currency, how much the map produces every 5 hours; AREA and POP show the free amount
+
+---
+
 ## Version 2.044 (11/12/2026)
 ### Bug Fixes
 - City and Planner: roads not connected to the town hall no longer count, neither for "needlessly connected" nor in the Current layout

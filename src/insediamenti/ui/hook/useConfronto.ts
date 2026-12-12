@@ -3,7 +3,7 @@ import { BLOCK_SIZE, type Placement, blockKey, cellKey, parseBlockKey, parseCell
 import type { UiLang } from "../../../data/ui-strings";
 import type { ConfigInsediamento } from "../../registro";
 import { type DatiRiepilogo, accoppiaOstacoli, confrontaDisposizioni } from "../ConfrontoMappe";
-import { ID_MUNICIPIO, ORE_RACCOLTA, nonCollegati, valutaOraDi } from "../../disposizione";
+import { ID_MUNICIPIO, nonCollegati, valuta5hDi } from "../../disposizione";
 import { useMemo } from "react";
 
 
@@ -52,15 +52,7 @@ export function useConfronto({ cfg, hasImportedCity, disposizioneCambiata, editM
     const numeri = INITIAL_BUILDINGS
       .filter((b) => b.id !== opt.strada && (cD.get(b.id) ?? 0) !== (cP.get(b.id) ?? 0))
       .map((b) => ({ nome: b.nome[uiLang], diff: (cD.get(b.id) ?? 0) - (cP.get(b.id) ?? 0) }));
-    const rupie5h = (l: Placement[]) => {
-      const staccati = nonCollegati(l, opt);
-      let tot = 0;
-      for (const p of l) {
-        if (!(opt.residenze.includes(p.buildingId) || opt.produttori.includes(p.buildingId)) || staccati.has(p)) continue;
-        tot += valutaOraDi(INITIAL_BUILDINGS.find((b) => b.id === p.buildingId)) * ORE_RACCOLTA;
-      }
-      return tot;
-    };
+    const rupie5h = (l: Placement[]) => valuta5hDi(l, opt, INITIAL_BUILDINGS);
     let stradeSpostate = 0, daSpostare = 0, ambasciataSpostata = false;
     for (const [p, st] of statoDopo) {
       if (st !== "spostato") continue;
