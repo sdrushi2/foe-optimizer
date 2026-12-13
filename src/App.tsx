@@ -67,6 +67,7 @@ import { dimensioniDaSize, senzaLivello, type CandidatiPlanner, type CandidatoEr
 import type { FotoPlanner, PlannerInsediamentoHandle } from "./insediamenti/ui/PlannerInsediamento";
 import type PlannerInsediamentoModulo from "./insediamenti/ui/PlannerInsediamento";
 import { initKitData, computeAllFamilies, type FamilyResult, type KitDataRaw } from "./data/inventoryOptimizer";
+import type { FamigliaKit, OrigineKit, RaritaKit } from "./ui/CatalogoKit";
 import { translateName, getItalianMap, initTranslations, hasTranslation, type Lang } from "./data/translations";
 import { t, boostTitle, type UiLang, type UiKey } from "./data/ui-strings";
 import { isGreatBuildingId, isInactiveBuildingId, isMilitaryBuildingId, isMilitaryCampBuildingId,
@@ -107,6 +108,7 @@ const PannelloReportGe = lazy(() => import("./components/PannelloReportGe"));
 const CityMapView = lazy(() => import("./components/CityMapView"));
 const PannelloEfficienza = lazy(() => import("./ui/PannelloEfficienza"));
 const PannelloBackup = lazy(() => import("./ui/PannelloBackup"));
+const CatalogoKit = lazy(() => import("./ui/CatalogoKit"));
 const PannelloImporta = lazy(() => import("./ui/PannelloImporta"));
 const PannelloNovita = lazy(() => import("./ui/PannelloNovita"));
 const VideoTutorial = lazy(() => import("./planner/VideoTutorial"));
@@ -2775,10 +2777,14 @@ export default function App() {
   // 2.0: catalogo scelto nel Database. Il catalogo Alleati usa la vista
   // alleati di sempre (activeTab "alleati") in modalità database
   // (alleatiDaDb): niente pannello consigliere né tabella dei posseduti.
-  const [catalogo, setCatalogoStato] = useState<"edifici" | "alleati" | "ge">("edifici");
+  const [catalogo, setCatalogoStato] = useState<"edifici" | "kit" | "alleati" | "ge">("edifici");
   // Catalogo › Grandi Edifici: livello del selettore e dati (ge.json, scaricato
   // la prima volta che si apre il catalogo)
   const [livelloGe, setLivelloGe] = useState<number>(201);
+  // Catalogo › Kit (13/12/2026): filtri del nastro (famiglia, rarità, origine)
+  const [kitFamiglie, setKitFamiglie] = useState<ReadonlySet<FamigliaKit>>(() => new Set(["agg", "sel"]));
+  const [kitRarita, setKitRarita] = useState<ReadonlySet<RaritaKit>>(() => new Set(["base", "argento", "oro", "platino", "asceso"]));
+  const [kitOrigine, setKitOrigine] = useState<OrigineKit>("tutti");
   // GE di cui è aperto il report (null = chiuso): pulsante 📊 accanto al nome, in tutte le tabelle
   const [reportGe, setReportGe] = useState<string | null>(null);
   /** Filtro per tier massimo: tutti, solo Rame, con anche l'Oro. */
@@ -3738,6 +3744,10 @@ export default function App() {
     return () => clearTimeout(timer);
   }, [searchTerm]);
   const deferredSearch = useDeferredValue(debouncedSearchTerm);
+  // Catalogo › Kit: nomi nella lingua dell'interfaccia e filtri (identità stabili per il componente)
+  const nomeEdificioKit = useCallback((id: string) => displayName(id, BUILDING_BY_ID.get(id)?.name ?? id, uiLang as Lang), [uiLang]);
+  const nomeKitUi = useCallback((id: string) => kitName(id, uiLang as Lang), [uiLang]);
+  const filtriKit = useMemo(() => ({ famiglie: kitFamiglie, rarita: kitRarita, origine: kitOrigine }), [kitFamiglie, kitRarita, kitOrigine]);
 
   // Alleati importati dal gioco
   const [importedAllies, setImportedAllies] = useState<Allies.ImportedAlly[]>(() => { const s = getInitAllies(); return Array.isArray(s) ? s as Allies.ImportedAlly[] : []; });
@@ -7492,7 +7502,7 @@ export default function App() {
     return () => window.removeEventListener("hashchange", daHash);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-  const setCatalogo = (c: "edifici" | "alleati" | "ge") => {
+  const setCatalogo = (c: "edifici" | "kit" | "alleati" | "ge") => {
     setCatalogoStato(c);
     if (c === "alleati") { setAlleatiDaDb(true); setActiveTab("alleati"); } else { setAlleatiDaDb(false); setActiveTab("database"); }
   };
@@ -7733,6 +7743,12 @@ export default function App() {
       } : undefined,
     },
     catalogo, setCatalogo,
+    kitFiltri: {
+      famiglie: kitFamiglie, rarita: kitRarita, origine: kitOrigine, setOrigine: setKitOrigine,
+      cambiaFamiglia: (f) => setKitFamiglie(s => { const n = new Set(s); if (n.has(f)) n.delete(f); else n.add(f); return n; }),
+      cambiaRarita: (r) => setKitRarita(s => { const n = new Set(s); if (n.has(r)) n.delete(r); else n.add(r); return n; }),
+      azzera: () => { setKitFamiglie(new Set(["agg", "sel"])); setKitRarita(new Set(["base", "argento", "oro", "platino", "asceso"])); setKitOrigine("tutti"); },
+    },
     livelloGe: { valore: livelloGe, imposta: setLivelloGe },
     eraDb: { valore: eraDb, ere: ERE_DB.map(a => ({ id: a.id, nome: ageName(a.age, uiLang) })), imposta: scegliEraDb, carica: caricaEraDb !== null },
     tierGe: { valore: tierGe, imposta: setTierGe },
@@ -8252,8 +8268,16 @@ export default function App() {
           })()}
 
 
+          {/* Catalogo › Kit (13/12/2026): lista dei kit e scheda dell'edificio, al posto della tabella */}
+          {activeTab === "database" && catalogo === "kit" && (
+            <Suspense fallback={null}>
+              <CatalogoKit uiLang={uiLang} kit={KIT_RAW} prodotti={FRAGMENTS_PRODUCED} nomeEdificio={nomeEdificioKit} nomeKit={nomeKitUi}
+                ricerca={deferredSearch} filtri={filtriKit} />
+            </Suspense>
+          )}
+
           {/* (Catalogo › Grandi Edifici: stessa tabella degli edifici, righe da processedGeCatalogo) */}
-          {(activeTab === "database" || (activeTab === "propria_citta" && !showPlanner) || activeTab === "inventario") && (
+          {((activeTab === "database" && catalogo !== "kit") || (activeTab === "propria_citta" && !showPlanner) || activeTab === "inventario") && (
             <>
               {/* 2.0: in Database, Città e Inventario la tabella va da bordo a bordo
                   (annulla il px-2 di <main>) con spigoli vivi. */}

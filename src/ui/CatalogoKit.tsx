@@ -1,0 +1,445 @@
+// ─────────────────────────────────────────────────────────────────────────────
+//  ui/CatalogoKit.tsx — Database › Kit (13/12/2026, utente)
+//
+//  Catalogo di tutti i kit di aggiornamento e di selezione di kit.json, come
+//  database globale (senza città né inventario):
+//  - a sinistra la lista (ricerca e filtri dal nastro): icona, nome, tipo, cosa
+//    fa, frammenti per un kit, chi ne produce i frammenti;
+//  - a destra il dettaglio del kit scelto, oppure la scheda di un edificio
+//    ("Cerca edificio"): come si ottiene, catena dei livelli, se è aggiornabile.
+//  Chi produce cosa arriva dalla colonna Fragments di buildings.csv (la stessa
+//  del 🧩): un kit che nessun edificio produce è "solo da eventi/negozio".
+//  Icone dal CDN del gioco (campo "icona" di kit.json, da parse_kit.py).
+// ─────────────────────────────────────────────────────────────────────────────
+
+import { useMemo, useState, type ReactNode } from "react";
+import { ArrowLeft, X } from "lucide-react";
+import { t, type UiKey, type UiLang } from "../data/ui-strings";
+import { formatInt } from "../utils/format";
+import type { KitDataRaw } from "../data/inventoryOptimizer";
+
+export type FamigliaKit = "agg" | "sel";
+export type RaritaKit = "base" | "argento" | "oro" | "platino" | "asceso";
+export type OrigineKit = "tutti" | "edifici" | "eventi";
+
+export interface FiltriKit { famiglie: ReadonlySet<FamigliaKit>; rarita: ReadonlySet<RaritaKit>; origine: OrigineKit }
+
+type Prodotto = { kind: "building" | "kit"; id: string; amountPerCollection?: number };
+type Produttore = { id: string; quanti?: number };
+
+interface Props {
+  uiLang: UiLang;
+  kit: KitDataRaw;
+  /** edificio -> cosa produce (frammenti di kit o di edifici), da buildings.csv */
+  prodotti: ReadonlyMap<string, readonly Prodotto[]>;
+  nomeEdificio: (id: string) => string;
+  nomeKit: (id: string) => string;
+  ricerca: string;
+  filtri: FiltriKit;
+}
+
+const CDN_ICONE = "https://foezz.innogamescdn.com/assets/shared/icons/reward_icons/reward_icon_";
+
+export function rarita(id: string): RaritaKit {
+  return id.startsWith("golden_") ? "oro" : id.startsWith("silver_") ? "argento" : id.startsWith("platinum_") ? "platino"
+    : id.includes("_ascended_") ? "asceso" : "base";
+}
+const COLORE_RARITA: Record<RaritaKit, string> = {
+  base: "border-slate-600 text-slate-300", argento: "border-slate-300/70 text-slate-100",
+  oro: "border-amber-400/70 text-amber-200", platino: "border-cyan-300/70 text-cyan-200", asceso: "border-fuchsia-400/70 text-fuchsia-200",
+};
+const ETICHETTA_RARITA: Record<RaritaKit, UiKey> = { base: "kcRaritaBase", argento: "kcRaritaArgento", oro: "kcRaritaOro", platino: "kcRaritaPlatino", asceso: "kcRaritaAsceso" };
+
+const ids = (s: string | string[]) => (Array.isArray(s) ? s : [s]);
+
+export default function CatalogoKit({ uiLang, kit, prodotti, nomeEdificio, nomeKit, ricerca, filtri }: Props) {
+  const L = (k: UiKey, ...a: unknown[]) => t(k, uiLang, ...a) as string;
+  type Scelta = { tipo: "kit" | "edificio"; id: string };
+  const [scelta, setSceltaStato] = useState<Scelta | null>(null);
+  // cronologia del pannello di destra (utente 13/12): ogni nuova scelta mette da parte la precedente
+  const [storia, setStoria] = useState<Scelta[]>([]);
+  const setScelta = (nuova: Scelta) => {
+    if (scelta && (scelta.tipo !== nuova.tipo || scelta.id !== nuova.id)) setStoria(st => [...st.slice(-49), scelta]);
+    setSceltaStato(nuova);
+  };
+  const indietro = () => {
+    const prec = storia[storia.length - 1];
+    if (!prec) return;
+    setStoria(st => st.slice(0, -1));
+    setSceltaStato(prec);
+  };
+  const [testoEdificio, setTestoEdificio] = useState("");
+
+  // ── indici (una volta) ─────────────────────────────────────────────────────
+  const indice = useMemo(() => {
+    // chi produce frammenti di un kit o di un edificio
+    const produttori = new Map<string, Produttore[]>();
+    for (const [edificio, lista] of prodotti) for (const p of lista) {
+      const a = produttori.get(p.id) ?? [];
+      a.push({ id: edificio, ...(p.amountPerCollection !== undefined ? { quanti: p.amountPerCollection } : {}) });
+      produttori.set(p.id, a);
+    }
+    // kit di selezione che contengono un edificio o un kit
+    const inSelezione = new Map<string, string[]>();
+    for (const [sk, def] of Object.entries(kit.selectionKits)) for (const o of def.options ?? []) {
+      const a = inSelezione.get(o) ?? []; a.push(sk); inSelezione.set(o, a);
+    }
+    // passi di aggiornamento: kit, posizione, da (ids) -> a (ids)
+    type Passo = { kit: string; i: number; da: string[]; a: string[] };
+    const passi: Passo[] = [];
+    for (const [k, def] of Object.entries(kit.buildingUpgrades)) {
+      for (let i = 0; i + 1 < def.steps.length; i++) passi.push({ kit: k, i, da: ids(def.steps[i]!), a: ids(def.steps[i + 1]!) });
+    }
+    // edifici citati dai kit (per la ricerca dell'edificio)
+    const edifici = new Set<string>();
+    for (const def of Object.values(kit.buildingUpgrades)) for (const s of def.steps) for (const x of ids(s)) edifici.add(x);
+    for (const def of Object.values(kit.selectionKits)) for (const o of def.options ?? []) if (!kit.buildingUpgrades[o]) edifici.add(o);
+    for (const lista of prodotti.values()) for (const p of lista) if (p.kind === "building") edifici.add(p.id);
+    // kit prodotti da edifici direttamente o dentro un kit di selezione che lo è
+    const daSelezione = (id: string) => (inSelezione.get(id) ?? []).some(sk => (produttori.get(sk)?.length ?? 0) > 0);
+    // tier dell'edificio (13/12, utente): rarità del kit che lo raggiunge (argento, oro, platino, asceso)
+    const tier = new Map<string, RaritaKit>();
+    for (const p of passi) { const r = rarita(p.kit); if (r !== "base") for (const x of p.a) tier.set(x, r); }
+    return { produttori, inSelezione, passi, edifici, daSelezione, tier };
+  }, [kit, prodotti]);
+
+  const tuttiKit = useMemo(() => [
+    ...Object.entries(kit.buildingUpgrades).map(([id, def]) => ({ id, def, famiglia: "agg" as const })),
+    ...Object.entries(kit.selectionKits).map(([id, def]) => ({ id, def, famiglia: "sel" as const })),
+  ], [kit]);
+
+  const nomiEdifici = useMemo(() => {
+    const m = new Map<string, string>();
+    for (const id of indice.edifici) m.set(id, nomeEdificio(id));
+    return m;
+  }, [indice, nomeEdificio]);
+  // voci del campo "Cerca edificio": nome con il tier tra parentesi (datalist = solo testo)
+  const vociEdifici = useMemo(() => {
+    const m = new Map<string, string>();
+    for (const [id, n] of nomiEdifici) { const tr = indice.tier.get(id); m.set(id, tr ? `${n} (${t(ETICHETTA_RARITA[tr], uiLang)})` : n); }
+    return m;
+  }, [nomiEdifici, indice, uiLang]);
+
+  // ── lista filtrata ─────────────────────────────────────────────────────────
+  const visibili = useMemo(() => {
+    const termini = ricerca.toLowerCase().split(",").map(s => s.trim()).filter(Boolean);
+    const out = tuttiKit.filter(({ id, def, famiglia }) => {
+      if (!filtri.famiglie.has(famiglia) || !filtri.rarita.has(rarita(id))) return false;
+      const prodotto = (indice.produttori.get(id)?.length ?? 0) > 0 || indice.daSelezione(id);
+      if (filtri.origine === "edifici" && !prodotto) return false;
+      if (filtri.origine === "eventi" && prodotto) return false;
+      if (!termini.length) return true;
+      // per nome del kit o di un edificio collegato (italiano/inglese visibile)
+      const testi = [nomeKit(id), id, ...(famiglia === "agg" ? def.steps.flatMap(ids) : def.options ?? [])
+        .map(x => (kit.buildingUpgrades[x] ? nomeKit(x) : nomiEdifici.get(x) ?? x))].join("\n").toLowerCase();
+      return termini.some(tt => testi.includes(tt));
+    });
+    return out.sort((a, b) => nomeKit(a.id).localeCompare(nomeKit(b.id), uiLang));
+  }, [tuttiKit, ricerca, filtri, indice, nomeKit, nomiEdifici, kit, uiLang]);
+
+  // ── pezzi grafici ──────────────────────────────────────────────────────────
+  const Icona = ({ id, size = 28 }: { id: string; size?: number }) => {
+    const icona = (kit.buildingUpgrades[id] ?? kit.selectionKits[id])?.icona;
+    return icona
+      ? <img src={`${CDN_ICONE}${icona}.png`} alt="" loading="lazy" referrerPolicy="no-referrer" width={size} height={size} className="shrink-0 object-contain" style={{ width: size, height: size }}
+          onError={(e) => { e.currentTarget.style.visibility = "hidden"; }} />
+      : <span className="inline-block shrink-0 rounded bg-slate-800" style={{ width: size, height: size }} aria-hidden="true" />;
+  };
+  const Tipo = ({ id }: { id: string }) => {
+    const r = rarita(id), sel = !!kit.selectionKits[id];
+    return (
+      <span className={`whitespace-nowrap rounded border px-1 text-[10px] font-bold uppercase ${COLORE_RARITA[r]}`}>
+        {L(sel ? "kcTipoSel" : id.startsWith("shrink_") ? "kcTipoRid" : "kcTipoAgg")}{r !== "base" ? ` · ${L(ETICHETTA_RARITA[r])}` : ""}
+      </span>
+    );
+  };
+  const BadgeTier = ({ id }: { id: string }) => {
+    const r = indice.tier.get(id);
+    return r ? <span className={`ml-1 whitespace-nowrap rounded border px-1 align-middle text-[9px] font-bold uppercase ${COLORE_RARITA[r]}`}>{L(ETICHETTA_RARITA[r])}</span> : null;
+  };
+  const LinkEdificio = ({ id }: { id: string }) => (
+    <button type="button" onClick={() => setScelta({ tipo: "edificio", id })} className="text-left text-sky-300 hover:underline">{nomiEdifici.get(id) ?? nomeEdificio(id)}<BadgeTier id={id} /></button>
+  );
+  const LinkKit = ({ id }: { id: string }) => (
+    <button type="button" onClick={() => setScelta({ tipo: "kit", id })} className="inline-flex items-center gap-1.5 text-left text-amber-200 hover:underline">
+      <Icona id={id} size={20} />{nomeKit(id)}
+    </button>
+  );
+  const cosaFa = (id: string): string => {
+    const def = kit.buildingUpgrades[id];
+    if (def) {
+      const primo = ids(def.steps[0]!)[0]!, ultimo = ids(def.steps[def.steps.length - 1]!)[0]!;
+      return L("kcCosaAgg", nomiEdifici.get(primo) ?? primo, nomiEdifici.get(ultimo) ?? ultimo, def.steps.length - 1);
+    }
+    const opz = kit.selectionKits[id]?.options ?? [];
+    const nomi = opz.map(o => (kit.buildingUpgrades[o] ? nomeKit(o) : nomiEdifici.get(o) ?? o));
+    return nomi.length > 3 ? `${nomi.slice(0, 3).join(" · ")} · ${L("kcAltri", nomi.length - 3)}` : nomi.join(" · ");
+  };
+  /** Chi produce i frammenti di un kit o di un edificio (con le raccolte per uno intero). */
+  const Produttori = ({ id, richiesti }: { id: string; richiesti?: number }) => {
+    const lista = indice.produttori.get(id) ?? [];
+    if (!lista.length) return indice.daSelezione(id)
+      ? <span className="text-slate-400">{L("kcViaSelezioneLungo")}</span>
+      : <span className="italic text-slate-500">{L("kcSoloEventi")}</span>;
+    return (
+      <ul className="space-y-0.5">
+        {lista.map(p => (
+          <li key={p.id} className="flex flex-wrap items-baseline gap-x-1.5">
+            <LinkEdificio id={p.id} />
+            {p.quanti !== undefined && (
+              <span className="font-mono text-[11px] text-slate-400">
+                {L("kcPerRaccolta", formatInt(p.quanti))}
+                {richiesti && p.quanti > 0 ? ` · ${L("kcRaccolte", formatInt(Math.ceil(richiesti / p.quanti)))}` : ""}
+              </span>
+            )}
+          </li>
+        ))}
+      </ul>
+    );
+  };
+  const Sezione = ({ titolo, children }: { titolo: string; children: ReactNode }) => (
+    <section className="mt-3">
+      <div className="mb-1 text-[11px] font-bold uppercase tracking-wide text-amber-300">{titolo}</div>
+      {children}
+    </section>
+  );
+
+  // ── dettaglio di un kit ────────────────────────────────────────────────────
+  const DettaglioKit = ({ id }: { id: string }) => {
+    const agg = kit.buildingUpgrades[id], sel = kit.selectionKits[id];
+    const def = agg ?? sel;
+    if (!def) return null;
+    const richiesti = def.requiredFragments;
+    const selezioni = indice.inSelezione.get(id) ?? [];
+    return (
+      <div>
+        <div className="flex items-center gap-2">
+          <Icona id={id} size={48} />
+          <div>
+            <div className="font-bold text-slate-100">{nomeKit(id)}</div>
+            <Tipo id={id} />
+          </div>
+        </div>
+        {agg && (
+          <Sezione titolo={L("kcLivelli")}>
+            <ol className="space-y-0.5">
+              {agg.steps.map((s, i) => (
+                <li key={i} className="flex flex-wrap gap-x-2">
+                  <span className="w-5 shrink-0 text-right font-mono text-slate-500">{i + 1}.</span>
+                  {ids(s).map(x => <LinkEdificio key={x} id={x} />)}
+                </li>
+              ))}
+            </ol>
+            <div className="mt-1 text-[11px] text-slate-400">{L("kcUnLivello")}</div>
+          </Sezione>
+        )}
+        {sel && (
+          <Sezione titolo={L("kcOpzioni")}>
+            <ul className="space-y-0.5">
+              {(sel.options ?? []).map(o => <li key={o}>{kit.buildingUpgrades[o] ? <LinkKit id={o} /> : <LinkEdificio id={o} />}</li>)}
+            </ul>
+          </Sezione>
+        )}
+        <Sezione titolo={richiesti ? L("kcProduttoriN", formatInt(richiesti)) : L("kcProduttori")}>
+          <Produttori id={id} richiesti={richiesti} />
+        </Sezione>
+        {selezioni.length > 0 && (
+          <Sezione titolo={L("kcDaSelezione")}>
+            <ul className="space-y-0.5">{selezioni.map(s => <li key={s}><LinkKit id={s} /></li>)}</ul>
+          </Sezione>
+        )}
+      </div>
+    );
+  };
+
+  // ── scheda di un edificio ──────────────────────────────────────────────────
+  const SchedaEdificio = ({ id }: { id: string }) => {
+    const selezioni = indice.inSelezione.get(id) ?? [];
+    const arrivo = indice.passi.filter(p => p.a.includes(id));
+    const uscita = indice.passi.filter(p => p.da.includes(id));
+    const frammenti = indice.produttori.get(id) ?? [];
+    // catena: tutti i passi collegati a questo edificio, in ordine di profondità
+    const catena = (() => {
+      const nodi = new Set([id]);
+      let cresce = true;
+      while (cresce) {
+        cresce = false;
+        for (const p of indice.passi) {
+          if ([...p.da, ...p.a].some(x => nodi.has(x)) && ![...p.da, ...p.a].every(x => nodi.has(x))) {
+            for (const x of [...p.da, ...p.a]) nodi.add(x);
+            cresce = true;
+          }
+        }
+      }
+      const passi = indice.passi.filter(p => p.da.some(x => nodi.has(x)));
+      const prof = new Map<string, number>();
+      const radici = [...nodi].filter(x => !passi.some(p => p.a.includes(x)));
+      const coda = radici.map(x => { prof.set(x, 0); return x; });
+      while (coda.length) {
+        const x = coda.shift()!;
+        for (const p of passi) if (p.da.includes(x)) for (const y of p.a) {
+          if ((prof.get(y) ?? -1) < prof.get(x)! + 1) { prof.set(y, prof.get(x)! + 1); coda.push(y); }
+        }
+      }
+      return passi.map(p => ({ ...p, d: Math.min(...p.da.map(x => prof.get(x) ?? 0)) }))
+        .sort((a, b) => a.d - b.d || nomeKit(a.kit).localeCompare(nomeKit(b.kit)));
+    })();
+    const ottenibile = selezioni.length > 0 || arrivo.length > 0 || frammenti.length > 0;
+    return (
+      <div>
+        <div className="font-bold text-slate-100">{nomiEdifici.get(id) ?? nomeEdificio(id)}<BadgeTier id={id} /></div>
+        <div className="font-mono text-[10px] text-slate-500">{id}</div>
+        <Sezione titolo={L("kcComeSiOttiene")}>
+          {!ottenibile && <div className="italic text-slate-500">{L("kcNessunKitEdificio")}</div>}
+          {selezioni.length > 0 && (
+            <div className="mb-2">
+              <div className="text-[12px] text-slate-400">{L("kcInSelezione")}</div>
+              <ul className="ml-2 space-y-1">
+                {selezioni.map(s => (
+                  <li key={s}>
+                    <LinkKit id={s} />
+                    <div className="ml-6 text-[12px]"><Produttori id={s} richiesti={kit.selectionKits[s]?.requiredFragments} /></div>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+          {arrivo.length > 0 && (
+            <div className="mb-2">
+              <div className="text-[12px] text-slate-400">{L("kcDaAggiornamento")}</div>
+              <ul className="ml-2 space-y-0.5">
+                {arrivo.map(p => (
+                  <li key={p.kit + p.i} className="flex flex-wrap items-center gap-x-1.5">
+                    {p.da.map(x => <LinkEdificio key={x} id={x} />)}<span className="text-slate-500">+</span><LinkKit id={p.kit} />
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+          {frammenti.length > 0 && (
+            <div>
+              <div className="text-[12px] text-slate-400">{L("kcFrammentiEdificio", kit.requiredFragmentsByBuilding?.[id] ? formatInt(kit.requiredFragmentsByBuilding[id]!) : "?")}</div>
+              <div className="ml-2 text-[12px]"><Produttori id={id} richiesti={kit.requiredFragmentsByBuilding?.[id]} /></div>
+            </div>
+          )}
+        </Sezione>
+        <Sezione titolo={L("kcAggiornabile")}>
+          {uscita.length === 0
+            ? <div className="text-slate-400">{L("kcNonAggiornabile")}</div>
+            : (
+              <ul className="space-y-0.5">
+                {uscita.map(p => (
+                  <li key={p.kit + p.i} className="flex flex-wrap items-center gap-x-1.5">
+                    <span className="font-bold text-emerald-300">{L(p.kit.startsWith("shrink_") ? "kcRiducibile" : "kcSi")}</span><LinkKit id={p.kit} /><span className="text-slate-500">→</span>
+                    {p.a.map(x => <LinkEdificio key={x} id={x} />)}
+                  </li>
+                ))}
+              </ul>
+            )}
+        </Sezione>
+        {catena.length > 0 && (
+          <Sezione titolo={L("kcCatena")}>
+            <ol className="space-y-2">
+              {catena.map(p => {
+                const qui = p.da.includes(id) || p.a.includes(id);
+                const def = kit.buildingUpgrades[p.kit];
+                return (
+                  <li key={p.kit + p.i} className={`rounded border px-2 py-1 ${qui ? "border-amber-500/60 bg-amber-500/10" : "border-slate-700"}`}>
+                    <div className="flex flex-wrap items-center gap-x-1.5 text-[12px]">
+                      {p.da.map(x => <LinkEdificio key={x} id={x} />)}<span className="text-slate-500">→</span>{p.a.map(x => <LinkEdificio key={x} id={x} />)}
+                    </div>
+                    <div className="mt-0.5 flex flex-wrap items-center gap-x-2 text-[12px]">
+                      <LinkKit id={p.kit} />
+                      {def?.requiredFragments ? <span className="font-mono text-[11px] text-slate-400">{L("kcFrammentiKit", formatInt(def.requiredFragments))}</span> : null}
+                    </div>
+                    <div className="ml-6 text-[12px]"><Produttori id={p.kit} richiesti={def?.requiredFragments} /></div>
+                  </li>
+                );
+              })}
+            </ol>
+          </Sezione>
+        )}
+      </div>
+    );
+  };
+
+  const scegliEdificio = (testo: string) => {
+    setTestoEdificio(testo);
+    const s = testo.trim().toLowerCase();
+    if (!s) return;
+    const trovato = [...vociEdifici].find(([id, n]) => n.toLowerCase() === s || id.toLowerCase() === s)
+      ?? [...nomiEdifici].find(([, n]) => n.toLowerCase() === s);
+    if (trovato) setScelta({ tipo: "edificio", id: trovato[0] });
+  };
+
+  return (
+    <div className="flex min-h-0 gap-3 px-1">
+      {/* lista dei kit */}
+      <div className="min-w-0 flex-1">
+        <div className="mb-1 text-[12px] text-slate-400">{L("kcContati", formatInt(visibili.length), formatInt(tuttiKit.length))}</div>
+        <table className="w-full border-collapse text-[12.5px]">
+          <thead>
+            <tr className="sticky top-0 z-10 bg-slate-900 text-left text-[11px] text-slate-400">
+              <th className="w-9 px-1 py-1" />
+              <th className="px-1 py-1">{L("kcColNome")}</th>
+              <th className="px-1 py-1">{L("kcColTipo")}</th>
+              <th className="px-1 py-1">{L("kcColCosaFa")}</th>
+              <th className="px-1 py-1 text-right">{L("kcColFrammenti")}</th>
+              <th className="px-1 py-1">{L("kcColProdotto")}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {visibili.map(({ id, def }) => {
+              const prod = indice.produttori.get(id) ?? [];
+              const attivo = scelta?.tipo === "kit" && scelta.id === id;
+              return (
+                <tr key={id} onClick={() => setScelta({ tipo: "kit", id })}
+                  className={`cursor-pointer border-t border-slate-800 ${attivo ? "bg-amber-500/15" : "hover:bg-slate-800/60"}`}>
+                  <td className="px-1 py-0.5"><Icona id={id} /></td>
+                  <td className="px-1 py-0.5 font-semibold text-slate-100">{nomeKit(id)}</td>
+                  <td className="px-1 py-0.5"><Tipo id={id} /></td>
+                  <td className="max-w-[420px] truncate px-1 py-0.5 text-slate-300" title={cosaFa(id)}>{cosaFa(id)}</td>
+                  <td className="px-1 py-0.5 text-right font-mono text-slate-300">{def.requiredFragments ? formatInt(def.requiredFragments) : "—"}</td>
+                  <td className="px-1 py-0.5 text-slate-300">
+                    {prod.length ? L("kcNEdifici", prod.length)
+                      : indice.daSelezione(id) ? <span className="text-slate-400">{L("kcViaSelezione")}</span>
+                      : <span className="italic text-slate-500">{L("kcSoloEventi")}</span>}
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+        {visibili.length === 0 && <div className="px-2 py-6 text-center text-slate-500">{L("kcNessuno")}</div>}
+      </div>
+
+      {/* dettaglio o scheda dell'edificio */}
+      <aside className="sticky top-2 max-h-[calc(100vh-6rem)] w-[440px] shrink-0 self-start overflow-y-auto rounded border border-slate-700 bg-slate-900/60 p-3 text-[13px]">
+        <label className="block">
+          <span className="text-[11px] font-bold uppercase tracking-wide text-slate-400">{L("kcCercaEdificio")}</span>
+          <input type="search" list="kc-edifici" value={testoEdificio} placeholder={L("kcCercaEdificioPh")}
+            onInput={(e) => scegliEdificio(e.currentTarget.value)}
+            className="mt-1 w-full rounded border border-slate-700 bg-slate-950 px-2 py-1 text-slate-100 outline-none focus:border-sky-500" />
+          <datalist id="kc-edifici">
+            {[...vociEdifici].sort((a, b) => a[1].localeCompare(b[1], uiLang)).map(([id, n]) => <option key={id} value={n} />)}
+          </datalist>
+        </label>
+        <div className="mt-3 border-t border-slate-700 pt-2">
+          {storia.length > 0 && (
+            <button type="button" onClick={indietro} title={L("kcIndietro")}
+              className="mb-2 inline-flex items-center gap-1 rounded border border-slate-700 px-1.5 py-0.5 text-[12px] text-slate-300 hover:bg-slate-800 hover:text-slate-100">
+              <ArrowLeft size={14} />{L("kcIndietro")}
+            </button>
+          )}
+          {scelta && (
+            <button type="button" onClick={() => { setSceltaStato(null); setStoria([]); setTestoEdificio(""); }} title={L("closeAriaLabel")} aria-label={L("closeAriaLabel")}
+              className="float-right rounded p-0.5 text-slate-500 hover:bg-slate-800 hover:text-slate-100"><X size={16} /></button>
+          )}
+          {!scelta && <div className="text-slate-400">{L("kcSuggerimento")}</div>}
+          {scelta?.tipo === "kit" && <DettaglioKit id={scelta.id} />}
+          {scelta?.tipo === "edificio" && <SchedaEdificio id={scelta.id} />}
+        </div>
+      </aside>
+    </div>
+  );
+}

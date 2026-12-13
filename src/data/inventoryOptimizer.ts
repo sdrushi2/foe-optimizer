@@ -66,6 +66,8 @@ interface KitDef {
    *  requiredAmount dai FragmentReward del MainParser. Usato dal tooltip
    *  "produce frammenti di" per mostrare "(prodotti/richiesti)". */
   requiredFragments?: number;
+  /** Icona del kit sul CDN del gioco, "<asset>-<hash>" (parse_kit.py): catalogo Kit. */
+  icona?: string;
 }
 
 /** Risolve il nome di un kit nella lingua scelta: lingua richiesta → inglese

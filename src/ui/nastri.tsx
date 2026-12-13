@@ -25,6 +25,8 @@ import { t, type UiLang } from "../data/ui-strings";
 import { LIVELLI_GE } from "../data/geBonus";
 import { formatInt } from "../utils/format";
 import type { Tema } from "./theme";
+import type { FamigliaKit, OrigineKit, RaritaKit } from "./CatalogoKit";
+import type { ReactNode } from "react";
 
 export interface ContestoNastri {
   uiLang: UiLang;
@@ -88,8 +90,11 @@ export interface ContestoNastri {
   /** Pannello Debug della scheda (Città o Inventario). */
   debug: Interruttore;
   /** Catalogo del Database. */
-  catalogo: "edifici" | "alleati" | "ge";
-  setCatalogo: (c: "edifici" | "alleati" | "ge") => void;
+  catalogo: "edifici" | "kit" | "alleati" | "ge";
+  setCatalogo: (c: "edifici" | "kit" | "alleati" | "ge") => void;
+  /** Catalogo › Kit (13/12/2026): filtri per famiglia (aggiornamento/selezione), rarità e origine. */
+  kitFiltri: { famiglie: ReadonlySet<FamigliaKit>; rarita: ReadonlySet<RaritaKit>; origine: OrigineKit;
+    cambiaFamiglia: (f: FamigliaKit) => void; cambiaRarita: (r: RaritaKit) => void; setOrigine: (o: OrigineKit) => void; azzera: () => void };
   /** Catalogo › Edifici: era dei valori del Database (20/11/2026; di base la più
    *  recente, le altre si scaricano scegliendole). `carica` = file in arrivo. */
   eraDb: { valore: number; ere: Array<{ id: number; nome: string }>; imposta: (id: number) => void; carica: boolean };
@@ -258,9 +263,32 @@ function gruppiScheda(scheda: Scheda, c: ContestoNastri): RibbonGroup[] {
     case "database": {
       const catalogo: RibbonGroup = { id: "catalogo", label: L("r2GrpCatalog"), icon: Building, priority: 1, rows: [[
         { kind: "button", id: "edifici", icon: Building, img: iconBuildings, label: L("r2Buildings"), active: c.catalogo === "edifici", onClick: () => c.setCatalogo("edifici") },
+        { kind: "button", id: "kit", icon: Package, img: iconFragment, label: L("kcCatalogo"), active: c.catalogo === "kit", onClick: () => c.setCatalogo("kit") },
         { kind: "button", id: "alleati", icon: Users, img: allies_100, label: L("r2AlliesCat"), active: c.catalogo === "alleati", onClick: () => c.setCatalogo("alleati") },
         { kind: "button", id: "ge", icon: Landmark, img: iconGE, label: L("r2GreatBuildingsCat"), active: c.catalogo === "ge", onClick: () => c.setCatalogo("ge") },
       ]] };
+      if (c.catalogo === "kit") {
+        // Kit: pulsanti a scelta multipla (famiglia, rarità) e origine a scelta singola
+        const k = c.kitFiltri;
+        const pill = (attivo: boolean, testo: string, onClick: () => void, key: string) => (
+          <button key={key} type="button" aria-pressed={attivo} onClick={onClick}
+            className={`px-2 py-0.5 font-bold ${attivo ? "bg-emerald-500/25 text-emerald-200" : "text-slate-400 hover:bg-slate-800"}`}>{testo}</button>
+        );
+        const riga = (figli: ReactNode[]) => <span className="inline-flex self-start overflow-hidden rounded-md border border-slate-700 text-[12px]" role="group">{figli}</span>;
+        const filtriKit: RibbonGroup = { id: "filtri-kit", label: L("r2GrpFilters"), icon: Funnel, priority: 2, help: L("kcFiltriHelp"), rows: [[
+          { kind: "custom", id: "famiglia", render: () => riga([
+            pill(k.famiglie.has("agg"), L("kcTipoAgg"), () => k.cambiaFamiglia("agg"), "agg"),
+            pill(k.famiglie.has("sel"), L("kcTipoSel"), () => k.cambiaFamiglia("sel"), "sel"),
+          ]) },
+          { kind: "custom", id: "rarita", render: () => riga((["base", "argento", "oro", "platino", "asceso"] as const).map(r =>
+            pill(k.rarita.has(r), L(r === "base" ? "kcRaritaBase" : r === "argento" ? "kcRaritaArgento" : r === "oro" ? "kcRaritaOro" : r === "platino" ? "kcRaritaPlatino" : "kcRaritaAsceso"), () => k.cambiaRarita(r), r))) },
+        ], [
+          { kind: "custom", id: "origine", render: () => riga((["tutti", "edifici", "eventi"] as const).map(o =>
+            pill(k.origine === o, L(o === "tutti" ? "kcOrigineTutti" : o === "edifici" ? "kcOrigineEdifici" : "kcOrigineEventi"), () => k.setOrigine(o), o))) },
+          { kind: "button", id: "azzera", icon: Eraser, label: L("kcAzzera"), onClick: k.azzera },
+        ]] };
+        return [catalogo, ricerca, filtriKit];
+      }
       if (c.catalogo === "alleati") return [catalogo, ricerca, filtriAlleati, vistaAlleati, colonneAlleati, opzioniAlleati];
       if (c.catalogo === "ge") {
         // Grandi Edifici: livello delle statistiche (solo quelli noti del gioco)

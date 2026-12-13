@@ -1,5 +1,11 @@
 # Novità di FoE Optimizer
 
+## Versione 2.046 (13/12/2026)
+### Novità
+- Database: nuovo catalogo Kit, con tutti i kit del gioco, chi ne produce i frammenti e la scheda di ogni edificio (come si ottiene, catena dei livelli, se è aggiornabile)
+
+---
+
 ## Versione 2.045 (12/12/2026)
 ### Aggiornamenti
 - Insediamenti: accanto alla valuta anche quanta ne produce la mappa ogni 5 ore; AREA e POP mostrano quella libera

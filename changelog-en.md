@@ -1,5 +1,11 @@
 # FoE Optimizer Changelog
 
+## Version 2.046 (13/12/2026)
+### New
+- Database: new Kits catalogue, with every kit in the game, who produces its fragments and a card for each building (how to get it, level chain, whether it can be upgraded)
+
+---
+
 ## Version 2.045 (12/12/2026)
 ### Update
 - Settlements: next to the currency, how much the map produces every 5 hours; AREA and POP show the free amount
