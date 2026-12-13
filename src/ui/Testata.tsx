@@ -88,6 +88,9 @@ export default function Testata({ scheda, onScheda, spente, citta, cittaAttiva, 
     if (!el) return;
     let ultima = -1;
     const ro = new ResizeObserver(() => {
+      // altezza della testata (schede + nastro, sticky) per chi deve restare visibile sotto
+      // di lei mentre la pagina scorre (Database › Kit, pannello di destra; 13/12/2026)
+      document.documentElement.style.setProperty("--alt-testata", `${el.offsetHeight}px`);
       if (el.clientWidth === ultima) return;
       ultima = el.clientWidth;
       setCompatta(s => ({ livello: 0, giro: s.giro + 1 }));

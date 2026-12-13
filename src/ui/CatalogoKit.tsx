@@ -379,7 +379,7 @@ export default function CatalogoKit({ uiLang, kit, prodotti, nomeEdificio, nomeK
         <div className="mb-1 text-[12px] text-slate-400">{L("kcContati", formatInt(visibili.length), formatInt(tuttiKit.length))}</div>
         <table className="w-full border-collapse text-[12.5px]">
           <thead>
-            <tr className="sticky top-0 z-10 bg-slate-900 text-left text-[11px] text-slate-400">
+            <tr className="sticky top-[var(--alt-testata,140px)] z-10 bg-slate-900 text-left text-[11px] text-slate-400">
               <th className="w-9 px-1 py-1" />
               <th className="px-1 py-1">{L("kcColNome")}</th>
               <th className="px-1 py-1">{L("kcColTipo")}</th>
@@ -414,7 +414,7 @@ export default function CatalogoKit({ uiLang, kit, prodotti, nomeEdificio, nomeK
       </div>
 
       {/* dettaglio o scheda dell'edificio */}
-      <aside className="sticky top-2 max-h-[calc(100vh-6rem)] w-[440px] shrink-0 self-start overflow-y-auto rounded border border-slate-700 bg-slate-900/60 p-3 text-[13px]">
+      <aside className="sticky top-[calc(var(--alt-testata,140px)+8px)] max-h-[calc(100vh-var(--alt-testata,140px)-16px)] w-[440px] shrink-0 self-start overflow-y-auto rounded border border-slate-700 bg-slate-900/60 p-3 text-[13px]">
         <label className="block">
           <span className="text-[11px] font-bold uppercase tracking-wide text-slate-400">{L("kcCercaEdificio")}</span>
           <input type="search" list="kc-edifici" value={testoEdificio} placeholder={L("kcCercaEdificioPh")}
