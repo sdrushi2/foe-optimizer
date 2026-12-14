@@ -1,5 +1,13 @@
 # Novità di FoE Optimizer
 
+## Versione 2.047 (14/12/2026)
+### Novità
+- Modifica & Massimizza: lucchetto sulle righe In città, per impedire a Massimizza di togliere un edificio
+### Aggiornamenti
+- Massimizza tiene le modifiche fatte a mano (edifici tolti o aggiunti, anche dal Database) e cerca il resto intorno a loro
+
+---
+
 ## Versione 2.046 (13/12/2026)
 ### Novità
 - Database: nuovo catalogo Kit, con tutti i kit del gioco, chi ne produce i frammenti e la scheda di ogni edificio (come si ottiene, catena dei livelli, se è aggiornabile)

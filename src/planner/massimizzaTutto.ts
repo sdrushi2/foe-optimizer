@@ -99,6 +99,10 @@ export interface RichiestaTutto {
   /** (07/12/2026, utente) famiglie con un limite di copie in città (es. Mercati Eterni: 1 fra tutti i
    *  livelli): `max` e `fisse` = copie in città che il motore non può togliere (non in `citta`) */
   famiglie?: Array<{ max: number; fisse: number }>;
+  /** (14/12/2026, utente) modifiche fatte a mano in Modifica città: copie tolte per unità della città e
+   *  messe per riga dell'inventario che ci sono SEMPRE (la ricerca parte da lì e non le annulla). Non
+   *  contano nel numero di modifiche né in `maxModifiche`; sono comprese in `tolti` / `messi` delle soluzioni. */
+  fissi?: { tolti: number[]; messi: number[] };
 }
 export interface SoluzioneTutto {
   modifiche: number;
@@ -111,7 +115,7 @@ export interface SoluzioneTutto {
   campi?: number[];
   /** (07/12/2026) le quattro statistiche delle Spedizioni con i bonus, dopo */
   sped?: number[];
-  /** copie tolte per unità della città, copie messe per riga dell'inventario */
+  /** copie tolte per unità della città, copie messe per riga dell'inventario (comprese quelle `fissi`) */
   tolti: number[]; messi: number[];
   /** (08/12/2026, utente) "Fab Four": la soluzione valida con più PF, beni, Campi o Spedizioni
    *  (a qualsiasi numero di modifiche); assente nelle soluzioni dell'elenco per numero di modifiche. */
@@ -268,7 +272,11 @@ export function massimizzaTutto(req: RichiestaTutto, avviso?: (s: SoluzioneTutto
 
   // ── stato corrente e vincoli
   const tolti = new Array<number>(nC).fill(0), messi = new Array<number>(nI).fill(0);
-  /** copie tolte + messe (le modifiche della soluzione), aggiornato a ogni mossa */
+  /** (14/12/2026) modifiche a mano: la ricerca non scende mai sotto questi valori */
+  const fT = req.fissi?.tolti.length === nC ? req.fissi.tolti : new Array<number>(nC).fill(0);
+  const fM = req.fissi?.messi.length === nI ? req.fissi.messi : new Array<number>(nI).fill(0);
+  const nFissi = fT.reduce((a, x) => a + x, 0) + fM.reduce((a, x) => a + x, 0);
+  /** copie tolte + messe dalla ricerca (le modifiche della soluzione, senza quelle a mano), aggiornato a ogni mossa */
   let nMod = 0;
   const usate = new Map<string, number>();
   let spazio = req.libere - req.strade, pop = req.popOggi;
@@ -450,11 +458,11 @@ export function massimizzaTutto(req: RichiestaTutto, avviso?: (s: SoluzioneTutto
     let cambiato = false;
     for (let i = 0; i < nI; i++) {
       if (!messi[i]) continue;
-      for (const j of gemelli[i]!) while (messi[i]! > 0 && tolti[j]! > 0) { mettiSenzaDiario(i, -1); togliSenzaDiario(j, -1); cambiato = true; }
+      for (const j of gemelli[i]!) while (messi[i]! > fM[i]! && tolti[j]! > fT[j]!) { mettiSenzaDiario(i, -1); togliSenzaDiario(j, -1); cambiato = true; }
     }
     for (let i = 0; i < nI; i++) {
       for (const j of dominanti[i]!) {
-        while (messi[i]! > 0 && tolti[j]! > 0) {
+        while (messi[i]! > fM[i]! && tolti[j]! > fT[j]!) {
           const prima = punteggio().p;
           mettiSenzaDiario(i, -1); togliSenzaDiario(j, -1);
           if (valido() && punteggio().p >= prima - 1e-9) { cambiato = true; continue; }
@@ -469,8 +477,8 @@ export function massimizzaTutto(req: RichiestaTutto, avviso?: (s: SoluzioneTutto
     if (solo) return;
     const p = semplifica() ? punteggio() : p0;
     if (violazione(p) > 0) return;
-    const k = tolti.reduce((s, n) => s + n, 0) + messi.reduce((s, n) => s + n, 0);
-    if (k === 0) return;
+    const k = tolti.reduce((s, n) => s + n, 0) + messi.reduce((s, n) => s + n, 0) - nFissi;
+    if (k <= 0) return;
     const sol = soluzione(p, k);
     provaCampione(campioni, sol);
     const prec = archivio.get(k);
@@ -551,6 +559,8 @@ export function massimizzaTutto(req: RichiestaTutto, avviso?: (s: SoluzioneTutto
 
   // ── partenza golosa: mette i migliori per casella finché conviene, facendo posto
   const golosa = () => {
+    // (14/12/2026) le modifiche a mano da sole possono non starci: prima si fa posto togliendo
+    if (!postoOk()) { diario.length = 0; if (faiPosto(false)) registra(punteggio()); }
     let attuale = punteggio().p;
     for (const i of ordI) {
       while (puoMettere(i)) {
@@ -566,13 +576,20 @@ export function massimizzaTutto(req: RichiestaTutto, avviso?: (s: SoluzioneTutto
     return attuale;
   };
 
-  const azzera = () => { tolti.fill(0); messi.fill(0); nMod = 0; usate.clear(); spazio = req.libere - req.strade; pop = req.popOggi; diario.length = 0; famOggi.forEach((n, k) => { famUsate[k] = n; }); };
+  const azzera = () => {
+    tolti.fill(0); messi.fill(0); usate.clear(); spazio = req.libere - req.strade; pop = req.popOggi; famOggi.forEach((n, k) => { famUsate[k] = n; });
+    // (14/12/2026) le modifiche a mano ci sono sempre e non contano come modifiche della ricerca
+    for (let i = 0; i < nC; i++) if (fT[i]) togliSenzaDiario(i, fT[i]!);
+    for (let i = 0; i < nI; i++) if (fM[i]) mettiSenzaDiario(i, fM[i]!);
+    nMod = 0; diario.length = 0;
+  };
   /** Porta lo stato a una soluzione (da zero); falso se non si può (copie o righe in più del possibile). */
   const vaiA = (sol: { tolti: readonly number[]; messi: readonly number[] }) => {
     azzera();
     if (sol.tolti.length !== nC || sol.messi.length !== nI) return false;
-    for (let i = 0; i < nC; i++) { if (sol.tolti[i]! > req.citta[i]!.ids.length) return false; for (let k = 0; k < sol.tolti[i]!; k++) togli(i, 1); }
-    for (let i = 0; i < nI; i++) for (let k = 0; k < sol.messi[i]!; k++) { if (!puoMettere(i)) return false; metti(i, 1); }
+    // (le soluzioni comprendono le modifiche a mano, già messe da azzera)
+    for (let i = 0; i < nC; i++) { if (sol.tolti[i]! > req.citta[i]!.ids.length || sol.tolti[i]! < fT[i]!) return false; for (let k = fT[i]!; k < sol.tolti[i]!; k++) togli(i, 1); }
+    for (let i = 0; i < nI; i++) { if (sol.messi[i]! < fM[i]!) return false; for (let k = fM[i]!; k < sol.messi[i]!; k++) { if (!puoMettere(i)) return false; metti(i, 1); } }
     return true;
   };
   // (07/12/2026, utente) calibrazione: per ogni obiettivo che pesa, la partenza golosa da sola dice
@@ -588,7 +605,7 @@ export function massimizzaTutto(req: RichiestaTutto, avviso?: (s: SoluzioneTutto
   // (05/12/2026) checkpoint: le soluzioni caricate si ricalcolano con le impostazioni di adesso
   for (const sol of req.iniziali ?? []) { diario.length = 0; if (vaiA(sol) && valido()) registra(punteggio()); }
   if (req.soloValuta) return conCampioni();
-  if (req.iniziali?.length) vaiA({ tolti: new Array<number>(nC).fill(0), messi: new Array<number>(nI).fill(0) });
+  if (req.iniziali?.length) azzera();
 
   const fine = Date.now() + req.tempoMs;
   let ultimoAvviso = Date.now();
@@ -605,11 +622,11 @@ export function massimizzaTutto(req: RichiestaTutto, avviso?: (s: SoluzioneTutto
       if (puoMettere(i)) { metti(i, 1); faiPosto(true); }
     } else if (m < 0.6) {
       // togli una copia aggiunta
-      const ii = messi.map((n, i) => (n > 0 ? i : -1)).filter((i) => i >= 0);
+      const ii = messi.map((n, i) => (n > fM[i]! ? i : -1)).filter((i) => i >= 0);
       if (ii.length) metti(ii[Math.floor(rnd() * ii.length)]!, -1);
     } else if (m < 0.8) {
       // rimetti in città una copia tolta (se c'è posto)
-      const ii = tolti.map((n, i) => (n > 0 ? i : -1)).filter((i) => i >= 0);
+      const ii = tolti.map((n, i) => (n > fT[i]! ? i : -1)).filter((i) => i >= 0);
       if (ii.length) togli(ii[Math.floor(rnd() * ii.length)]!, -1);
     } else {
       // scambio: togli una copia della città a caso e metti una copia dell'inventario
@@ -632,11 +649,7 @@ export function massimizzaTutto(req: RichiestaTutto, avviso?: (s: SoluzioneTutto
       // (04/12/2026) da una soluzione trovata a caso (più spesso quelle con più modifiche), non sempre l'ultima
       const tutte = elenco();
       const migliore = tutte.length ? tutte[Math.floor(Math.sqrt(rnd()) * tutte.length)] : undefined;
-      azzera();
-      if (migliore && rnd() < 0.7) {
-        migliore.tolti.forEach((n, i) => { for (let k = 0; k < n; k++) togli(i, 1); });
-        migliore.messi.forEach((n, i) => { for (let k = 0; k < n; k++) metti(i, 1); });
-      }
+      if (!(migliore && rnd() < 0.7 && vaiA(migliore))) azzera();
       attuale = punteggio().p;
     }
     if (avviso && Date.now() - ultimoAvviso > 500) { ultimoAvviso = Date.now(); avviso(conCampioni()); }

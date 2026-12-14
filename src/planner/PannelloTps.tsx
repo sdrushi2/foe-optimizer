@@ -25,7 +25,7 @@ import { t, type UiLang } from "../data/ui-strings";
 import { formatDecimal, formatInt } from "../utils/format";
 import { ereBeniGruppo, unaRaccolta, type Produzione } from "../utils/produzioneCitta";
 import * as I from "../assets/icons";
-import { riepilogoCelle, type Aggiunto, type CandidatiPlanner, type CandidatoEra, type Modifiche } from "./modificheCitta";
+import { contaAMano, riepilogoCelle, type Aggiunto, type CandidatiPlanner, type CandidatoEra, type Modifiche } from "./modificheCitta";
 import { limiteDi } from "../data/limitiCitta";
 import { massimizzaTutto, unisciSoluzioni, type MilitareTutto, type Modo, type Obiettivo, type RichiestaTutto, type SoluzioneTutto } from "./massimizzaTutto";
 import LavoratoreTutto from "./lavoratoreTutto?worker&inline";
@@ -34,6 +34,7 @@ import type { AlleatoMilitare } from "../utils/militariCitta";
 import { campiConBonus, iqConBonus, spedConBonus } from "../utils/militariCitta";
 import { MM_ERE_BLOCCATE_KEY, MM_PARAMETRI_KEY } from "../utils/storage";
 import { inUnSet } from "../data/setEdifici";
+import { chiaveAggiunto, chiaveInv } from "./massimizza";
 
 /** (08/12/2026) Identità di una soluzione (copie tolte e messe per indice): evidenzia quella scelta. */
 const chiaveSol = (s: SoluzioneTutto) => s.tolti.join(",") + "|" + s.messi.join(",");
@@ -101,8 +102,24 @@ interface Props {
   onSoluzione: (m: Modifiche) => void;
   /** ricerca del Planner in corso (non in pausa): le modifiche non si cambiano */
   bloccato?: boolean;
+  /** (14/12/2026, utente) edifici col lucchetto in Modifica città (entityId): MASSIMIZZA non li toglie */
+  lucchetti?: ReadonlySet<string>;
+  /** (14/12/2026, utente) copie della città (mapEntityId) che MASSIMIZZA non toglie per le opzioni di adesso
+   *  (GE, militari protetti, produzioni protette, beni di ere bloccate…): lucchetto grigio in Modifica città */
+  onProtetti?: (ids: ReadonlySet<string>) => void;
   uiLang: UiLang;
 }
+
+/** Copie della città per unità e righe dell'inventario di una ricerca (per ricostruire le modifiche);
+ *  (14/12/2026) con le modifiche fatte a mano: aggiunti per riga, copie fisse, e quelle fuori dalla ricerca. */
+interface Mappa {
+  citta: string[][]; inv: CandidatoEra[]; manuali: Aggiunto[][];
+  fissi: { tolti: number[]; messi: number[] }; fissiIds: string[]; fuoriTolti: string[]; fuoriAggiunti: Aggiunto[];
+  /** le modifiche a mano con cui si è cercato (se cambiano, le soluzioni non valgono più) */
+  firma: string;
+}
+/** (14/12/2026) Firma delle modifiche fatte a mano (tolti e uid degli aggiunti, senza quelle della ricerca). */
+const firmaAMano = (m: Modifiche) => [...[...m.tolti].filter(id => !m.ricerca?.has(id)).sort(), "|", ...m.aggiunti.filter(a => !m.ricerca?.has(a.uid)).map(a => a.uid).sort()].join(",");
 
 /** (04/12/2026, utente) produzioni a frammenti che si possono proteggere in MASSIMIZZA, con le icone. */
 const PROD_PROTETTE = ["adm", "mod", "rin", "imm"] as const;
@@ -111,7 +128,7 @@ const PROD_ICONE: Record<(typeof PROD_PROTETTE)[number], { icona: string; nome: 
   rin: { icona: I.iconRinn, nome: "prodRenovationKit" }, imm: { icona: I.iconImm, nome: "prodStoreBuilding" },
 };
 
-export default function PannelloTps({ citta, m, candidati, uso, setUso, bersaglio, setBersaglio, celleSbloccate, onSoluzione, bloccato = false, uiLang }: Props) {
+export default function PannelloTps({ citta, m, candidati, uso, setUso, bersaglio, setBersaglio, celleSbloccate, onSoluzione, bloccato = false, lucchetti, onProtetti, uiLang }: Props) {
   const valori = candidati.valori;
   const oggi = candidati.produzioneOggi;
   const dopo = useMemo(() => (valori && candidati.produzioneConModifiche ? candidati.produzioneConModifiche(m, valori) : undefined), [candidati, m, valori]);
@@ -212,7 +229,7 @@ export default function PannelloTps({ citta, m, candidati, uso, setUso, bersagli
   }, [modi, bilancia, tolleranza, maxModifiche, usaTps, conLimitati, soloSenzaStrada, protMil, protIq, sogliaIq, protProd]);
   const lavoratori = useRef<Worker[]>([]);
   /** copie della città per unità e righe dell'inventario della ricerca in corso (per ricostruire le modifiche) */
-  const mappa = useRef<{ citta: string[][]; inv: CandidatoEra[] } | null>(null);
+  const mappa = useRef<Mappa | null>(null);
   // (04/12/2026, utente) tempo trascorso della ricerca senza fine, sul pulsantone
   const [secondi, setSecondi] = useState(0);
   const secondiRef = useRef(0);
@@ -229,40 +246,79 @@ export default function PannelloTps({ citta, m, candidati, uso, setUso, bersagli
     setSecondiPrima(p => p + fatti);
   };
   useEffect(() => () => lavoratori.current.forEach(w => w.terminate()), []);
+  /** (14/12/2026) Una copia della città per MASSIMIZZA: gruppo dell'ingresso da cui esce (ed/gr, -1 se non
+   *  produce o è spenta), valori e se le opzioni di adesso (o il lucchetto) la proteggono. null = mai
+   *  toccata (strade, municipio, GE). */
+  const indiceEd = useMemo(() => new Map((candidati.ingressoProduzione?.edifici ?? []).map((e, i) => [e.id, i])), [candidati.ingressoProduzione]);
+  const analizza = (b: CityMapBuilding) => {
+    const ingresso = candidati.ingressoProduzione;
+    if (!ingresso || !valori || b.type === "street" || b.type === "main_building" || b.isGreatBuilding) return null;
+    const riserveRah = ereBloccate.size > 0 && ingresso.ge.some(g => (g.gbRiserve ?? 0) > 0);
+    const spenta = b.isInactive || !!candidati.copieScollegate?.has(b.mapEntityId);
+    let ed = spenta ? -1 : indiceEd.get(b.entityId) ?? -1, gr = -1;
+    if (ed >= 0) {
+      const gruppi = ingresso.edifici[ed]!.gruppi;
+      gr = gruppi.findIndex(g => g.age === b.era && g.on > 0);
+      if (gr < 0) gr = gruppi.findIndex(g => g.on > 0);
+      if (gr < 0) ed = -1;
+    }
+    const vb = valori(b.entityId, "citta", b.era)?.b;
+    const protetta = !!lucchetti?.has(b.entityId)
+      || (protMil && (b.isMilitary || isMilitaryBuildingId(b.entityId)))
+      // fabbriche di beni (G_) di un'era bloccata: la Royal Albert Hall vi distribuisce le riserve
+      || (riserveRah && b.entityId.startsWith("G_") && ereBloccate.has(AGE_BY_CODE.get(b.entityId.split("_")[1] ?? "")?.id ?? -99))
+      || (ed >= 0 && ereBloccate.size > 0 && (() => { const e = ingresso.edifici[ed]!, g = e.gruppi[gr]!; return ereBeniGruppo(g.s, g.age, e.tutteLeEre, ingresso).some(x => ereBloccate.has(x)); })())
+      || (!!vb && PROD_PROTETTE.some(k => protProd[k] && (vb[k] ?? 0) > 0))
+      // (08/12/2026, utente) puzzle: protetti TUTTI gli edifici che danno frammenti (come l'icona in Città)
+      || (protProd.tutti && !!candidati.frammenti?.produce(b.entityId));
+    return { ed, gr, spenta, vb, protetta };
+  };
+  // (14/12/2026, utente) le copie protette dalle opzioni (non dal lucchetto) vanno a Modifica città
+  useEffect(() => {
+    if (!onProtetti) return;
+    const ids = new Set<string>();
+    for (const b of citta) {
+      if (b.type === "street" || b.type === "main_building") continue;
+      if (b.isGreatBuilding) { ids.add(b.mapEntityId); continue; }
+      if (lucchetti?.has(b.entityId)) continue;
+      if (analizza(b)?.protetta) ids.add(b.mapEntityId);
+    }
+    onProtetti(ids);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [citta, candidati, valori, lucchetti, protMil, protProd, ereBloccate, onProtetti]);
   /** (05/12/2026) La richiesta della ricerca con le impostazioni di adesso, e la mappa indice → copie/righe. */
-  const preparaRichiesta = (): { req: Omit<RichiestaTutto, "seme">; mp: { citta: string[][]; inv: CandidatoEra[] } } | null => {
+  const preparaRichiesta = (): { req: Omit<RichiestaTutto, "seme">; mp: Mappa } | null => {
     const ingresso = candidati.ingressoProduzione;
     if (!ingresso || !valori) return null;
+    // (14/12/2026, utente) le modifiche fatte a mano restano: la ricerca parte da lì. Quelle che il motore
+    // non sa rappresentare (GE, edifici senza valori) contano solo per spazio e popolazione.
+    // (quelle venute da una soluzione scelta prima, `m.ricerca`, non sono a mano: la ricerca le rifà)
+    const manTolti = new Set([...m.tolti].filter(id => !m.ricerca?.has(id)));
+    const manAgg = m.aggiunti.filter(a => !m.ricerca?.has(a.uid));
+    let fuoriCelle = 0, fuoriPop = 0;
+    const fuoriTolti: string[] = [], fuoriAggiunti: Aggiunto[] = [];
+    const usati = new Set<string>();
     const stanzeDi = (b?: Building | null) => (b && b.ally > 0 && (b.allyType || "M") === "M" ? b.ally : 0);
     const milDi = (b?: Building | null) => (b ? [0, 1, 2, 3].map(i => (b.general[i] ?? 0) + (b.gbg[i] ?? 0)) : [0, 0, 0, 0]);
     const milSDi = (b?: Building | null) => (b ? [0, 1, 2, 3].map(i => (b.general[i] ?? 0) + (b.sped[i] ?? 0)) : [0, 0, 0, 0]);
     const iqDi = (b?: Building | null) => (b ? [0, 1, 2, 3].map(i => b.iq[i] ?? 0) : [0, 0, 0, 0]);
     // città: copie uguali (stesso gruppo che produce, o che non produce) insieme; GE e municipio esclusi
-    const indice = new Map(ingresso.edifici.map((e, i) => [e.id, i]));
-    const riserveRah = ereBloccate.size > 0 && ingresso.ge.some(g => (g.gbRiserve ?? 0) > 0);
     const unita = new Map<string, { eid: string; ids: string[]; ed: number; gr: number; costo: number; pop: number; mil: number[]; milS: number[]; stanze: number; iq: number[]; azioni: number }>();
     const mezzaStrada = (w: number, h: number, road: number) => (road > 0 ? Math.min(w, h) / 2 : 0);
     for (const b of citta) {
-      if (b.type === "street" || b.type === "main_building" || b.isGreatBuilding) continue;
-      if (protMil && (b.isMilitary || isMilitaryBuildingId(b.entityId))) continue;
-      // fabbriche di beni (G_) di un'era bloccata: la Royal Albert Hall vi distribuisce le riserve
-      if (riserveRah && b.entityId.startsWith("G_") && ereBloccate.has(AGE_BY_CODE.get(b.entityId.split("_")[1] ?? "")?.id ?? -99)) continue;
-      const spenta = b.isInactive || !!candidati.copieScollegate?.has(b.mapEntityId);
-      let ed = spenta ? -1 : indice.get(b.entityId) ?? -1, gr = -1;
-      if (ed >= 0) {
-        const gruppi = ingresso.edifici[ed]!.gruppi;
-        gr = gruppi.findIndex(g => g.age === b.era && g.on > 0);
-        if (gr < 0) gr = gruppi.findIndex(g => g.on > 0);
-        if (gr < 0) ed = -1;
+      const manuale = manTolti.has(b.mapEntityId);
+      const a = analizza(b);
+      if (!a) {
+        // tolto a mano ma fuori dalla ricerca (GE): libera il suo spazio e la sua popolazione
+        if (manuale && b.type !== "street" && b.type !== "main_building") {
+          fuoriTolti.push(b.mapEntityId); fuoriCelle += b.w * b.h + mezzaStrada(b.w, b.h, b.roadLevel);
+          fuoriPop -= b.isInactive ? 0 : valori(b.entityId, "citta", b.era)?.b.pop ?? 0;
+        }
+        continue;
       }
-      if (ed >= 0 && ereBloccate.size) {
-        const e = ingresso.edifici[ed]!, g = e.gruppi[gr]!;
-        if (ereBeniGruppo(g.s, g.age, e.tutteLeEre, ingresso).some(x => ereBloccate.has(x))) continue;
-      }
-      const vb = valori(b.entityId, "citta", b.era)?.b;
-      if (vb && PROD_PROTETTE.some(k => protProd[k] && (vb[k] ?? 0) > 0)) continue;
-      // (08/12/2026, utente) puzzle: protetti TUTTI gli edifici che danno frammenti (come l'icona in Città)
-      if (protProd.tutti && candidati.frammenti?.produce(b.entityId)) continue;
+      // protetta dalle opzioni: fuori dalla ricerca, a meno che tu non l'abbia già tolta a mano
+      if (a.protetta && !manuale) continue;
+      const { ed, gr, spenta, vb } = a;
       const popCopia = vb?.pop ?? 0;
       const k = `${b.entityId}|${b.era ?? ""}|${ed}|${gr}`;
       const u = unita.get(k);
@@ -272,8 +328,14 @@ export default function PannelloTps({ citta, m, candidati, uso, setUso, bersagli
         mil: spenta ? [0, 0, 0, 0] : milDi(vb), milS: spenta ? [0, 0, 0, 0] : milSDi(vb), stanze: candidati.copieScollegate?.has(b.mapEntityId) ? 0 : stanzeDi(vb),
         iq: spenta ? [0, 0, 0, 0] : iqDi(vb), azioni: spenta ? 0 : vb?.iqAzioni ?? 0 });
     }
-    // un gruppo non può perdere più copie di quelle che producono
-    for (const u of unita.values()) if (u.ed >= 0) u.ids = u.ids.slice(0, Math.max(0, ingresso.edifici[u.ed]!.gruppi[u.gr]!.on));
+    // copie tolte a mano per prime (le soluzioni tolgono le prime n copie di ogni unità)
+    for (const u of unita.values()) u.ids.sort((x, y) => Number(manTolti.has(y)) - Number(manTolti.has(x)));
+    // un gruppo non può perdere più copie di quelle che producono (quelle tolte a mano restano)
+    for (const u of unita.values()) if (u.ed >= 0) {
+      const aMano = u.ids.filter(id => manTolti.has(id)).length;
+      u.ids = u.ids.slice(0, Math.max(0, ingresso.edifici[u.ed]!.gruppi[u.gr]!.on, aMano));
+    }
+    for (const u of unita.values()) for (const id of u.ids) usati.add(id);
     // (04/12/2026) Campi: totale di oggi senza gli alleati militari attivi, % dei GE, alleati militari dal più forte
     const righeMil = candidati.militariOggi ?? [];
     const rR = righeMil.find(r => r.modalita === "battleground" && r.colore === "red"), rB = righeMil.find(r => r.modalita === "battleground" && r.colore === "blue");
@@ -305,14 +367,41 @@ export default function PannelloTps({ citta, m, candidati, uso, setUso, bersagli
         alleati: militariAll.map(a => quattroS(a.stats)) } } : {}),
     } : undefined;
     const listaCitta = [...unita.values()].filter(u => u.ids.length);
+    // tolte a mano rimaste fuori dalle unità (oltre le copie che producono): solo spazio e popolazione
+    for (const b of citta) if (manTolti.has(b.mapEntityId) && !usati.has(b.mapEntityId) && !fuoriTolti.includes(b.mapEntityId) && analizza(b)) {
+      fuoriTolti.push(b.mapEntityId); fuoriCelle += b.w * b.h + mezzaStrada(b.w, b.h, b.roadLevel);
+      fuoriPop -= b.isInactive ? 0 : valori(b.entityId, "citta", b.era)?.b.pop ?? 0;
+    }
+    // aggiunti a mano: dall'inventario per riga, dal database per edificio ed era
+    const aManoInv = new Map<string, Aggiunto[]>(), aManoDb = new Map<string, Aggiunto[]>();
+    for (const a of manAgg) {
+      const mappaA = a.fonte === "db" ? aManoDb : aManoInv, k = a.fonte === "db" ? chiaveInv(a.c.entityId, a.era) : chiaveAggiunto(a);
+      mappaA.set(k, [...(mappaA.get(k) ?? []), a]);
+    }
     // (03/12/2026, utente) senza i limitati, se non chiesti: una città "strutturale" non conta su chi scade
-    const righe = (candidati.inventarioEre ?? []).filter(r => {
+    const righeInv = (candidati.inventarioEre ?? []).filter(r => {
       const st = !r.c.isGreatBuilding && (r.c.qty ?? 0) > 0 ? valori(r.c.entityId, "inv", r.era)?.b : undefined;
+      if (st && aManoInv.has(r.key)) return true;   // messa a mano: c'è sempre, qualunque filtro
       // (08/12/2026, utente) mai gli edifici dei set: i loro bonus valgono solo con il set accanto
       return !!st && !inUnSet(r.c.entityId) && (conLimitati || !(st.time > 0)) && !(soloSenzaStrada && r.c.roadLevel > 0);
     });
+    const righeDb: CandidatoEra[] = [];
+    for (const [k, l] of aManoDb) {
+      const a0 = l[0]!;
+      if (!a0.c.isGreatBuilding && valori(a0.c.entityId, "db", a0.era)) righeDb.push({ key: "db:" + k, c: { ...a0.c, qty: l.length, consumo: {} }, ...(a0.era ? { era: a0.era } : {}) });
+    }
+    const righe = [...righeInv, ...righeDb];
+    const manuali = righe.map(r => (r.key.startsWith("db:") ? aManoDb.get(r.key.slice(3)) : aManoInv.get(r.key)) ?? []);
+    // aggiunti a mano che la ricerca non sa rappresentare (GE, senza valori): solo spazio e popolazione
+    const rappresentati = new Set(manuali.flat());
+    for (const a of manAgg) if (!rappresentati.has(a)) {
+      fuoriAggiunti.push(a); fuoriCelle -= a.c.w * a.c.h + mezzaStrada(a.c.w, a.c.h, a.c.roadLevel);
+      fuoriPop += valori(a.c.entityId, a.fonte, a.era)?.b.pop ?? 0;
+    }
+    // (14/12/2026, utente) gli spazi vuoti con strada occupano anche metà del lato corto di strada
+    for (const x of m.spazi ?? []) if (x.strada) fuoriCelle -= mezzaStrada(x.w, x.h, 1);
     const inv = righe.map(r => {
-      const st = valori(r.c.entityId, "inv", r.era)!.b;
+      const st = valori(r.c.entityId, r.key.startsWith("db:") ? "db" : "inv", r.era)!.b;
       return { key: r.key, id: r.c.entityId, age: r.era ?? eraGiocatore, tutteLeEre: isAllAgeBuildingId(r.c.entityId), s: st as unknown as Record<string, unknown>,
         qty: r.c.qty ?? 0, consumo: { ...(r.c.consumo ?? {}) }, costo: r.c.w * r.c.h + mezzaStrada(r.c.w, r.c.h, r.c.roadLevel), pop: st.pop || 0,
         mil: milDi(st), milS: milSDi(st), stanze: stanzeDi(st), iq: iqDi(st), azioni: st.iqAzioni || 0 };
@@ -331,6 +420,8 @@ export default function PannelloTps({ citta, m, candidati, uso, setUso, bersagli
     const famUnita = listaCitta.map(u => famDi(u.eid));
     famUnita.forEach((k, i) => { if (k !== undefined) famiglie[k]!.fisse -= listaCitta[i]!.ids.length; });
     const famInv = inv.map(v => famDi(v.id));
+    for (const id of fuoriTolti) { const b = citta.find(x => x.mapEntityId === id), k = b ? famDi(b.entityId) : undefined; if (k !== undefined) famiglie[k]!.fisse--; }
+    const fissi = { tolti: listaCitta.map(u => u.ids.filter(id => manTolti.has(id)).length), messi: manuali.map(l => l.length) };
     const celle = riepilogoCelle(citta, celleSbloccate);
     const req: Omit<RichiestaTutto, "seme"> = {
       ingresso, citta: listaCitta.map(({ ed, gr, costo, pop, ids, mil, milS, stanze, iq, azioni }, i) => ({ ids, ed, gr, costo, pop, mil, milS, stanze, iq, azioni, ...(famUnita[i] !== undefined ? { fam: famUnita[i] } : {}) })),
@@ -338,19 +429,20 @@ export default function PannelloTps({ citta, m, candidati, uso, setUso, bersagli
       militare, modi, bilancia, tolleranza: tolleranza / 100, maxModifiche,
       protezioneIq: { soglia: sogliaIq / 100, azioni: protIq.azioni, rosse: protIq.rosse, blu: protIq.blu },
       bersaglio: prodConta && usaTps && scelto && stat ? { id: scelto.entityId, s: stat as unknown as Record<string, unknown>, age: scelto.era ?? eraGiocatore, tutteLeEre: isAllAgeBuildingId(scelto.entityId) } : null,
-      popOggi: candidati.popolazioneLibera ?? 1e12, libere: celle.libere, strade: celle.stradeAttuali, tempoMs: DURATA_TUTTO_MS,
+      popOggi: (candidati.popolazioneLibera ?? 1e12) + fuoriPop, libere: celle.libere + fuoriCelle, strade: celle.stradeAttuali, tempoMs: DURATA_TUTTO_MS,
+      ...(fissi.tolti.some(x => x) || fissi.messi.some(x => x) ? { fissi } : {}),
     };
-    return { req, mp: { citta: listaCitta.map(u => u.ids), inv: righe } };
+    return { req, mp: { citta: listaCitta.map(u => u.ids), inv: righe, manuali, fissi, fissiIds: [...manTolti], fuoriTolti, fuoriAggiunti, firma: firmaAMano(m) } };
   };
   /** (05/12/2026) Soluzione per identità (copie tolte per mapEntityId, righe dell'inventario per chiave):
    *  resta valida fra una ricerca e l'altra e nei checkpoint. */
   type SolIdentita = { tolti: string[]; messi: Array<{ riga: string; n: number }> };
-  const aIdentita = (sol: SoluzioneTutto, mp: { citta: string[][]; inv: CandidatoEra[] }): SolIdentita => ({
+  const aIdentita = (sol: SoluzioneTutto, mp: Mappa): SolIdentita => ({
     tolti: sol.tolti.flatMap((n, i) => mp.citta[i]?.slice(0, n) ?? []),
     messi: sol.messi.flatMap((n, i) => (n > 0 && mp.inv[i] ? [{ riga: mp.inv[i]!.key, n }] : [])),
   });
   /** Da identità a indici della mappa nuova; null se una copia o una riga non c'è più. */
-  const daIdentita = (x: SolIdentita, mp: { citta: string[][]; inv: CandidatoEra[] }): { tolti: number[]; messi: number[] } | null => {
+  const daIdentita = (x: SolIdentita, mp: Mappa): { tolti: number[]; messi: number[] } | null => {
     const dove = new Map<string, number>();
     mp.citta.forEach((ids, i) => ids.forEach(id => dove.set(id, i)));
     const tolti = new Array<number>(mp.citta.length).fill(0), messi = new Array<number>(mp.inv.length).fill(0);
@@ -495,14 +587,20 @@ export default function PannelloTps({ citta, m, candidati, uso, setUso, bersagli
   const daSoluzione = (sol: SoluzioneTutto): Modifiche | null => {
     const mp = mappa.current;
     if (!mp) return null;
-    const tolti = new Set<string>();
+    const tolti = new Set<string>(mp.fuoriTolti);
     sol.tolti.forEach((n, i) => mp.citta[i]!.slice(0, n).forEach(id => tolti.add(id)));
+    // (14/12/2026) gli aggiunti a mano restano (stessi uid), poi quelli della ricerca
     const aggiunti: Aggiunto[] = [];
     sol.messi.forEach((n, i) => {
-      const r = mp.inv[i]!;
-      for (let k = 0; k < n; k++) aggiunti.push({ uid: `mt-${sol.modifiche}-${i}-${k}-${Date.now().toString(36)}`, c: r.c, fonte: "inv", riga: r.key, ...(r.era ? { era: r.era } : {}) });
+      const r = mp.inv[i]!, aMano = mp.manuali[i] ?? [];
+      aggiunti.push(...aMano.slice(0, n));
+      for (let k = aMano.length; k < n; k++) aggiunti.push({ uid: `mt-${sol.modifiche}-${i}-${k}-${Date.now().toString(36)}`, c: r.c, fonte: "inv", riga: r.key, ...(r.era ? { era: r.era } : {}) });
     });
-    return { tolti, aggiunti };
+    aggiunti.push(...mp.fuoriAggiunti);
+    // (14/12/2026) cosa viene dalla ricerca (non dalle mani): la prossima ricerca può rifarlo
+    const aMano = new Set<string>([...mp.fissiIds, ...mp.manuali.flat().map(a => a.uid), ...mp.fuoriAggiunti.map(a => a.uid), ...mp.fuoriTolti]);
+    const ricerca = new Set<string>([...[...tolti].filter(id => !aMano.has(id)), ...aggiunti.filter(a => !aMano.has(a.uid)).map(a => a.uid)]);
+    return { tolti, aggiunti, ...(ricerca.size ? { ricerca } : {}) };
   };
   /** Ordinamento delle soluzioni (intestazioni cliccabili): di partenza per numero di modifiche. */
   const [ordSol, setOrdSol] = useState<Ordine<"nTolti" | "nMessi" | "modifiche" | "pf" | "beni" | "voto" | "dCampi" | "dSped">>({ k: "voto", dir: -1 }); // (05/12/2026, utente) di base per Voto, dal migliore
@@ -519,7 +617,9 @@ export default function PannelloTps({ citta, m, candidati, uso, setUso, bersagli
     // (07/12/2026, utente) colonna Sped: variazione del totale delle quattro statistiche delle Spedizioni
     const dSped = sp ? sp.reduce((a, x) => a + x, 0) - totaleSpedOggi : 0;
     // (05/12/2026, utente) edifici tolti e messi, per le colonne Tolti e Messi
-    const nTolti = s.tolti.reduce((a, x) => a + x, 0), nMessi = s.messi.reduce((a, x) => a + x, 0);
+    // (14/12/2026) solo le modifiche della ricerca, senza quelle fatte a mano
+    const fx = mappa.current?.fissi, somma0 = (l?: number[]) => (l ?? []).reduce((a, x) => a + x, 0);
+    const nTolti = s.tolti.reduce((a, x) => a + x, 0) - somma0(fx?.tolti), nMessi = s.messi.reduce((a, x) => a + x, 0) - somma0(fx?.messi);
     return { ...s, dCampi, dSped, nTolti, nMessi };
   };
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -530,7 +630,10 @@ export default function PannelloTps({ citta, m, candidati, uso, setUso, bersagli
   /** Colonne della tabella delle soluzioni (intestazione e righe uguali). */
   const colonneSol = "grid grid-cols-[2.25rem_2.25rem_minmax(0,1fr)_3.5rem_3.75rem_3.75rem_3.75rem_3.75rem] gap-x-1";
   /** Carica una soluzione nelle liste (copie tolte e messe). */
+  // (14/12/2026) modifiche a mano cambiate dopo la ricerca: le sue soluzioni non si possono più usare
+  const manoCambiate = !!mappa.current && soluzioni.length > 0 && mappa.current.firma !== firmaAMano(m);
   const scegli = (sol: SoluzioneTutto) => {
+    if (manoCambiate) return;
     const m2 = daSoluzione(sol);
     if (!m2) return;
     setScelta(chiaveSol(sol));
@@ -923,6 +1026,10 @@ export default function PannelloTps({ citta, m, candidati, uso, setUso, bersagli
             </div>
             {/* (05/12/2026, utente) l'esito del caricamento in una seconda riga che sparisce da sola */}
             {avvisoCk && <div className={`truncate border-b border-slate-800 bg-slate-900 px-2 py-1 text-[11px] ${avvisoCk.errore ? "text-red-300" : "text-emerald-300"}`} title={avvisoCk.testo}>{avvisoCk.testo}</div>}
+            {/* (14/12/2026, utente) le modifiche fatte a mano restano in tutte le soluzioni */}
+            {manoCambiate && !cercando && <div className="border-b border-slate-800 bg-amber-950/60 px-2 py-1 text-[11px] text-amber-200">{t("mmManoCambiate", uiLang)}</div>}
+            {contaAMano(m) > 0 && <div className="border-b border-slate-800 bg-slate-900 px-2 py-1 text-[11px] text-sky-300" title={t("mmAManoTitle", uiLang) as string}>
+              {(t("mmAMano", uiLang) as string).replace("{n}", formatInt(contaAMano(m)))}</div>}
             {/* intestazione dentro la zona che scorre (sticky): stesse colonne e stessa larghezza delle righe */}
             <div className="min-h-0 flex-1 overflow-y-auto">
               <div className={`${colonneSol} sticky top-0 z-10 border-b border-slate-800 bg-slate-950 px-2 py-1 text-[11px] text-slate-400`}>
@@ -939,7 +1046,7 @@ export default function PannelloTps({ citta, m, candidati, uso, setUso, bersagli
                 // (08/12/2026, utente) Fab Four: la cella della statistica vinta evidenziata
                 const fab = (k: Obiettivo) => (vince.includes(k) ? " rounded bg-amber-500/20 px-0.5 font-bold ring-1 ring-amber-400/60" : "");
                 return (
-                <button key={(vince.length ? "fab-" + vince.join("-") : "n-") + sol.modifiche} type="button" disabled={bloccato} onClick={() => scegli(sol)}
+                <button key={(vince.length ? "fab-" + vince.join("-") : "n-") + sol.modifiche} type="button" disabled={bloccato || manoCambiate} onClick={() => scegli(sol)}
                   title={t(bloccato ? "plannerEditCityLocked" : "tpsTuttoScegli", uiLang) + (vince.length ? "\n" + vince.map(k => (t("mmFabFour", uiLang) as string).replace("{x}", t(k === "pf" ? "mmMixPf" : k === "beni" ? "tpsTuttoColBeni" : k === "campi" ? "mmSchedaCampi" : "mmSchedaSped", uiLang) as string)).join("\n") : "")}
                   className={`${colonneSol} w-full border-t border-slate-800 px-2 py-1 text-left font-mono text-[12px] hover:bg-slate-800 ${vince.length ? "bg-amber-950/20" : ""} ${ultima ? "border-b-2 border-b-amber-800/70" : ""} ${scelta === chiaveSol(sol) ? "!bg-emerald-950/60" : ""}`}>
                   {/* (05/12/2026, utente) più edifici tolti che kit Immagazzina: rosso, e il suggerimento dice quanti si perdono */}

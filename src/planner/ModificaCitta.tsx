@@ -9,7 +9,8 @@
 //  in modificheCitta.ts.
 // ─────────────────────────────────────────────────────────────────────────────
 
-import { useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
+import { Lock, LockOpen } from "lucide-react";
 import type { CityMapBuilding } from "../data/cityMap";
 import { t, type UiLang } from "../data/ui-strings";
 import { FALLBACK_ERA, ageName } from "../data/ages";
@@ -19,7 +20,7 @@ import PannelloTps, { type Bersaglio, type UsoTps } from "./PannelloTps";
 import { Area, BadgeFrammenti, BadgeKit, cambiaOrdine, Colore, Eff, Intestazione, limitiFamiglia, Num, ordina, QuattroPulsanti, type Ordine } from "./elenchi";
 import { formatInt } from "../utils/format";
 import { iconPop } from "../assets/icons";
-import { MM_USO_TPS_KEY } from "../utils/storage";
+import { MM_LUCCHETTI_KEY, MM_USO_TPS_KEY } from "../utils/storage";
 import { celleSpazi, contaCambi, contaModifiche, deltaModifiche, NESSUNA_MODIFICA, riepilogoCelle, type Aggiunto, type CandidatiPlanner, type CandidatoEra, type CandidatoPlanner, type FamigliaPlanner, type Modifiche } from "./modificheCitta";
 import { chiaveAggiunto, chiaveInv, copieDisponibili, eraInferiore, popolazioneDopo, risorseUsate } from "./massimizza";
 
@@ -82,6 +83,19 @@ export default function ModificaCitta({ citta, cittaModificata, modifiche, setMo
   });
   const setUsoTps = (u: UsoTps) => { setUsoTpsS(u); try { localStorage.setItem(MM_USO_TPS_KEY, u); } catch { /* storage non disponibile */ } };
   const [bersaglio, setBersaglio] = useState<Bersaglio | null>(null);
+  // (14/12/2026, utente) lucchetti sulle righe "In città" (per edificio, ricordati): MASSIMIZZA non toglie
+  // quell'edificio e i pulsanti − sono spenti. Il lucchetto grigio = già protetto dalle opzioni di Massimizza.
+  const [lucchetti, setLucchetti] = useState<ReadonlySet<string>>(() => {
+    try { const v: unknown = JSON.parse(localStorage.getItem(MM_LUCCHETTI_KEY) ?? "[]"); return new Set(Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : []); }
+    catch { return new Set(); }
+  });
+  const cambiaLucchetto = (id: string) => setLucchetti(x => {
+    const n = new Set(x); if (n.has(id)) n.delete(id); else n.add(id);
+    try { localStorage.setItem(MM_LUCCHETTI_KEY, JSON.stringify([...n])); } catch { /* storage non disponibile */ }
+    return n;
+  });
+  const [protetti, setProtettiStato] = useState<ReadonlySet<string>>(() => new Set());
+  const setProtetti = useCallback((ids: ReadonlySet<string>) => setProtettiStato(p => (p.size === ids.size && [...ids].every(i => p.has(i)) ? p : ids)), []);
   const clicCitta = (k: ChiaveElenco) => setOrdine(o => cambiaOrdine(o, k, x => (x === "nome" || x === "eff" ? 1 : -1)));
   const clicAgg = (k: ChiaveElenco) => setOrdineAgg(o => cambiaOrdine(o, k, x => (x === "nome" ? 1 : -1)));
   /** Livello scelto per famiglia del database (indice in `livelli`; default l'ultimo). */
@@ -275,6 +289,13 @@ export default function ModificaCitta({ citta, cittaModificata, modifiche, setMo
               return (
                 <div key={g.key} className={`${colonneCitta} border-t border-slate-800 px-2 py-1 ${k ? "bg-red-950/40" : "hover:bg-slate-900"}`}>
                   <span className="flex min-w-0 items-center gap-1.5">
+                    {lucchetti.has(g.entityId)
+                      ? <button type="button" onClick={() => cambiaLucchetto(g.entityId)} disabled={bloccato} aria-pressed title={t("mmLucchettoChiuso", uiLang) as string} aria-label={t("mmLucchettoChiuso", uiLang) as string}
+                          className="shrink-0 text-amber-300 hover:text-amber-200 disabled:opacity-40"><Lock size={13} strokeWidth={2.5} /></button>
+                      : g.ids.every(i => protetti.has(i))
+                        ? <span className="shrink-0 text-slate-500" title={t("mmLucchettoOpzioni", uiLang) as string}><Lock size={13} /></span>
+                        : <button type="button" onClick={() => cambiaLucchetto(g.entityId)} disabled={bloccato} aria-pressed={false} title={t("mmLucchettoAperto", uiLang) as string} aria-label={t("mmLucchettoAperto", uiLang) as string}
+                            className="shrink-0 text-slate-600 hover:text-slate-300 disabled:opacity-40"><LockOpen size={13} /></button>}
                     <Colore c={g.c} />
                     <span className={`truncate ${!k ? "text-slate-200" : restano ? "text-red-300" : "text-red-400/70 line-through"}`} title={g.name}>{g.name}</span>
                     <BadgeFrammenti id={g.entityId} f={candidati.frammenti} />
@@ -287,7 +308,7 @@ export default function ModificaCitta({ citta, cittaModificata, modifiche, setMo
                   <Num className="text-slate-200">{restano}</Num>
                   <QuattroPulsanti bloccato={bloccato}
                     badge={k > 0 && <span className="rounded bg-red-700 px-1 font-mono text-[11px] font-bold text-white">−{k}</span>}
-                    togliTutte={restano ? () => togli(g.ids, true) : undefined} togliUna={restano ? () => togli(g.ids) : undefined}
+                    togliTutte={restano && !lucchetti.has(g.entityId) ? () => togli(g.ids, true) : undefined} togliUna={restano && !lucchetti.has(g.entityId) ? () => togli(g.ids) : undefined}
                     mettiUna={k && posti(g.entityId) > 0 ? () => rimetti(g.ids) : undefined} mettiTutte={k && posti(g.entityId) >= k ? () => rimettiTutte(g.ids) : undefined}
                     titoli={[t("mxTogliTutte", uiLang), t("mxTogliUna", uiLang), t("mxRimetti", uiLang), t("mxRimettiTutte", uiLang)]} />
                 </div>
@@ -436,7 +457,8 @@ export default function ModificaCitta({ citta, cittaModificata, modifiche, setMo
       {/* (03/12/2026, utente) Quanto valgono i TPS e MASSIMIZZA TUTTO: con le modifiche vere del Planner,
           sempre insieme alle liste (prima stava in Massimizza produzioni, obiettivo TPS) */}
       {!visitata && <PannelloTps citta={citta} m={modifiche} candidati={candidati} uso={usoTps} setUso={setUsoTps} bersaglio={bersaglio} setBersaglio={setBersaglio}
-        celleSbloccate={celleSbloccate - celleSpazi(modifiche)} onSoluzione={m2 => setModifiche(conSpazi(m2))} bloccato={bloccato} uiLang={uiLang} />}
+        celleSbloccate={celleSbloccate - celleSpazi(modifiche)} onSoluzione={m2 => setModifiche(conSpazi(m2))} bloccato={bloccato}
+        lucchetti={lucchetti} onProtetti={setProtetti} uiLang={uiLang} />}
     </div>
   );
 }

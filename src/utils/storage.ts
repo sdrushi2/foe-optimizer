@@ -52,6 +52,9 @@ export const MM_ERE_BLOCCATE_KEY = `foe_global_mm_ere_bloccate_${V}`;
 export const MM_PARAMETRI_KEY = `foe_global_mm_parametri_${V}`;
 /** (05/12/2026) Massimizza › uso dei TPS (per i PF, per i beni…). */
 export const MM_USO_TPS_KEY = `foe_global_mm_uso_tps_${V}`;
+/** (14/12/2026) Modifica & Massimizza › lucchetti sugli edifici della città (entityId, array JSON): MASSIMIZZA
+ *  non li toglie e i pulsanti − sono spenti. */
+export const MM_LUCCHETTI_KEY = `foe_global_mm_lucchetti_${V}`;
 /** (18/11/2026) "Somma beni": Beni + BeniP + BeniS in un'unica colonna. */
 export const SOMMA_BENI_KEY = `foe_global_somma_beni_${V}`;
 /** (26/11/2026) Tabelle alleati › Visualizza: colonne % militari e Produzioni (di base mostrate). */

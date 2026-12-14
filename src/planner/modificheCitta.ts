@@ -158,6 +158,9 @@ export interface Modifiche {
   /** (07/12/2026, utente) Spazi vuoti da riservare: il Planner li dispone come edifici esistenti
    *  delle misure esatte (niente rotazione), con o senza strada; nessun valore, niente export. */
   spazi?: readonly SpazioVuoto[];
+  /** (14/12/2026, utente) mapEntityId dei tolti e uid degli aggiunti venuti da una soluzione di MASSIMIZZA:
+   *  tutto il resto è fatto a mano e resta fisso nelle ricerche successive. */
+  ricerca?: ReadonlySet<string>;
 }
 
 interface SpazioVuoto { uid: string; w: number; h: number; strada: boolean }
@@ -173,6 +176,8 @@ const PREFISSO_SPAZIO = PREFISSO_NUOVO + "spazio:";
 export const eSpazio = (id: string) => id.includes(PREFISSO_SPAZIO);
 /** Modifiche vere (tolti e aggiunti), senza gli spazi vuoti: Massimizza e Ripristina città li lasciano stare. */
 export const contaCambi = (m: Modifiche) => m.tolti.size + m.aggiunti.length;
+/** (14/12/2026) Modifiche fatte a mano (senza quelle venute da una soluzione di MASSIMIZZA). */
+export const contaAMano = (m: Modifiche) => [...m.tolti].filter(id => !m.ricerca?.has(id)).length + m.aggiunti.filter(a => !m.ricerca?.has(a.uid)).length;
 /** Celle degli spazi vuoti. */
 export const celleSpazi = (m: Modifiche) => (m.spazi ?? []).reduce((s, x) => s + x.w * x.h, 0);
 

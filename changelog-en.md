@@ -1,5 +1,13 @@
 # FoE Optimizer Changelog
 
+## Version 2.047 (14/12/2026)
+### New
+- Edit & Maximize: lock on the In city rows, to stop Maximize from removing a building
+### Update
+- Maximize keeps the changes made by hand (buildings removed or added, also from the Database) and looks for the rest around them
+
+---
+
 ## Version 2.046 (13/12/2026)
 ### New
 - Database: new Kits catalogue, with every kit in the game, who produces its fragments and a card for each building (how to get it, level chain, whether it can be upgraded)

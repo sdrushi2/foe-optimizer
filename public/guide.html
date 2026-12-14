@@ -851,13 +851,15 @@
             <tr><td class="k">Score</td><td>how much the solution raises what you set to Raise, in points: 100 is about the best possible. Hover it to see where it comes from.</td></tr>
             <tr><td class="k">At the top, above the orange line</td><td>the very best for FP, Goods, GBG and Guild Expeditions, even with a lower Score.</td></tr>
             <tr><td class="k">One click</td><td>loads the solution: the lists show what to remove and what to place, and the table on the left shows what changes. Then you can lay it out with the Planner.</td></tr>
+            <tr><td class="k">Changes made by hand</td><td>what you remove or add yourself in the lists (for example 4 Blacksmiths from the Database for an event) is always there: Maximize starts from it, counts its space and population and looks for the rest. The solutions keep it, and the number of changes counts only Maximize's own.</td></tr>
             <tr><td class="k">Pressing Maximize again</td><td>the search restarts from the solutions found; Clear results starts from scratch; Save and Load results pick it up another time.</td></tr>
           </tbody>
         </table>
         <p><strong>Limits and protections</strong></p>
         <table>
           <tbody>
-            <tr><td class="k">Max changes</td><td>at most how many buildings to remove and place in total (0 = no limit).</td></tr>
+            <tr><td class="k">Max changes</td><td>at most how many buildings to remove and place in total (0 = no limit), not counting the ones made by hand.</td></tr>
+            <tr><td class="k">🔒 Lock</td><td>at the start of each row of the In city list: when closed, Maximize does not remove that building and the − buttons are off; it is remembered. A grey lock marks a building already protected by the options (GBs, military, protected productions…).</td></tr>
             <tr><td class="k">Protect QI</td><td>the actions and stats of the Quantum Incursions turned on don't drop below the chosen percentage.</td></tr>
             <tr><td class="k">Protect productions</td><td>it doesn't remove the buildings that give fragments of the kits turned on; the puzzle protects every building that gives fragments of anything.</td></tr>
             <tr><td class="k">Protect military buildings</td><td>it doesn't remove the Rogues' Den, the barracks and the other buildings that train troops.</td></tr>
