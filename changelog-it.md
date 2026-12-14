@@ -3,7 +3,7 @@
 ## Versione 2.047 (14/12/2026)
 ### Novità
 - Modifica & Massimizza: lucchetto sulle righe In città, per impedire a Massimizza di togliere un edificio
-- Polinesia: pulsante Ultima missione (1.000 di diplomazia), come nei Mughal; il planner della Polinesia è completo
+- Polinesia: il planner è completo
 ### Aggiornamenti
 - Massimizza tiene le modifiche fatte a mano (edifici tolti o aggiunti, anche dal Database) e cerca il resto intorno a loro
 

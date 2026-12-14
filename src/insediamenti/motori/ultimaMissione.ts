@@ -324,8 +324,12 @@ export function ultimaMissione(req: RichiestaUltima, progresso?: (s: SoluzioneUl
       .filter((s) => s.diplomazia >= req.soglia).sort((a, z) => z.diplomazia - a.diplomazia);
     if (sol.length) { brevi.push({ ...sol[0]!, chiave: `t${T}` }); progresso?.(brevi.slice()); break; }
   }
-  const resto = nucleoUltima({ ...req, tempoMs: Math.max(1000, req.tempoMs - (Date.now() - t0)) }, (s) => progresso?.([...brevi, ...s]));
-  return [...brevi, ...resto];
+  // senza doppioni: una soluzione per numero di grandi uguale a quella breve non si ripete
+  const firma = (s: SoluzioneUltima) => JSON.stringify(Object.entries(s.conti).sort()) + s.diplomazia;
+  const brevi1 = new Set(brevi.map(firma));
+  const senzaDoppi = (l: SoluzioneUltima[]) => l.filter((s) => !brevi1.has(firma(s)));
+  const resto = nucleoUltima({ ...req, tempoMs: Math.max(1000, req.tempoMs - (Date.now() - t0)) }, (s) => progresso?.([...brevi, ...senzaDoppi(s)]));
+  return [...brevi, ...senzaDoppi(resto)];
 }
 
 function nucleoUltima(req: RichiestaUltima, progresso?: (s: SoluzioneUltima[]) => void): SoluzioneUltima[] {

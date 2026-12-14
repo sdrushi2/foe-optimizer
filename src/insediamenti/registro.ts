@@ -49,9 +49,8 @@ interface ConfigDiplomazia {
   /** (04/12/2026, utente) Ultima missione dell'insediamento (Mughal: 1500 di diplomazia): pulsante
    *  "Ultima missione", città rasa al suolo e ricostruita con residenze e diplomatici (anche non
    *  sbloccati). `grandi`: [diplomatico, residenza] lunghi da costruire (Mughal: Chahar bagh, Haveli):
-   *  una soluzione per ogni numero del primo, col minimo del secondo. `titolo`: suggerimento del
-   *  pulsante con le regole di questo insediamento (se manca, quello dei Mughal). */
-  ultimaMissione?: { soglia: number; grandi: [string, string]; titolo?: UiKey };
+   *  una soluzione per ogni numero del primo, col minimo del secondo. */
+  ultimaMissione?: { soglia: number; grandi: [string, string] };
 }
 
 export interface ConfigInsediamento {
@@ -414,10 +413,9 @@ const POLINESIA: DefInsediamento = {
       pesi: { palafitta: 1, famiglia: 2 },
       // nessuna catena dell'Ambasciata nelle definizioni del gioco
       catene: [],
-      // (14/12/2026, utente) ultima missione: 4.000 conchiglie o 1.000 di diplomazia; si punta alla
-      // diplomazia, come nei Mughal. Grandi = 5 ore di costruzione: Capanna del Magazzino Reale,
-      // Capanna della famiglia. Prima vanno raccolti i 5 beni di ogni manifattura (suggerimento)
-      ultimaMissione: { soglia: 1000, grandi: ["magazzino", "famiglia"], titolo: "polinesiaUltimaMissioneTitle" },
+      // (14/12/2026, utente) niente Ultima missione: chiede 1.000 di diplomazia, l'ultima soglia di
+      // Ottimizza diplomazia, che resta disponibile anche a livelli tutti sbloccati (stesso risultato
+      // con meno lavori: i diplomatici migliori non consumano popolazione)
     },
   },
   sblocchi: {
