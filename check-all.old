@@ -1,0 +1,134 @@
+@echo off
+setlocal enabledelayedexpansion
+
+:: ============================================================
+:: FoE Optimizer — check-all.bat
+:: Esegue l'intera catena di controllo prima di un commit/deploy:
+:: npm ci -> report dipendenze/sicurezza (informativo) -> cicli di
+:: import -> typecheck -> knip (informativo) -> lint -> build.
+::
+:: npm ci (non npm install): installa esattamente le versioni del
+:: lockfile, come fa la GitHub Action in deploy.yml — cosi' questo
+:: script riproduce fedelmente cosa succedera' in CI. Se serve
+:: aggiungere/aggiornare una dipendenza, usa "npm install" a parte
+:: e committa il package-lock.json aggiornato prima di rilanciare
+:: questo script.
+::
+:: I passaggi INFORMATIVI (outdated, ncu, audit, knip) NON bloccano
+:: lo script: danno solo visibilita', non sono un gate di
+:: correttezza del codice appena scritto.
+:: - npm outdated / npx npm-check-updates senza -u non modificano
+::   nulla, sono solo un report di dipendenze da aggiornare.
+:: - npm audit segnala vulnerabilita' note nelle dipendenze: utile
+::   da vedere, ma non riguarda il codice che hai appena scritto
+::   (e "npm audit fix" puo' cambiare versioni di pacchetti, quindi
+::   va valutato ed eseguito a parte, mai automaticamente qui).
+:: - knip non fa parte del ciclo di build obbligatorio del
+::   progetto: puo' fallire per limiti di memoria dell'ambiente
+::   (RangeError) senza che sia un problema del codice.
+::
+:: I passaggi GATE (madge, typecheck, lint, build) INTERROMPONO lo
+:: script al primo errore.
+:: - madge --circular verifica l'invariante "vietati cicli di
+::   import" (vedi skill del progetto): a differenza dei controlli
+::   informativi sopra, un ciclo trovato e' una violazione reale
+::   dell'architettura, non solo un dato da guardare.
+:: - typecheck, lint, build sono il ciclo di build obbligatorio.
+:: ============================================================
+
+cd /d "%~dp0"
+
+echo.
+echo ============================================================
+echo  [1/9] npm ci
+echo ============================================================
+call npm ci
+if %errorlevel% neq 0 (
+    echo.
+    echo [ERRORE] npm ci fallito. Interrotto.
+    echo Se hai aggiunto/aggiornato una dipendenza in package.json,
+    echo esegui prima "npm install" per rigenerare package-lock.json,
+    echo poi committa il lockfile aggiornato.
+    pause
+    exit /b 1
+)
+
+echo.
+echo ============================================================
+echo  [2/9] npm outdated   (informativo, non blocca)
+echo ============================================================
+call npm outdated
+
+echo.
+echo ============================================================
+echo  [3/9] npx npm-check-updates   (informativo, non blocca)
+echo ============================================================
+call npx npm-check-updates
+
+echo.
+echo ============================================================
+echo  [4/9] npm audit   (informativo, non blocca)
+echo ============================================================
+call npm audit
+
+echo.
+echo ============================================================
+echo  [5/9] Cicli di import (madge --circular)
+echo ============================================================
+call npx madge --circular --extensions ts,tsx src
+if %errorlevel% neq 0 (
+    echo.
+    echo [ERRORE] Trovato un ciclo di import. Interrotto.
+    pause
+    exit /b 1
+)
+
+echo.
+echo ============================================================
+echo  [6/9] Typecheck (tsc --noEmit)
+echo ============================================================
+call npm run typecheck
+if %errorlevel% neq 0 (
+    echo.
+    echo [ERRORE] Typecheck fallito. Interrotto.
+    pause
+    exit /b 1
+)
+
+echo.
+echo ============================================================
+echo  [7/9] npm run knip   (informativo, non blocca)
+echo ============================================================
+call npm run knip
+
+echo.
+echo ============================================================
+echo  [8/9] Lint (eslint src)
+echo ============================================================
+call npm run lint
+if %errorlevel% neq 0 (
+    echo.
+    echo [ERRORE] Lint fallito. Interrotto.
+    pause
+    exit /b 1
+)
+
+echo.
+echo ============================================================
+echo  [9/9] Build (vite build)
+echo ============================================================
+call npm run build
+if %errorlevel% neq 0 (
+    echo.
+    echo [ERRORE] Build fallita. Interrotto.
+    pause
+    exit /b 1
+)
+
+echo.
+echo ============================================================
+echo  TUTTO OK: cicli import, typecheck, lint e build sono passati.
+echo  Controlla sopra i report di npm outdated / ncu / audit / knip
+echo  (informativi, non hanno bloccato lo script).
+echo ============================================================
+pause
