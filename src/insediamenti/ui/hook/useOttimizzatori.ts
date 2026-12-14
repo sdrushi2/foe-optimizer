@@ -90,7 +90,7 @@ export function useOttimizzatori({ cfg, sbloccato, escluso, tenuto, buildings, g
   const [modoOtt, setModoOtt] = useState<"produzione" | "diplomazia" | "ultima">("produzione");
   /** (04/12/2026, utente) "Ultima missione": città rasa al suolo; le soluzioni (una per numero di
    *  Chahar bagh), la soglia e quella mostrata sulla mappa (numero di primi grandi). */
-  const [ultima, setUltima] = useState<{ soluzioni: SoluzioneUltima[]; soglia: number; scelta: number | null; ora?: Record<string, number> } | null>(null);
+  const [ultima, setUltima] = useState<{ soluzioni: SoluzioneUltima[]; soglia: number; scelta: string | null; ora?: Record<string, number> } | null>(null);
   // (28/11/2026, utente) spostare l'Ambasciata nel gioco è lungo e complesso: di base gli
   // ottimizzatori la lasciano dov'è; acceso, la possono spostare (salvato)
   const [spostaAmbasciata, setSpostaAmbasciata] = useState<boolean>(() => {
@@ -487,7 +487,7 @@ export function useOttimizzatori({ cfg, sbloccato, escluso, tenuto, buildings, g
     const ids = new Set([...opt.residenze, ...opt.produttori, ...opt.soloDiplomazia]);
     const tipi: TipoUltima[] = buildings.filter((b) => ids.has(b.id) && (b.pop > 0 || (b.diplomacy ?? 0) > 0))
       // (14/12/2026) senza strade nell'insediamento (Polinesia) nessun edificio chiede sentieri
-      .map((b) => ({ id: b.id, w: b.width, h: b.height, pop: b.pop, dipl: b.diplomacy ?? 0, strada: !!opt.strada && !opt.senzaStrada.includes(b.id) }));
+      .map((b) => ({ id: b.id, w: b.width, h: b.height, pop: b.pop, dipl: b.diplomacy ?? 0, strada: !!opt.strada && !opt.senzaStrada.includes(b.id), tempo: b.tempo ?? 0 }));
     const req: RichiestaUltima = { righe: gridRows, colonne: gridCols, libere, ambasciata: { w: MUNICIPIO.width, h: MUNICIPIO.height },
       soglia: um.soglia, tipi, grandi: um.grandi, catene: opt.diplomazia.catene, tempoMs: DURATA_ULTIMA_MS };
     // (08/12/2026, utente) Attesa e Lavori di ogni soluzione rispetto alla città nel gioco (come in Diplomazia)
@@ -533,7 +533,7 @@ export function useOttimizzatori({ cfg, sbloccato, escluso, tenuto, buildings, g
     setPlacements(pl);
     setStatus(layoutStatus(nb, pl));
     lastSolvedRef.current = { buildings: nb.map((b) => ({ ...b })), placements: pl.map((p) => ({ ...p })) };
-    setUltima((u) => (u ? { ...u, scelta: sol.primi } : u));
+    setUltima((u) => (u ? { ...u, scelta: sol.chiave } : u));
   };
 
   const cambiaSogliaDipl = (n: number) => {

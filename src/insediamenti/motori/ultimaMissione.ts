@@ -43,6 +43,8 @@ export interface TipoUltima {
   dipl: number;
   /** Per costruirlo serve la strada. */
   strada: boolean;
+  /** (14/12/2026) secondi di costruzione: per le soluzioni con l'attesa più corta */
+  tempo?: number;
 }
 
 export interface RichiestaUltima {
@@ -65,6 +67,9 @@ export interface RichiestaUltima {
 interface PezzoUltima { id: string; row: number; col: number; w: number; h: number }
 
 export interface SoluzioneUltima {
+  /** (14/12/2026) identifica la riga: numero di primi grandi, oppure "t<secondi>" per la soluzione
+   *  costruita solo con edifici che richiedono al massimo quei secondi */
+  chiave: string;
   /** Primo e secondo edificio grande. */
   primi: number;
   secondi: number;
@@ -299,15 +304,38 @@ function completa(req: RichiestaUltima, amb: { row: number; col: number }, edifi
     daCollegare++; if (ok) collegati++;
     if (req.grandi.includes(e.id)) { grandiTotale++; if (ok) grandiCollegati++; }
   }
-  return { primi: conti[req.grandi[0]] ?? 0, secondi: conti[req.grandi[1]] ?? 0, diplomazia, popolazione, ambasciata: amb, edifici, strade, conti, collegati, daCollegare, grandiCollegati, grandiTotale };
+  return { chiave: String(conti[req.grandi[0]] ?? 0), primi: conti[req.grandi[0]] ?? 0, secondi: conti[req.grandi[1]] ?? 0, diplomazia, popolazione, ambasciata: amb, edifici, strade, conti, collegati, daCollegare, grandiCollegati, grandiTotale };
 }
 
+/**
+ * (14/12/2026, utente) Prima di tutto la soluzione con l'attesa più corta: si prova con i soli tipi che
+ * si costruiscono entro 5 s, poi entro 30 min… (Polinesia: Totem mascherato, poi le Statue); la prima
+ * che arriva alla soglia sta in cima. Poi le solite soluzioni per numero di primi grandi.
+ */
 export function ultimaMissione(req: RichiestaUltima, progresso?: (s: SoluzioneUltima[]) => void): SoluzioneUltima[] {
+  if (!req.tipi.some((t) => (t.tempo ?? 0) > 0)) return nucleoUltima(req, progresso);
+  const t0 = Date.now();
+  const massimo = Math.max(...req.tipi.map((t) => t.tempo ?? 0));
+  const tempi = [...new Set(req.tipi.filter((t) => t.dipl > 0).map((t) => t.tempo ?? 0))].sort((a, z) => a - z).filter((x) => x < massimo);
+  const brevi: SoluzioneUltima[] = [];
+  for (const T of tempi) {
+    if (Date.now() - t0 > req.tempoMs * 0.4) break;
+    const sol = nucleoUltima({ ...req, tipi: req.tipi.filter((t) => (t.tempo ?? 0) <= T), tempoMs: req.tempoMs * 0.12 })
+      .filter((s) => s.diplomazia >= req.soglia).sort((a, z) => z.diplomazia - a.diplomazia);
+    if (sol.length) { brevi.push({ ...sol[0]!, chiave: `t${T}` }); progresso?.(brevi.slice()); break; }
+  }
+  const resto = nucleoUltima({ ...req, tempoMs: Math.max(1000, req.tempoMs - (Date.now() - t0)) }, (s) => progresso?.([...brevi, ...s]));
+  return [...brevi, ...resto];
+}
+
+function nucleoUltima(req: RichiestaUltima, progresso?: (s: SoluzioneUltima[]) => void): SoluzioneUltima[] {
   const t0 = Date.now();
   const scaduto = () => Date.now() - t0 > req.tempoMs;
   const tipi = new Map(req.tipi.map((t) => [t.id, t]));
   const valore = (id: string) => tipi.get(id)?.dipl ?? 0;
-  const riempitivi = req.tipi.filter((t) => t.pop === 0 && t.dipl > 0);
+  // (14/12/2026) i più densi per primi: l'incastro prova prima quelli e trova subito la diplomazia alta
+  // (prima, con il Totem mascherato 1×1 in testa, riempiva tutto di totem e non arrivava alle statue)
+  const riempitivi = req.tipi.filter((t) => t.pop === 0 && t.dipl > 0).sort((a, z) => z.dipl / (z.w * z.h) - a.dipl / (a.w * a.h));
   const residenze = req.tipi.filter((t) => t.pop > 0 && t.id !== req.grandi[1]);
   const primo = tipi.get(req.grandi[0]), secondo = tipi.get(req.grandi[1]);
   const densRiemp = riempitivi.length ? Math.max(...riempitivi.map((t) => t.dipl / (t.w * t.h))) : 0;

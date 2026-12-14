@@ -16,7 +16,7 @@ export interface PropsSoluzioniUltima {
   modoOtt: "produzione" | "diplomazia" | "ultima";
   ottimizzando: boolean;
   secondiOtt: number;
-  ultima: { soluzioni: SoluzioneUltima[]; soglia: number; scelta: number | null; ora?: Record<string, number> } | null;
+  ultima: { soluzioni: SoluzioneUltima[]; soglia: number; scelta: string | null; ora?: Record<string, number> } | null;
   uiLang: UiLang;
 }
 
@@ -74,8 +74,8 @@ export default function SoluzioniUltima({ applicaUltima, buildings, cfg, modoOtt
               {sol.map((s) => {
                 const top = s === migliore;
                 return (
-                  <tr key={s.primi} onClick={() => applicaUltima(s)}
-                    className={cx("cursor-pointer border-t border-slate-700/50", ultima.scelta === s.primi ? "bg-sky-500/30" : top ? "bg-amber-400/15 hover:bg-amber-400/25" : "hover:bg-sky-500/15")}
+                  <tr key={s.chiave} onClick={() => applicaUltima(s)}
+                    className={cx("cursor-pointer border-t border-slate-700/50", ultima.scelta === s.chiave ? "bg-sky-500/30" : top ? "bg-amber-400/15 hover:bg-amber-400/25" : "hover:bg-sky-500/15")}
                     title={Object.entries(s.conti).map(([id, n]) => `${nomi.get(id) ?? id}: ${n}`).join(" · ")}>
                     <td className="px-0.5 py-0.5 text-center text-amber-300" title={top ? t("insUltimaMigliore", uiLang) as string : undefined}>{top ? "★" : ""}</td>
                     {colonne.map((id) => {
