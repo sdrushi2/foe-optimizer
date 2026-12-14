@@ -125,7 +125,7 @@ export function useNastro({ solve, annulla, reset, avviaOttimizzatore, fermaOtti
           ? b("ultima", Pause, L("r2PlPause"), () => a().fermaOttimizzatore(), { active: true, title: L("r2PiPausaTitle") })
           : b("ultima", Flag, L("r2PiUltimaMissione"), () => a().avviaUltima(),
             { disabled: ottimizzando || isSolving || editMode !== "obstacle" || altroUsato("ultima"),
-              title: altroUsato("ultima") ? L("r2PiUnoAllaVolta") : t("r2PiUltimaMissioneTitle", uiLang, cfg.ottimizzatore.diplomazia.ultimaMissione.soglia.toLocaleString(uiLang === "it" ? "it-IT" : "en-US")) as string })]),
+              title: altroUsato("ultima") ? L("r2PiUnoAllaVolta") : t(cfg.ottimizzatore.diplomazia.ultimaMissione.titolo ?? "r2PiUltimaMissioneTitle", uiLang, cfg.ottimizzatore.diplomazia.ultimaMissione.soglia.toLocaleString(uiLang === "it" ? "it-IT" : "en-US")) as string })]),
         ...(cfg.ottimizzatore ? [] : [b("reset", Trash2, L("r2PiReset"), () => a().reset(), { disabled: (!hasImportedCity && !hasChangesFromBaseline) || isSolving, title: L("piratiResetTitle"), danger: true })]),
       ]] },
       // (28/11/2026) Opzioni degli ottimizzatori: "Blocca l'Ambasciata" (acceso = ferma; "Sposta

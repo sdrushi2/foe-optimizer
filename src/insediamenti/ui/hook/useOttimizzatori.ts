@@ -486,7 +486,8 @@ export function useOttimizzatori({ cfg, sbloccato, escluso, tenuto, buildings, g
     // all'ultima missione si suppone tutto sbloccato: residenze, diplomatici e costruibili della configurazione
     const ids = new Set([...opt.residenze, ...opt.produttori, ...opt.soloDiplomazia]);
     const tipi: TipoUltima[] = buildings.filter((b) => ids.has(b.id) && (b.pop > 0 || (b.diplomacy ?? 0) > 0))
-      .map((b) => ({ id: b.id, w: b.width, h: b.height, pop: b.pop, dipl: b.diplomacy ?? 0, strada: !opt.senzaStrada.includes(b.id) }));
+      // (14/12/2026) senza strade nell'insediamento (Polinesia) nessun edificio chiede sentieri
+      .map((b) => ({ id: b.id, w: b.width, h: b.height, pop: b.pop, dipl: b.diplomacy ?? 0, strada: !!opt.strada && !opt.senzaStrada.includes(b.id) }));
     const req: RichiestaUltima = { righe: gridRows, colonne: gridCols, libere, ambasciata: { w: MUNICIPIO.width, h: MUNICIPIO.height },
       soglia: um.soglia, tipi, grandi: um.grandi, catene: opt.diplomazia.catene, tempoMs: DURATA_ULTIMA_MS };
     // (08/12/2026, utente) Attesa e Lavori di ogni soluzione rispetto alla città nel gioco (come in Diplomazia)
