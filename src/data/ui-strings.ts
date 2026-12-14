@@ -3678,6 +3678,7 @@ const UI_STRINGS = {
   kcColFrammenti: { it: "Frammenti", en: "Fragments" },
   kcColProdotto: { it: "Prodotto da", en: "Produced by" },
   kcCosaAgg: { it: (da: string, a: string, n: number) => `${da} → ${a} (${n} ${n === 1 ? "livello" : "livelli"})`, en: (da: string, a: string, n: number) => `${da} → ${a} (${n} ${n === 1 ? "level" : "levels"})` },
+  kcOAltri: { it: (n: string, k: number) => `${n} o ${k === 1 ? "un altro" : `altri ${k}`}`, en: (n: string, k: number) => `${n} or ${k === 1 ? "1 other" : `${k} others`}` },
   kcAltri: { it: (n: number) => `e altri ${n}`, en: (n: number) => `and ${n} more` },
   kcSoloEventi: { it: "solo da eventi/negozio", en: "events/shop only" },
   kcViaSelezione: { it: "tramite kit di selezione", en: "via selection kit" },

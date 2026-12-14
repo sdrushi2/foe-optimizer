@@ -6587,7 +6587,8 @@
         "R_MultiAge_SportBonusSet18",
         "D_MultiAge_SportBonusSet18",
         "A_MultiAge_SportBonusSet18"
-      ]
+      ],
+      "icona": "selection_kit_classical_garden-2ffd8c0ca"
     },
     "selection_kit_winter_village_set": {
       "names": {
@@ -6604,7 +6605,8 @@
         "D_MultiAge_WinterBonusSet17a",
         "L_AllAge_WinterBonusSet17b",
         "L_AllAge_WinterBonusSet17a"
-      ]
+      ],
+      "icona": "selection_kit_winter_village-1bea14169"
     },
     "selection_kit_ind_palace_set": {
       "names": {
@@ -6617,7 +6619,8 @@
         "R_MultiAge_SummerBonusSetA17c",
         "D_MultiAge_SummerBonusSetA17b",
         "D_MultiAge_SummerBonusSetA17a"
-      ]
+      ],
+      "icona": "selection_kit_indian_palace-4efe2e9de"
     },
     "selection_kit_ind_fountain_set": {
       "names": {
@@ -6630,7 +6633,8 @@
         "D_MultiAge_SummerBonusSetB17b",
         "D_MultiAge_SummerBonusSetB17a",
         "R_MultiAge_SummerBonusSetB17a"
-      ]
+      ],
+      "icona": "selection_kit_indian_fountain-40e588b45"
     },
     "selection_kit_royal_garden_set": {
       "names": {
@@ -6641,7 +6645,8 @@
         "R_MultiAge_RoyalBonusSet17a",
         "R_MultiAge_RoyalBonusSet17b",
         "D_MultiAge_RoyalBonusSet17a"
-      ]
+      ],
+      "icona": "selection_kit_royal_garden-15339a19e"
     },
     "selection_kit_pillar_of_heroes": {
       "names": {
@@ -6953,7 +6958,8 @@
         "W_MultiAge_WIN19B1",
         "W_MultiAge_WIN19C1",
         "W_MultiAge_WIN19D1"
-      ]
+      ],
+      "icona": "selection_kit_winter_train_carriages-61f824a6a"
     },
     "selection_kit_olympic_treasury": {
       "names": {
@@ -7111,7 +7117,8 @@
         "W_MultiAge_CUP20C1",
         "W_MultiAge_CUP20D1",
         "W_MultiAge_CUP20E1"
-      ]
+      ],
+      "icona": "selection_kit_hippodrome_track-5f2f4bc05"
     },
     "selection_kit_hippodrome_buildings": {
       "names": {
@@ -7195,7 +7202,8 @@
       "options": [
         "W_MultiAge_SUM20A1",
         "upgrade_kit_governors_villa"
-      ]
+      ],
+      "icona": "selection_kit_govenors_villa-4e0210376"
     },
     "selection_kit_suishun_mill": {
       "names": {
@@ -7546,7 +7554,8 @@
         "W_MultiAge_CUP22D1",
         "W_MultiAge_CUP22E1"
       ],
-      "requiredFragments": 15
+      "requiredFragments": 15,
+      "icona": "selection_kit_gentiana_farmland-18faba5e7"
     },
     "selection_kit_gentiana_windmill_farm": {
       "names": {
@@ -7626,7 +7635,8 @@
       "options": [
         "W_MultiAge_WIN22A1",
         "upgrade_kit_W_MultiAge_WIN22A"
-      ]
+      ],
+      "icona": "selection_kit_WIN22A-6d11ad66a"
     },
     "selection_kit_tacticians_tower": {
       "names": {
@@ -8175,7 +8185,8 @@
       "options": [
         "W_MultiAge_GBGWatchtower2023A",
         "upgrade_kit_GBG23A"
-      ]
+      ],
+      "icona": "selection_kit_watchtower1_gbg-5c7133910"
     },
     "selection_kit_GBG23_1": {
       "names": {

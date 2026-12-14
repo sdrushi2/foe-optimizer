@@ -17,6 +17,7 @@ import { ArrowLeft, X } from "lucide-react";
 import { t, type UiKey, type UiLang } from "../data/ui-strings";
 import { formatInt } from "../utils/format";
 import type { KitDataRaw } from "../data/inventoryOptimizer";
+import { iconFragment } from "../assets/icons";
 
 export type FamigliaKit = "agg" | "sel";
 export type RaritaKit = "base" | "argento" | "oro" | "platino" | "asceso";
@@ -120,6 +121,13 @@ export default function CatalogoKit({ uiLang, kit, prodotti, nomeEdificio, nomeK
     return m;
   }, [nomiEdifici, indice, uiLang]);
 
+  // nomi uguali per kit diversi (dati del gioco, es. 3 "Kit Aggiornamento Oro Statua di Castore"): si mostra anche l'id
+  const nomiDoppi = useMemo(() => {
+    const visti = new Set<string>(), doppi = new Set<string>();
+    for (const { id } of tuttiKit) { const n = nomeKit(id); if (visti.has(n)) doppi.add(n); else visti.add(n); }
+    return doppi;
+  }, [tuttiKit, nomeKit]);
+
   // ── lista filtrata ─────────────────────────────────────────────────────────
   const visibili = useMemo(() => {
     const termini = ricerca.toLowerCase().split(",").map(s => s.trim()).filter(Boolean);
@@ -140,10 +148,10 @@ export default function CatalogoKit({ uiLang, kit, prodotti, nomeEdificio, nomeK
   // ── pezzi grafici ──────────────────────────────────────────────────────────
   const Icona = ({ id, size = 28 }: { id: string; size?: number }) => {
     const icona = (kit.buildingUpgrades[id] ?? kit.selectionKits[id])?.icona;
-    return icona
-      ? <img src={`${CDN_ICONE}${icona}.png`} alt="" loading="lazy" referrerPolicy="no-referrer" width={size} height={size} className="shrink-0 object-contain" style={{ width: size, height: size }}
-          onError={(e) => { e.currentTarget.style.visibility = "hidden"; }} />
-      : <span className="inline-block shrink-0 rounded bg-slate-800" style={{ width: size, height: size }} aria-hidden="true" />;
+    // senza icona nel gioco (o CDN irraggiungibile): il pezzo di puzzle dei frammenti
+    return <img src={icona ? `${CDN_ICONE}${icona}.png` : iconFragment} alt="" loading="lazy" referrerPolicy="no-referrer" width={size} height={size}
+      className={`shrink-0 object-contain ${icona ? "" : "opacity-60"}`} style={{ width: size, height: size }}
+      onError={(e) => { const img = e.currentTarget; if (img.src !== iconFragment) { img.src = iconFragment; img.classList.add("opacity-60"); } }} />;
   };
   const Tipo = ({ id }: { id: string }) => {
     const r = rarita(id), sel = !!kit.selectionKits[id];
@@ -168,8 +176,12 @@ export default function CatalogoKit({ uiLang, kit, prodotti, nomeEdificio, nomeK
   const cosaFa = (id: string): string => {
     const def = kit.buildingUpgrades[id];
     if (def) {
-      const primo = ids(def.steps[0]!)[0]!, ultimo = ids(def.steps[def.steps.length - 1]!)[0]!;
-      return L("kcCosaAgg", nomiEdifici.get(primo) ?? primo, nomiEdifici.get(ultimo) ?? ultimo, def.steps.length - 1);
+      // primo e ultimo passo possono offrire una scelta tra più edifici (20 kit, es. i 6 altari)
+      const nomeDi = (s: string | string[]) => {
+        const l = ids(s), n = nomiEdifici.get(l[0]!) ?? l[0]!;
+        return l.length > 1 ? L("kcOAltri", n, l.length - 1) : n;
+      };
+      return L("kcCosaAgg", nomeDi(def.steps[0]!), nomeDi(def.steps[def.steps.length - 1]!), def.steps.length - 1);
     }
     const opz = kit.selectionKits[id]?.options ?? [];
     const nomi = opz.map(o => (kit.buildingUpgrades[o] ? nomeKit(o) : nomiEdifici.get(o) ?? o));
@@ -218,6 +230,7 @@ export default function CatalogoKit({ uiLang, kit, prodotti, nomeEdificio, nomeK
           <div>
             <div className="font-bold text-slate-100">{nomeKit(id)}</div>
             <Tipo id={id} />
+            <div className="font-mono text-[10px] text-slate-500">{id}</div>
           </div>
         </div>
         {agg && (
@@ -396,7 +409,10 @@ export default function CatalogoKit({ uiLang, kit, prodotti, nomeEdificio, nomeK
                 <tr key={id} onClick={() => setScelta({ tipo: "kit", id })}
                   className={`cursor-pointer border-t border-slate-800 ${attivo ? "bg-amber-500/15" : "hover:bg-slate-800/60"}`}>
                   <td className="px-1 py-0.5"><Icona id={id} /></td>
-                  <td className="px-1 py-0.5 font-semibold text-slate-100">{nomeKit(id)}</td>
+                  <td className="px-1 py-0.5 font-semibold text-slate-100">
+                    {nomeKit(id)}
+                    {nomiDoppi.has(nomeKit(id)) && <span className="ml-1.5 font-mono text-[10px] font-normal text-slate-500">{id}</span>}
+                  </td>
                   <td className="px-1 py-0.5"><Tipo id={id} /></td>
                   <td className="max-w-[420px] truncate px-1 py-0.5 text-slate-300" title={cosaFa(id)}>{cosaFa(id)}</td>
                   <td className="px-1 py-0.5 text-right font-mono text-slate-300">{def.requiredFragments ? formatInt(def.requiredFragments) : "—"}</td>

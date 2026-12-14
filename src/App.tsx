@@ -3744,8 +3744,23 @@ export default function App() {
     return () => clearTimeout(timer);
   }, [searchTerm]);
   const deferredSearch = useDeferredValue(debouncedSearchTerm);
-  // Catalogo › Kit: nomi nella lingua dell'interfaccia e filtri (identità stabili per il componente)
-  const nomeEdificioKit = useCallback((id: string) => displayName(id, BUILDING_BY_ID.get(id)?.name ?? id, uiLang as Lang), [uiLang]);
+  // Catalogo › Kit: nomi nella lingua dell'interfaccia e filtri (identità stabili per il componente).
+  // (14/12/2026) Sette edifici dei kit sono fuori catalogo (buildings_extra.csv: Statua di Castore,
+  // EasterBonus…): i loro nomi arrivano da lì, scaricato la prima volta che si apre il catalogo.
+  const [nomiExtraKit, setNomiExtraKit] = useState<ReadonlyMap<string, Partial<Record<Lang, string>>> | null>(null);
+  const catalogoKitAperto = activeTab === "database" && catalogo === "kit";
+  useEffect(() => {
+    if (!catalogoKitAperto || nomiExtraKit) return;
+    let vivo = true;
+    void caricaBuildingsExtra().then(testo => {
+      if (vivo && testo) setNomiExtraKit(new Map(parseBuildingsCsv(testo).map(b => [b.cityEntityId, b.names])));
+    });
+    return () => { vivo = false; };
+  }, [catalogoKitAperto, nomiExtraKit]);
+  const nomeEdificioKit = useCallback((id: string) => {
+    const nomi = BUILDING_BY_ID.has(id) ? undefined : nomiExtraKit?.get(id);
+    return nomi ? (nomi[uiLang as Lang] ?? nomi.en ?? id) : displayName(id, BUILDING_BY_ID.get(id)?.name ?? id, uiLang as Lang);
+  }, [uiLang, nomiExtraKit]);
   const nomeKitUi = useCallback((id: string) => kitName(id, uiLang as Lang), [uiLang]);
   const filtriKit = useMemo(() => ({ famiglie: kitFamiglie, rarita: kitRarita, origine: kitOrigine }), [kitFamiglie, kitRarita, kitOrigine]);
 
