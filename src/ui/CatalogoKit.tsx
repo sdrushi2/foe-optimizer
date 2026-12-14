@@ -37,6 +37,12 @@ interface Props {
   nomeKit: (id: string) => string;
   ricerca: string;
   filtri: FiltriKit;
+  /** (14/12/2026, utente) immagine dell'edificio sul CDN (null se non c'è) e anteprima grande al passaggio */
+  immagineEdificio: (id: string) => string | null;
+  onAnteprima: (el: HTMLElement, id: string, nome: string) => void;
+  /** anteprima grande di un'immagine qualsiasi (icona del kit) */
+  onAnteprimaUrl: (el: HTMLElement, url: string, id: string, nome: string) => void;
+  onAnteprimaFine: () => void;
 }
 
 const CDN_ICONE = "https://foezz.innogamescdn.com/assets/shared/icons/reward_icons/reward_icon_";
@@ -53,7 +59,7 @@ const ETICHETTA_RARITA: Record<RaritaKit, UiKey> = { base: "kcRaritaBase", argen
 
 const ids = (s: string | string[]) => (Array.isArray(s) ? s : [s]);
 
-export default function CatalogoKit({ uiLang, kit, prodotti, nomeEdificio, nomeKit, ricerca, filtri }: Props) {
+export default function CatalogoKit({ uiLang, kit, prodotti, nomeEdificio, nomeKit, ricerca, filtri, immagineEdificio, onAnteprima, onAnteprimaUrl, onAnteprimaFine }: Props) {
   const L = (k: UiKey, ...a: unknown[]) => t(k, uiLang, ...a) as string;
   type Scelta = { tipo: "kit" | "edificio"; id: string };
   const [scelta, setSceltaStato] = useState<Scelta | null>(null);
@@ -149,8 +155,11 @@ export default function CatalogoKit({ uiLang, kit, prodotti, nomeEdificio, nomeK
   const Icona = ({ id, size = 28 }: { id: string; size?: number }) => {
     const icona = (kit.buildingUpgrades[id] ?? kit.selectionKits[id])?.icona;
     // senza icona nel gioco (o CDN irraggiungibile): il pezzo di puzzle dei frammenti
-    return <img src={icona ? `${CDN_ICONE}${icona}.png` : iconFragment} alt="" loading="lazy" referrerPolicy="no-referrer" width={size} height={size}
+    const url = icona ? `${CDN_ICONE}${icona}.png` : null;
+    return <img src={url ?? iconFragment} alt="" loading="lazy" referrerPolicy="no-referrer" width={size} height={size}
       className={`shrink-0 object-contain ${icona ? "" : "opacity-60"}`} style={{ width: size, height: size }}
+      // (14/12/2026, utente) passandoci sopra, l'icona ingrandita come per gli edifici
+      {...(url ? { onMouseEnter: (e: { currentTarget: HTMLElement }) => onAnteprimaUrl(e.currentTarget, url, id, nomeKit(id)), onMouseLeave: onAnteprimaFine } : {})}
       onError={(e) => { const img = e.currentTarget; if (img.src !== iconFragment) { img.src = iconFragment; img.classList.add("opacity-60"); } }} />;
   };
   const Tipo = ({ id }: { id: string }) => {
@@ -165,8 +174,21 @@ export default function CatalogoKit({ uiLang, kit, prodotti, nomeEdificio, nomeK
     const r = indice.tier.get(id);
     return r ? <span className={`ml-1 whitespace-nowrap rounded border px-1 align-middle text-[9px] font-bold uppercase ${COLORE_RARITA[r]}`}>{L(ETICHETTA_RARITA[r])}</span> : null;
   };
+  /** Miniatura dell'edificio (immagine del gioco); passandoci sopra, l'immagine intera. */
+  const Miniatura = ({ id, size = 20 }: { id: string; size?: number }) => {
+    const url = immagineEdificio(id);
+    if (!url) return <span className="inline-block shrink-0" style={{ width: size, height: size }} aria-hidden="true" />;
+    const nome = nomiEdifici.get(id) ?? nomeEdificio(id);
+    return <img src={url} alt="" loading="lazy" referrerPolicy="no-referrer" width={size} height={size}
+      className="inline-block shrink-0 object-contain" style={{ width: size, height: size }}
+      onMouseEnter={(e) => onAnteprima(e.currentTarget, id, nome)} onMouseLeave={onAnteprimaFine}
+      onError={(e) => { e.currentTarget.style.visibility = "hidden"; }} />;
+  };
   const LinkEdificio = ({ id }: { id: string }) => (
-    <button type="button" onClick={() => setScelta({ tipo: "edificio", id })} className="text-left text-sky-300 hover:underline">{nomiEdifici.get(id) ?? nomeEdificio(id)}<BadgeTier id={id} /></button>
+    <span className="inline-flex items-center gap-1.5">
+      <Miniatura id={id} />
+      <button type="button" onClick={() => setScelta({ tipo: "edificio", id })} className="text-left text-sky-300 hover:underline">{nomiEdifici.get(id) ?? nomeEdificio(id)}<BadgeTier id={id} /></button>
+    </span>
   );
   const LinkKit = ({ id }: { id: string }) => (
     <button type="button" onClick={() => setScelta({ tipo: "kit", id })} className="inline-flex items-center gap-1.5 text-left text-amber-200 hover:underline">
@@ -300,8 +322,13 @@ export default function CatalogoKit({ uiLang, kit, prodotti, nomeEdificio, nomeK
     const ottenibile = selezioni.length > 0 || arrivo.length > 0 || frammenti.length > 0;
     return (
       <div>
-        <div className="font-bold text-slate-100">{nomiEdifici.get(id) ?? nomeEdificio(id)}<BadgeTier id={id} /></div>
-        <div className="font-mono text-[10px] text-slate-500">{id}</div>
+        <div className="flex items-center gap-2">
+          <Miniatura id={id} size={48} />
+          <div>
+            <div className="font-bold text-slate-100">{nomiEdifici.get(id) ?? nomeEdificio(id)}<BadgeTier id={id} /></div>
+            <div className="font-mono text-[10px] text-slate-500">{id}</div>
+          </div>
+        </div>
         <Sezione titolo={L("kcComeSiOttiene")}>
           {!ottenibile && <div className="italic text-slate-500">{L("kcNessunKitEdificio")}</div>}
           {selezioni.length > 0 && (

@@ -94,6 +94,10 @@ export default function ModificaCitta({ citta, cittaModificata, modifiche, setMo
     try { localStorage.setItem(MM_LUCCHETTI_KEY, JSON.stringify([...n])); } catch { /* storage non disponibile */ }
     return n;
   });
+  const togliLucchetti = () => {
+    setLucchetti(new Set());
+    try { localStorage.setItem(MM_LUCCHETTI_KEY, "[]"); } catch { /* storage non disponibile */ }
+  };
   const [protetti, setProtettiStato] = useState<ReadonlySet<string>>(() => new Set());
   const setProtetti = useCallback((ids: ReadonlySet<string>) => setProtettiStato(p => (p.size === ids.size && [...ids].every(i => p.has(i)) ? p : ids)), []);
   const clicCitta = (k: ChiaveElenco) => setOrdine(o => cambiaOrdine(o, k, x => (x === "nome" || x === "eff" ? 1 : -1)));
@@ -276,7 +280,17 @@ export default function ModificaCitta({ citta, cittaModificata, modifiche, setMo
               className="min-w-0 flex-1 rounded border border-slate-700 bg-slate-900 px-2 py-0.5 text-slate-100" />
           </div>
           <div className={`${colonneCitta} px-2 py-1`}>
-            <Intestazione o={ordine} k="nome" testo={t("mxColEdificio", uiLang) as string} onClic={clicCitta} uiLang={uiLang} />
+            {/* (14/12/2026, utente) sopra la colonna dei lucchetti: acceso se ce n'è almeno uno, clic = toglierli tutti;
+                il titolo allineato al nome (dopo lucchetto e pallino) */}
+            <span className="flex min-w-0 items-center gap-1.5">
+              {lucchetti.size > 0
+                ? <button type="button" onClick={togliLucchetti} disabled={bloccato} title={(t("mmLucchettiTutti", uiLang) as string).replace("{n}", formatInt(lucchetti.size))}
+                    aria-label={(t("mmLucchettiTutti", uiLang) as string).replace("{n}", formatInt(lucchetti.size))}
+                    className="shrink-0 text-amber-300 hover:text-amber-100 disabled:opacity-40"><Lock size={13} strokeWidth={2.5} /></button>
+                : <span className="shrink-0 text-slate-700" title={t("mmLucchettiNessuno", uiLang) as string}><Lock size={13} /></span>}
+              <span className="w-2.5 shrink-0" aria-hidden="true" />
+              <Intestazione o={ordine} k="nome" testo={t("mxColEdificio", uiLang) as string} onClic={clicCitta} uiLang={uiLang} />
+            </span>
             <Intestazione o={ordine} k="area" testo={t("mxColArea", uiLang) as string} onClic={clicCitta} uiLang={uiLang} centro />
             <Intestazione o={ordine} k="pop" testo={t("mxColPop", uiLang) as string} onClic={clicCitta} uiLang={uiLang} centro />
             <Intestazione o={ordine} k="eff" testo={t("mxColEff", uiLang) as string} onClic={clicCitta} uiLang={uiLang} centro />
@@ -293,7 +307,9 @@ export default function ModificaCitta({ citta, cittaModificata, modifiche, setMo
                       ? <button type="button" onClick={() => cambiaLucchetto(g.entityId)} disabled={bloccato} aria-pressed title={t("mmLucchettoChiuso", uiLang) as string} aria-label={t("mmLucchettoChiuso", uiLang) as string}
                           className="shrink-0 text-amber-300 hover:text-amber-200 disabled:opacity-40"><Lock size={13} strokeWidth={2.5} /></button>
                       : g.ids.every(i => protetti.has(i))
-                        ? <span className="shrink-0 text-slate-500" title={t("mmLucchettoOpzioni", uiLang) as string}><Lock size={13} /></span>
+                        // (14/12/2026, utente) già protetto dalle opzioni, ma si può bloccare lo stesso (resta anche se cambiano)
+                        ? <button type="button" onClick={() => cambiaLucchetto(g.entityId)} disabled={bloccato} aria-pressed={false} title={t("mmLucchettoOpzioni", uiLang) as string} aria-label={t("mmLucchettoOpzioni", uiLang) as string}
+                            className="shrink-0 text-slate-500 hover:text-amber-200 disabled:opacity-40"><Lock size={13} /></button>
                         : <button type="button" onClick={() => cambiaLucchetto(g.entityId)} disabled={bloccato} aria-pressed={false} title={t("mmLucchettoAperto", uiLang) as string} aria-label={t("mmLucchettoAperto", uiLang) as string}
                             className="shrink-0 text-slate-600 hover:text-slate-300 disabled:opacity-40"><LockOpen size={13} /></button>}
                     <Colore c={g.c} />

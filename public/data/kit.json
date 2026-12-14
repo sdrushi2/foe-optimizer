@@ -7810,7 +7810,8 @@
         "W_MultiAge_FELL23A1",
         "upgrade_kit_FELL23A"
       ],
-      "requiredFragments": 150
+      "requiredFragments": 150,
+      "icona": "selection_kit_FELLOW23A-4c1c9514b"
     },
     "selection_kit_epic_FELL23": {
       "names": {
@@ -7822,7 +7823,8 @@
         "upgrade_kit_heroes_tavern",
         "W_MultiAge_FELL22B1",
         "R_MultiAge_HeroBonus22pass"
-      ]
+      ],
+      "icona": "selection_kit_epic_FELLOW23-e7e66c0fc"
     },
     "selection_kit_FELL23BC": {
       "names": {
@@ -7833,7 +7835,8 @@
         "W_MultiAge_FELL23B1",
         "W_MultiAge_FELL23C1"
       ],
-      "requiredFragments": 100
+      "requiredFragments": 100,
+      "icona": "selection_kit_FELLOW23BC-2de7e81be"
     },
     "selection_kit_ANNI23A": {
       "names": {
