@@ -446,7 +446,6 @@ const POLINESIA: DefInsediamento = {
     visitaPrima: "polinesiaImportVisitOutpostFirst",
     helperNonSupportato: "mughalImportHelperUnsupported",
     nessunMunicipio: "polinesiaImportNoTownhall",
-    inSviluppo: "insediamentoInSviluppoPolinesia",
   },
 };
 

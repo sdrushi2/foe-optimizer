@@ -967,10 +967,6 @@ const UI_STRINGS = {
   },
   insUltimaMigliore: { it: "Meno attesa, poi meno lavori", en: "Shortest wait, then fewest jobs" },
   insValutaNoImport: { it: (v: string) => `${v}: compaiono dopo l'import (estensione o bacchetta).`, en: (v: string) => `${v}: they appear after the import (extension or wand).` },
-  insediamentoInSviluppoPolinesia: {
-    it: "Il planner della Polinesia è ancora in sviluppo ed è incompleto.",
-    en: "The Polynesia planner is still in development and incomplete.",
-  },
   // (30/11/2026) Polinesia
   polinesiaImportHowToHintPrefix: { it: "Apri FoE, visita l'insediamento della Polinesia, poi usa la bacchetta magica", en: "Open FoE, visit the Polynesia settlement, then use the magic wand" },
   polinesiaImportVisitOutpostFirst: { it: "Devi prima visitare il tuo insediamento della Polinesia almeno una volta in questa sessione di gioco, poi riprova.", en: "You must visit your Polynesia settlement at least once in this game session first, then try again." },

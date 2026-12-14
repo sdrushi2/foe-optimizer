@@ -3,7 +3,7 @@
 ## Version 2.047 (14/12/2026)
 ### New
 - Edit & Maximize: lock on the In city rows, to stop Maximize from removing a building
-- Polynesia: Last mission button (1,000 diplomacy), as in the Mughals
+- Polynesia: Last mission button (1,000 diplomacy), as in the Mughals; the Polynesia planner is complete
 ### Update
 - Maximize keeps the changes made by hand (buildings removed or added, also from the Database) and looks for the rest around them
 
