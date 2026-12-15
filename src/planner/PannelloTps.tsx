@@ -45,11 +45,16 @@ const DURATA_TUTTO_MS = Infinity;
 const OBIETTIVI: readonly Obiettivo[] = ["pf", "beni", "campi", "sped"];
 const MODI: readonly Modo[] = ["libera", "tieni", "aumenta"];
 const TOLLERANZE = [100, 99, 98, 95, 90] as const;
+/** (15/12/2026, utente) Edifici di produzione: il "jolly" che tutti possono costruire (Fabbro dell'Età del
+ *  Bronzo, 2×2) e quante copie finte ne ha l'inventario; il numero chiesto va da 0 a 99. */
+const FABBRO = "P_BronzeAge_Blacksmith";
+const FABBRI_FINTI = 100;
+const okProdMin = (n: number) => Number.isInteger(n) && n >= 0 && n <= 99;
 /** (05/12/2026, utente) parametri del pannello ricordati: ogni campo letto solo se del tipo giusto,
  *  altrimenti vale quello di base. */
-type Parametri = { modi: Record<Obiettivo, Modo>; bilancia: { campi: boolean; sped: boolean }; tolleranza: number; maxModifiche: number; usaTps: boolean; conLimitati: boolean; soloSenzaStrada: boolean; protMil: boolean;
+type Parametri = { modi: Record<Obiettivo, Modo>; bilancia: { campi: boolean; sped: boolean }; tolleranza: number; maxModifiche: number; prodOn: boolean; prodMin: number; usaTps: boolean; conLimitati: boolean; soloSenzaStrada: boolean; protMil: boolean;
   protIq: { azioni: boolean; rosse: boolean; blu: boolean }; sogliaIq: number; protProd: { adm: boolean; mod: boolean; rin: boolean; imm: boolean; tutti: boolean } };
-const PARAMETRI_BASE: Parametri = { modi: { pf: "aumenta", beni: "tieni", campi: "tieni", sped: "tieni" }, bilancia: { campi: false, sped: false }, tolleranza: 100, maxModifiche: 0, usaTps: false, conLimitati: false, soloSenzaStrada: false, protMil: true,
+const PARAMETRI_BASE: Parametri = { modi: { pf: "aumenta", beni: "tieni", campi: "tieni", sped: "tieni" }, bilancia: { campi: false, sped: false }, tolleranza: 100, maxModifiche: 0, prodOn: false, prodMin: 0, usaTps: false, conLimitati: false, soloSenzaStrada: false, protMil: true,
   protIq: { azioni: true, rosse: true, blu: true }, sogliaIq: 100, protProd: { adm: false, mod: false, rin: false, imm: false, tutti: false } };
 /** modi letti da un oggetto qualsiasi: ogni statistica col suo valore se valido, altrimenti quello di base */
 const leggiModi = (x: unknown): Record<Obiettivo, Modo> => {
@@ -60,8 +65,8 @@ const leggiModi = (x: unknown): Record<Obiettivo, Modo> => {
 const leggiParametri = (): Parametri => {
   let v: Record<string, unknown> = {};
   try { const x: unknown = JSON.parse(localStorage.getItem(MM_PARAMETRI_KEY) ?? "{}"); if (x && typeof x === "object") v = x as Record<string, unknown>; } catch { /* storage non disponibile o guasto */ }
-  const num = (k: "tolleranza" | "maxModifiche" | "sogliaIq", ok: (n: number) => boolean) => (typeof v[k] === "number" && ok(v[k] as number) ? v[k] as number : PARAMETRI_BASE[k]);
-  const bool = (k: "usaTps" | "conLimitati" | "soloSenzaStrada" | "protMil") => (typeof v[k] === "boolean" ? v[k] as boolean : PARAMETRI_BASE[k]);
+  const num = (k: "tolleranza" | "maxModifiche" | "prodMin" | "sogliaIq", ok: (n: number) => boolean) => (typeof v[k] === "number" && ok(v[k] as number) ? v[k] as number : PARAMETRI_BASE[k]);
+  const bool = (k: "usaTps" | "conLimitati" | "soloSenzaStrada" | "protMil" | "prodOn") => (typeof v[k] === "boolean" ? v[k] as boolean : PARAMETRI_BASE[k]);
   const flags = <T extends Record<string, boolean>>(x: unknown, base: T): T => {
     const o = { ...base };
     if (x && typeof x === "object") for (const k of Object.keys(base)) { const b = (x as Record<string, unknown>)[k]; if (typeof b === "boolean") (o as Record<string, boolean>)[k] = b; }
@@ -69,7 +74,7 @@ const leggiParametri = (): Parametri => {
   };
   return {
     modi: leggiModi(v.modi), bilancia: flags(v.bilancia, PARAMETRI_BASE.bilancia), tolleranza: num("tolleranza", n => (TOLLERANZE as readonly number[]).includes(n)), maxModifiche: num("maxModifiche", n => Number.isInteger(n) && n >= 0 && n <= 999),
-    sogliaIq: num("sogliaIq", n => [100, 90, 75, 50].includes(n)),
+    sogliaIq: num("sogliaIq", n => [100, 90, 75, 50].includes(n)), prodMin: num("prodMin", okProdMin), prodOn: bool("prodOn"),
     usaTps: bool("usaTps"), conLimitati: bool("conLimitati"), soloSenzaStrada: bool("soloSenzaStrada"), protMil: bool("protMil"),
     protIq: flags(v.protIq, PARAMETRI_BASE.protIq), protProd: flags(v.protProd, PARAMETRI_BASE.protProd),
   };
@@ -217,6 +222,15 @@ export default function PannelloTps({ citta, m, candidati, uso, setUso, bersagli
   // (ricordati fra una visita e l'altra)
   // (04/12/2026, utente) "Modifiche massime" per le prove: 0 = nessun limite (ricordato dal 05/12)
   const [maxModifiche, setMaxModifiche] = useState(par0.maxModifiche);
+  // (15/12/2026, utente) Edifici di produzione (missioni "Porta a termine N produzioni da …"): 0 = niente
+  const [prodMin, setProdMin] = useState(par0.prodMin);
+  // (15/12/2026, utente) switch: spento non contano; acceso almeno `prodMin` (all'accensione quelli di oggi)
+  const [prodOn, setProdOn] = useState(par0.prodOn);
+  const [aiutoProd, setAiutoProd] = useState(false);
+  /** Edifici di produzione in città oggi (collegati e attivi), accanto al campo */
+  const prodOggi = useMemo(() => (valori ? citta.filter(b => b.type !== "street" && !b.isInactive && !candidati.copieScollegate?.has(b.mapEntityId)
+    && !!valori(b.entityId, "citta", b.era)?.b.prodMat).length : 0), [citta, valori, candidati.copieScollegate]);
+  const minimoProd = prodOn ? prodMin : 0;
   const [ereBloccate, setEreBloccate] = useState<ReadonlySet<number>>(leggiEreBloccate);
   const cambiaEra = (era: number) => setEreBloccate(x => {
     const n = new Set(x); if (n.has(era)) n.delete(era); else n.add(era);
@@ -224,9 +238,9 @@ export default function PannelloTps({ citta, m, candidati, uso, setUso, bersagli
     return n;
   });
   useEffect(() => {
-    const p: Parametri = { modi, bilancia, tolleranza, maxModifiche, usaTps, conLimitati, soloSenzaStrada, protMil, protIq, sogliaIq, protProd };
+    const p: Parametri = { modi, bilancia, tolleranza, maxModifiche, prodOn, prodMin, usaTps, conLimitati, soloSenzaStrada, protMil, protIq, sogliaIq, protProd };
     try { localStorage.setItem(MM_PARAMETRI_KEY, JSON.stringify(p)); } catch { /* storage non disponibile */ }
-  }, [modi, bilancia, tolleranza, maxModifiche, usaTps, conLimitati, soloSenzaStrada, protMil, protIq, sogliaIq, protProd]);
+  }, [modi, bilancia, tolleranza, maxModifiche, prodOn, prodMin, usaTps, conLimitati, soloSenzaStrada, protMil, protIq, sogliaIq, protProd]);
   const lavoratori = useRef<Worker[]>([]);
   /** copie della città per unità e righe dell'inventario della ricerca in corso (per ricostruire le modifiche) */
   const mappa = useRef<Mappa | null>(null);
@@ -303,12 +317,16 @@ export default function PannelloTps({ citta, m, candidati, uso, setUso, bersagli
     const milSDi = (b?: Building | null) => (b ? [0, 1, 2, 3].map(i => (b.general[i] ?? 0) + (b.sped[i] ?? 0)) : [0, 0, 0, 0]);
     const iqDi = (b?: Building | null) => (b ? [0, 1, 2, 3].map(i => b.iq[i] ?? 0) : [0, 0, 0, 0]);
     // città: copie uguali (stesso gruppo che produce, o che non produce) insieme; GE e municipio esclusi
-    const unita = new Map<string, { eid: string; ids: string[]; ed: number; gr: number; costo: number; pop: number; mil: number[]; milS: number[]; stanze: number; iq: number[]; azioni: number }>();
+    const unita = new Map<string, { eid: string; ids: string[]; ed: number; gr: number; costo: number; pop: number; mil: number[]; milS: number[]; stanze: number; iq: number[]; azioni: number; prod: number }>();
+    // (15/12/2026) Edifici di produzione che restano comunque (fuori dalle unità o protetti)
+    let prodFisse = 0;
+    const contaProd = (b: CityMapBuilding, vb?: Building | null) => !!vb?.prodMat && !b.isInactive && !candidati.copieScollegate?.has(b.mapEntityId);
     const mezzaStrada = (w: number, h: number, road: number) => (road > 0 ? Math.min(w, h) / 2 : 0);
     for (const b of citta) {
       const manuale = manTolti.has(b.mapEntityId);
       const a = analizza(b);
       if (!a) {
+        if (!manuale && contaProd(b, valori(b.entityId, "citta", b.era)?.b)) prodFisse++;
         // tolto a mano ma fuori dalla ricerca (GE): libera il suo spazio e la sua popolazione
         if (manuale && b.type !== "street" && b.type !== "main_building") {
           fuoriTolti.push(b.mapEntityId); fuoriCelle += b.w * b.h + mezzaStrada(b.w, b.h, b.roadLevel);
@@ -317,16 +335,18 @@ export default function PannelloTps({ citta, m, candidati, uso, setUso, bersagli
         continue;
       }
       // protetta dalle opzioni: fuori dalla ricerca, a meno che tu non l'abbia già tolta a mano
-      if (a.protetta && !manuale) continue;
+      if (a.protetta && !manuale) { if (contaProd(b, a.vb)) prodFisse++; continue; }
       const { ed, gr, spenta, vb } = a;
       const popCopia = vb?.pop ?? 0;
-      const k = `${b.entityId}|${b.era ?? ""}|${ed}|${gr}`;
+      const prod = contaProd(b, vb) ? 1 : 0;
+      // (15/12/2026) un Edificio di produzione spento non conta: non nella stessa unità di quelli accesi
+      const k = `${b.entityId}|${b.era ?? ""}|${ed}|${gr}${vb?.prodMat ? `|${prod}` : ""}`;
       const u = unita.get(k);
       if (u) u.ids.push(b.mapEntityId);
       else unita.set(k, { eid: b.entityId, ids: [b.mapEntityId], ed, gr, costo: b.w * b.h + mezzaStrada(b.w, b.h, b.roadLevel), pop: spenta && popCopia > 0 ? 0 : popCopia,
         // Campi: una copia spenta (inattiva o scollegata) non dà valori; le stanze di una scollegata non contano
         mil: spenta ? [0, 0, 0, 0] : milDi(vb), milS: spenta ? [0, 0, 0, 0] : milSDi(vb), stanze: candidati.copieScollegate?.has(b.mapEntityId) ? 0 : stanzeDi(vb),
-        iq: spenta ? [0, 0, 0, 0] : iqDi(vb), azioni: spenta ? 0 : vb?.iqAzioni ?? 0 });
+        iq: spenta ? [0, 0, 0, 0] : iqDi(vb), azioni: spenta ? 0 : vb?.iqAzioni ?? 0, prod });
     }
     // copie tolte a mano per prime (le soluzioni tolgono le prime n copie di ogni unità)
     for (const u of unita.values()) u.ids.sort((x, y) => Number(manTolti.has(y)) - Number(manTolti.has(x)));
@@ -390,6 +410,14 @@ export default function PannelloTps({ citta, m, candidati, uso, setUso, bersagli
       const a0 = l[0]!;
       if (!a0.c.isGreatBuilding && valori(a0.c.entityId, "db", a0.era)) righeDb.push({ key: "db:" + k, c: { ...a0.c, qty: l.length, consumo: {} }, ...(a0.era ? { era: a0.era } : {}) });
     }
+    // (15/12/2026, utente) Edifici di produzione: fino a FABBRI_FINTI Fabbri dell'Età del Bronzo, che tutti
+    // possono costruire (anche con "solo senza strada": sono il jolly); con quelli messi a mano dal Database
+    if (minimoProd > 0) {
+      const k = "db:" + chiaveInv(FABBRO), r = righeDb.find(x => x.key === k);
+      const c = candidati.database.flatMap(f => f.livelli).find(x => x.entityId === FABBRO);
+      if (r) r.c = { ...r.c, qty: (r.c.qty ?? 0) + FABBRI_FINTI };
+      else if (c && valori(FABBRO, "db")) righeDb.push({ key: k, c: { ...c, qty: FABBRI_FINTI, consumo: {} } });
+    }
     const righe = [...righeInv, ...righeDb];
     const manuali = righe.map(r => (r.key.startsWith("db:") ? aManoDb.get(r.key.slice(3)) : aManoInv.get(r.key)) ?? []);
     // aggiunti a mano che la ricerca non sa rappresentare (GE, senza valori): solo spazio e popolazione
@@ -400,11 +428,12 @@ export default function PannelloTps({ citta, m, candidati, uso, setUso, bersagli
     }
     // (14/12/2026, utente) gli spazi vuoti con strada occupano anche metà del lato corto di strada
     for (const x of m.spazi ?? []) if (x.strada) fuoriCelle -= mezzaStrada(x.w, x.h, 1);
+    for (const a of fuoriAggiunti) if (valori(a.c.entityId, a.fonte, a.era)?.b.prodMat) prodFisse++;
     const inv = righe.map(r => {
       const st = valori(r.c.entityId, r.key.startsWith("db:") ? "db" : "inv", r.era)!.b;
       return { key: r.key, id: r.c.entityId, age: r.era ?? eraGiocatore, tutteLeEre: isAllAgeBuildingId(r.c.entityId), s: st as unknown as Record<string, unknown>,
         qty: r.c.qty ?? 0, consumo: { ...(r.c.consumo ?? {}) }, costo: r.c.w * r.c.h + mezzaStrada(r.c.w, r.c.h, r.c.roadLevel), pop: st.pop || 0,
-        mil: milDi(st), milS: milSDi(st), stanze: stanzeDi(st), iq: iqDi(st), azioni: st.iqAzioni || 0 };
+        mil: milDi(st), milS: milSDi(st), stanze: stanzeDi(st), iq: iqDi(st), azioni: st.iqAzioni || 0, ...(st.prodMat ? { prod: 1 } : {}) };
     });
     // (07/12/2026, utente) famiglie con limite di copie (Mercati Eterni…): copie in città che il motore
     // non può toccare (protette, con lucchetto, scollegate…) = tutte − quelle delle unità
@@ -424,13 +453,14 @@ export default function PannelloTps({ citta, m, candidati, uso, setUso, bersagli
     const fissi = { tolti: listaCitta.map(u => u.ids.filter(id => manTolti.has(id)).length), messi: manuali.map(l => l.length) };
     const celle = riepilogoCelle(citta, celleSbloccate);
     const req: Omit<RichiestaTutto, "seme"> = {
-      ingresso, citta: listaCitta.map(({ ed, gr, costo, pop, ids, mil, milS, stanze, iq, azioni }, i) => ({ ids, ed, gr, costo, pop, mil, milS, stanze, iq, azioni, ...(famUnita[i] !== undefined ? { fam: famUnita[i] } : {}) })),
+      ingresso, citta: listaCitta.map(({ ed, gr, costo, pop, ids, mil, milS, stanze, iq, azioni, prod }, i) => ({ ids, ed, gr, costo, pop, mil, milS, stanze, iq, azioni, ...(prod ? { prod } : {}), ...(famUnita[i] !== undefined ? { fam: famUnita[i] } : {}) })),
       inv: inv.map((v, i) => (famInv[i] !== undefined ? { ...v, fam: famInv[i] } : v)), famiglie, scorte: { ...(candidati.scorte ?? {}) },
       militare, modi, bilancia, tolleranza: tolleranza / 100, maxModifiche,
       protezioneIq: { soglia: sogliaIq / 100, azioni: protIq.azioni, rosse: protIq.rosse, blu: protIq.blu },
       bersaglio: prodConta && usaTps && scelto && stat ? { id: scelto.entityId, s: stat as unknown as Record<string, unknown>, age: scelto.era ?? eraGiocatore, tutteLeEre: isAllAgeBuildingId(scelto.entityId) } : null,
       popOggi: (candidati.popolazioneLibera ?? 1e12) + fuoriPop, libere: celle.libere + fuoriCelle, strade: celle.stradeAttuali, tempoMs: DURATA_TUTTO_MS,
       ...(fissi.tolti.some(x => x) || fissi.messi.some(x => x) ? { fissi } : {}),
+      ...(minimoProd > 0 ? { produzione: { minimo: minimoProd, fisse: prodFisse } } : {}),
     };
     return { req, mp: { citta: listaCitta.map(u => u.ids), inv: righe, manuali, fissi, fissiIds: [...manTolti], fuoriTolti, fuoriAggiunti, firma: firmaAMano(m) } };
   };
@@ -496,7 +526,7 @@ export default function PannelloTps({ citta, m, candidati, uso, setUso, bersagli
     const dati = {
       formato: "foe-optimizer-massimizza", versione: 1, data: new Date().toISOString(),
       citta: id ?? null, secondi: secondiPrima + secondiRef.current,
-      impostazioni: { modi, bilancia, tolleranza, maxModifiche, usaTps, conLimitati, soloSenzaStrada, protMil, protIq, sogliaIq, protProd,
+      impostazioni: { modi, bilancia, tolleranza, maxModifiche, prodOn, prodMin, usaTps, conLimitati, soloSenzaStrada, protMil, protIq, sogliaIq, protProd,
         ereBloccate: [...ereBloccate], uso, bersaglio },
       soluzioni: soluzioni.map(x => aIdentita(x, mp)),
     };
@@ -528,8 +558,9 @@ export default function PannelloTps({ citta, m, candidati, uso, setUso, bersagli
     setBilancia(b => ({ campi: f(im.bilancia, "campi") ?? b.campi, sped: f(im.bilancia, "sped") ?? b.sped }));
     const tl = num(im.tolleranza, n => (TOLLERANZE as readonly number[]).includes(n)); if (tl !== undefined) setTolleranza(tl);
     const mm = num(im.maxModifiche, n => Number.isInteger(n) && n >= 0 && n <= 999); if (mm !== undefined) setMaxModifiche(mm);
+    const pm = num(im.prodMin, okProdMin); if (pm !== undefined) setProdMin(pm);
     const so = num(im.sogliaIq, n => [100, 90, 75, 50].includes(n)); if (so !== undefined) setSogliaIq(so);
-    for (const [v, set] of [[im.usaTps, setUsaTps], [im.conLimitati, setConLimitati], [im.soloSenzaStrada, setSoloSenzaStrada], [im.protMil, setProtMil]] as const) {
+    for (const [v, set] of [[im.usaTps, setUsaTps], [im.conLimitati, setConLimitati], [im.soloSenzaStrada, setSoloSenzaStrada], [im.protMil, setProtMil], [im.prodOn, setProdOn]] as const) {
       const b = bool(v); if (b !== undefined) set(b);
     }
     setProtIq(p => ({ azioni: f(im.protIq, "azioni") ?? p.azioni, rosse: f(im.protIq, "rosse") ?? p.rosse, blu: f(im.protIq, "blu") ?? p.blu }));
@@ -594,7 +625,9 @@ export default function PannelloTps({ citta, m, candidati, uso, setUso, bersagli
     sol.messi.forEach((n, i) => {
       const r = mp.inv[i]!, aMano = mp.manuali[i] ?? [];
       aggiunti.push(...aMano.slice(0, n));
-      for (let k = aMano.length; k < n; k++) aggiunti.push({ uid: `mt-${sol.modifiche}-${i}-${k}-${Date.now().toString(36)}`, c: r.c, fonte: "inv", riga: r.key, ...(r.era ? { era: r.era } : {}) });
+      // (15/12/2026) le righe del database (i Fabbri degli Edifici di produzione) come se messe a mano dal Database
+      const db = r.key.startsWith("db:");
+      for (let k = aMano.length; k < n; k++) aggiunti.push({ uid: `mt-${sol.modifiche}-${i}-${k}-${Date.now().toString(36)}`, c: db ? { ...r.c, qty: undefined } : r.c, fonte: db ? "db" : "inv", ...(db ? {} : { riga: r.key }), ...(r.era ? { era: r.era } : {}) });
     });
     aggiunti.push(...mp.fuoriAggiunti);
     // (14/12/2026) cosa viene dalla ricerca (non dalle mani): la prossima ricerca può rifarlo
@@ -648,6 +681,12 @@ export default function PannelloTps({ citta, m, candidati, uso, setUso, bersagli
   const spedOggi = spedConBonus(candidati.militariOggi ?? []);
   const spedDopo = militariDopo ? spedConBonus(militariDopo.righe) : spedOggi;
   const somma = (q: readonly number[]) => q.reduce((a, x) => a + x, 0);
+  // (15/12/2026, utente) Edifici per materiali (quelli che contano per "Edifici di produzione"): oggi e dopo
+  // le modifiche (collegati e attivi; gli aggiunti si contano tutti, il Planner li collega)
+  const prodDopo = prodOggi
+    - citta.filter(b => m.tolti.has(b.mapEntityId) && b.type !== "street" && !b.isInactive && !candidati.copieScollegate?.has(b.mapEntityId)
+      && !!valori?.(b.entityId, "citta", b.era)?.b.prodMat).length
+    + m.aggiunti.filter(a => !!valori?.(a.c.entityId, a.fonte, a.era)?.b.prodMat).length;
   type RigaMil = { k: string; icona?: string; nome: string; o: number; d: number; colore?: "red" | "blue"; evid?: boolean; titolo?: string; titoloGruppo?: { icona: string; nome: string; titolo: string } };
   // (04/12/2026, utente) le IQ: azioni in più e le quattro statistiche con i bonus dei GE
   const iqOggi = iqConBonus(candidati.militariOggi ?? []), iqDopo = militariDopo ? iqConBonus(militariDopo.righe) : iqOggi;
@@ -807,6 +846,30 @@ export default function PannelloTps({ citta, m, candidati, uso, setUso, bersagli
                 </tr>
               );
             })}
+            {/* (15/12/2026, utente) Edifici per materiali: quanti prima e dopo le modifiche (i TPS non li toccano) */}
+            {(() => {
+              const diff = prodDopo - prodOggi, col = "font-bold text-amber-200";
+              return (
+                <tr className="border-b border-slate-800/50 bg-slate-900/40">
+                  <td className="px-2 py-1" title={t("mmProdRigaTitle", uiLang)}>
+                    <span className="flex items-center gap-1.5 whitespace-nowrap">
+                      <img src={I.iconMat} alt="" className="h-4 w-4 object-contain" />
+                      <span className="font-bold text-slate-100">{t("mmProdRiga", uiLang)}</span>
+                    </span>
+                  </td>
+                  {usaTps && <td className={`${cella} border-x border-amber-900/60 bg-amber-950/20 text-slate-600`}>–</td>}
+                  <td className={`${cella} ${col}`}>{formatInt(prodOggi)}</td>
+                  {usaTps && <td className={`${cella} ${tpsCella} text-slate-600`}>–</td>}
+                  {usaTps && <td className={`${cella} ${col}`}>{formatInt(prodOggi)}</td>}
+                  {usaTps && <td className={`${cella} ${col}`}>{formatInt(prodDopo)}{delta(diff)}</td>}
+                  {usaTps && <td className={`${cella} ${tpsCella} text-slate-600`}>–</td>}
+                  <td className={`${cella} ${col}`}>{formatInt(prodDopo)}</td>
+                  <td className={`border-l-2 border-emerald-700 bg-emerald-950/30 px-3 py-1 text-right font-mono text-base font-bold ${diff > 0 ? "text-emerald-300" : diff < 0 ? "text-red-400" : "text-slate-500"}`}>
+                    {diff === 0 ? "0" : `${diff > 0 ? "+" : "−"}${formatInt(Math.abs(diff))}`}
+                  </td>
+                </tr>
+              );
+            })()}
             {/* (04/12/2026, utente) i Campi: Generale + Campi con alleati, Castello e bonus dei GE (come
                 Città › Valori militari); i TPS non li toccano, quindi Oggi con TPS = Oggi e Finale = Dopo */}
             <tr className="border-b border-slate-800 bg-slate-900/70">
@@ -849,9 +912,14 @@ export default function PannelloTps({ citta, m, candidati, uso, setUso, bersagli
       </div>
         {/* alleati: chi va nelle stanze degli edifici aggiunti, chi resta senza stanza */}
         {militariDopo && (militariDopo.entrano.length > 0 || militariDopo.escono.length > 0) && (
-          <div className="max-w-3xl space-y-0.5 px-2 py-1.5 text-[12px]">
-            {militariDopo.entrano.length > 0 && <p className="text-emerald-300">{t("campiAlleatiEntrano", uiLang, militariDopo.entrano.join(", "))}</p>}
-            {militariDopo.escono.length > 0 && <p className="text-red-300">{t("campiAlleatiEscono", uiLang, militariDopo.escono.join(", "))}</p>}
+          // (15/12/2026, utente) uno sotto l'altro; w-0 min-w-full: il riquadro non allarga la colonna della tabella
+          <div className="w-0 min-w-full space-y-1.5 px-2 py-1.5 text-[12px]">
+            {([["entrano", "campiAlleatiEntrano", "text-emerald-300"], ["escono", "campiAlleatiEscono", "text-red-300"]] as const).map(([k, chiave, colore]) => militariDopo[k].length > 0 && (
+              <div key={k} className={colore}>
+                <p>{t(chiave, uiLang)}</p>
+                <ul className="ml-4 list-disc">{militariDopo[k].map((nome, i) => <li key={i}>{nome}</li>)}</ul>
+              </div>
+            ))}
           </div>
         )}
       </div>
@@ -963,6 +1031,30 @@ export default function PannelloTps({ citta, m, candidati, uso, setUso, bersagli
             <img src={I.iconFragment} alt="" className={`h-6 w-6 object-contain ${protProd.tutti ? "" : "opacity-40 grayscale"}`} />
           </button>
         </div>
+        {/* (15/12/2026, utente) Edifici di produzione: switch (spento = non contano) e almeno tanti in città,
+            con i Fabbri come jolly; all'accensione il numero di oggi (se quello scritto è più basso) */}
+        <div className={`mt-2 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-[12px] ${prodOn ? "text-emerald-200" : "text-slate-300"}`}>
+          <button type="button" role="switch" aria-checked={prodOn} aria-label={t("mmProdMin", uiLang)} disabled={cercando}
+            onClick={() => { if (!prodOn && prodMin < prodOggi) setProdMin(Math.min(99, prodOggi)); setProdOn(v => !v); }}
+            className={`relative h-5 w-9 shrink-0 rounded-full transition-colors disabled:opacity-40 ${prodOn ? "bg-emerald-600" : "bg-slate-600"}`}>
+            <span className={`absolute top-0.5 h-4 w-4 rounded-full bg-white transition-all ${prodOn ? "left-[18px]" : "left-0.5"}`} />
+          </button>
+          <span className="whitespace-nowrap">{t("mmProdMin", uiLang)}</span>
+          <input type="text" inputMode="numeric" maxLength={2} value={prodMin} disabled={cercando || !prodOn} aria-label={t("mmProdMinTitle", uiLang)}
+            onInput={e => { const v = Number(e.currentTarget.value.replace(/\D/g, "").slice(0, 2)); e.currentTarget.value = String(v); setProdMin(v); }}
+            className="w-8 rounded border border-slate-700 bg-slate-900 px-1 py-0.5 text-right font-mono text-slate-200 disabled:opacity-40" />
+          <span className="whitespace-nowrap text-slate-500">{t("mmProdOggi", uiLang, String(prodOggi))}</span>
+          {/* (15/12/2026, utente) "?": cos'è il campo e cosa fa l'ottimizzatore */}
+          <button type="button" onClick={() => setAiutoProd(v => !v)} aria-pressed={aiutoProd} aria-label={t("mmProdAiutoTitle", uiLang)} title={t("mmProdAiutoTitle", uiLang)}
+            className={`hover:text-sky-300 ${aiutoProd ? "text-sky-400" : "text-slate-500"}`}>
+            <CircleHelp size={13} aria-hidden="true" />
+          </button>
+        </div>
+        {aiutoProd && (
+          <div className="mt-1 space-y-1 rounded border border-slate-700 bg-slate-950/80 px-2 py-1.5 text-[11px] leading-snug text-slate-300">
+            {(t("mmProdAiuto", uiLang) as string).split("\n").map((r, i) => <p key={i}>{r}</p>)}
+          </div>
+        )}
         {/* (04/12/2026, utente) edifici militari protetti: di default il motore non li toglie */}
         <label className="mt-2 flex cursor-pointer items-center gap-2 text-[12px] text-slate-300" title={t("protMilTitle", uiLang)}>
           <button type="button" role="switch" aria-checked={protMil} disabled={cercando} onClick={() => setProtMil(v => !v)}

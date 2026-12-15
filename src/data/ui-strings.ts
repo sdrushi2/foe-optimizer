@@ -3213,11 +3213,8 @@ const UI_STRINGS = {
   campiAttBlu: { it: "Attacco difensore", en: "Defending army attack" },
   campiDifBlu: { it: "Difesa difensore", en: "Defending army defense" },
   campiTotale: { it: "Totale", en: "Total" },
-  campiAlleatiEntrano: {
-    it: (x: string) => `Alleati da mettere nelle stanze militari (i più forti nei Campi): ${x}`,
-    en: (x: string) => `Allies to put in the military rooms (strongest in GBG): ${x}`,
-  },
-  campiAlleatiEscono: { it: (x: string) => `Alleati che restano senza stanza (non contano): ${x}`, en: (x: string) => `Allies left without a room (they don't count): ${x}` },
+  campiAlleatiEntrano: { it: "Alleati da mettere nelle stanze militari (i più forti nei Campi):", en: "Allies to put in the military rooms (strongest in GBG):" },
+  campiAlleatiEscono: { it: "Alleati che restano senza stanza (non contano):", en: "Allies left without a room (they don't count):" },
   tpsColOggi: { it: "Oggi", en: "Today" },
   tpsColOggiTps: { it: "Oggi con TPS", en: "Today with FSPs" },
   tpsColOggiTpsTitle: { it: "Oggi, usando sul bersaglio i TPS che produci oggi", en: "Today, using on the target the FSPs you produce today" },
@@ -3273,6 +3270,32 @@ const UI_STRINGS = {
   mmKitImmTitle: { it: "Kit Immagazzina edificio in inventario: servono per togliere edifici dalla città senza venderli", en: "Store Building kits in the inventory: you need them to remove buildings from the city without selling them" },
   mmMaxMod: { it: "Modifiche massime:", en: "Max changes:" },
   mmMaxModZero: { it: "(nessun limite)", en: "(no limit)" },
+  mmProdMin: { it: "Edifici di produzione:", en: "Production buildings:" },
+  mmProdRiga: { it: "Edifici per materiali", en: "Supplies buildings" },
+  mmProdRigaTitle: {
+    it: "Edifici che producono materiali in tutte le durate (5 min … 1 giorno), collegati e attivi: quelli che contano per le missioni \"Porta a termine N produzioni da …\" e per Edifici di produzione",
+    en: "Buildings producing supplies in every duration (5 min … 1 day), connected and active: the ones that count for the \"Complete N productions of …\" quests and for Production buildings",
+  },
+  mmProdOggi: { it: (n: string) => `in città: ${n}`, en: (n: string) => `in the city: ${n}` },
+  mmProdAiutoTitle: { it: "Cos'è Edifici di produzione", en: "What Production buildings is" },
+  mmProdAiuto: {
+    it: [
+      "Serve per le missioni degli eventi \"Porta a termine N produzioni da …\" (5 min, 15 min, 1 h, 4 h, 8 h, 1 giorno): contano solo gli edifici che producono materiali in tutte queste durate, cioè i laboratori delle ere e alcuni edifici evento (Neo Piazza degli Scacchi, Neo Globo con Fontana, Stagno Koi, Fucina di Wyverntide…).",
+      "Spento: l'ottimizzatore non li considera e può toglierli come ogni altro edificio.",
+      "Acceso: ogni soluzione ne ha in città almeno quanti indichi nel campo (all'accensione quanti ne hai oggi, così Massimizza non te ne fa perdere). Per arrivarci tiene quelli che ci sono, ne mette dall'inventario o costruisce Fabbri dell'Età del Bronzo (2×2), che tutti possono costruire: ogni volta sceglie quello che pesa meno sul Voto.",
+      "\"In città\" sono quelli collegati e attivi di oggi; la tabella a sinistra mostra quanti ce ne sono dopo le modifiche (Edifici per materiali). Se il numero non si raggiunge (città piena, Tieni al 100%, IQ protette) non compare nessuna soluzione.",
+    ].join("\n"),
+    en: [
+      "It's for the event quests \"Complete N productions of …\" (5 min, 15 min, 1 h, 4 h, 8 h, 1 day): only buildings producing supplies in all these durations count, that is the era workshops and some event buildings (Neo Checkmate Square, Neo Fountain Globe, Koi Pond, Wyverntide Forge…).",
+      "Off: the optimizer ignores them and may remove them like any other building.",
+      "On: every solution keeps in the city at least as many as the field says (when turned on, the ones you have today, so Maximize doesn't make you lose any). To get there it keeps the existing ones, places some from the inventory or builds Bronze Age Blacksmiths (2×2), which anyone can build: always the one that costs the Score the least.",
+      "\"In the city\" counts today's connected and active ones; the table on the left shows how many there are after the changes (Supplies buildings). If the number can't be reached (full city, Keep at 100%, QI protected) no solution shows up.",
+    ].join("\n"),
+  },
+  mmProdMinTitle: {
+    it: "Per le missioni \"Porta a termine N produzioni da …\": le soluzioni hanno in città almeno tanti edifici che producono materiali in tutte le durate (laboratori delle ere, Neo Piazza degli Scacchi, Stagno Koi…), collegati e attivi. Può tenerli, metterli dall'inventario o costruire Fabbri dell'Età del Bronzo (2×2). Spento: non contano. Acceso con il numero di oggi: Massimizza non ne fa perdere",
+    en: "For the \"Complete N productions of …\" quests: solutions keep in the city at least this many buildings producing supplies in every duration (era workshops, Neo Checkmate Square, Koi Pond…), connected and active. It can keep them, place them from the inventory or build Bronze Age Blacksmiths (2×2). Off: not counted. On with today's number: Maximize doesn't make you lose any",
+  },
   // ── (08/12/2026, utente) Modifica & Massimizza › "?": come funziona Massimizza ──────────
   // Ogni riga dei gruppi è "termine|spiegazione" (il termine in grassetto); stesso ordine della
   // sezione #massimizza delle guide.
@@ -3330,6 +3353,7 @@ const UI_STRINGS = {
       "Modifiche massime|al massimo quanti edifici togliere e mettere in tutto (0 = nessun limite).",
       "Proteggi IQ|le azioni e le statistiche delle Incursioni Quantiche accese non scendono sotto la percentuale scelta.",
       "Proteggi produzioni|non toglie gli edifici che danno frammenti dei kit accesi; il puzzle protegge tutti quelli che danno frammenti di qualsiasi cosa.",
+      "Edifici di produzione|per le missioni \"Porta a termine N produzioni da …\": in città restano almeno tanti edifici che producono materiali in tutte le durate; se mancano mette quelli dell'inventario o costruisce Fabbri dell'Età del Bronzo. Acceso parte dal numero di oggi (quanti non perderne). Se il minimo non si raggiunge (Tieni al 100%, IQ protette, città piena) non compare nessuna soluzione.",
       "Proteggi gli edifici militari|non toglie la Tana dei furfanti, le caserme e gli altri edifici che addestrano truppe.",
       "Termina Prod. Spec.|conta anche quanto rende usare i TPS prodotti sull'edificio bersaglio scelto nella tabella.",
       "Edifici limitati|di solito esclusi, perché scadono; accendilo per usarli.",
@@ -3341,6 +3365,7 @@ const UI_STRINGS = {
       "Max changes|at most how many buildings to remove and place in total (0 = no limit).",
       "Protect QI|the actions and stats of the Quantum Incursions turned on don't drop below the chosen percentage.",
       "Protect productions|it doesn't remove the buildings that give fragments of the kits turned on; the puzzle protects every building that gives fragments of anything.",
+      "Production buildings|for the \"Complete N productions of …\" quests: the city keeps at least this many buildings producing supplies in every duration; if some are missing it places them from the inventory or builds Bronze Age Blacksmiths. When turned on it starts from today's number (so you lose none). If the minimum can't be reached (Keep at 100%, QI protected, full city) no solution shows up.",
       "Protect military buildings|it doesn't remove the Rogues' Den, the barracks and the other buildings that train troops.",
       "Using the FSPs produced|also counts what using the Finish Special Productions produced on the target building chosen in the table is worth.",
       "Limited buildings|usually left out, because they expire; turn it on to use them.",

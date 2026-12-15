@@ -47,6 +47,8 @@ interface UnitaCitta {
   milS?: number[];
   /** (07/12/2026) indice in `RichiestaTutto.famiglie` se l'edificio ha un limite di copie */
   fam?: number;
+  /** (15/12/2026) 1 se una copia conta fra gli Edifici di produzione (materiali in tutte le durate, attiva) */
+  prod?: number;
 }
 /** Una riga dell'inventario (le copie si prendono dalle scorte condivise). */
 interface UnitaInv {
@@ -54,6 +56,8 @@ interface UnitaInv {
   qty: number; consumo: Record<string, number>; costo: number; pop: number;
   mil?: number[]; stanze?: number; iq?: number[]; azioni?: number; milS?: number[];
   fam?: number;
+  /** (15/12/2026) 1 se una copia conta fra gli Edifici di produzione */
+  prod?: number;
 }
 /** (04/12/2026) Dati dei Campi della città: totale di oggi senza gli alleati militari (con
  *  Castello, GE, Globale), % dei moltiplicativi per statistica, alleati militari (Generale +
@@ -103,6 +107,10 @@ export interface RichiestaTutto {
    *  messe per riga dell'inventario che ci sono SEMPRE (la ricerca parte da lì e non le annulla). Non
    *  contano nel numero di modifiche né in `maxModifiche`; sono comprese in `tolti` / `messi` delle soluzioni. */
   fissi?: { tolti: number[]; messi: number[] };
+  /** (15/12/2026, utente) Edifici di produzione (missioni "Porta a termine N produzioni da …"): almeno
+   *  `minimo` copie in città con materiali in tutte le durate; `fisse` = quelle che il motore non può
+   *  togliere (fuori da `citta`). Come le IQ protette: in elenco solo le soluzioni che ci arrivano. */
+  produzione?: { minimo: number; fisse: number };
 }
 export interface SoluzioneTutto {
   modifiche: number;
@@ -280,6 +288,15 @@ export function massimizzaTutto(req: RichiestaTutto, avviso?: (s: SoluzioneTutto
   let nMod = 0;
   const usate = new Map<string, number>();
   let spazio = req.libere - req.strade, pop = req.popOggi;
+  // (15/12/2026) Edifici di produzione in città adesso: fissi + quelli delle unità − tolti + messi
+  const prodMin = Math.max(0, req.produzione?.minimo ?? 0);
+  const prodOggi = (req.produzione?.fisse ?? 0) + req.citta.reduce((s, u) => s + (u.prod ?? 0) * u.ids.length, 0);
+  let prodOra = prodOggi;
+  /** la città di oggi non ha abbastanza Edifici di produzione: anche le soluzioni che peggiorano il voto
+   *  servono (sono le uniche valide), quindi in elenco pure con punteggio ≤ 0 */
+  const servonoProd = prodOggi < prodMin;
+  /** righe dell'inventario che contano fra gli Edifici di produzione (compreso il jolly, il Fabbro) */
+  const righeProd = prodMin > 0 ? req.inv.flatMap((v, i) => ((v.prod ?? 0) > 0 ? [i] : [])) : [];
   const consumi = req.inv.map((v) => Object.entries(v.consumo));
   // (07/12/2026, utente) copie in città per famiglia con limite: le fisse + quelle delle unità − tolte + messe
   const famiglie = req.famiglie ?? [];
@@ -299,17 +316,22 @@ export function massimizzaTutto(req: RichiestaTutto, avviso?: (s: SoluzioneTutto
   const diario: number[] = [];
   const mettiSenzaDiario = (i: number, d: number) => {
     const v = req.inv[i]!;
-    messi[i]! += d; nMod += d; spazio -= d * v.costo; pop += d * v.pop;
+    messi[i]! += d; nMod += d; spazio -= d * v.costo; pop += d * v.pop; prodOra += d * (v.prod ?? 0);
     if (v.fam !== undefined) famUsate[v.fam]! += d;
     for (const [r, per] of consumi[i]!) usate.set(r, (usate.get(r) ?? 0) + d * per);
   };
   const togliSenzaDiario = (i: number, d: number) => {
     const u = req.citta[i]!;
-    tolti[i]! += d; nMod += d; spazio += d * u.costo; pop -= d * u.pop;
+    tolti[i]! += d; nMod += d; spazio += d * u.costo; pop -= d * u.pop; prodOra -= d * (u.prod ?? 0);
     if (u.fam !== undefined) famUsate[u.fam]! -= d;
   };
   const metti = (i: number, d: 1 | -1) => { mettiSenzaDiario(i, d); diario.push(1, i, d); };
   const togli = (i: number, d: 1 | -1) => { togliSenzaDiario(i, d); diario.push(0, i, d); };
+  /** annulla le mosse del diario fino alla posizione `segno` (le prove di `ripara`) */
+  const annullaFino = (segno: number) => {
+    for (let k = diario.length - 3; k >= segno; k -= 3) (diario[k] ? mettiSenzaDiario : togliSenzaDiario)(diario[k + 1]!, -diario[k + 2]!);
+    diario.length = segno;
+  };
   const annulla = () => {
     for (let k = diario.length - 3; k >= 0; k -= 3) (diario[k] ? mettiSenzaDiario : togliSenzaDiario)(diario[k + 1]!, -diario[k + 2]!);
     diario.length = 0;
@@ -376,6 +398,9 @@ export function massimizzaTutto(req: RichiestaTutto, avviso?: (s: SoluzioneTutto
       x += minimi.azioni > 0 ? Math.max(0, minimi.azioni - (v.azioni ?? 0) - 1e-9) / minimi.azioni : 0;
       v.iq.forEach((q, k) => { const m = minimi.iq[k]!; if (m > 0) x += Math.max(0, m - q - 1e-9) / m; });
     }
+    // (15/12/2026, utente) Edifici di produzione: quanti ne mancano, in proporzione (sempre, anche in
+    // `calibra`: lo spazio che prendono c'è comunque). Conta lo stato di adesso, non `v`.
+    if (prodMin > 0) x += PESO_VERDE * Math.max(0, prodMin - prodOra) / prodMin;
     // (07/12/2026, utente) Tieni e Aumenta: non sotto tolleranza × oggi (Campi e Spedizioni sul totale;
     // peso PESO_VERDE, come il vecchio ALL GREEN: la ricerca deve restare vicino alle soluzioni valide)
     const sotto = (k: Obiettivo, ora: number, oggi: number, base: number) =>
@@ -517,7 +542,7 @@ export function massimizzaTutto(req: RichiestaTutto, avviso?: (s: SoluzioneTutto
   const elenco = () => {
     const out: SoluzioneTutto[] = [];
     for (const s of [...archivio.values()].sort((a, b) => a.modifiche - b.modifiche)) {
-      if (s.punteggio <= 0) continue;
+      if (s.punteggio <= 0 && !servonoProd) continue;
       if (out.length && s.punteggio <= out[out.length - 1]!.punteggio + 1e-6) continue;
       out.push(s);
     }
@@ -532,19 +557,49 @@ export function massimizzaTutto(req: RichiestaTutto, avviso?: (s: SoluzioneTutto
   let pesoC: number[] = [], pesoI: number[] = [], ordC: number[] = [], ordI: number[] = [];
   /** (07/12/2026) pesi e ordini delle copie per il voto di adesso (cambia con `solo` e `scala`) */
   const prepara = () => {
+  // (15/12/2026) rispetto alla città senza modifiche: con gli Edifici di produzione la città di partenza
+  // può già violare il vincolo (prima il voto di partenza era 0 e i pesi erano voti assoluti)
+  // (e come se il minimo degli Edifici di produzione fosse già rispettato, come durante la ricerca grazie a
+  // `ripara`: metterne uno in più non vale niente di suo, toglierne uno costa)
+  const prodVero = prodOra;
+  prodOra = Math.max(prodOra, prodMin);
+  const base = voto(valore(zeroC, zeroI));
   pesoC = req.citta.map((u, i) => {
-    if (u.ed < 0 && !(usaMil && (u.mil?.some((x) => x) || u.milS?.some((x) => x) || u.stanze))) return 0;
-    zeroC[i] = 1; const v = valore(zeroC, zeroI); zeroC[i] = 0;
-    return -voto(v);   // quanto si perde togliendone una
+    const prod = prodMin > 0 ? u.prod ?? 0 : 0;
+    if (u.ed < 0 && !prod && !(usaMil && (u.mil?.some((x) => x) || u.milS?.some((x) => x) || u.stanze))) return 0;
+    zeroC[i] = 1; prodOra -= prod; const v = voto(valore(zeroC, zeroI)); prodOra += prod; zeroC[i] = 0;
+    return base - v;   // quanto si perde togliendone una
   });
-  pesoI = req.inv.map((_, i) => {
-    zeroI[i] = 1; const v = valore(zeroC, zeroI); zeroI[i] = 0;
-    return voto(v);   // quanto si guadagna mettendone una
+  pesoI = req.inv.map((v0, i) => {
+    const prod = prodMin > 0 ? v0.prod ?? 0 : 0;
+    zeroI[i] = 1; prodOra += prod; const v = voto(valore(zeroC, zeroI)); prodOra -= prod; zeroI[i] = 0;
+    return v - base;   // quanto si guadagna mettendone una
   });
+  prodOra = prodVero;
   ordC = req.citta.map((_, i) => i).sort((a, b) => perCasella(pesoC[a]!, req.citta[a]!.costo) - perCasella(pesoC[b]!, req.citta[b]!.costo));
   ordI = req.inv.map((_, i) => i).filter((i) => pesoI[i]! > 0).sort((a, b) => perCasella(pesoI[b]!, req.inv[b]!.costo) - perCasella(pesoI[a]!, req.inv[a]!.costo));
   };
 
+  /** (15/12/2026) Edifici di produzione: se ne mancano, ne mette uno alla volta (facendo posto) finché
+   *  bastano, ogni volta quello che dà il voto migliore (il Fabbro o uno dell'inventario: Neo Piazza degli
+   *  Scacchi…). La ricerca resta così fra gli stati che rispettano il minimo (con la sola penalità passava
+   *  il tempo a barattare le IQ protette con gli edifici di produzione e non trovava niente di valido). */
+  const ripara = () => {
+    let guardia = 0;
+    while (prodOra < prodMin && guardia++ < 200) {
+      let meglio = -Infinity, scelta = -1;
+      for (const i of righeProd) {
+        if (!puoMettere(i)) continue;
+        const segno = diario.length;
+        metti(i, 1); faiPosto(false);
+        const p = valido() ? punteggio().p : -Infinity;
+        annullaFino(segno);
+        if (scelta < 0 || p > meglio) { meglio = p; scelta = i; }
+      }
+      if (scelta < 0) return;
+      metti(scelta, 1); faiPosto(false);
+    }
+  };
   /** Fa posto (spazio e popolazione) togliendo dalla città le copie meno utili per casella. */
   const faiPosto = (casuali: boolean): boolean => {
     let guardia = 0;
@@ -561,12 +616,14 @@ export function massimizzaTutto(req: RichiestaTutto, avviso?: (s: SoluzioneTutto
   const golosa = () => {
     // (14/12/2026) le modifiche a mano da sole possono non starci: prima si fa posto togliendo
     if (!postoOk()) { diario.length = 0; if (faiPosto(false)) registra(punteggio()); }
+    if (prodOra < prodMin) { diario.length = 0; ripara(); if (valido()) registra(punteggio()); }
     let attuale = punteggio().p;
     for (const i of ordI) {
       while (puoMettere(i)) {
         diario.length = 0;
         metti(i, 1);
-        const ok = faiPosto(false);
+        let ok = faiPosto(false);
+        if (prodOra < prodMin) { ripara(); ok = valido(); }
         const nuovo = ok ? punteggio() : null;
         if (nuovo && nuovo.p > attuale + 1e-6) { attuale = nuovo.p; registra(nuovo); continue; }
         annulla();
@@ -577,7 +634,7 @@ export function massimizzaTutto(req: RichiestaTutto, avviso?: (s: SoluzioneTutto
   };
 
   const azzera = () => {
-    tolti.fill(0); messi.fill(0); usate.clear(); spazio = req.libere - req.strade; pop = req.popOggi; famOggi.forEach((n, k) => { famUsate[k] = n; });
+    tolti.fill(0); messi.fill(0); usate.clear(); spazio = req.libere - req.strade; pop = req.popOggi; prodOra = prodOggi; famOggi.forEach((n, k) => { famUsate[k] = n; });
     // (14/12/2026) le modifiche a mano ci sono sempre e non contano come modifiche della ricerca
     for (let i = 0; i < nC; i++) if (fT[i]) togliSenzaDiario(i, fT[i]!);
     for (let i = 0; i < nI; i++) if (fM[i]) mettiSenzaDiario(i, fM[i]!);
@@ -635,6 +692,7 @@ export function massimizzaTutto(req: RichiestaTutto, avviso?: (s: SoluzioneTutto
       if (ordI.length) { const j = ordI[Math.floor(Math.pow(rnd(), 2) * ordI.length)]!; if (puoMettere(j)) metti(j, 1); }
       faiPosto(true);
     }
+    ripara();
     const nuovo = valido() ? punteggio() : null;
     if (nuovo) controllaCampioni(nuovo);
     if (nuovo && (nuovo.p >= attuale || rnd() < Math.exp((nuovo.p - attuale) / temp))) {
@@ -650,6 +708,7 @@ export function massimizzaTutto(req: RichiestaTutto, avviso?: (s: SoluzioneTutto
       const tutte = elenco();
       const migliore = tutte.length ? tutte[Math.floor(Math.sqrt(rnd()) * tutte.length)] : undefined;
       if (!(migliore && rnd() < 0.7 && vaiA(migliore))) azzera();
+      diario.length = 0; ripara(); diario.length = 0;
       attuale = punteggio().p;
     }
     if (avviso && Date.now() - ultimoAvviso > 500) { ultimoAvviso = Date.now(); avviso(conCampioni()); }

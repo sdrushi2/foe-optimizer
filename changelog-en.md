@@ -3,6 +3,7 @@
 ## Version 2.048 (15/12/2026)
 ### New
 - Settlements: new Japan planner (Optimize koban and Optimize diplomacy)
+- Edit & Maximize: "Production buildings" option for the event quests "Complete N productions": solutions keep in the city at least this many buildings producing supplies, building Bronze Age Blacksmiths if needed
 
 ---
 

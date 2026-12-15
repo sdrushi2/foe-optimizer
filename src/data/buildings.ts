@@ -216,6 +216,10 @@ export interface Building {
    *  extract_invecchiabile): all'Età del Bronzo dà gli stessi beni e valori
    *  militari dell'era più recente. Filtro Database › Invecchiabili. */
   invecchiabile?: boolean;
+  /** (15/12/2026) Colonna ProdMat (buildings.py, extract_prod_materiali): materiali in tutte e sei
+   *  le durate del menu delle produzioni (missioni "Porta a termine N produzioni da …").
+   *  Modifica & Massimizza › Edifici di produzione. */
+  prodMat?: boolean;
 }
 
 /** True se la produzione dell'edificio NON può essere terminata all'istante
@@ -501,6 +505,7 @@ export function parseBuildingsCsv(csv: string): Building[] {
       imm: getNumber(parts, "IMM"),
       fragments: getText(parts, "Fragments"),
       ...(getText(parts, "Invecchiabile") === "1" ? { invecchiabile: true } : {}),
+      ...(getText(parts, "ProdMat") === "1" ? { prodMat: true } : {}),
       isGreatBuilding: isGreatBuildingId(cityEntityId),
       isInactive: isInactiveBuildingId(cityEntityId),
       isMilitary: isMilitaryBuildingId(cityEntityId),

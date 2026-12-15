@@ -3,6 +3,7 @@
 ## Versione 2.048 (15/12/2026)
 ### Novità
 - Insediamenti: nuovo planner del Giappone (Ottimizza koban e Ottimizza diplomazia)
+- Modifica & Massimizza: opzione "Edifici di produzione" per le missioni degli eventi "Porta a termine N produzioni": le soluzioni tengono in città almeno tanti edifici che producono materiali, costruendo se serve Fabbri dell'Età del Bronzo
 
 ---
 
