@@ -1,5 +1,11 @@
 # Novità di FoE Optimizer
 
+## Versione 2.048 (15/12/2026)
+### Novità
+- Insediamenti: nuovo planner del Giappone (Ottimizza koban e Ottimizza diplomazia)
+
+---
+
 ## Versione 2.047 (14/12/2026)
 ### Novità
 - Modifica & Massimizza: lucchetto sulle righe In città, per impedire a Massimizza di togliere un edificio

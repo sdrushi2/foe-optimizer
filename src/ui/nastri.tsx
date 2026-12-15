@@ -122,7 +122,7 @@ interface Interruttore { attivo: boolean; cambia: () => void }
 /** Insediamenti del gioco nell'ordine del gioco: [contenuto (insediamenti.json e cartella delle
  *  icone), id del planner (null = non ancora gestito), etichetta]. */
 const INSEDIAMENTI_NASTRO: Array<[string, IdInsediamento | null, Parameters<typeof t>[0]]> = [
-  ["vikings", null, "r2Vikings"], ["japanese", null, "r2Japanese"], ["egyptians", null, "r2Egyptians"],
+  ["vikings", null, "r2Vikings"], ["japanese", "giappone", "r2Japanese"], ["egyptians", null, "r2Egyptians"],
   ["aztecs", null, "r2Aztecs"], ["mughals", "mughal", "r2Mughals"], ["polynesia", "polinesia", "r2Polynesia"],
   ["pirates", "pirati", "r2Pirates"],
 ];

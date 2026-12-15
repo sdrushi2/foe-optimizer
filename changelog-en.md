@@ -1,5 +1,11 @@
 # FoE Optimizer Changelog
 
+## Version 2.048 (15/12/2026)
+### New
+- Settlements: new Japan planner (Optimize koban and Optimize diplomacy)
+
+---
+
 ## Version 2.047 (14/12/2026)
 ### New
 - Edit & Maximize: lock on the In city rows, to stop Maximize from removing a building

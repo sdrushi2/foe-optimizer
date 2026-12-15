@@ -4,8 +4,8 @@
 //  Pannello solo da guardare (utente): la prima disposizione da fare in un insediamento appena
 //  fondato, dopo le missioni iniziali e prima della prima produzione di beni da 5 ore. La mappa
 //  dei blocchi di partenza è disegnata come nel planner (MappaSolaLettura), a sinistra i passi
-//  (con il numero di edifici di ogni tipo, contati dalla disposizione; quelli della diplomazia
-//  "facoltativi": non servono alla partenza, utente). I dati stanno in registro.ts
+//  (con il numero di edifici di ogni tipo, contati dalla disposizione; dal 15/12/2026 nessuno è
+//  segnato "facoltativo", utente). I dati stanno in registro.ts
 //  (`partenzaConsigliata`); il planner sotto non cambia.
 // ─────────────────────────────────────────────────────────────────────────────
 
@@ -39,12 +39,10 @@ export default function PartenzaConsigliata({ cfg, uiLang, onChiudi }: { cfg: Co
     // quanti di ogni tipo, nell'ordine della legenda
     const conti = new Map<string, number>();
     for (const p of cfg.partenzaConsigliata ?? []) conti.set(p.id, (conti.get(p.id) ?? 0) + 1);
-    // gli edifici delle sezioni della diplomazia della legenda sono facoltativi
-    const diplomazia = new Set(cfg.categorie.filter((c) => c.icona === "diplomazia").flatMap((c) => c.ids));
     // nell'ordine delle sezioni della legenda (residenziali, beni, diplomazia), poi il resto (le strade)
     const ordine = [...new Set([...cfg.categorie.flatMap((c) => c.ids), ...cfg.edifici.map((b) => b.id)])];
     const elenco = ordine.filter((id) => conti.has(id)).map((id) => cfg.edifici.find((b) => b.id === id)).filter((b): b is BuildingType => !!b)
-      .map((b) => ({ b, n: conti.get(b.id)!, facoltativo: diplomazia.has(b.id) }));
+      .map((b) => ({ b, n: conti.get(b.id)! }));
     return { edificio, righe, colonne, maschera, piazzamenti, elenco };
   }, [cfg]);
   const vuoti = useMemo(() => new Map(), []);
@@ -64,12 +62,11 @@ export default function PartenzaConsigliata({ cfg, uiLang, onChiudi }: { cfg: Co
             <li>
               {L("insPartenzaPasso2")}
               <ul className="mt-1 space-y-0.5">
-                {dati.elenco.map(({ b, n, facoltativo: f }) => (
+                {dati.elenco.map(({ b, n }) => (
                   <li key={b.id} className="flex items-center gap-1.5">
                     <span className="w-6 text-right font-mono font-bold text-slate-100">{n}×</span>
                     <span aria-hidden="true">{b.icon}</span>
                     <span>{b.nome[uiLang]}</span>
-                    {f && <span className="text-slate-500">({L(n === 1 ? "insPartenzaFacoltativo" : "insPartenzaFacoltativi")})</span>}
                   </li>
                 ))}
               </ul>

@@ -447,7 +447,107 @@ const POLINESIA: DefInsediamento = {
   },
 };
 
-const DEFINIZIONI: Record<IdInsediamento, DefInsediamento> = { pirati: PIRATI, mughal: MUGHAL, polinesia: POLINESIA };
+// ── Giappone ────────────────────────────────────────────────────────────────
+// (15/12/2026, utente) Come i Mughal: strade (Sentiero decorato, 200 koban), residenze e diplomatici
+// che producono koban con la strada, diplomatici senza strada (Lanterna, Portali torii, Giardino Zen).
+// Mappa di 24 blocchi: ostacoli della cattura del beta (14 blocchi chiusi, uno con due ostacoli)
+// sovrapposti allo screenshot del gioco, che mostra anche 6 blocchi senza ostacolo (3 in alto a
+// sinistra, 3 in basso a destra) e un buco (riga 3, colonna 2: erba, niente griglia).
+//   colonne 0 1 2 3 4 5
+//   riga 0  . o o A B          A Ambasciata 4×3 nell'angolo in alto a sinistra della base
+//   riga 1  . . o B B o        B base (2×2 blocchi), o con ostacolo, . senza
+//   riga 2    o o o o o
+//   riga 3        . o o
+//   riga 4        o o .
+//   riga 5          . o
+// Il Mercante (V_Japanese_Merchant, fuori griglia) serve per comprare le espansioni: ignorato.
+// Ultima missione: 10 beni per tipo e 2.000 koban, niente da ottimizzare.
+const RIGHE_GIAPPONE: Array<[riga: number, da: number, a: number]> = [
+  [0, 0, 4], [1, 0, 5], [2, 1, 5], [3, 3, 5], [4, 3, 5], [5, 4, 5],
+];
+const BASE_GIAPPONE = ["0:3", "0:4", "1:3", "1:4"];
+const PERMESSI_GIAPPONE = RIGHE_GIAPPONE.flatMap(([r, da, a]) => Array.from({ length: a - da + 1 }, (_, i) => `${r}:${da + i}`));
+
+const EDIFICI_GIAPPONE: Aspetto[] = [
+  { id: "minka", entita: "R_Japanese_Residential1", corto: "giapponeBuildingMinkaShort", fill: "#58d68d", stroke: "#28b463", icon: "🏠" },
+  { id: "shoin", entita: "R_Japanese_Residential2", corto: "giapponeBuildingShoinShort", ...VERDE, icon: "🏠" },
+  { id: "shinden", entita: "R_Japanese_Residential3", corto: "giapponeBuildingShindenShort", fill: "#239b56", stroke: "#1d8348", icon: "🏯" },
+  { id: "soia", entita: "B_Japanese_CulturalGoodsProduction1", corto: "giapponeBuildingSoyShort", ...ROSA, icon: "🫘" },
+  { id: "galleria", entita: "B_Japanese_CulturalGoodsProduction2", corto: "giapponeBuildingGalleryShort", ...ROSA, icon: "🖼️" },
+  { id: "armiere", entita: "B_Japanese_CulturalGoodsProduction3", corto: "giapponeBuildingArmorerShort", ...ROSA, icon: "🛡️" },
+  { id: "strumenti", entita: "B_Japanese_CulturalGoodsProduction4", corto: "giapponeBuildingInstrumentsShort", ...ROSA, icon: "🪕" },
+  { id: "lanterna", entita: "J_Japanese_Diplomacy1", corto: "giapponeBuildingLanternShort", ...AZZURRO, icon: "🏮" },
+  { id: "torii_v", entita: "J_Japanese_Diplomacy2", corto: "giapponeBuildingToriiShort", ...AZZURRO, icon: "⛩️" },
+  { id: "torii_o", entita: "J_Japanese_Diplomacy3", corto: "giapponeBuildingToriiShort", ...AZZURRO, icon: "⛩️" },
+  { id: "zen", entita: "J_Japanese_Diplomacy4", corto: "giapponeBuildingZenShort", ...AZZURRO, icon: "🪨" },
+  { id: "santuario", entita: "J_Japanese_Diplomacy5", corto: "giapponeBuildingShrineShort", ...BLU, icon: "🛕" },
+  { id: "sala", entita: "J_Japanese_Diplomacy6", corto: "giapponeBuildingTeaShort", ...BLU, icon: "🍵" },
+  { id: "dojo", entita: "J_Japanese_Diplomacy7", corto: "giapponeBuildingDojoShort", ...BLU, icon: "🥋" },
+  { id: "sentiero", entita: "S_Japanese_Street1", corto: "mughalBuildingPathShort", fill: "#a8a29e", stroke: "#78716c", icon: "" },
+];
+
+const GIAPPONE: DefInsediamento = {
+  id: "giappone",
+  contenuto: "japanese",
+  municipio: { id: ID_MUNICIPIO, entita: "H_Japanese_Townhall", corto: "giapponeBuildingEmbassyShort", fill: "#ffc107", stroke: "#e0a800", icon: "🏛️" },
+  // posizione di partenza nel gioco: angolo in alto a sinistra della base (cattura del beta)
+  municipioIniziale: { row: 0, col: 0 },
+  edifici: EDIFICI_GIAPPONE,
+  baseBlocchi: BASE_GIAPPONE,
+  blocchiPermessi: PERMESSI_GIAPPONE,
+  baseRighe: 2,
+  baseColonne: 2,
+  importa: {
+    ignorati: [],
+    baseBlocchi: BASE_GIAPPONE,
+    blocchiPermessi: PERMESSI_GIAPPONE,
+    ancora: "generica",
+  },
+  solver: false,
+  // come i Mughal: Santuario, Sala da tè e Dojo producono koban (li dispone l'ottimizzatore);
+  // Lanterna, Portali torii e Giardino Zen non chiedono la strada
+  ottimizzatore: {
+    residenze: ["minka", "shoin", "shinden"], produttori: ["santuario", "sala", "dojo"],
+    senzaStrada: ["lanterna", "torii_v", "torii_o", "zen"], strada: "sentiero",
+    soloDiplomazia: ["santuario", "sala", "dojo", "lanterna", "torii_v", "torii_o", "zen"],
+    diplomazia: {
+      titolo: "giapponeOttimizzaDiplTitle",
+      // tappe e sblocchi dagli advancements del gioco (cattura del beta del 15/12/2026); il Portale
+      // torii sacro (3×1) non è fra le tappe
+      soglie: [30, 60, 100, 140, 198, 254, 315, 381, 453, 530],
+      livelli: ["santuario", "galleria", "shoin", "torii_v", "armiere", "sala", "strumenti", "shinden", "zen", "dojo"],
+      // nuove subito solo le Lanterne (5 secondi); Portali torii (30 min) e Giardino Zen (5 ore) a gradini
+      costruibili: ["lanterna"],
+      pesi: { shoin: 1, shinden: 2 },
+      // nessuna catena dell'Ambasciata nelle definizioni del gioco
+      catene: [],
+    },
+  },
+  sblocchi: {
+    prefisso: "_Japanese_",
+    senzaCasella: ["S_Japanese_Street1"],
+  },
+  // (15/12/2026, utente con lo screenshot) base 8×8 caselle: Ambasciata spostata a sinistra a metà,
+  // 4 Case Minka, 2 Piantagioni di soia, 5 Lanterne e 3 Sentieri; libera la colonna 7 in basso
+  partenzaConsigliata: [
+    { id: ID_MUNICIPIO, row: 2, col: 0 },
+    ...[[0, 0], [0, 3], [5, 2], [6, 0]].map(([row, col]) => ({ id: "minka", row: row!, col: col! })),
+    { id: "soia", row: 0, col: 5 }, { id: "soia", row: 4, col: 4 },
+    ...[[0, 2], [2, 4], [5, 0], [7, 2], [7, 3]].map(([row, col]) => ({ id: "lanterna", row: row!, col: col! })),
+    ...[[1, 2], [3, 4], [5, 1]].map(([row, col]) => ({ id: "sentiero", row: row!, col: col! })),
+  ],
+  // koban di partenza: 5.500 (utente, 15/12/2026). Nel gioco solo i Sentieri costano koban (200)
+  valuta: { etichetta: "giapponeKobanLabel", titolo: "giapponeKobanTitle", iniziale: 5500, titoloIniziale: "giapponeKobanStartTitle" },
+  testi: {
+    comeImportare: "giapponeImportHowToHintPrefix",
+    visitaPrima: "giapponeImportVisitOutpostFirst",
+    helperNonSupportato: "mughalImportHelperUnsupported",
+    nessunMunicipio: "giapponeImportNoTownhall",
+    inSviluppo: "insediamentoInSviluppoGiappone",
+  },
+};
+
+const DEFINIZIONI: Record<IdInsediamento, DefInsediamento> = { pirati: PIRATI, mughal: MUGHAL, polinesia: POLINESIA, giappone: GIAPPONE };
 
 // ── Unione con il catalogo del gioco ────────────────────────────────────────
 
