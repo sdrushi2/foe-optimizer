@@ -5,6 +5,9 @@
 - Insediamenti: nuovo planner del Giappone (Ottimizza koban e Ottimizza diplomazia)
 - Modifica & Massimizza: opzione "Edifici di produzione" per le missioni degli eventi "Porta a termine N produzioni": le soluzioni tengono in città almeno tanti edifici che producono materiali, costruendo se serve Fabbri dell'Età del Bronzo
 
+### Aggiornamenti
+- Modifica & Massimizza: la ricerca prova circa 9 volte più combinazioni al secondo e trova soluzioni migliori nello stesso tempo
+
 ---
 
 ## Versione 2.047 (14/12/2026)

@@ -493,7 +493,8 @@ export default function PannelloTps({ citta, m, candidati, uso, setUso, bersagli
     mappa.current = pr.mp;
     if (!iniziali.length) setSecondiPrima(0);
     setScelta(null); setCercando(true);
-    const quanti = Math.max(1, Math.min(4, (navigator.hardwareConcurrency || 4) - 1));
+    // (15/12/2026) fino a 8 worker (erano 4): ognuno cerca per conto suo con un seme diverso
+    const quanti = Math.max(1, Math.min(8, (navigator.hardwareConcurrency || 4) - 1));
     const liste: SoluzioneTutto[][] = Array.from({ length: quanti }, () => []);
     let finiti = 0;
     const seme0 = Date.now() % 100000;

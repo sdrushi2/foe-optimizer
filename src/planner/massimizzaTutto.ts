@@ -210,57 +210,90 @@ function valutatore(req: RichiestaTutto) {
     }
     return r;
   };
-  const valore = (tolti: readonly number[], messi: readonly number[]) => {
-    const L = [...L0];
-    for (let i = 0; i < tolti.length; i++) { const t = tolti[i]!; if (t && linC[i]) for (let k = 0; k < 4; k++) L[k]! -= t * linC[i]![k]!; }
-    for (let i = 0; i < messi.length; i++) { const m = messi[i]!; if (m) for (let k = 0; k < 4; k++) L[k]! += m * linI[i]![k]!; }
-    L[1] = arrotondaBoost(L[1]!); L[2] = arrotondaBoost(L[2]!);
-    const b = beniA(L[2]!);
+  /** (15/12/2026) tutte le posizioni, per le chiamate senza l'elenco di quelle diverse da zero */
+  const tutteC = req.citta.map((_, i) => i), tutteI = req.inv.map((_, i) => i);
+  /** `idxC`/`idxI`: le posizioni dove `tolti`/`messi` possono non essere zero (lo stato della ricerca le
+   *  tiene aggiornate: si scorrono solo quelle, non centinaia di zeri a ogni prova) */
+  const valore = (tolti: readonly number[], messi: readonly number[], idxC: readonly number[] = tutteC, idxI: readonly number[] = tutteI, stato = false) => {
+    const veloce = stato && interi;
+    // (la parte lineare no: PF, boost e frammenti hanno decimali, 0,01 o 0,6, e sommare e togliere non è esatto)
+    let L0p = L0[0]!, L1 = L0[1]!, L2 = L0[2]!, L3 = L0[3]!;
+    for (const i of idxC) { const t = tolti[i]!, l = linC[i]; if (t && l) { L0p -= t * l[0]!; L1 -= t * l[1]!; L2 -= t * l[2]!; L3 -= t * l[3]!; } }
+    for (const i of idxI) { const m = messi[i]!; if (m) { const l = linI[i]!; L0p += m * l[0]!; L1 += m * l[1]!; L2 += m * l[2]!; L3 += m * l[3]!; } }
+    L1 = arrotondaBoost(L1); L2 = arrotondaBoost(L2);
+    const b = beniA(L2);
     let beni = b.tot + costBeni;
-    for (let i = 0; i < tolti.length; i++) {
+    for (const i of idxC) {
       const t = tolti[i]!;
       if (!t || !statC[i]) continue;
-      if (Number.isNaN(b.c[i]!)) b.c[i] = beniCopia(statC[i]!, L[2]!);
+      if (Number.isNaN(b.c[i]!)) b.c[i] = beniCopia(statC[i]!, L2);
       beni -= t * b.c[i]!;
     }
-    for (let i = 0; i < messi.length; i++) {
+    for (const i of idxI) {
       const m = messi[i]!;
       if (!m) continue;
-      if (Number.isNaN(b.i[i]!)) b.i[i] = beniCopia(req.inv[i]!.s, L[2]!);
+      if (Number.isNaN(b.i[i]!)) b.i[i] = beniCopia(req.inv[i]!.s, L2);
       beni += m * b.i[i]!;
     }
+    const L = [L0p, L1, L2, L3];
     let pf = L[0]! * (1 + L[1]!) + costPf;
     if (req.bersaglio) {
       const tps = L[3]! / 30, r = raccolta(L[1]!, L[2]!);
       pf += tps * r.pf; beni += tps * r.totaleBeni;
     }
-    return { pf, beni, ...militari(tolti, messi) };
+    return { pf, beni, ...militari(tolti, messi, idxC, idxI, veloce) };
   };
   // Campi e IQ: base + copie tolte/messe + i migliori alleati nelle stanze che restano, poi i moltiplicativi
   const mil = req.militare, iqM = mil?.iq, spM = mil?.sped;
   const prefisso = (lista: number[][]) => { const p: number[][] = [[0, 0, 0, 0]]; for (const a of lista) { const u = p[p.length - 1]!; p.push([0, 1, 2, 3].map((i) => u[i]! + (a[i] ?? 0))); } return p; };
   const prefissi = prefisso(mil?.alleati ?? []), prefissiIq = prefisso(iqM?.alleati ?? []), prefissiSp = prefisso(spM?.alleati ?? []);
-  const militari = (tolti: readonly number[], messi: readonly number[]): { campi?: number[]; sped?: number[]; iq?: number[]; azioni?: number } => {
-    if (!mil) return {};
-    const t = [...mil.base], q = iqM ? [...iqM.base] : null, sp = spM ? [...spM.base] : null;
-    let stanze = mil.stanze, azioni = iqM?.azioni ?? 0;
-    const passa = (u: UnitaCitta | UnitaInv, x: number) => {
-      if (u.mil) for (let k = 0; k < 4; k++) t[k]! += x * (u.mil[k] ?? 0);
-      if (sp && u.milS) for (let k = 0; k < 4; k++) sp[k]! += x * (u.milS[k] ?? 0);
-      if (q && u.iq) for (let k = 0; k < 4; k++) q[k]! += x * (u.iq[k] ?? 0);
-      stanze += x * (u.stanze ?? 0); azioni += x * (u.azioni ?? 0);
-    };
-    for (let i = 0; i < tolti.length; i++) if (tolti[i]) passa(req.citta[i]!, -tolti[i]!);
-    for (let i = 0; i < messi.length; i++) if (messi[i]) passa(req.inv[i]!, messi[i]!);
-    const n = Math.max(0, Math.min(prefissi.length - 1, stanze));
-    const conBonus = (v: number[], pct: number[], al: number[]) => v.map((x, k) => { const tot = x + al[k]!; return tot + Math.round(tot * (pct[k] ?? 0) / 100); });
-    return {
-      campi: conBonus(t, mil.pct, prefissi[n]!),
-      ...(sp && spM ? { sped: conBonus(sp, spM.pct, prefissiSp[Math.min(n, prefissiSp.length - 1)]!) } : {}),
-      ...(q && iqM ? { iq: conBonus(q, iqM.pct, prefissiIq[Math.min(n, prefissiIq.length - 1)]!), azioni } : {}),
-    };
+  // (15/12/2026) contributi militari di ogni unità e riga in un solo vettore piatto (Campi 0-3,
+  // Spedizioni 4-7, IQ 8-11, stanze 12, azioni 13): niente funzioni né oggetti a ogni prova
+  const W = 14;
+  const piatto = (lista: ReadonlyArray<UnitaCitta | UnitaInv>) => {
+    const a = new Float64Array(lista.length * W);
+    lista.forEach((u, i) => {
+      const o = i * W;
+      for (let k = 0; k < 4; k++) { a[o + k] = u.mil?.[k] ?? 0; a[o + 4 + k] = u.milS?.[k] ?? 0; a[o + 8 + k] = u.iq?.[k] ?? 0; }
+      a[o + 12] = u.stanze ?? 0; a[o + 13] = u.azioni ?? 0;
+    });
+    return a;
   };
-  return valore;
+  const milC = piatto(req.citta), milI = piatto(req.inv);
+  const acc = new Float64Array(W);
+  const conBonus = (o: number, base: readonly number[], pct: readonly number[], al: readonly number[]) => {
+    const r = new Array<number>(4);
+    for (let k = 0; k < 4; k++) { const tot = base[k]! + acc[o + k]! + al[k]!; r[k] = tot + Math.round(tot * (pct[k] ?? 0) / 100); }
+    return r;
+  };
+  const militari = (tolti: readonly number[], messi: readonly number[], idxC: readonly number[], idxI: readonly number[], veloce: boolean): { campi?: number[]; sped?: number[]; iq?: number[]; azioni?: number } => {
+    if (!mil) return {};
+    if (veloce) acc.set(statoM); else {
+      acc.fill(0);
+      for (const i of idxC) { const x = tolti[i]!; if (x) { const o = i * W; for (let k = 0; k < W; k++) acc[k]! -= x * milC[o + k]!; } }
+      for (const i of idxI) { const x = messi[i]!; if (x) { const o = i * W; for (let k = 0; k < W; k++) acc[k]! += x * milI[o + k]!; } }
+    }
+    const stanze = mil.stanze + acc[12]!;
+    const n = Math.max(0, Math.min(prefissi.length - 1, stanze));
+    const out: { campi?: number[]; sped?: number[]; iq?: number[]; azioni?: number } = { campi: conBonus(0, mil.base, mil.pct, prefissi[n]!) };
+    if (spM) out.sped = conBonus(4, spM.base, spM.pct, prefissiSp[Math.min(n, prefissiSp.length - 1)]!);
+    if (iqM) { out.iq = conBonus(8, iqM.base, iqM.pct, prefissiIq[Math.min(n, prefissiIq.length - 1)]!); out.azioni = iqM.azioni + acc[13]!; }
+    return out;
+  };
+  // (15/12/2026) somme militari dello stato della ricerca tenute aggiornate mossa per mossa (`sposta`):
+  // costano O(1) invece di scorrere le copie cambiate. Solo se tutti i contributi sono interi (lo sono:
+  // Campi, Spedizioni, IQ, stanze, azioni): allora sommare e togliere è esatto e una mossa annullata
+  // riporta proprio gli stessi numeri
+  const interi = milC.every(Number.isInteger) && milI.every(Number.isInteger);
+  const statoM = new Float64Array(W);
+  /** `citta`: cambia `tolti[i]` di `d`; altrimenti `messi[i]` */
+  const sposta = (citta: boolean, i: number, d: number) => {
+    if (!interi || !mil) return;
+    const s = citta ? -d : d, m = citta ? milC : milI, o = i * W;
+    for (let k = 0; k < W; k++) statoM[k]! += s * m[o + k]!;
+  };
+  const azzeraStato = () => { statoM.fill(0); };
+  return { valore, sposta, azzeraStato };
 }
 
 /** (04/12/2026, utente) Quanto pesa una perdita rispetto a un guadagno nel Voto. */
@@ -272,7 +305,7 @@ const PESO_VERDE = 20; // banco del vecchio ALL GREEN (alfa 0,3, 20 s, 3 semi): 
 
 export function massimizzaTutto(req: RichiestaTutto, avviso?: (s: SoluzioneTutto[]) => void): SoluzioneTutto[] {
   const rnd = casuale(req.seme || 1);
-  const valore = valutatore(req);
+  const { valore, sposta, azzeraStato } = valutatore(req);
   const nC = req.citta.length, nI = req.inv.length;
   const zero = valore(new Array(nC).fill(0), new Array(nI).fill(0));
   const archivio = new Map<number, SoluzioneTutto>();
@@ -286,7 +319,28 @@ export function massimizzaTutto(req: RichiestaTutto, avviso?: (s: SoluzioneTutto
   const nFissi = fT.reduce((a, x) => a + x, 0) + fM.reduce((a, x) => a + x, 0);
   /** copie tolte + messe dalla ricerca (le modifiche della soluzione, senza quelle a mano), aggiornato a ogni mossa */
   let nMod = 0;
-  const usate = new Map<string, number>();
+  // (15/12/2026) scorte per indice (prima una Map con le chiavi di testo, a ogni mossa)
+  const risorse = [...new Set([...Object.keys(req.scorte), ...req.inv.flatMap((v) => Object.keys(v.consumo))])];
+  const idRisorsa = new Map(risorse.map((r, k) => [r, k]));
+  const scorte = Float64Array.from(risorse, (r) => req.scorte[r] ?? 0);
+  const usate = new Float64Array(risorse.length);
+  /** (15/12/2026) insiemi di posizioni con aggiunta e tolta in O(1) (per scegliere a caso e per `valore`) */
+  const insieme = (n: number) => {
+    const pos = new Int32Array(n).fill(-1), el: number[] = [];
+    return {
+      el,
+      metti: (i: number, dentro: boolean) => {
+        if (dentro === (pos[i]! >= 0)) return;
+        if (dentro) { pos[i] = el.length; el.push(i); return; }
+        const p = pos[i]!, ultimo = el.pop()!;
+        if (ultimo !== i) { el[p] = ultimo; pos[ultimo] = p; }
+        pos[i] = -1;
+      },
+      svuota: () => { for (const i of el) pos[i] = -1; el.length = 0; },
+    };
+  };
+  /** posizioni con `tolti`/`messi` diversi da zero, e quelle oltre le modifiche a mano (mosse "rimetti" e "togli") */
+  const nzC = insieme(nC), nzI = insieme(nI), extraC = insieme(nC), extraI = insieme(nI);
   let spazio = req.libere - req.strade, pop = req.popOggi;
   // (15/12/2026) Edifici di produzione in città adesso: fissi + quelli delle unità − tolti + messi
   const prodMin = Math.max(0, req.produzione?.minimo ?? 0);
@@ -297,7 +351,7 @@ export function massimizzaTutto(req: RichiestaTutto, avviso?: (s: SoluzioneTutto
   const servonoProd = prodOggi < prodMin;
   /** righe dell'inventario che contano fra gli Edifici di produzione (compreso il jolly, il Fabbro) */
   const righeProd = prodMin > 0 ? req.inv.flatMap((v, i) => ((v.prod ?? 0) > 0 ? [i] : [])) : [];
-  const consumi = req.inv.map((v) => Object.entries(v.consumo));
+  const consumi = req.inv.map((v) => Object.entries(v.consumo).map(([r, per]) => [idRisorsa.get(r)!, per] as const));
   // (07/12/2026, utente) copie in città per famiglia con limite: le fisse + quelle delle unità − tolte + messe
   const famiglie = req.famiglie ?? [];
   const famOggi = famiglie.map((f, k) => f.fisse + req.citta.reduce((s, u) => s + (u.fam === k ? u.ids.length : 0), 0));
@@ -308,7 +362,7 @@ export function massimizzaTutto(req: RichiestaTutto, avviso?: (s: SoluzioneTutto
     const v = req.inv[i]!;
     if (messi[i]! >= v.qty) return false;
     if (v.fam !== undefined && famUsate[v.fam]! >= famiglie[v.fam]!.max) return false;
-    for (const [r, per] of consumi[i]!) if ((usate.get(r) ?? 0) + per > (req.scorte[r] ?? 0) + 1e-9) return false;
+    for (const [r, per] of consumi[i]!) if (usate[r]! + per > scorte[r]! + 1e-9) return false;
     return true;
   };
   // (04/12/2026) diario delle mosse: una mossa rifiutata si annulla al contrario, senza copiare
@@ -318,12 +372,16 @@ export function massimizzaTutto(req: RichiestaTutto, avviso?: (s: SoluzioneTutto
     const v = req.inv[i]!;
     messi[i]! += d; nMod += d; spazio -= d * v.costo; pop += d * v.pop; prodOra += d * (v.prod ?? 0);
     if (v.fam !== undefined) famUsate[v.fam]! += d;
-    for (const [r, per] of consumi[i]!) usate.set(r, (usate.get(r) ?? 0) + d * per);
+    for (const [r, per] of consumi[i]!) usate[r]! += d * per;
+    sposta(false, i, d);
+    nzI.metti(i, messi[i] !== 0); extraI.metti(i, messi[i]! > fM[i]!);
   };
   const togliSenzaDiario = (i: number, d: number) => {
     const u = req.citta[i]!;
     tolti[i]! += d; nMod += d; spazio += d * u.costo; pop -= d * u.pop; prodOra -= d * (u.prod ?? 0);
     if (u.fam !== undefined) famUsate[u.fam]! -= d;
+    nzC.metti(i, tolti[i] !== 0); extraC.metti(i, tolti[i]! > fT[i]!);
+    sposta(true, i, d);
   };
   const metti = (i: number, d: 1 | -1) => { mettiSenzaDiario(i, d); diario.push(1, i, d); };
   const togli = (i: number, d: 1 | -1) => { togliSenzaDiario(i, d); diario.push(0, i, d); };
@@ -396,7 +454,7 @@ export function massimizzaTutto(req: RichiestaTutto, avviso?: (s: SoluzioneTutto
     let x = 0;
     if (minimi && v.iq) {
       x += minimi.azioni > 0 ? Math.max(0, minimi.azioni - (v.azioni ?? 0) - 1e-9) / minimi.azioni : 0;
-      v.iq.forEach((q, k) => { const m = minimi.iq[k]!; if (m > 0) x += Math.max(0, m - q - 1e-9) / m; });
+      for (let k = 0; k < v.iq.length; k++) { const m = minimi.iq[k]!; if (m > 0) x += Math.max(0, m - v.iq[k]! - 1e-9) / m; }
     }
     // (15/12/2026, utente) Edifici di produzione: quanti ne mancano, in proporzione (sempre, anche in
     // `calibra`: lo spazio che prendono c'è comunque). Conta lo stato di adesso, non `v`.
@@ -429,13 +487,22 @@ export function massimizzaTutto(req: RichiestaTutto, avviso?: (s: SoluzioneTutto
     const r = rel(v), n = (k: Chiave) => pesoOb[k] * r[k] / scala[k];
     return { pf: n("pf"), beni: n("beni"), campi: n("campi") + bilanciaC(v), sped: n("sped") + bilanciaS(v), bilC: n("bilC"), bilS: n("bilS") };
   };
+  /** (15/12/2026) la somma delle `parti`, negli stessi passi ma senza creare oggetti (si chiama a ogni prova) */
+  const sommaParti = (v: { pf: number; beni: number; campi?: number[]; sped?: number[] }) => {
+    const c = v.campi && zero.campi ? v.campi : null, s = v.sped && zero.sped ? v.sped : null;
+    const pf = pesoOb.pf * ((v.pf - zero.pf) / pf0) / scala.pf, beni = pesoOb.beni * ((v.beni - zero.beni) / beni0) / scala.beni;
+    const campi = pesoOb.campi * (c ? deltaCampi(c) : 0) / scala.campi + bilanciaC(v);
+    const sped = pesoOb.sped * (s ? deltaSped(s) : 0) / scala.sped + bilanciaS(v);
+    const bilC = pesoOb.bilC * (c ? sqC0 - squilibrio(c) : 0) / scala.bilC, bilS = pesoOb.bilS * (s ? sqS0 - squilibrio(s) : 0) / scala.bilS;
+    return pf + beni + campi + sped + bilC + bilS;
+  };
   const voto = (v: { pf: number; beni: number; campi?: number[]; sped?: number[]; iq?: number[]; azioni?: number }) => {
     let x: number;
     if (solo) x = rel(v)[solo];
-    else { const p = parti(v); x = p.pf + p.beni + p.campi + p.sped + p.bilC + p.bilS; }
+    else x = sommaParti(v);
     return (x - violazione(v) * 2 * (solo ? 1 : amplia)) * SCALA;
   };
-  const punteggio = () => { const v = valore(tolti, messi); return { ...v, p: voto(v) }; };
+  const punteggio = () => { const v = valore(tolti, messi, nzC.el, nzI.el, true) as ReturnType<typeof valore> & { p: number }; v.p = voto(v); return v; };
   // (05/12/2026, utente) togliere una copia dalla città e mettere dall'inventario una copia identica
   // (stesso edificio alla stessa era, stesso spazio e popolazione, stessi PF, Campi e IQ) non cambia
   // niente ma costa un kit Store Building e due modifiche: prima di registrare una soluzione le coppie
@@ -481,11 +548,10 @@ export function massimizzaTutto(req: RichiestaTutto, avviso?: (s: SoluzioneTutto
   })();
   const semplifica = () => {
     let cambiato = false;
-    for (let i = 0; i < nI; i++) {
-      if (!messi[i]) continue;
+    for (const i of [...extraI.el]) {
       for (const j of gemelli[i]!) while (messi[i]! > fM[i]! && tolti[j]! > fT[j]!) { mettiSenzaDiario(i, -1); togliSenzaDiario(j, -1); cambiato = true; }
     }
-    for (let i = 0; i < nI; i++) {
+    for (const i of [...extraI.el]) {
       for (const j of dominanti[i]!) {
         while (messi[i]! > fM[i]! && tolti[j]! > fT[j]!) {
           const prima = punteggio().p;
@@ -554,7 +620,7 @@ export function massimizzaTutto(req: RichiestaTutto, avviso?: (s: SoluzioneTutto
   // ── valore di una copia da sola (per la partenza golosa e per scegliere le mosse)
   const zeroC = new Array<number>(nC).fill(0), zeroI = new Array<number>(nI).fill(0);
   const perCasella = (x: number, costo: number) => x / Math.max(1, costo);
-  let pesoC: number[] = [], pesoI: number[] = [], ordC: number[] = [], ordI: number[] = [];
+  let pesoC: number[] = [], pesoI: number[] = [], ordC: number[] = [], ordI: number[] = [], pcC: number[] = [];
   /** (07/12/2026) pesi e ordini delle copie per il voto di adesso (cambia con `solo` e `scala`) */
   const prepara = () => {
   // (15/12/2026) rispetto alla città senza modifiche: con gli Edifici di produzione la città di partenza
@@ -576,7 +642,8 @@ export function massimizzaTutto(req: RichiestaTutto, avviso?: (s: SoluzioneTutto
     return v - base;   // quanto si guadagna mettendone una
   });
   prodOra = prodVero;
-  ordC = req.citta.map((_, i) => i).sort((a, b) => perCasella(pesoC[a]!, req.citta[a]!.costo) - perCasella(pesoC[b]!, req.citta[b]!.costo));
+  pcC = req.citta.map((u, i) => perCasella(pesoC[i]!, u.costo));
+  ordC = req.citta.map((_, i) => i).sort((a, b) => pcC[a]! - pcC[b]!);
   ordI = req.inv.map((_, i) => i).filter((i) => pesoI[i]! > 0).sort((a, b) => perCasella(pesoI[b]!, req.inv[b]!.costo) - perCasella(pesoI[a]!, req.inv[a]!.costo));
   };
 
@@ -600,13 +667,30 @@ export function massimizzaTutto(req: RichiestaTutto, avviso?: (s: SoluzioneTutto
       metti(scelta, 1); faiPosto(false);
     }
   };
+  /** 8 unità della città diverse, a caso, dalla meno utile per casella */
+  const scelte: number[] = [];
+  const otto = () => {
+    const k = Math.min(8, ordC.length);
+    scelte.length = 0;
+    while (scelte.length < k) {
+      const j = ordC[Math.floor(rnd() * ordC.length)]!;
+      if (scelte.includes(j)) continue;
+      // inserimento in ordine (sono al più 8)
+      let p = scelte.length; scelte.push(j);
+      while (p > 0 && pcC[scelte[p - 1]!]! > pcC[j]!) { scelte[p] = scelte[p - 1]!; p--; }
+      scelte[p] = j;
+    }
+    return scelte;
+  };
   /** Fa posto (spazio e popolazione) togliendo dalla città le copie meno utili per casella. */
   const faiPosto = (casuali: boolean): boolean => {
     let guardia = 0;
     while (!postoOk() && guardia++ < 500) {
-      const lista = casuali ? [...ordC].sort(() => rnd() - 0.5).slice(0, 8).sort((a, b) => perCasella(pesoC[a]!, req.citta[a]!.costo) - perCasella(pesoC[b]!, req.citta[b]!.costo)) : ordC;
-      const i = lista.find((j) => tolti[j]! < req.citta[j]!.ids.length && (pop >= 0 || req.citta[j]!.pop <= 0) && (spazio >= 0 || req.citta[j]!.costo > 0));
-      if (i === undefined) return false;
+      // (15/12/2026) 8 a caso senza mescolare ogni volta tutta la città (era metà del tempo della ricerca)
+      const lista = casuali ? otto() : ordC;
+      let i = -1;
+      for (const j of lista) { const u = req.citta[j]!; if (tolti[j]! < u.ids.length && (pop >= 0 || u.pop <= 0) && (spazio >= 0 || u.costo > 0)) { i = j; break; } }
+      if (i < 0) return false;
       togli(i, 1);
     }
     return valido();
@@ -634,7 +718,7 @@ export function massimizzaTutto(req: RichiestaTutto, avviso?: (s: SoluzioneTutto
   };
 
   const azzera = () => {
-    tolti.fill(0); messi.fill(0); usate.clear(); spazio = req.libere - req.strade; pop = req.popOggi; prodOra = prodOggi; famOggi.forEach((n, k) => { famUsate[k] = n; });
+    tolti.fill(0); messi.fill(0); usate.fill(0); azzeraStato(); nzC.svuota(); nzI.svuota(); extraC.svuota(); extraI.svuota(); spazio = req.libere - req.strade; pop = req.popOggi; prodOra = prodOggi; famOggi.forEach((n, k) => { famUsate[k] = n; });
     // (14/12/2026) le modifiche a mano ci sono sempre e non contano come modifiche della ricerca
     for (let i = 0; i < nC; i++) if (fT[i]) togliSenzaDiario(i, fT[i]!);
     for (let i = 0; i < nI; i++) if (fM[i]) mettiSenzaDiario(i, fM[i]!);
@@ -670,7 +754,9 @@ export function massimizzaTutto(req: RichiestaTutto, avviso?: (s: SoluzioneTutto
   registra(punteggio());
   // ── ricottura: mosse piccole, accettate se migliorano (o a volte se peggiorano poco)
   let temp = Math.max(1, Math.abs(attuale) * 0.02);
-  while (Date.now() < fine) {
+  // (15/12/2026) l'orologio ogni 64 giri, non a ogni giro
+  let giro = 0, adesso = Date.now();
+  while (((giro++ & 63) !== 0 || (adesso = Date.now()) < fine)) {
     diario.length = 0;
     const m = rnd();
     if (m < 0.4 && ordI.length) {
@@ -679,11 +765,11 @@ export function massimizzaTutto(req: RichiestaTutto, avviso?: (s: SoluzioneTutto
       if (puoMettere(i)) { metti(i, 1); faiPosto(true); }
     } else if (m < 0.6) {
       // togli una copia aggiunta
-      const ii = messi.map((n, i) => (n > fM[i]! ? i : -1)).filter((i) => i >= 0);
+      const ii = extraI.el;
       if (ii.length) metti(ii[Math.floor(rnd() * ii.length)]!, -1);
     } else if (m < 0.8) {
       // rimetti in città una copia tolta (se c'è posto)
-      const ii = tolti.map((n, i) => (n > fT[i]! ? i : -1)).filter((i) => i >= 0);
+      const ii = extraC.el;
       if (ii.length) togli(ii[Math.floor(rnd() * ii.length)]!, -1);
     } else {
       // scambio: togli una copia della città a caso e metti una copia dell'inventario
@@ -711,7 +797,7 @@ export function massimizzaTutto(req: RichiestaTutto, avviso?: (s: SoluzioneTutto
       diario.length = 0; ripara(); diario.length = 0;
       attuale = punteggio().p;
     }
-    if (avviso && Date.now() - ultimoAvviso > 500) { ultimoAvviso = Date.now(); avviso(conCampioni()); }
+    if (avviso && (giro & 63) === 0 && adesso - ultimoAvviso > 500) { ultimoAvviso = adesso; avviso(conCampioni()); }
   }
   return conCampioni();
 }
