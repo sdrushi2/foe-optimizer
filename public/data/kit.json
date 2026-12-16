@@ -4983,16 +4983,16 @@
         "it": "Il kit aggiornamento Colosso"
       },
       "steps": [
-        "R_MultiAge_SportBonus19a",
-        "R_MultiAge_SportBonus19b",
-        "R_MultiAge_SportBonus19c",
-        "R_MultiAge_SportBonus19d",
-        "R_MultiAge_SportBonus19e",
-        "R_MultiAge_SportBonus19f",
-        "R_MultiAge_SportBonus19g",
-        "R_MultiAge_SportBonus19h",
-        "R_MultiAge_SportBonus19i",
-        "R_MultiAge_SportBonus19j"
+        "W_MultiAge_SportBonus19a",
+        "W_MultiAge_SportBonus19b",
+        "W_MultiAge_SportBonus19c",
+        "W_MultiAge_SportBonus19d",
+        "W_MultiAge_SportBonus19e",
+        "W_MultiAge_SportBonus19f",
+        "W_MultiAge_SportBonus19g",
+        "W_MultiAge_SportBonus19h",
+        "W_MultiAge_SportBonus19i",
+        "W_MultiAge_SportBonus19j"
       ],
       "icona": "upgrade_kit_colossus-fd35d5ed5"
     },
@@ -5622,16 +5622,16 @@
         "it": "Kit aggiornamento Tesoreria olimpica"
       },
       "steps": [
-        "R_MultiAge_SportBonus20a",
-        "R_MultiAge_SportBonus20b",
-        "R_MultiAge_SportBonus20c",
-        "R_MultiAge_SportBonus20d",
-        "R_MultiAge_SportBonus20e",
-        "R_MultiAge_SportBonus20f",
-        "R_MultiAge_SportBonus20g",
-        "R_MultiAge_SportBonus20h",
-        "R_MultiAge_SportBonus20i",
-        "R_MultiAge_SportBonus20j"
+        "W_MultiAge_SportBonus20a",
+        "W_MultiAge_SportBonus20b",
+        "W_MultiAge_SportBonus20c",
+        "W_MultiAge_SportBonus20d",
+        "W_MultiAge_SportBonus20e",
+        "W_MultiAge_SportBonus20f",
+        "W_MultiAge_SportBonus20g",
+        "W_MultiAge_SportBonus20h",
+        "W_MultiAge_SportBonus20i",
+        "W_MultiAge_SportBonus20j"
       ],
       "icona": "upgrade_kit_olympic_treasury-bbb093769"
     },
@@ -5716,13 +5716,13 @@
         "it": "Aggiornamento Pilastro degli Eroi"
       },
       "steps": [
-        "R_MultiAge_SportBonus17a",
-        "R_MultiAge_SportBonus17b",
-        "R_MultiAge_SportBonus17c",
-        "R_MultiAge_SportBonus17d",
-        "R_MultiAge_SportBonus17e",
-        "R_MultiAge_SportBonus17f",
-        "R_MultiAge_SportBonus17g"
+        "W_MultiAge_SportBonus17a",
+        "W_MultiAge_SportBonus17b",
+        "W_MultiAge_SportBonus17c",
+        "W_MultiAge_SportBonus17d",
+        "W_MultiAge_SportBonus17e",
+        "W_MultiAge_SportBonus17f",
+        "W_MultiAge_SportBonus17g"
       ],
       "icona": "upgrade_kit_pillar-deef1b096"
     },
@@ -6226,16 +6226,16 @@
         "it": "Aggiornamento Tholos degli Idoli"
       },
       "steps": [
-        "R_MultiAge_SportBonus18a",
-        "R_MultiAge_SportBonus18b",
-        "R_MultiAge_SportBonus18c",
-        "R_MultiAge_SportBonus18d",
-        "R_MultiAge_SportBonus18e",
-        "R_MultiAge_SportBonus18f",
-        "R_MultiAge_SportBonus18g",
-        "R_MultiAge_SportBonus18h",
-        "R_MultiAge_SportBonus18i",
-        "R_MultiAge_SportBonus18j"
+        "W_MultiAge_SportBonus18a",
+        "W_MultiAge_SportBonus18b",
+        "W_MultiAge_SportBonus18c",
+        "W_MultiAge_SportBonus18d",
+        "W_MultiAge_SportBonus18e",
+        "W_MultiAge_SportBonus18f",
+        "W_MultiAge_SportBonus18g",
+        "W_MultiAge_SportBonus18h",
+        "W_MultiAge_SportBonus18i",
+        "W_MultiAge_SportBonus18j"
       ],
       "icona": "upgrade_kit_tholos_of_idols-f14756446"
     },
@@ -6303,8 +6303,8 @@
         "it": "Kit aggiornamento Piazza dei Vincitori"
       },
       "steps": [
-        "A_MultiAge_SportBonus17",
-        "A_MultiAge_SportBonus17b"
+        "W_MultiAge_SportBonus17Culture",
+        "W_MultiAge_SportBonus17bCulture"
       ],
       "icona": "upgrade_kit_winners_plaza-3a964ca80"
     },
@@ -6654,7 +6654,7 @@
         "it": "Kit selezione Pilastro degli Eroi"
       },
       "options": [
-        "R_MultiAge_SportBonus17a",
+        "W_MultiAge_SportBonus17a",
         "upgrade_kit_pillar"
       ],
       "icona": "selection_kit_pillar_of_heroes-489d55978"
@@ -6770,7 +6770,7 @@
         "it": "Kit selezione Tholos degli Idoli"
       },
       "options": [
-        "R_MultiAge_SportBonus18a",
+        "W_MultiAge_SportBonus18a",
         "upgrade_kit_tholos_of_idols"
       ],
       "icona": "selection_kit_tholos_of_idols-547738bb4"
@@ -6792,7 +6792,7 @@
         "it": "Kit selezione Colosso"
       },
       "options": [
-        "R_MultiAge_SportBonus19a",
+        "W_MultiAge_SportBonus19a",
         "upgrade_kit_colossus"
       ],
       "icona": "selection_kit_colossus-f28cca823"
@@ -6967,7 +6967,7 @@
         "it": "Kit selezione Tesoreria olimpica"
       },
       "options": [
-        "R_MultiAge_SportBonus20a",
+        "W_MultiAge_SportBonus20a",
         "upgrade_kit_olympic_treasury"
       ],
       "icona": "selection_kit_olympic_treasury-7e565dae3"
@@ -7016,7 +7016,7 @@
         "it": "Kit selezione Piazza dei Vincitori"
       },
       "options": [
-        "A_MultiAge_SportBonus17",
+        "W_MultiAge_SportBonus17Culture",
         "upgrade_kit_winners_plaza"
       ],
       "icona": "selection_kit_winners_plaza-4b314aa84"
@@ -7949,9 +7949,9 @@
         "W_MultiAge_BOWL21C1",
         "W_MultiAge_BOWL21D1",
         "W_MultiAge_BOWL21E1",
-        "R_MultiAge_SportBonus20a",
+        "W_MultiAge_SportBonus20a",
         "upgrade_kit_olympic_treasury",
-        "R_MultiAge_SportBonus19a",
+        "W_MultiAge_SportBonus19a",
         "upgrade_kit_colossus",
         "A_MultiAge_SportBonusSet18",
         "R_MultiAge_SportBonusSet18",
@@ -8042,11 +8042,11 @@
         "upgrade_kit_hippodrome_sphendone",
         "Z_MultiAge_CupBonus1",
         "upgrade_kit_hall_of_fame",
-        "A_MultiAge_SportBonus17",
+        "W_MultiAge_SportBonus17Culture",
         "upgrade_kit_winners_plaza",
         "R_MultiAge_SoccerBonus19a",
         "upgrade_kit_altar_garden",
-        "R_MultiAge_SportBonus18a",
+        "W_MultiAge_SportBonus18a",
         "upgrade_kit_tholos_of_idols"
       ],
       "icona": "selection_kit_epic_CUP23-eb1b641ed"
@@ -12936,6 +12936,41 @@
         "upgrade_kit_mountain_reserve"
       ],
       "icona": "selection_kit_epic_WILD27-29bbdcd29"
+    },
+    "selection_kit_blueprint_gold_5": {
+      "names": {
+        "en": "Gold Blueprint Kit V",
+        "it": "Gold Blueprint Kit V"
+      },
+      "options": []
+    },
+    "selection_kit_blueprint_gold_4": {
+      "names": {
+        "en": "Gold Blueprint Kit IV",
+        "it": "Gold Blueprint Kit IV"
+      },
+      "options": []
+    },
+    "selection_kit_blueprint_gold_3": {
+      "names": {
+        "en": "Gold Blueprint Kit III",
+        "it": "Gold Blueprint Kit III"
+      },
+      "options": []
+    },
+    "selection_kit_blueprint_gold_2": {
+      "names": {
+        "en": "Gold Blueprint Kit II",
+        "it": "Gold Blueprint Kit II"
+      },
+      "options": []
+    },
+    "selection_kit_blueprint_gold_1": {
+      "names": {
+        "en": "Gold Blueprint Kit I",
+        "it": "Gold Blueprint Kit I"
+      },
+      "options": []
     }
   },
   "requiredFragmentsByBuilding": {
