@@ -1452,6 +1452,10 @@ W_MultiAge_GR27A1;Neo Carosello - Lv. 1;Neo Carousel - Lv. 1;0af955535;;19;3x3;1
 W_MultiAge_GR27A2;Neo Carosello - Lv. 2;Neo Carousel - Lv. 2;31b8a1d5a;;19;3x3;;;;1860;;;;;;;83;;;;;;;;;;;280;;;131;;62;193;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 W_MultiAge_GR27B1;Neo Pergola dell'Armonia - Lv. 1;Neo Harmony Arbor - Lv. 1;6feffba78;;19;2x4;1;1;;;;8;;;;;27;;;;;;;;;;;;;;;;60;;37;37;37;37;34;34;;;;;;;;;;;;;;;;;;;;;;;;;
 W_MultiAge_GR27B2;Neo Pergola dell'Armonia - Lv. 2;Neo Harmony Arbor - Lv. 2;b9427fa90;;19;2x4;;;;;;10;;;;;41;;;;;;;;;;;;;;;;97;;57;57;57;57;49;49;;;;;;;;;;;;;;;;;;;;;;;;;
+W_MultiAge_GR27C1;;Neo Gargoyle - Lv. 1;60d8c17f6;;19;1x1;0.5;1;;;;3;;;;;1;;;;;;;;;;;;;;;;;;11;;;17;;;;;;;;;;;;;;;;;;;;;;;;;;;
+W_MultiAge_GR27C2;;Neo Gargoyle - Lv. 2;d8abc1895;;19;1x1;;;;;;3;;;;;1;;;;;;;;;;;;;;;;;;11;;;17;;;;;;;;;;;;;;;;;;;;;;;;;;;
+W_MultiAge_GR27D1;;Neo Tea Pavilion  - Lv. 1;e1bb8f5e0;;19;3x3;1.5;1;;;;10;;;;;32;51;;;;;;;;;;;;;78;;67;67;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+W_MultiAge_GR27D2;;Neo Tea Pavilion - Lv. 2;061909353;;19;3x3;;;;;;13;;;;;50;79;;;;;;;;;;;;;102;;91;91;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 W_MultiAge_HAL15A1;Laboratorio dello scienziato pazzo;Mad Scientist's Lab;P_MultiAge_HalloweenBonus15-9d0c84f78;;19;4x4;2;1;-2;;;;;;;;15;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;1;
 W_MultiAge_HAL15A2;Tana dello Scienziato Pazzo;Mad Scientist’s Den;d20cb537a;;19;4x4;2;1;-2;;;;;;;;50;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;1;
 W_MultiAge_HAL15A3;Covo dello Scienziato Pazzo;Mad Scientist’s Lair;98b6469e4;;19;4x4;;;-2;;;;;;;;150;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;1;

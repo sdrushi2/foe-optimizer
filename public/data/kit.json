@@ -3092,6 +3092,26 @@
       ],
       "icona": "upgrade_kit_GR27B-38c609de7"
     },
+    "upgrade_kit_GR27C": {
+      "names": {
+        "en": "Neo Gargoyle Upgrade Kit"
+      },
+      "steps": [
+        "W_MultiAge_GR27C1",
+        "W_MultiAge_GR27C2"
+      ],
+      "icona": "upgrade_kit_GR27C-977725e6e"
+    },
+    "upgrade_kit_GR27D": {
+      "names": {
+        "en": "Neo Tea Pavilion Upgrade Kit"
+      },
+      "steps": [
+        "W_MultiAge_GR27D1",
+        "W_MultiAge_GR27D2"
+      ],
+      "icona": "upgrade_kit_GR27D-1c886da7e"
+    },
     "upgrade_kit_HAL23A": {
       "names": {
         "en": "Laboratory of Monstrosities Upgrade Kit",
@@ -12936,6 +12956,58 @@
         "upgrade_kit_mountain_reserve"
       ],
       "icona": "selection_kit_epic_WILD27-29bbdcd29"
+    },
+    "selection_kit_GR27C": {
+      "names": {
+        "en": "Neo Gargoyle Selection Kit"
+      },
+      "options": [
+        "W_MultiAge_GR27C1",
+        "upgrade_kit_GR27C"
+      ],
+      "icona": "selection_kit_GR27C-297d00f46"
+    },
+    "selection_kit_GR27D": {
+      "names": {
+        "en": "Neo Tea Pavilion Selection Kit"
+      },
+      "options": [
+        "W_MultiAge_GR27D1",
+        "upgrade_kit_GR27D"
+      ],
+      "icona": "selection_kit_GR27D-8cfb142c3"
+    },
+    "selection_kit_epic_GR27_MA_2": {
+      "names": {
+        "en": "QI 2027 Middle Ages Epic Selection Kit 2"
+      },
+      "options": [
+        "W_MultiAge_GR25I1",
+        "upgrade_kit_GR25I",
+        "W_MultiAge_GR25J1",
+        "upgrade_kit_GR25J",
+        "W_MultiAge_GR26A1",
+        "upgrade_kit_GR26A",
+        "W_MultiAge_GR26B1",
+        "upgrade_kit_GR26B",
+        "W_MultiAge_GR26C1",
+        "upgrade_kit_GR26C",
+        "W_MultiAge_GR26D1",
+        "upgrade_kit_GR26D",
+        "W_MultiAge_GR26E1",
+        "upgrade_kit_GR26E",
+        "W_MultiAge_GR26F1",
+        "upgrade_kit_GR26F",
+        "W_MultiAge_GR26G1",
+        "upgrade_kit_GR26G",
+        "W_MultiAge_GR26H1",
+        "upgrade_kit_GR26H",
+        "W_MultiAge_GR26A1",
+        "upgrade_kit_GR26A",
+        "W_MultiAge_GR26B1",
+        "upgrade_kit_GR26B"
+      ],
+      "icona": "selection_kit_epic_GR27_MA_2-10a1b3025"
     },
     "selection_kit_blueprint_gold_5": {
       "names": {
