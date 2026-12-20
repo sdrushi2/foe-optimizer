@@ -1,5 +1,11 @@
 # Novità di FoE Optimizer
 
+## Versione 2.053 (20/12/2026)
+### Aggiornamenti
+- Ricerca: ogni scheda (e ogni catalogo del Database) ha la sua, cambiando scheda non resta quella dell'altra
+
+---
+
 ## Versione 2.048 (15/12/2026)
 ### Novità
 - Insediamenti: nuovo planner del Giappone (Ottimizza koban e Ottimizza diplomazia)

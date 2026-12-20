@@ -3692,7 +3692,7 @@ export default function App() {
       propria_citta: false,
       inventario: false,
     });
-    setSearchTerm("");
+    setRicerche({});
     // Svuota anche selectedIds: le righe evidenziate in tab Città
     // (row-highlighted) derivano da selectedIds tramite
     // highlightedCityEntityIds — senza questo, il reset filtri lasciava le
@@ -3713,7 +3713,13 @@ export default function App() {
     };
   }, [generalDefense, spedizioniEnabled, spedizioniAttack]);
 
-  const [searchTerm, setSearchTerm] = useState("");
+  // (20/12/2026, utente) Una ricerca per scheda e, nel Database, per catalogo (Edifici, Grandi Edifici,
+  // Kit; gli alleati del database a parte da quelli propri): cambiando scheda non ci si porta dietro la
+  // ricerca di un'altra. `searchTerm`/`setSearchTerm` restano i nomi di sempre, sulla ricerca della scheda aperta.
+  const [ricerche, setRicerche] = useState<Partial<Record<string, string>>>({});
+  const chiaveRicerca = activeTab === "database" ? `database:${catalogo}` : activeTab === "alleati" ? `alleati:${alleatiDaDb ? "db" : "propri"}` : activeTab;
+  const searchTerm = ricerche[chiaveRicerca] ?? "";
+  const setSearchTerm = useCallback((v: string) => setRicerche(r => ({ ...r, [chiaveRicerca]: v })), [chiaveRicerca]);
   // Debounce esplicito (oltre a useDeferredValue) sul valore usato per il
   // filtro pesante: con ~2000 edifici, digitando velocemente una parola
   // (es. "Azalea") ogni lettera intermedia ("a", "az", "aza", ...) farebbe
@@ -3726,7 +3732,15 @@ export default function App() {
   // sola volta, alla fine (o durante una pausa nella digitazione).
   const [debouncedSearchTerm, setDebouncedSearchTerm] = useState("");
   const prevSearchTermRef = useRef("");
+  const prevChiaveRicercaRef = useRef(chiaveRicerca);
   useEffect(() => {
+    // Cambio di scheda o di catalogo: la sua ricerca subito, senza il ritardo pensato per la digitazione
+    if (prevChiaveRicercaRef.current !== chiaveRicerca) {
+      prevChiaveRicercaRef.current = chiaveRicerca;
+      prevSearchTermRef.current = searchTerm;
+      setDebouncedSearchTerm(searchTerm);
+      return;
+    }
     // Cancellare caratteri (o svuotare la ricerca) allarga il set di
     // risultati: l'utente si aspetta di vederlo subito, non ha senso
     // fargli aspettare un debounce pensato per l'opposto (digitare in
@@ -3742,7 +3756,7 @@ export default function App() {
     }
     const timer = setTimeout(() => setDebouncedSearchTerm(searchTerm), 250);
     return () => clearTimeout(timer);
-  }, [searchTerm]);
+  }, [searchTerm, chiaveRicerca]);
   const deferredSearch = useDeferredValue(debouncedSearchTerm);
   // Catalogo › Kit: nomi nella lingua dell'interfaccia e filtri (identità stabili per il componente).
   // (14/12/2026) Sette edifici dei kit sono fuori catalogo (buildings_extra.csv: Statua di Castore,

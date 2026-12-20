@@ -1,5 +1,11 @@
 # FoE Optimizer Changelog
 
+## Version 2.053 (20/12/2026)
+### Update
+- Search: every tab (and every Database catalogue) has its own, switching tabs no longer keeps the other one
+
+---
+
 ## Version 2.048 (15/12/2026)
 ### New
 - Settlements: new Japan planner (Optimize koban and Optimize diplomacy)
