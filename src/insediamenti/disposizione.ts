@@ -6,13 +6,9 @@
 //  all'ora. Niente React: si possono provare anche in node.
 // ─────────────────────────────────────────────────────────────────────────────
 
-import { BLOCK_SIZE, ID_MUNICIPIO, blockKey, cellKey, parseBlockKey, parseCellKey, storageCell, type BuildingType, type Placement } from "./griglia";
+import { BLOCK_SIZE, ID_MUNICIPIO, blockKey, cellKey, parseBlockKey, parseCellKey, storageCell, type Placement } from "./griglia";
 
 export { ID_MUNICIPIO } from "./griglia";
-
-/** Disposizione edifici + piazzamenti usata come punto di ripristino (vedi
- *  lastSolvedRef nel componente). */
-export type SolvedSnapshot = { buildings: BuildingType[]; placements: Placement[] };
 
 /** Trasla dei piazzamenti (coordinate StorageCell) quando cambia il blocco
  *  sbloccato minimo, cioè l'ancora dello spazio storage: stessa traslazione che
@@ -20,29 +16,6 @@ export type SolvedSnapshot = { buildings: BuildingType[]; placements: Placement[
 export function shiftPlacements(list: Placement[], rowDelta: number, colDelta: number): Placement[] {
   if (rowDelta === 0 && colDelta === 0) return list;
   return list.map((placement) => ({ ...placement, row: placement.row + rowDelta, col: placement.col + colDelta }));
-}
-
-/** Toglie da una disposizione i piazzamenti su celle diventate inutilizzabili
- *  (blocco richiuso, nuovo ostacolo), scalando i conteggi dei rispettivi edifici:
- *  il risultato resta una disposizione valida e coerente (stesso principio del
- *  ramo '−' di updateCount: un sottoinsieme di una disposizione valida è valido).
- *  Restituisce null se tra i piazzamenti persi c'è il Municipio, che non si può
- *  togliere: in quel caso il chiamante ripiega sullo stato corrente. */
-export function withoutLostPlacements(snapshot: SolvedSnapshot, isLost: (placement: Placement) => boolean): SolvedSnapshot | null {
-  const lost = snapshot.placements.filter(isLost);
-  if (lost.length === 0) return snapshot;
-  if (lost.some((placement) => placement.buildingId === ID_MUNICIPIO)) return null;
-  const lostCounts = new Map<string, number>();
-  for (const placement of lost) {
-    lostCounts.set(placement.buildingId, (lostCounts.get(placement.buildingId) ?? 0) + 1);
-  }
-  return {
-    buildings: snapshot.buildings.map((building) => ({
-      ...building,
-      count: Math.max(0, building.count - (lostCounts.get(building.id) ?? 0)),
-    })),
-    placements: snapshot.placements.filter((placement) => !isLost(placement)),
-  };
 }
 
 /** Miglior posizione libera per un edificio width×height, con la regola
@@ -197,14 +170,26 @@ export function valuta5hDi(l: Placement[], opt: { residenze: string[]; produttor
 
 export function nonCollegati(placements: Placement[], opt: { strada?: string; senzaStrada: string[] } | undefined): Set<Placement> {
   const out = new Set<Placement>();
+  const tocca = toccaStradaCollegata(placements, opt);
+  if (!tocca) return out;
+  for (const p of placements) {
+    if (p.buildingId === ID_MUNICIPIO || p.buildingId === opt!.strada || opt!.senzaStrada.includes(p.buildingId)) continue;
+    if (!tocca(p)) out.add(p);
+  }
+  return out;
+}
+
+/** (20/12/2026) Le strade collegate all'Ambasciata, calcolate una volta: la funzione dice se un
+ *  rettangolo ne tocca una di lato. null se non c'è niente da collegare (niente strade o Ambasciata). */
+export function toccaStradaCollegata(placements: Placement[], opt: { strada?: string; senzaStrada: string[] } | undefined): ((p: { row: number; col: number; w: number; h: number }) => boolean) | null {
   // (30/11/2026) senza strade (Polinesia) niente da collegare
-  if (!opt?.strada) return out;
+  if (!opt?.strada) return null;
   const amb = placements.find((p) => p.buildingId === ID_MUNICIPIO);
-  if (!amb) return out;
+  if (!amb) return null;
   // chiave numerica di una casella (anche appena fuori dalla mappa: i bordi degli edifici)
   const k = (r: number, c: number) => (r + 1024) * 4096 + c + 1024;
   /** Caselle di lato a un rettangolo (gli angoli no). */
-  const bordo = (p: Placement) => {
+  const bordo = (p: { row: number; col: number; w: number; h: number }) => {
     const out: Array<[number, number]> = [];
     for (let j = 0; j < p.w; j++) out.push([p.row - 1, p.col + j], [p.row + p.h, p.col + j]);
     for (let i = 0; i < p.h; i++) out.push([p.row + i, p.col - 1], [p.row + i, p.col + p.w]);
@@ -221,9 +206,5 @@ export function nonCollegati(placements: Placement[], opt: { strada?: string; se
       if (strade.has(x) && !collegate.has(x)) { collegate.add(x); coda.push([r + dr, c + dc]); }
     }
   }
-  for (const p of placements) {
-    if (p.buildingId === ID_MUNICIPIO || p.buildingId === opt.strada || opt.senzaStrada.includes(p.buildingId)) continue;
-    if (!bordo(p).some(([r, c]) => collegate.has(k(r, c)))) out.add(p);
-  }
-  return out;
+  return (p) => bordo(p).some(([r, c]) => collegate.has(k(r, c)));
 }

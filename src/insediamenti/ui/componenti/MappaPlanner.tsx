@@ -31,7 +31,6 @@ export interface PropsMappaPlanner {
   hasImportedCity: boolean;
   importedExpansions: Set<string>;
   importedObstacleCells: Set<string>;
-  isSolving: boolean;
   mappaFissa: boolean;
   minDisplayBlockCol: number;
   minDisplayBlockRow: number;
@@ -53,7 +52,7 @@ export interface PropsMappaPlanner {
   unlockedBlocks: Set<string>;
 }
 
-export default function MappaPlanner({ ALLOWED_BLOCK_SET, MUNICIPIO, addExpansion, buildings, canEditGrid, canMovePlacementTo, canSwapPlacements, cancelDrag, candidateExpansionBlocks, statoConfronto, dragTargetCell, draggedPlacement, editMode, finishDrag, gridCols, gridContainerRef, gridMask, gridRows, gridWrapperRef, gridWrapperSize, handlePlacementPointerDown, handlePlacementPointerMove, hasImportedCity, importedExpansions, importedObstacleCells, isSolving, mappaFissa, minDisplayBlockCol, minDisplayBlockRow, minUnlockedBlockCol, minUnlockedBlockRow, municipioBlockKeys, nonRemovableExpansionKeys, obstacles, placements, removableExpansionKeys, removeExpansion, removeObstacle, removePlacement, rimettiOstacolo, scollegati, suppressClickAfterDragRef, toggleObstacle, uiLang, unlockedBlocks }: PropsMappaPlanner) {
+export default function MappaPlanner({ ALLOWED_BLOCK_SET, MUNICIPIO, addExpansion, buildings, canEditGrid, canMovePlacementTo, canSwapPlacements, cancelDrag, candidateExpansionBlocks, statoConfronto, dragTargetCell, draggedPlacement, editMode, finishDrag, gridCols, gridContainerRef, gridMask, gridRows, gridWrapperRef, gridWrapperSize, handlePlacementPointerDown, handlePlacementPointerMove, hasImportedCity, importedExpansions, importedObstacleCells, mappaFissa, minDisplayBlockCol, minDisplayBlockRow, minUnlockedBlockCol, minUnlockedBlockRow, municipioBlockKeys, nonRemovableExpansionKeys, obstacles, placements, removableExpansionKeys, removeExpansion, removeObstacle, removePlacement, rimettiOstacolo, scollegati, suppressClickAfterDragRef, toggleObstacle, uiLang, unlockedBlocks }: PropsMappaPlanner) {
   // (28/11/2026) ostacoli disegnati a coppie (2×1 / 1×2, come nel gioco), in coordinate display
   const chiaveOstacolo = (r: number, c: number) =>
     cellKey(displayToStorageCell(displayCell(r, c), minDisplayBlockRow, minDisplayBlockCol, minUnlockedBlockRow, minUnlockedBlockCol));
@@ -311,18 +310,13 @@ export default function MappaPlanner({ ALLOWED_BLOCK_SET, MUNICIPIO, addExpansio
                 {/* Il corpo dell'edificio serve solo a trascinare (sposta/scambia):
                     l'eliminazione passa esclusivamente da questa X, visibile solo in
                     hover, per evitare rimozioni accidentali con un click distratto.
-                    !isSolving: removePlacement ha già il guard su canEditGrid (che
-                    include !isSolving) e quindi il click sarebbe comunque no-op, ma
-                    senza nascondere la X qui il pulsante restava visibile e cliccabile
-                    durante una ricerca in corso — stesso problema di UX del pulsante
-                    '-' sui conteggi, corretto per coerenza.
                     ⚠️ pointer-events-none finché non è visibile: Tailwind v4 avvolge
                     group-hover in @media (hover:hover), quindi su touch opacity-0 non
                     diventava mai opacity-100 ma il pulsante restava toccabile — un
                     tap sull'angolo in alto a destra eliminava l'edificio senza che
                     si vedesse nulla (bug corretto settembre 2026). Ora su touch la X
                     non c'è: si elimina col '−' della lista edifici. */}
-                {!isMunicipio && !mappaFissa && editMode === "obstacle" && !isSolving && (
+                {!isMunicipio && !mappaFissa && editMode === "obstacle" && (
                   <button
                     type="button"
                     title={t("piratiDeleteBuildingTitle", uiLang)}

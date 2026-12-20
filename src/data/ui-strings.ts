@@ -776,7 +776,6 @@ const UI_STRINGS = {
   usoOttAria: { it: (n: string) => `${n} usato dagli ottimizzatori`, en: (n: string) => `${n} used by the optimizers` },
   tenutoAria: { it: (n: string) => `Tieni ${n} in città`, en: (n: string) => `Keep ${n} in the city` },
   r2PiOttimizza: { it: (v: string) => `Ottimizza ${v.toLowerCase()}`, en: (v: string) => `Optimize ${v.toLowerCase()}` },
-  r2PiOttimizzatoreInArrivo: { it: "In arrivo: l'ottimizzatore di questo insediamento è in sviluppo", en: "Coming soon: the optimizer of this settlement is in development" },
   r2PiOttimizzaTitle: {
     it: "Cerca la disposizione con più rupie e meno strade: scegli prima nella legenda quante manifatture mettere, le residenze le aggiunge lui (solo quelle sbloccate). Propone una soluzione per ogni numero di strade e continua finché non premi Pausa",
     en: "Looks for the layout with the most rupees and the fewest roads: first choose in the legend how many factories to place, it adds the residences itself (unlocked ones only). It suggests one solution for each number of roads and keeps going until you press Pause",
@@ -1045,9 +1044,6 @@ const UI_STRINGS = {
   mughalBuildingPathShort: { it: "", en: "" },
   r2GrpCalc: { it: "Calcolo", en: "Calculation" },
   r2GrpExpansions: { it: "Espansioni", en: "Expansions" },
-  r2PiSolve: { it: "Risolvi", en: "Solve" },
-  r2PiStop: { it: "Stop", en: "Stop" },
-  r2PiAuto: { it: "Auto", en: "Auto" },
   r2PiUndo: { it: "Annulla", en: "Undo" },
   r2PiReset: { it: "Reset", en: "Reset" },
   r2PiAddExp: { it: "Aggiungi", en: "Add" },
@@ -2878,25 +2874,14 @@ const UI_STRINGS = {
   },
 
   // ── Tab Pirati: toolbar (insediamenti/ui/PlannerInsediamento.tsx) ──────────────────
-  piratiSolveLabel: { it: "Risolvi", en: "Solve" },
-  piratiStopLabel: { it: "Stop", en: "Stop" },
-  piratiAutoLabel: { it: "AUTO", en: "AUTO" },
-  piratiAutoTitle: {
-    it: "AUTO: quando aggiungi un edificio che non trova subito posto, prova a risolvere da sola; se non riesce, toglie quell'edificio.",
-    en: "AUTO: when you add a building that doesn't immediately find a spot, it tries to solve automatically; if it still fails, it removes that building.",
-  },
-  piratiUndoLabel: { it: "Undo", en: "Undo" },
   piratiUndoTitle: {
     it: "Torna allo stato subito dopo l'ultimo import (o allo stato vuoto se non hai ancora importato)",
     en: "Revert to the state right after the last import (or the empty state if you haven't imported yet)",
   },
-  piratiResetLabel: { it: "Reset", en: "Reset" },
   piratiResetTitle: {
     it: "Riporta l'insediamento a com'è nel gioco: dall'estensione FoE Optimizer Bridge se ce l'ha, altrimenti dall'ultimo import; senza nessun import, allo scenario vuoto. Le modifiche e le soluzioni vanno perse",
     en: "Brings the settlement back to how it is in the game: from the FoE Optimizer Bridge extension if it has it, otherwise from the last import; with no import, to the empty scenario. Changes and solutions are lost",
   },
-  piratiAddExpLabel: { it: "+ EXP", en: "+ EXP" },
-  piratiRemoveExpLabel: { it: "− EXP", en: "− EXP" },
   piratiAddExpTitle: {
     it: "Sblocca una nuova espansione (area 4x4) dell'Insediamento",
     en: "Unlock a new expansion (4x4 area) of the Outpost",
@@ -2913,11 +2898,6 @@ const UI_STRINGS = {
     it: "Nessuna espansione richiudibile al momento",
     en: "No expansion can be closed right now",
   },
-  piratiStepsLabel: { it: "Stati", en: "States" },
-  piratiStepsCountLabel: {
-    it: (n: number) => `${n.toLocaleString()} passi`,
-    en: (n: number) => `${n.toLocaleString()} steps`,
-  },
   piratiAreaLabel: { it: "Area", en: "Area" },
   piratiAreaOccupiedTitle: { it: "Area libera; tra parentesi occupata/totale", en: "Free area; in brackets occupied/total" },
   piratiAreaOccupiedWithObstaclesTitle: {
@@ -2926,27 +2906,6 @@ const UI_STRINGS = {
   },
   piratiPopLabel: { it: "Pop", en: "Pop" },
   piratiPopOccupiedTitle: { it: "Popolazione libera; tra parentesi usata/disponibile", en: "Free population; in brackets used/available" },
-  piratiTimedOutMessage: {
-    it: "Tempo massimo superato, nessuna soluzione trovata",
-    en: "Maximum time exceeded, no solution found",
-  },
-  piratiInterruptedMessage: { it: "Ricerca interrotta", en: "Search interrupted" },
-  piratiSolverCrashed: {
-    it: "Errore imprevisto durante la ricerca: ripristinata l'ultima disposizione valida (dettagli nella console del browser)",
-    en: "Unexpected error during the search: restored the last valid layout (details in the browser console)",
-  },
-  piratiRestoredLastSolutionMessage: {
-    it: "Nessuna soluzione trovata: ripristinata l'ultima disposizione valida",
-    en: "No solution found: restored the last valid layout",
-  },
-  piratiImportBlockedWhileSolving: {
-    it: "Attendi la fine della ricerca (o premi Stop) prima di importare",
-    en: "Wait for the search to finish (or press Stop) before importing",
-  },
-  piratiRestoredLastSolutionCutoffMessage: {
-    it: "Nessuna soluzione trovata entro il limite di tentativi (potrebbe comunque esisterne una): ripristinata l'ultima disposizione valida",
-    en: "No solution found within the attempt limit (one may still exist): restored the last valid layout",
-  },
   piratiAreaExcessiveMessage: { it: "Area eccessiva", en: "Area exceeded" },
   piratiPopInsufficientMessage: { it: "Popolazione insufficiente", en: "Insufficient population" },
   insPremiOttimizza: { it: (cmd: string) => `Disposizione cambiata: premi ${cmd}`, en: (cmd: string) => `Layout changed: press ${cmd}` },

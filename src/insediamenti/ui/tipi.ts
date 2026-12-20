@@ -8,7 +8,6 @@
 
 import type { Baseline, BuildingType, Placement } from "../griglia";
 import type { StatoSblocchi } from "../importa/sblocchi";
-import type { SolvedSnapshot } from "../disposizione";
 
 /**
  * Handle imperativo esposto a App.tsx: la bacchetta magica dell'header
@@ -64,8 +63,6 @@ export type FotoPlanner = {
   importedObstacleCells: Set<string>;
   baseline: Baseline;
   hasImportedCity: boolean;
-  lastSolved: SolvedSnapshot;
-  stats: { steps: number; time: number } | null;
   /** Modifiche a mano rispetto all'ultimo import al momento della foto. */
   modificato: boolean;
 };

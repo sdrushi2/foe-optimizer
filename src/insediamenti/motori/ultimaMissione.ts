@@ -62,6 +62,8 @@ export interface RichiestaUltima {
   tempoMs: number;
   /** (08/12/2026, utente) Blocca l'Ambasciata: resta dove è nel gioco (si prova solo quella posizione) */
   ambasciataFissa?: { row: number; col: number };
+  /** (20/12/2026) Solo queste posizioni dell'Ambasciata (per dividere il lavoro fra i worker). */
+  posizioni?: Array<{ row: number; col: number }>;
 }
 
 interface PezzoUltima { id: string; row: number; col: number; w: number; h: number }
@@ -94,7 +96,7 @@ export interface SoluzioneUltima {
 const NODI_RIEMPITIVI = 3000;
 /** Prima passata: nodi per incastro e posizioni dell'Ambasciata provate; poi, finché c'è tempo, altre
  *  passate con più nodi e più posizioni (tengono le soluzioni migliori). */
-const NODI_INCASTRO = 30000;
+const NODI_INCASTRO = 30000, NODI_MASSIMI = 3_000_000;
 const POSIZIONI_MIGLIORI = 6;
 /** Soluzioni con più primi grandi oltre la prima che arriva alla soglia (più margine per i sentieri). */
 const SOLUZIONI_OLTRE = 4;
@@ -353,7 +355,7 @@ function nucleoUltima(req: RichiestaUltima, progresso?: (s: SoluzioneUltima[]) =
   const maxRiemp = riempitivi.length ? Math.max(...riempitivi.map((t) => t.dipl)) : 0;
 
   // 1) posizioni dell'Ambasciata: le migliori con i soli riempitivi
-  const posizioni = req.ambasciataFissa ? [req.ambasciataFissa] : posizioniAmbasciataDipl(req);
+  const posizioni = req.posizioni ?? (req.ambasciataFissa ? [req.ambasciataFissa] : posizioniAmbasciataDipl(req));
   const valutate = posizioni.map((amb) => {
     const b = preparaBase(req, amb);
     const r = incastra(req, b, [], riempitivi, NODI_RIEMPITIVI) ?? [];
@@ -444,10 +446,37 @@ function nucleoUltima(req: RichiestaUltima, progresso?: (s: SoluzioneUltima[]) =
   }
   };
   // passate sempre più approfondite finché c'è tempo
+  // (20/12/2026) arrivati al massimo dei nodi e di tutte le posizioni, una passata basta: le altre
+  // sarebbero identiche (prima si rifaceva sempre la stessa fino allo scadere del tempo)
   for (let giro = 0; !scaduto(); giro++) {
+    const ultima = nodiIncastro >= NODI_MASSIMI && migliori.length >= valutate.length;
     passata();
-    nodiIncastro = Math.min(nodiIncastro * 3, 3_000_000);
+    if (ultima) break;
+    nodiIncastro = Math.min(nodiIncastro * 3, NODI_MASSIMI);
     migliori = valutate.slice(0, Math.min(valutate.length, POSIZIONI_MIGLIORI * (giro + 2)));
   }
   return risultato();
+}
+
+/** (20/12/2026) Unisce le soluzioni di più worker (ognuno con una parte delle posizioni): per ogni
+ *  numero di primi grandi quella con meno secondi grandi (a parità, più diplomazia), la soluzione con
+ *  l'attesa più corta (la più corta fra quelle trovate) e, se nessuno arriva alla soglia, quella con
+ *  più diplomazia. Come `ultimaMissione` per un worker solo. */
+export function unisciUltima(liste: SoluzioneUltima[][], soglia: number): SoluzioneUltima[] {
+  let breve: SoluzioneUltima | null = null, massima: SoluzioneUltima | null = null;
+  const perK = new Map<string, SoluzioneUltima>();
+  const secondiDi = (s: SoluzioneUltima) => Number(s.chiave.slice(1));
+  for (const l of liste) for (const s of l) {
+    if (s.chiave.startsWith("t")) {
+      if (!breve || secondiDi(s) < secondiDi(breve) || (secondiDi(s) === secondiDi(breve) && s.diplomazia > breve.diplomazia)) breve = s;
+    } else if (s.diplomazia >= soglia) {
+      const p = perK.get(s.chiave);
+      if (!p || s.secondi < p.secondi || (s.secondi === p.secondi && s.diplomazia > p.diplomazia)) perK.set(s.chiave, s);
+    } else if (!massima || s.diplomazia > massima.diplomazia) massima = s;
+  }
+  const altre = perK.size ? [...perK.values()].sort((a, z) => a.primi - z.primi) : massima ? [massima] : [];
+  if (!breve) return altre;
+  const firma = (s: SoluzioneUltima) => JSON.stringify(Object.entries(s.conti).sort()) + s.diplomazia;
+  const fb = firma(breve);
+  return [breve, ...altre.filter((s) => firma(s) !== fb)];
 }

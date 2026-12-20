@@ -24,15 +24,14 @@ export interface PropsLegenda {
   cfg: ConfigInsediamento;
   costiValuta: Record<string, number>;
   hasStatsWarning: boolean;
-  isSolving: boolean;
   maxArea: number;
   sbloccato: (cityentityId: string | undefined) => boolean;
   totalArea: number;
   uiLang: UiLang;
-  updateCount: (id: string, delta: number) => Promise<void>;
+  updateCount: (id: string, delta: number) => void;
 }
 
-export default function Legenda({ buildingCategories, buildings, tenuto, cambiaTenuto, escluso, cambiaEscluso, canEditGrid, cfg, costiValuta, hasStatsWarning, isSolving, maxArea, sbloccato, totalArea, uiLang, updateCount }: PropsLegenda) {
+export default function Legenda({ buildingCategories, buildings, tenuto, cambiaTenuto, escluso, cambiaEscluso, canEditGrid, cfg, costiValuta, hasStatsWarning, maxArea, sbloccato, totalArea, uiLang, updateCount }: PropsLegenda) {
   return (
     <>
       <section
@@ -90,14 +89,14 @@ export default function Legenda({ buildingCategories, buildings, tenuto, cambiaT
                       </td>
                     </tr>
                     {categoryBuildings.map((building) => {
-                      // canEditGrid (non solo !isSolving): aggiungere un edificio può
+                      // canEditGrid: aggiungere un edificio può
                       // innescare l'auto-piazzamento (findAutoPlacement), che legge la
                       // griglia in coordinate storage — va quindi bloccato fuori da
                       // editMode 'obstacle' esattamente come le altre azioni sulla griglia.
                       // (30/11/2026, utente) con l'ottimizzatore della valuta le residenze le rimette lui:
                       // conta solo lo spazio di Ambasciata e manifatture (posto e popolazione li verifica
                       // l'ottimizzatore)
-                      const ottValuta = !!cfg.ottimizzatore && !cfg.ottimizzatore.inArrivo?.includes("produzione");
+                      const ottValuta = !!cfg.ottimizzatore;
                       const areaFisse = ottValuta
                         ? cfg.municipio.width * cfg.municipio.height + buildings.reduce((s, b) => s + (cfg.ottimizzatore!.residenze.includes(b.id) || cfg.ottimizzatore!.produttori.includes(b.id) || b.id === cfg.ottimizzatore!.strada ? 0 : b.width * b.height * b.count), 0)
                         : totalArea;
@@ -112,8 +111,7 @@ export default function Legenda({ buildingCategories, buildings, tenuto, cambiaT
                       // sblocchi: casella per gli edifici che si sbloccano; bloccato = riga in grigio
                       // (si può aggiungere lo stesso, per pianificare; l'ottimizzatore no)
                       const id = building.cityentityId;
-                      // (30/11/2026) ottimizzatore della valuta in arrivo: − / + e caselle su tutto, come senza ottimizzatori
-                      const opt = cfg.ottimizzatore?.inArrivo?.includes("produzione") ? undefined : cfg.ottimizzatore;
+                      const opt = cfg.ottimizzatore;
                       const diplomazia = !!opt?.soloDiplomazia.includes(building.id);
                       // (28/11/2026) Mughal: − / + solo sulle manifatture (quante ne vuole Ottimizza)
                       const soloNumero = diplomazia || !!opt?.residenze.includes(building.id);
@@ -179,13 +177,10 @@ export default function Legenda({ buildingCategories, buildings, tenuto, cambiaT
                             <div className="flex items-center justify-end gap-1">
                               <button
                                 onClick={() => updateCount(building.id, -1)}
-                                // isSolving: manca dal solo count<=0 usato altrove (updateCount
-                                // già ignora il click con isSolving, ma senza disabled qui il
-                                // pulsante restava visivamente cliccabile durante una ricerca).
-                                disabled={building.count <= 0 || isSolving}
+                                disabled={building.count <= 0}
                                 className={cx(
                                   "w-5 h-5 flex items-center justify-center rounded text-xs transition-colors",
-                                  building.count <= 0 || isSolving
+                                  building.count <= 0
                                     ? "bg-slate-800 text-slate-600 cursor-not-allowed"
                                     : "bg-slate-700 hover:bg-slate-600 text-white"
                                 )}

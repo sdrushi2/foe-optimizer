@@ -1,8 +1,8 @@
 // Griglia del planner: dimensioni, blocchi sbloccati, maschera, espansioni + / − e ostacoli (28/11/2026, tolta da PlannerInsediamento.tsx)
-import { BLOCK_SIZE, DIRECTIONS, type Placement, blockKey, cellKey, layoutStatus, parseBlockKey, parseCellKey, storageCell, type BuildingType, type EditMode } from "../../griglia";
-import { type SolvedSnapshot, layoutAfterBlockRemoval, shiftPlacements, withoutLostPlacements } from "../../disposizione";
+import { BLOCK_SIZE, DIRECTIONS, type Placement, blockKey, cellKey, parseBlockKey, parseCellKey, storageCell, type BuildingType, type EditMode } from "../../griglia";
+import { layoutAfterBlockRemoval, shiftPlacements } from "../../disposizione";
 import { type UiLang, t } from "../../../data/ui-strings";
-import { type Dispatch, type RefObject, type SetStateAction, useEffect, useMemo, useRef, useState } from "react";
+import { type Dispatch, type SetStateAction, useEffect, useMemo, useRef, useState } from "react";
 
 
 export interface DipendenzeGriglia {
@@ -17,23 +17,19 @@ export interface DipendenzeGriglia {
   MUNICIPIO: BuildingType;
   importedExpansions: Set<string>;
   isRemovableExpansion: (e: Set<string>, k: string) => boolean;
-  isSolving: boolean;
   setObstacles: Dispatch<SetStateAction<Set<string>>>;
   hasImportedCity: boolean;
   obstacles: Set<string>;
-  lastSolvedRef: RefObject<SolvedSnapshot>;
-  buildings: BuildingType[];
   setPlacements: Dispatch<SetStateAction<Placement[]>>;
   importedObstacleCells: Set<string>;
   setImportedObstacleCells: Dispatch<SetStateAction<Set<string>>>;
   setExpansions: Dispatch<SetStateAction<Set<string>>>;
   setEditMode: Dispatch<SetStateAction<EditMode>>;
-  setStatus: Dispatch<SetStateAction<"idle" | "solving" | "success" | "interrupted">>;
   setImportMessage: Dispatch<SetStateAction<{ kind: "success" | "error"; text: string; } | null>>;
   uiLang: UiLang;
 }
 
-export function useGriglia({ buildUnlockedBlockSet, expansions, ALLOWED_BLOCK_KEYS, editMode, BASE_BLOCK_ROWS, BASE_BLOCK_COLS, ALLOWED_BLOCK_SET, placements, MUNICIPIO, importedExpansions, isRemovableExpansion, isSolving, setObstacles, hasImportedCity, obstacles, lastSolvedRef, buildings, setPlacements, importedObstacleCells, setImportedObstacleCells, setExpansions, setEditMode, setStatus, setImportMessage, uiLang }: DipendenzeGriglia) {
+export function useGriglia({ buildUnlockedBlockSet, expansions, ALLOWED_BLOCK_KEYS, editMode, BASE_BLOCK_ROWS, BASE_BLOCK_COLS, ALLOWED_BLOCK_SET, placements, MUNICIPIO, importedExpansions, isRemovableExpansion, setObstacles, hasImportedCity, obstacles, setPlacements, importedObstacleCells, setImportedObstacleCells, setExpansions, setEditMode, setImportMessage, uiLang }: DipendenzeGriglia) {
   // Misurato via ResizeObserver perché il solo CSS non basta: con max-width +
   // max-height + aspect-ratio il browser clampa solo l'altezza e deforma le celle
   // invece di ricalcolare la larghezza. Con le dimensioni reali del wrapper
@@ -162,7 +158,7 @@ export function useGriglia({ buildUnlockedBlockSet, expansions, ALLOWED_BLOCK_KE
   // coordinate storage: fuori da 'obstacle' le due ancore differiscono (vedi
   // StorageCell/DisplayCell) e quelle coordinate non sono valide. Centralizzato
   // apposta: sparso per i vari punti di interazione era facile dimenticarlo.
-  const canEditGrid = editMode === "obstacle" && !isSolving;
+  const canEditGrid = editMode === "obstacle";
 
   // Gli ostacoli rappresentano gli Impediment reali della città, popolati
   // dall'import: dopo un import ha senso poterli solo rimuovere (mai
@@ -213,30 +209,16 @@ export function useGriglia({ buildUnlockedBlockSet, expansions, ALLOWED_BLOCK_KE
     if (placements.some(coversCell)) return;
 
     const key = cellKey(storage);
-    const isAddingObstacle = !obstacles.has(key);
     setObstacles((previous) => {
       const next = new Set(previous);
       if (next.has(key)) next.delete(key);
       else next.add(key);
       return next;
     });
-
-    // Il nuovo ostacolo è libero nella disposizione a schermo, ma può cadere su
-    // una cella usata dall'ultima soluzione valida quando le due non coincidono
-    // (es. edificio eliminato o spostato mentre lo stato era "idle"): senza
-    // questo, il prossimo ripristino rimetterebbe un edificio sopra l'ostacolo.
-    // Se a perdersi fosse il Municipio si ripiega sullo stato a schermo, che
-    // l'ostacolo per costruzione non tocca.
-    if (isAddingObstacle) {
-      lastSolvedRef.current = withoutLostPlacements(lastSolvedRef.current, coversCell) ?? {
-        buildings: buildings.map((building) => ({ ...building })),
-        placements,
-      };
-    }
   };
 
   const addExpansion = (blockRow: number, blockCol: number) => {
-    if (isSolving || !canAddExpansion(blockRow, blockCol)) return;
+    if (!canAddExpansion(blockRow, blockCol)) return;
 
     const nextExpansions = new Set(expansions);
     nextExpansions.add(blockKey(blockRow, blockCol));
@@ -249,11 +231,6 @@ export function useGriglia({ buildUnlockedBlockSet, expansions, ALLOWED_BLOCK_KE
 
     if (rowDelta !== 0 || colDelta !== 0) {
       setPlacements((previous) => shiftPlacements(previous, rowDelta, colDelta));
-      // Stesso spazio storage di placements (vedi lastSolvedRef): va traslato insieme.
-      lastSolvedRef.current = {
-        buildings: lastSolvedRef.current.buildings,
-        placements: shiftPlacements(lastSolvedRef.current.placements, rowDelta, colDelta),
-      };
     }
     // Ripristina gli ostacoli importati per il blocco appena sbloccato (nel caso fossero
     // stati ripuliti da una precedente removeExpansion su questo stesso blocco), poi
@@ -295,8 +272,6 @@ export function useGriglia({ buildUnlockedBlockSet, expansions, ALLOWED_BLOCK_KE
   };
 
   const removeExpansion = (blockRow: number, blockCol: number) => {
-    if (isSolving) return;
-
     const key = blockKey(blockRow, blockCol);
     if (!removableExpansionKeys.has(key)) return;
 
@@ -306,12 +281,6 @@ export function useGriglia({ buildUnlockedBlockSet, expansions, ALLOWED_BLOCK_KE
     const removedColEnd = removedColStart + BLOCK_SIZE;
     const isCellInRemovedBlock = (row: number, col: number) =>
       row >= removedRowStart && row < removedRowEnd && col >= removedColStart && col < removedColEnd;
-    const overlapsRemovedBlock = (placement: Placement) => (
-      placement.row < removedRowEnd &&
-      placement.row + placement.h > removedRowStart &&
-      placement.col < removedColEnd &&
-      placement.col + placement.w > removedColStart
-    );
 
     const nextExpansions = new Set(expansions);
     nextExpansions.delete(key);
@@ -336,22 +305,6 @@ export function useGriglia({ buildUnlockedBlockSet, expansions, ALLOWED_BLOCK_KE
       rowDelta,
       colDelta,
     });
-
-    // Ultima soluzione valida (vedi lastSolvedRef). Se gli edifici spostati hanno
-    // trovato tutti posto e la disposizione risultante è completa, diventa lei la
-    // nuova ultima soluzione valida. Altrimenti si tiene la precedente, tolti i
-    // piazzamenti che cadevano nel blocco richiuso (conteggi scalati) e traslata
-    // come placements; se tra quelli persi ci fosse il Municipio (solo se spostato a
-    // mano dopo l'ultima soluzione valida) si ripiega sullo stato a schermo dopo la
-    // rimozione, che per costruzione non usa il blocco richiuso.
-    if (displaced > 0 && layoutStatus(buildings, nextPlacements) === "success") {
-      lastSolvedRef.current = { buildings: buildings.map((building) => ({ ...building })), placements: nextPlacements };
-    } else {
-      const survivingLastSolved = withoutLostPlacements(lastSolvedRef.current, overlapsRemovedBlock);
-      lastSolvedRef.current = survivingLastSolved
-        ? { buildings: survivingLastSolved.buildings, placements: shiftPlacements(survivingLastSolved.placements, rowDelta, colDelta) }
-        : { buildings: buildings.map((building) => ({ ...building })), placements: nextPlacements };
-    }
 
     setExpansions(nextExpansions);
     setObstacles((previous) => {
@@ -398,10 +351,7 @@ export function useGriglia({ buildUnlockedBlockSet, expansions, ALLOWED_BLOCK_KE
       });
     }
     if (displaced > 0) {
-      // "idle" se qualcuno è rimasto fuori dalla mappa (Risolvi abilitato per
-      // ridisporlo), altrimenti lo stato che la disposizione aveva già. Il toast
-      // spiega perché un edificio si è spostato o è sparito dalla mappa.
-      setStatus(layoutStatus(buildings, nextPlacements));
+      // il messaggio spiega perché un edificio si è spostato o è sparito dalla mappa
       setImportMessage(
         unplaced > 0
           ? { kind: "error", text: t("piratiExpansionRemovedUnplaced", uiLang, unplaced) }

@@ -1,12 +1,12 @@
 // Ottimizzatori dell'insediamento (rupie e diplomazia): stato, worker, pausa e ripresa, soluzioni (28/11/2026, tolto da PlannerInsediamento.tsx)
 import LavoratoreDiplomazia from "../../motori/lavoratoreDiplomazia?worker&inline";
-import { type Baseline, type EditMode, type BuildingType, type Placement, cellKey, layoutStatus, storageCell } from "../../griglia";
-import { type SolvedSnapshot, ID_MUNICIPIO, nonCollegati, valutaOraDi } from "../../disposizione";
+import { type Baseline, type EditMode, type BuildingType, type Placement, cellKey, storageCell } from "../../griglia";
+import { ID_MUNICIPIO, nonCollegati, valutaOraDi } from "../../disposizione";
 import LavoratoreProduzione from "../../motori/lavoratoreProduzione?worker&inline";
 import LavoratoreUltima from "../../motori/lavoratoreUltima?worker&inline";
-import type { RichiestaUltima, SoluzioneUltima, TipoUltima } from "../../motori/ultimaMissione";
+import { type RichiestaUltima, type SoluzioneUltima, type TipoUltima, unisciUltima } from "../../motori/ultimaMissione";
 import type { ConfigInsediamento } from "../../registro";
-import { type Dispatch, type RefObject, type SetStateAction, useCallback, useEffect, useRef, useState } from "react";
+import { type Dispatch, type SetStateAction, useCallback, useEffect, useRef, useState } from "react";
 import { t, type UiLang } from "../../../data/ui-strings";
 import { formatInt } from "../../../utils/format";
 import { type RichiestaDiplomazia, type TentativoDipl, type TipoDipl, chiaveTentativoDipl, lavoriTra, posizioniAmbasciataDipl, unisciDiplomazia } from "../../motori/diplomazia";
@@ -19,6 +19,8 @@ const CHIAVE_SPOSTA_AMBASCIATA = "foe2_mughal_sposta_ambasciata";
 /** (04/12/2026) Ultima missione: durata della ricerca (passate sempre più approfondite; Pausa la ferma
  *  prima, le soluzioni trovate restano). */
 const DURATA_ULTIMA_MS = 20000;
+/** (20/12/2026) Worker al massimo: uno per core meno uno (per l'interfaccia), fino a 8 (come M&M). */
+const maxLavoratori = () => Math.max(1, Math.min(8, (navigator.hardwareConcurrency || 4) - 1));
 
 /** Disposizione da cui parte un ottimizzatore. */
 interface MappaPartenza { placements: Placement[]; buildings: BuildingType[] }
@@ -40,13 +42,10 @@ export interface DipendenzeOttimizzatori {
   placements: Placement[];
   saldoValuta: number | null;
   costiValuta: Record<string, number>;
-  isSolving: boolean;
   editMode: EditMode;
   scollegati: Set<Placement>;
   setBuildings: Dispatch<SetStateAction<BuildingType[]>>;
   setPlacements: Dispatch<SetStateAction<Placement[]>>;
-  setStatus: Dispatch<SetStateAction<"idle" | "solving" | "success" | "interrupted">>;
-  lastSolvedRef: RefObject<SolvedSnapshot>;
   totalDiplomazia: number;
   hasImportedCity: boolean;
   /** (30/11/2026) Messaggio breve sotto le pillole (lo stesso dell'import). */
@@ -70,7 +69,7 @@ function diplomaziaMassima(req: RichiestaDiplomazia): number {
   return Math.floor(Math.max(0, celle) * densita) + esistenti + catene;
 }
 
-export function useOttimizzatori({ cfg, sbloccato, escluso, tenuto, buildings, gridRows, gridCols, gridMask, obstacles, MUNICIPIO, baseline, placements, saldoValuta, costiValuta, isSolving, editMode, scollegati, setBuildings, setPlacements, setStatus, lastSolvedRef, totalDiplomazia, hasImportedCity, setImportMessage, uiLang }: DipendenzeOttimizzatori) {
+export function useOttimizzatori({ cfg, sbloccato, escluso, tenuto, buildings, gridRows, gridCols, gridMask, obstacles, MUNICIPIO, baseline, placements, saldoValuta, costiValuta, editMode, scollegati, setBuildings, setPlacements, totalDiplomazia, hasImportedCity, setImportMessage, uiLang }: DipendenzeOttimizzatori) {
   // (25/11/2026) ottimizzatore della disposizione (solo se cfg.ottimizzatore): tentativi, uno
   // per numero di strade; quello mostrato sulla mappa; ricerca in corso e secondi passati
   const [tentativi, setTentativi] = useState<Tentativo[]>([]);
@@ -205,7 +204,7 @@ export function useOttimizzatori({ cfg, sbloccato, escluso, tenuto, buildings, g
     // (08/12/2026, utente) la posizione di adesso c'è sempre (la riduzione per simmetria poteva toglierla)
     const o = req.ambasciataOra;
     if (!fissa && o && !posizioni.some((p) => p.row === o.row && p.col === o.col)) posizioni.push({ row: o.row, col: o.col });
-    const quanti = Math.max(1, Math.min(4, (navigator.hardwareConcurrency || 4) - 1, fissa ? 4 : posizioni.length));
+    const quanti = Math.max(1, Math.min(maxLavoratori(), fissa ? 8 : posizioni.length));
     const liste: Tentativo[][] = Array.from({ length: quanti }, () => []);
     let finiti = 0;
     const seme0 = ripresa ? (Date.now() % 100000) * 10 : 1;
@@ -227,7 +226,7 @@ export function useOttimizzatori({ cfg, sbloccato, escluso, tenuto, buildings, g
    *  parte da capo dalla mappa di adesso. */
   const avviaOttimizzatore = () => {
     const opt = cfg.ottimizzatore;
-    if (!opt || ottimizzando || isSolving || editMode !== "obstacle") return;
+    if (!opt || ottimizzando || editMode !== "obstacle") return;
     if (puoContinuare && ultimaRichiestaRef.current) { lanciaOttimizzatore(ultimaRichiestaRef.current.req, tentativi, true); return; }
     const req = richiestaOttimizzatore();
     if (!req) return;
@@ -280,7 +279,7 @@ export function useOttimizzatori({ cfg, sbloccato, escluso, tenuto, buildings, g
   /** Mostra un tentativo sulla mappa (come un Risolvi: Annulla torna all'import). */
   const applicaTentativo = (tt: Tentativo) => {
     const opt = cfg.ottimizzatore;
-    if (!opt || isSolving) return;
+    if (!opt) return;
     const pl: Placement[] = [{ buildingId: ID_MUNICIPIO, row: tt.ambasciata.row, col: tt.ambasciata.col, w: MUNICIPIO.width, h: MUNICIPIO.height }];
     if (opt.strada) for (const s of [...tt.celleStrada, ...tt.parcheggiate]) pl.push({ buildingId: opt.strada, row: s.row, col: s.col, w: 1, h: 1 });
     for (const e of tt.edifici) pl.push({ buildingId: e.id, row: e.row, col: e.col, w: e.w, h: e.h });
@@ -289,8 +288,6 @@ export function useOttimizzatori({ cfg, sbloccato, escluso, tenuto, buildings, g
     const nb = buildings.map((b) => ({ ...b, count: conti.get(b.id) ?? 0 }));
     setBuildings(nb);
     setPlacements(pl);
-    setStatus(layoutStatus(nb, pl));
-    lastSolvedRef.current = { buildings: nb.map((b) => ({ ...b })), placements: pl.map((p) => ({ ...p })) };
     setTentativoScelto(tt.lavori ?? tt.strade);
   };
 
@@ -367,7 +364,7 @@ export function useOttimizzatori({ cfg, sbloccato, escluso, tenuto, buildings, g
   /** Ottimizza diplomazia: in pausa con la stessa richiesta riprende, altrimenti parte da capo. */
   const avviaDiplomazia = () => {
     const opt = cfg.ottimizzatore;
-    if (!opt || ottimizzando || isSolving || editMode !== "obstacle") return;
+    if (!opt || ottimizzando || editMode !== "obstacle") return;
     if (puoRiprendereDipl && ultimaDiplRef.current) { lanciaDiplomazia(ultimaDiplRef.current.reqs, tentativiDipl, true); return; }
     // (30/11/2026, utente) già cercato con un'altra soglia: si riparte dalla mappa di allora, che
     // torna sulla mappa (prima partiva dalla soluzione scelta, già ottimizzata)
@@ -390,8 +387,6 @@ export function useOttimizzatori({ cfg, sbloccato, escluso, tenuto, buildings, g
     if (da) {
       setBuildings(da.buildings);
       setPlacements(da.placements);
-      setStatus(layoutStatus(da.buildings, da.placements));
-      lastSolvedRef.current = { buildings: da.buildings.map((b) => ({ ...b })), placements: da.placements.map((p) => ({ ...p })) };
       setSceltoDipl(null);
     }
     if (da && partenzaDipl) setPartenzaDipl({ ...partenzaDipl, soglia: sogliaDipl });
@@ -414,9 +409,10 @@ export function useOttimizzatori({ cfg, sbloccato, escluso, tenuto, buildings, g
     const req0 = reqs[0]!;
     const fissa = req0.ambasciataFissa && req0.ambasciataOra;
     const posizioni = fissa ? [req0.ambasciataOra!] : posizioniAmbasciataDipl(req0);
-    const perGradino = Math.max(1, Math.floor(Math.max(1, Math.min(4, (navigator.hardwareConcurrency || 4) - 1)) / reqs.length));
-    const quanti1 = Math.max(1, Math.min(perGradino, fissa ? 4 : posizioni.length));
-    const compiti = reqs.flatMap((req) => Array.from({ length: quanti1 }, (_, i) => ({ req, i })));
+    // (20/12/2026) i worker avanzati vanno ai primi gradini (prima: 4 worker e 3 gradini = uno ciascuno)
+    const tot = maxLavoratori(), n = reqs.length;
+    const perGradino = (k: number) => Math.max(1, Math.min(Math.floor(tot / n) + (k < tot % n ? 1 : 0), fissa ? 8 : posizioni.length));
+    const compiti = reqs.flatMap((req, k) => { const q = perGradino(k); return Array.from({ length: q }, (_, i) => ({ req, i, q })); });
     const quanti = compiti.length;
     const liste: TentativoDipl[][] = Array.from({ length: quanti }, () => []);
     let finiti = 0;
@@ -430,8 +426,8 @@ export function useOttimizzatori({ cfg, sbloccato, escluso, tenuto, buildings, g
       };
       w.onerror = () => { if (++finiti === quanti) fermaOttimizzatore(); };
       // la posizione di adesso dell'Ambasciata la prova per prima il worker che la riceve (uno per gradino)
-      const { req, i: j0 } = compiti[i]!;
-      const mie = fissa ? posizioni : posizioni.filter((_, j) => j % quanti1 === j0);
+      const { req, i: j0, q } = compiti[i]!;
+      const mie = fissa ? posizioni : posizioni.filter((_, j) => j % q === j0);
       w.postMessage({ ...req, posizioni: mie, seme: ripresa ? (Date.now() % 100000) * 10 + i + 1 : j0 + 1, ...(ripresa ? { ripresa: true } : {}) });
       return w;
     });
@@ -458,7 +454,7 @@ export function useOttimizzatori({ cfg, sbloccato, escluso, tenuto, buildings, g
   /** Mostra un tentativo della diplomazia sulla mappa (come applicaTentativo). */
   const applicaDiplomazia = (tt: TentativoDipl) => {
     const opt = cfg.ottimizzatore;
-    if (!opt || isSolving) return;
+    if (!opt) return;
     const pl: Placement[] = [{ buildingId: ID_MUNICIPIO, row: tt.ambasciata.row, col: tt.ambasciata.col, w: MUNICIPIO.width, h: MUNICIPIO.height }];
     if (opt.strada) for (const s of tt.strade) pl.push({ buildingId: opt.strada, row: s.row, col: s.col, w: 1, h: 1 });
     for (const e of tt.edifici) pl.push({ buildingId: e.id, row: e.row, col: e.col, w: e.w, h: e.h });
@@ -467,8 +463,6 @@ export function useOttimizzatori({ cfg, sbloccato, escluso, tenuto, buildings, g
     const nb = buildings.map((b) => ({ ...b, count: conti.get(b.id) ?? 0 }));
     setBuildings(nb);
     setPlacements(pl);
-    setStatus(layoutStatus(nb, pl));
-    lastSolvedRef.current = { buildings: nb.map((b) => ({ ...b })), placements: pl.map((p) => ({ ...p })) };
     setSceltoDipl(chiaveTentativoDipl(tt));
   };
   // ── Ultima missione (04/12/2026, utente; Mughal: 1500 di diplomazia) ────────
@@ -478,7 +472,7 @@ export function useOttimizzatori({ cfg, sbloccato, escluso, tenuto, buildings, g
   // numero di Chahar bagh (il minimo di Haveli); l'utente ne sceglie una dalla tabella.
   const avviaUltima = () => {
     const opt = cfg.ottimizzatore, um = opt?.diplomazia.ultimaMissione;
-    if (!opt || !um || ottimizzando || isSolving || editMode !== "obstacle") return;
+    if (!opt || !um || ottimizzando || editMode !== "obstacle") return;
     const libere = new Uint8Array(gridRows * gridCols);
     for (let r = 0; r < gridRows; r++) for (let c = 0; c < gridCols; c++) {
       libere[r * gridCols + c] = gridMask[r]?.[c] && !obstacles.has(cellKey(storageCell(r, c))) ? 1 : 0;
@@ -510,19 +504,29 @@ export function useOttimizzatori({ cfg, sbloccato, escluso, tenuto, buildings, g
     setModoOtt("ultima");
     setUltima({ soluzioni: [], soglia: um.soglia, scelta: null, ora: contiOra });
     setOttimizzando(true);
-    const w = new LavoratoreUltima();
-    lavoratoriRef.current = [w];
-    w.onmessage = (e: MessageEvent<{ tipo: "progresso" | "fine"; soluzioni: SoluzioneUltima[] }>) => {
-      setUltima((u) => (u ? { ...u, soluzioni: e.data.soluzioni.map(conAttesa) } : u));
-      if (e.data.tipo === "fine") fermaOttimizzatore();
-    };
-    w.onerror = () => fermaOttimizzatore();
-    w.postMessage(req);
+    // (20/12/2026) le posizioni dell'Ambasciata divise fra i worker (a pettine: ognuno ne ha di buone),
+    // ognuno le approfondisce di più; le soluzioni si uniscono tenendo per ogni chiave la migliore
+    const posizioni = req.ambasciataFissa ? [req.ambasciataFissa] : posizioniAmbasciataDipl(req);
+    const quanti = Math.max(1, Math.min(maxLavoratori(), posizioni.length));
+    const liste: SoluzioneUltima[][] = Array.from({ length: quanti }, () => []);
+    let finiti = 0;
+    lavoratoriRef.current = Array.from({ length: quanti }, (_, i) => {
+      const w = new LavoratoreUltima();
+      w.onmessage = (e: MessageEvent<{ tipo: "progresso" | "fine"; soluzioni: SoluzioneUltima[] }>) => {
+        liste[i] = e.data.soluzioni;
+        const tutte = unisciUltima(liste, um.soglia);
+        setUltima((u) => (u ? { ...u, soluzioni: tutte.map(conAttesa) } : u));
+        if (e.data.tipo === "fine" && ++finiti === quanti) fermaOttimizzatore();
+      };
+      w.onerror = () => { if (++finiti === quanti) fermaOttimizzatore(); };
+      w.postMessage({ ...req, posizioni: posizioni.filter((_, j) => j % quanti === i) });
+      return w;
+    });
   };
   /** Mostra una soluzione dell'Ultima missione sulla mappa, sentieri compresi (Reset torna al gioco). */
   const applicaUltima = (sol: SoluzioneUltima) => {
     const opt = cfg.ottimizzatore;
-    if (!opt || isSolving) return;
+    if (!opt) return;
     const pl: Placement[] = [{ buildingId: ID_MUNICIPIO, row: sol.ambasciata.row, col: sol.ambasciata.col, w: MUNICIPIO.width, h: MUNICIPIO.height }];
     if (opt.strada) for (const s of sol.strade) pl.push({ buildingId: opt.strada, row: s.row, col: s.col, w: 1, h: 1 });
     for (const x of sol.edifici) pl.push({ buildingId: x.id, row: x.row, col: x.col, w: x.w, h: x.h });
@@ -531,8 +535,6 @@ export function useOttimizzatori({ cfg, sbloccato, escluso, tenuto, buildings, g
     const nb = buildings.map((b) => ({ ...b, count: conti.get(b.id) ?? 0 }));
     setBuildings(nb);
     setPlacements(pl);
-    setStatus(layoutStatus(nb, pl));
-    lastSolvedRef.current = { buildings: nb.map((b) => ({ ...b })), placements: pl.map((p) => ({ ...p })) };
     setUltima((u) => (u ? { ...u, scelta: sol.chiave } : u));
   };
 

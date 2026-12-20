@@ -125,13 +125,6 @@ export const DIRECTIONS: BlockPosition[] = [
   { row: 0, col: 1 },
 ];
 
-export const SMALL_CUTOFF = 100000;
-export const BIG_THRESHOLD = 6;
-// Tetto di tempo complessivo: SMALL_CUTOFF da solo non basta (vale solo dopo aver
-// piazzato tutti i pezzi grandi) e una configurazione fitta può girare per minuti.
-// Oltre il limite la ricerca si ferma da sola, con messaggio dedicato (timedOutRef).
-export const SOLVE_TIME_LIMIT_MS = 150_000; // 2.5 minuti
-
 /** Id del municipio fra i piazzamenti (in ogni insediamento: Palazzo dei Pirati, Ambasciata...). */
 export const ID_MUNICIPIO = "municipio";
 
@@ -196,28 +189,6 @@ export function storageToDisplayCell(
     cell.row + (minUnlockedBlockRow - minDisplayBlockRow) * BLOCK_SIZE,
     cell.col + (minUnlockedBlockCol - minDisplayBlockCol) * BLOCK_SIZE,
   );
-}
-
-/** 'success' solo se ogni edificio ha esattamente tante istanze piazzate quanto
- * il suo conteggio E la popolazione richiesta è coperta: un '+' può alzare il
- * conteggio senza riuscire a piazzare nulla (auto-piazzamento fallito), e in
- * quel caso Risolvi deve restare abilitato per sistemare il disallineamento. */
-export function layoutStatus(buildings: BuildingType[], placements: Placement[]): "success" | "idle" {
-  const placed = new Map<string, number>();
-  for (const placement of placements) {
-    if (placement.buildingId === ID_MUNICIPIO) continue;
-    placed.set(placement.buildingId, (placed.get(placement.buildingId) ?? 0) + 1);
-  }
-
-  let popProvided = 0;
-  let popRequired = 0;
-  for (const building of buildings) {
-    if ((placed.get(building.id) ?? 0) !== building.count) return "idle";
-    if (building.pop > 0) popProvided += building.pop * building.count;
-    else popRequired += Math.abs(building.pop) * building.count;
-  }
-
-  return popRequired <= popProvided ? "success" : "idle";
 }
 
 export function buildUnlockedBlockSet(expansions: Set<string>, base: readonly string[] = BASE_UNLOCKED_BLOCK_KEYS) {

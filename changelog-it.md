@@ -3,6 +3,7 @@
 ## Versione 2.053 (20/12/2026)
 ### Aggiornamenti
 - Ricerca: ogni scheda (e ogni catalogo del Database) ha la sua, cambiando scheda non resta quella dell'altra
+- Insediamenti: gli ottimizzatori usano fino a 8 core del computer; l'Ultima missione ne usa più di uno e trova soluzioni migliori nello stesso tempo
 
 ---
 

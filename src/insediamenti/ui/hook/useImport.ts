@@ -1,10 +1,9 @@
 // Import dal gioco (bacchetta, JSON, ponte), handle per App.tsx, Annulla e Reset (28/11/2026, tolti da PlannerInsediamento.tsx)
 import { type Baseline, type Placement, blockKey, cellKey, storageCell, type BuildingType, type EditMode } from "../../griglia";
-import type { SolvedSnapshot } from "../../disposizione";
 import { type StatoSblocchi, caricaSblocchi, leggiSblocchi, salvaSblocchi, statoDopoImport } from "../../importa/sblocchi";
 import { type UiLang, t } from "../../../data/ui-strings";
 import type { ConfigInsediamento } from "../../registro";
-import { type Dispatch, type ForwardedRef, type RefObject, type SetStateAction, useEffect, useImperativeHandle, useRef } from "react";
+import { type Dispatch, type ForwardedRef, type SetStateAction, useEffect, useImperativeHandle, useRef } from "react";
 import type { FotoPlanner, OpzioniImport, PlannerInsediamentoHandle } from "../tipi";
 import { ImportCulturalOutpostFailure, importCulturalOutpostPayload } from "../../importa/importaInsediamento";
 import { improntaInsediamento, pacchettiPonte } from "../../../data/ponte";
@@ -12,7 +11,6 @@ import { isLegacyBookmarkletPayload, readPayloadDiagnostics, validateBookmarklet
 
 
 export interface DipendenzeImport {
-  isSolving: boolean;
   uiLang: UiLang;
   setImportMessage: Dispatch<SetStateAction<{ kind: "success" | "error"; text: string; } | null>>;
   cfg: ConfigInsediamento;
@@ -23,13 +21,10 @@ export interface DipendenzeImport {
   setExpansions: Dispatch<SetStateAction<Set<string>>>;
   setObstacles: Dispatch<SetStateAction<Set<string>>>;
   setPlacements: Dispatch<SetStateAction<Placement[]>>;
-  setStatus: Dispatch<SetStateAction<"success" | "idle" | "solving" | "interrupted">>;
-  setStats: Dispatch<SetStateAction<{ steps: number; time: number; } | null>>;
   setEditMode: Dispatch<SetStateAction<EditMode>>;
   setImportedExpansions: Dispatch<SetStateAction<Set<string>>>;
   setImportedObstacleCells: Dispatch<SetStateAction<Set<string>>>;
   setBaseline: Dispatch<SetStateAction<Baseline>>;
-  lastSolvedRef: RefObject<SolvedSnapshot>;
   setHasImportedCity: Dispatch<SetStateAction<boolean>>;
   azzeraOttimizzatori: () => void;
   setMondo: Dispatch<SetStateAction<string | null>>;
@@ -51,12 +46,11 @@ export interface DipendenzeImport {
   importedObstacleCells: Set<string>;
   baseline: Baseline;
   hasImportedCity: boolean;
-  stats: { steps: number; time: number; } | null;
   importMessage: { kind: "success" | "error"; text: string; } | null;
   INITIAL_PLACEMENTS: Placement[];
 }
 
-export function useImport({ isSolving, uiLang, setImportMessage, cfg, buildings, MUNICIPIO, MUNICIPIO_INITIAL_PLACEMENT, setBuildings, setExpansions, setObstacles, setPlacements, setStatus, setStats, setEditMode, setImportedExpansions, setImportedObstacleCells, setBaseline, lastSolvedRef, setHasImportedCity, azzeraOttimizzatori, setMondo, setSaldoValuta, INITIAL_BUILDINGS, setCostiValuta, setSblocchi, ref, hasChangesFromBaseline, mondo, ottimizzando, saldoValuta, costiValuta, sblocchi, placements, obstacles, expansions, importedExpansions, importedObstacleCells, baseline, hasImportedCity, stats, importMessage, INITIAL_PLACEMENTS }: DipendenzeImport) {
+export function useImport({ uiLang, setImportMessage, cfg, buildings, MUNICIPIO, MUNICIPIO_INITIAL_PLACEMENT, setBuildings, setExpansions, setObstacles, setPlacements, setEditMode, setImportedExpansions, setImportedObstacleCells, setBaseline, setHasImportedCity, azzeraOttimizzatori, setMondo, setSaldoValuta, INITIAL_BUILDINGS, setCostiValuta, setSblocchi, ref, hasChangesFromBaseline, mondo, ottimizzando, saldoValuta, costiValuta, sblocchi, placements, obstacles, expansions, importedExpansions, importedObstacleCells, baseline, hasImportedCity, importMessage, INITIAL_PLACEMENTS }: DipendenzeImport) {
 
   // Import dati: chiamato da App.tsx tramite l'handle imperativo esposto
   // sotto (useImperativeHandle), quando l'utente clicca la bacchetta magica
@@ -64,19 +58,6 @@ export function useImport({ isSolving, uiLang, setImportMessage, cfg, buildings,
   // pulsante bacchetta dentro PlannerInsediamento stesso — un solo pulsante nell'app,
   // che qui riceve solo il testo già letto dagli appunti dal chiamante.
   const runImport = (rawText: string, opz?: OpzioniImport): { kind: "success" | "error"; text: string } => {
-    // Guard critico: runImport è raggiungibile dalla bacchetta magica nell'header
-    // globale (App.tsx), che non sa nulla dello stato isSolving interno a questo
-    // componente. Senza questo controllo, un import durante una ricerca in corso
-    // sovrascriverebbe buildings/placements/obstacles mentre solve() sta ancora
-    // lavorando su uno snapshot precedente catturato nella sua closure — al termine
-    // della ricerca, il risultato (calcolato su dati ormai superati) sovrascriverebbe
-    // di nuovo lo stato, vanificando l'import appena fatto in modo silenzioso.
-    if (isSolving) {
-      const message = { kind: "error" as const, text: t("piratiImportBlockedWhileSolving", uiLang) };
-      setImportMessage(message);
-      return message;
-    }
-
     let payload: unknown;
     try {
       payload = JSON.parse(rawText);
@@ -199,11 +180,6 @@ export function useImport({ isSolving, uiLang, setImportMessage, cfg, buildings,
     setExpansions(nextExpansions);
     setObstacles(nextObstacles);
     setPlacements(nextPlacements);
-    setStatus("success");
-    // Le statistiche dell'eventuale ricerca precedente si riferivano a un'altra
-    // città: azzerate insieme al resto, la pillola passi/tempo sparisce finché
-    // non viene lanciata una nuova ricerca su questi dati.
-    setStats(null);
     // La griglia cambia completamente forma con l'import: se l'utente era in
     // "Aggiungi/Rimuovi EXP" quelle modalità non hanno più senso sui blocchi
     // appena importati. Stesso ritorno a 'obstacle' che fanno addExpansion e
@@ -227,12 +203,6 @@ export function useImport({ isSolving, uiLang, setImportMessage, cfg, buildings,
       importedExpansions: nextExpansions,
       importedObstacleCells: nextObstacles,
     });
-    // Un import riuscito è "risolto" per definizione (rispecchia la città
-    // reale del giocatore): diventa subito l'ultima soluzione valida, così
-    // anche un primissimo Risolvi fallito (prima di qualsiasi successo del
-    // solver in questa sessione) ha comunque un posto coerente dove tornare,
-    // invece di lasciare lo stato "failed" senza alcun ripristino possibile.
-    lastSolvedRef.current = { buildings: nextBuildings.map((b) => ({ ...b })), placements: nextPlacements };
     setHasImportedCity(true);
     azzeraOttimizzatori();
     {
@@ -285,10 +255,10 @@ export function useImport({ isSolving, uiLang, setImportMessage, cfg, buildings,
     importFromClipboardText: (rawText: string, opz?: OpzioniImport) => runImport(rawText, opz),
     haModifiche: () => hasChangesFromBaseline,
     mondo: () => mondo,
-    occupato: () => isSolving || ottimizzando,
+    occupato: () => ottimizzando,
     fotografia: () => ({
       mondo, buildings, saldoValuta, costiValuta, sblocchi, placements, obstacles, expansions,
-      importedExpansions, importedObstacleCells, baseline, hasImportedCity, lastSolved: lastSolvedRef.current, stats,
+      importedExpansions, importedObstacleCells, baseline, hasImportedCity,
       modificato: hasChangesFromBaseline,
     }),
     ripristina: (f: FotoPlanner) => {
@@ -304,9 +274,6 @@ export function useImport({ isSolving, uiLang, setImportMessage, cfg, buildings,
       setImportedObstacleCells(f.importedObstacleCells);
       setBaseline(f.baseline);
       setHasImportedCity(f.hasImportedCity);
-      lastSolvedRef.current = f.lastSolved;
-      setStats(f.stats);
-      setStatus("success");
       setEditMode("obstacle");
       setImportMessage(null);
       azzeraOttimizzatori();
@@ -337,23 +304,11 @@ export function useImport({ isSolving, uiLang, setImportMessage, cfg, buildings,
 
   // ── Undo / Reset (2.0: estratti dai pulsanti, chiamati dal nastro) ──────
   const annulla = () => {
-            if (isSolving || !hasChangesFromBaseline) return;
-            // 'success' e non 'idle': la baseline è già una disposizione valida
-            // (vuota o post-import), quindi Risolvi deve restare disabilitato
-            // esattamente come subito dopo una soluzione trovata.
-            setStatus("success");
+            if (!hasChangesFromBaseline) return;
             // Torna allo stato "di partenza": lo stato vuoto se non è mai stato fatto
             // un import, altrimenti lo stato subito dopo l'ultimo import riuscito.
             // (ex "Reset", rinominato "Undo" quando è stato introdotto il vero Reset
             // qui sotto, che invece cancella anche i dati importati.)
-            // La baseline è "risolta" per definizione (vuota o subito dopo un
-            // import): diventa la nuova ultima soluzione valida, così un
-            // Risolvi fallito dopo l'Undo torna qui e non a una disposizione
-            // precedente all'Undo stesso.
-            lastSolvedRef.current = { buildings: baseline.buildings.map((b) => ({ ...b })), placements: baseline.placements.map((p) => ({ ...p })) };
-            // La disposizione a schermo non è più il risultato dell'ultima
-            // ricerca: le sue statistiche non la descrivono più (vedi `stats`).
-            setStats(null);
             setBuildings(baseline.buildings.map((building) => ({ ...building })));
             setPlacements(baseline.placements.map((placement) => ({ ...placement })));
             setObstacles(new Set(baseline.obstacles));
@@ -375,7 +330,6 @@ export function useImport({ isSolving, uiLang, setImportMessage, cfg, buildings,
    * due lo scenario vuoto. Come un import: tentativi, saldo, prezzi e sblocchi da capo.
    */
   const reset = () => {
-    if (isSolving) return;
     // (28/11/2026) Reset globale: anche gli ottimizzatori (produzione e diplomazia), comprese
     // le soluzioni in pausa
     azzeraOttimizzatori();
@@ -390,14 +344,12 @@ export function useImport({ isSolving, uiLang, setImportMessage, cfg, buildings,
     azzera();
   };
   const azzera = () => {
-            if (isSolving) return;
             azzeraOttimizzatori();
             ultimoImportRef.current = null;
             // Reset "vero": a differenza di Undo (sopra), riporta SEMPRE allo stato
             // vuoto iniziale, anche se è già stato fatto un import — e azzera anche
             // baseline stessa, così un Undo successivo non riporterebbe più ai dati
             // del vecchio import (comportamento esplicitamente richiesto dall'utente).
-            setStatus("success");
             const emptyBaseline: Baseline = {
               buildings: INITIAL_BUILDINGS,
               placements: INITIAL_PLACEMENTS,
@@ -406,7 +358,6 @@ export function useImport({ isSolving, uiLang, setImportMessage, cfg, buildings,
               importedExpansions: new Set(),
               importedObstacleCells: new Set(),
             };
-            setStats(null);
             setBuildings(INITIAL_BUILDINGS.map((building) => ({ ...building })));
             setPlacements(INITIAL_PLACEMENTS.map((placement) => ({ ...placement })));
             setObstacles(new Set());
@@ -417,10 +368,6 @@ export function useImport({ isSolving, uiLang, setImportMessage, cfg, buildings,
             setSaldoValuta(cfg.valuta?.iniziale ?? null);
             // Stesso motivo dell'Undo sopra.
             setEditMode("obstacle");
-            // Come per un nuovo import: lo stato vuoto è "risolto" per definizione
-            // (nessun edificio da piazzare oltre al municipio), diventa la nuova
-            // ultima soluzione valida.
-            lastSolvedRef.current = { buildings: INITIAL_BUILDINGS.map((b) => ({ ...b })), placements: INITIAL_PLACEMENTS.map((p) => ({ ...p })) };
             setHasImportedCity(false);
   };
 

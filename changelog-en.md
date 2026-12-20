@@ -3,6 +3,7 @@
 ## Version 2.053 (20/12/2026)
 ### Update
 - Search: every tab (and every Database catalogue) has its own, switching tabs no longer keeps the other one
+- Settlements: the optimizers use up to 8 computer cores; Last mission uses more than one and finds better solutions in the same time
 
 ---
 

@@ -17,8 +17,7 @@
 //  Mughal: mappa delle espansioni dallo screenshot del gioco con il perimetro massimo,
 //  verificata sull'import (43 blocchi, ogni blocco chiuso ha un ostacolo). Differenza
 //  importante dai Pirati: quasi tutti gli edifici chiedono la strada (S_Mughals_Street1, qui
-//  "Sentiero" 1×1) e gli edifici della diplomazia fanno catena con l'Ambasciata: il Risolvi
-//  dei Pirati non ne tiene conto, quindi per i Mughal è spento (solver: false).
+//  "Sentiero" 1×1) e gli edifici della diplomazia fanno catena con l'Ambasciata.
 // ─────────────────────────────────────────────────────────────────────────────
 
 import type { UiKey } from "../data/ui-strings";
@@ -71,8 +70,6 @@ export interface ConfigInsediamento {
   baseRighe: number;
   baseColonne: number;
   importa: ImportaConfig;
-  /** Il Risolvi automatico vale per questo insediamento? */
-  solver: boolean;
   /**
    * Valuta dell'insediamento (Pirati: Dobloni, Mughal: Rupie), mostrata accanto ad AREA e POP
    * e come colonna della legenda. `risorsa` è la chiave nelle risorse della città (pacchetto
@@ -97,9 +94,6 @@ export interface ConfigInsediamento {
   ottimizzatore?: {
     /** Strada (assente = insediamento senza strade, Polinesia). */
     residenze: string[]; produttori: string[]; senzaStrada: string[]; strada?: string;
-    /** (30/11/2026) Ottimizzatori in arrivo: il pulsante c'è ma è spento. Con "produzione" in arrivo
-     *  la mappa resta modificabile a mano e la legenda ha − / + ovunque (nessuno dispone le residenze). */
-    inArrivo?: Array<"produzione" | "diplomazia">;
     /** Esclusi dalla disposizione di produzione (contano solo per la diplomazia). */
     soloDiplomazia: string[];
     diplomazia: ConfigDiplomazia;
@@ -176,9 +170,8 @@ const PIRATI: DefInsediamento = {
     ancora: "pirati",
   },
   // (08/12/2026, utente) i Pirati nuovi (live dal 08/12/2026) sono come la Polinesia: nessun edificio
-  // chiede la strada, tappe della diplomazia negli advancements. Niente più "Ottimizza strade" (solver):
+  // chiede la strada, tappe della diplomazia negli advancements. Niente più "Ottimizza strade" (il vecchio Risolvi, tolto il 20/12/2026):
   // Ottimizza dobloni (motore senza strade) e Ottimizza diplomazia, stessi motori della Polinesia
-  solver: false,
   ottimizzatore: {
     residenze: ["amaca", "capanno", "baracca"], produttori: ["imbarcazione", "brigantino", "galeone"], senzaStrada: [],
     soloDiplomazia: ["molo", "molo_lungo", "molo_largo", "grande_molo", "imbarcazione", "brigantino", "galeone"],
@@ -274,7 +267,6 @@ const MUGHAL: DefInsediamento = {
     blocchiPermessi: PERMESSI_MUGHAL,
     ancora: "generica",
   },
-  solver: false,
   // soloDiplomazia: esclusi dalla disposizione di produzione (hanno la loro ottimizzazione); nella
   // legenda niente − / + né casella (25/11/2026, utente)
   // (27/11/2026) Chhatri, Baldacchino e Chahar bagh producono rupie: li dispone l'ottimizzatore
@@ -396,7 +388,6 @@ const POLINESIA: DefInsediamento = {
     blocchiPermessi: PERMESSI_POLINESIA,
     ancora: "generica",
   },
-  solver: false,
   // (30/11/2026) stessa barra della diplomazia dei Mughal, con le soglie e gli edifici degli
   // advancements del gioco (cattura del beta). Ottimizza diplomazia e Ottimizza conchiglie: come nei
   // Mughal (stessi motori, stesse regole); le conchiglie senza strade (motore in modo senzaStrade)
@@ -503,7 +494,6 @@ const GIAPPONE: DefInsediamento = {
     blocchiPermessi: PERMESSI_GIAPPONE,
     ancora: "generica",
   },
-  solver: false,
   // come i Mughal: Santuario, Sala da tè e Dojo producono koban (li dispone l'ottimizzatore);
   // Lanterna, Portali torii e Giardino Zen non chiedono la strada
   ottimizzatore: {

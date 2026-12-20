@@ -2,8 +2,7 @@
 import type { Baseline, BuildingType } from "../../griglia";
 import type { ConfigInsediamento } from "../../registro";
 import { Construction, Lightbulb } from "lucide-react";
-import { IconAlertCircle, IconCheckCircle, IconStop, cx, formatTime } from "../comuni";
-import type { RefObject } from "react";
+import { IconAlertCircle, IconCheckCircle, cx } from "../comuni";
 import { type UiLang, t } from "../../../data/ui-strings";
 import { formatInt } from "../../../utils/format";
 
@@ -12,18 +11,13 @@ export interface PropsPillole {
   buildings: BuildingType[];
   cfg: ConfigInsediamento;
   costiValuta: Record<string, number>;
-  displaySteps: number;
   hasImportedCity: boolean;
   importMessage: { kind: "success" | "error"; text: string; } | null;
-  isSolving: boolean;
   maxArea: number;
   obstacleArea: number;
   saldoValuta: number | null;
   /** (12/12/2026, utente) Valuta prodotta ogni 5 ore dalla mappa di adesso; null = nessun ottimizzatore. */
   produzione5h: number | null;
-  stats: { steps: number; time: number; } | null;
-  status: "idle" | "solving" | "success" | "interrupted";
-  timedOutRef: RefObject<boolean>;
   totalArea: number;
   totalDiplomazia: number;
   totalPopProvided: number;
@@ -36,31 +30,19 @@ export interface PropsPillole {
   onPartenza?: () => void;
 }
 
-export default function Pillole({ baseline, buildings, cfg, costiValuta, displaySteps, hasImportedCity, importMessage, isSolving, maxArea, obstacleArea, saldoValuta, produzione5h, stats, status, timedOutRef, totalArea, totalDiplomazia, totalPopProvided, totalPopRequired, nonPiazzati, uiLang, onPartenza }: PropsPillole) {
-  const ottValuta = cfg.ottimizzatore && cfg.valuta && !cfg.ottimizzatore.inArrivo?.includes("produzione")
+export default function Pillole({ baseline, buildings, cfg, costiValuta, hasImportedCity, importMessage, maxArea, obstacleArea, saldoValuta, produzione5h, totalArea, totalDiplomazia, totalPopProvided, totalPopRequired, nonPiazzati, uiLang, onPartenza }: PropsPillole) {
+  const ottValuta = cfg.ottimizzatore && cfg.valuta
     ? t("r2PiOttimizza", uiLang, t(cfg.valuta.etichetta, uiLang) as string) as string : null;
   return (
     <>
-      {/* Riga statistiche compatta: pulsanti azione (Risolvi/Reset/Bacchetta),
-          Area/Popolazione (pillole), Aggiungi/Rimuovi EXP e stato ricerca, tutto
+      {/* Riga statistiche compatta: Area/Popolazione/Diplomazia/valuta (pillole) e avvisi, tutto
           su una riga sottile in stile toolbar filtri di FoE Optimizer (bordi
           border-slate-700/60, sfondo bg-slate-800/40, h-7, text-xs).
           shrink-0: dimensione naturale, non deve restringersi quando il
           layout sotto (planner) va in pressione verticale. */}
       <div className="flex flex-wrap items-center gap-1.5 pt-1 pb-1 text-xs shrink-0">
-        {/* 2.0: Risolvi/Stop, Auto, Annulla e Reset sono nel nastro (gruppo
-            Calcolo, vedi gruppiNastro più sotto). */}
-        {/* Niente bacchetta magica qui: un solo pulsante bacchetta in tutta
-            l'app (header globale, App.tsx). Quando l'utente è su questa tab,
-            handleWandClick smista l'import qui tramite l'handle imperativo
-            esposto sopra (useImperativeHandle) invece di creare un profilo. */}
-
-        {isSolving && (
-          <div className="hidden md:flex h-7 items-center gap-1 rounded border border-slate-700/60 bg-slate-800/40 px-2.5">
-            <span className="text-slate-400">{t("piratiStepsLabel", uiLang)}</span>
-            <span className="font-mono font-bold text-amber-400">{displaySteps.toLocaleString()}</span>
-          </div>
-        )}
+        {/* Gli ottimizzatori, Annulla e Reset sono nel nastro. Niente bacchetta magica qui: un solo
+            pulsante in tutta l'app (testata, App.tsx), che smista l'import qui tramite l'handle. */}
 
         {/* (12/12/2026, utente) AREA e POP come DIPL e la valuta: prima quella LIBERA, tra parentesi
             in grigio il conto (occupata/totale); rosse se si va oltre. Niente più barra. */}
@@ -144,18 +126,6 @@ export default function Pillole({ baseline, buildings, cfg, costiValuta, display
 
         {/* 2.0: +EXP / −EXP sono nel nastro (gruppo Espansioni). */}
 
-        {/* Condizionata a `stats` (non più a status !== "idle"): le statistiche
-            appartengono a UNA ricerca specifica, quindi la pillola compare solo
-            dopo che una ricerca è stata eseguita e sparisce quando lo stato a
-            schermo non ne è più il risultato (import/Undo/Reset azzerano stats). */}
-        {stats && (
-          <div className="flex h-7 items-center gap-1.5 rounded border border-slate-700/60 bg-slate-800/40 px-2.5 font-mono text-[11px] text-slate-400">
-            <span>{t("piratiStepsCountLabel", uiLang, stats.steps)}</span>
-            <span className="text-slate-600">·</span>
-            <span>{formatTime(stats.time)}</span>
-          </div>
-        )}
-
         {/* Esito import (successo/errore): testo libero che va a capo se
             necessario, senza contenitore a riquadro (un messaggio lungo, es.
             l'errore di fazione non supportata, non va tagliato). */}
@@ -171,12 +141,6 @@ export default function Pillole({ baseline, buildings, cfg, costiValuta, display
           </div>
         )}
 
-        {status === "interrupted" && (
-          <div className="flex h-7 items-center gap-1.5 rounded border border-yellow-500/30 bg-yellow-500/10 px-2.5 text-yellow-400 font-semibold">
-            <IconStop size={12} />
-            {timedOutRef.current ? t("piratiTimedOutMessage", uiLang) : t("piratiInterruptedMessage", uiLang)}
-          </div>
-        )}
         {/* (30/11/2026) con l'ottimizzatore della valuta basta "Disposizione cambiata" qui sotto */}
         {totalArea > maxArea && !ottValuta && (
           <div className="flex h-7 items-center gap-1.5 rounded border border-orange-500/30 bg-orange-500/10 px-2.5 text-orange-400 font-semibold">

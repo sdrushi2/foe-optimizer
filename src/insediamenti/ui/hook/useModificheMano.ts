@@ -1,22 +1,17 @@
 // Modifiche a mano della disposizione: − / + nella legenda, togli, trascina, sposta e scambia (28/11/2026, tolte da PlannerInsediamento.tsx)
-import { type BuildingType, type Placement, cellKey, displayCell, displayToStorageCell, layoutStatus, storageCell } from "../../griglia";
-import { type SolvedSnapshot, bestFreePlacement, nonCollegati } from "../../disposizione";
+import { type BuildingType, type Placement, cellKey, displayCell, displayToStorageCell, storageCell } from "../../griglia";
+import { bestFreePlacement, toccaStradaCollegata } from "../../disposizione";
 import { type Dispatch, type PointerEvent as ReactPointerEvent, type RefObject, type SetStateAction, useRef, useState } from "react";
 
 
 export interface DipendenzeModificheMano {
-  isSolving: boolean;
   buildings: BuildingType[];
   placements: Placement[];
   setBuildings: Dispatch<SetStateAction<BuildingType[]>>;
   setPlacements: Dispatch<SetStateAction<Placement[]>>;
-  setStatus: Dispatch<SetStateAction<"idle" | "solving" | "success" | "interrupted">>;
-  lastSolvedRef: RefObject<SolvedSnapshot>;
   canEditGrid: boolean;
   municipioArea: number;
   maxArea: number;
-  autoMode: boolean;
-  solve: (buildingsOverride?: BuildingType[]) => Promise<boolean>;
   MUNICIPIO: BuildingType;
   gridRows: number;
   gridCols: number;
@@ -33,16 +28,14 @@ export interface DipendenzeModificheMano {
   minUnlockedBlockCol: number;
 }
 
-export function useModificheMano({ isSolving, buildings, placements, setBuildings, setPlacements, setStatus, lastSolvedRef, canEditGrid, municipioArea, maxArea, autoMode, solve, MUNICIPIO, gridRows, gridCols, gridMask, obstacles, gridContainerRef, mappaFissa, opt, minDisplayBlockRow, minDisplayBlockCol, minUnlockedBlockRow, minUnlockedBlockCol }: DipendenzeModificheMano) {
+export function useModificheMano({ buildings, placements, setBuildings, setPlacements, canEditGrid, municipioArea, maxArea, MUNICIPIO, gridRows, gridCols, gridMask, obstacles, gridContainerRef, mappaFissa, opt, minDisplayBlockRow, minDisplayBlockCol, minUnlockedBlockRow, minUnlockedBlockCol }: DipendenzeModificheMano) {
   const [draggedPlacement, setDraggedPlacement] = useState<Placement | null>(null);
   const [dragOffset, setDragOffset] = useState<{ row: number; col: number }>({ row: 0, col: 0 });
   const [dragTargetCell, setDragTargetCell] = useState<{ row: number; col: number } | null>(null);
 
   const suppressClickAfterDragRef = useRef(false);
 
-  const updateCount = async (id: string, delta: number) => {
-    if (isSolving) return;
-
+  const updateCount = (id: string, delta: number) => {
     const targetBuilding = buildings.find((building) => building.id === id);
     if (!targetBuilding) return;
     if (delta < 0 && targetBuilding.count <= 0) return;
@@ -81,20 +74,6 @@ export function useModificheMano({ isSolving, buildings, placements, setBuilding
       if (nextPlacements !== placements) {
         setPlacements(nextPlacements);
       }
-
-      // Ricalcolato su TUTTI gli edifici: un '+' fallito su un altro edificio
-      // lascerebbe un disallineamento che questo ramo non vedrebbe mai
-      // (placedCount/nextCount riguardano solo `id`).
-      const nextStatus = layoutStatus(nextBuildings, nextPlacements);
-      setStatus(nextStatus);
-      // A differenza del ramo '+' sotto, qui NON serve che il layout sia
-      // completo (nextStatus === "success"): nextPlacements è per costruzione
-      // un sottoinsieme di placements, che erano già un layout valido (nessuna
-      // sovrapposizione, tutto dentro l'area sbloccata). Un sottoinsieme di una
-      // disposizione valida è sempre a sua volta valido — anche se ora manca
-      // qualche edificio rispetto al conteggio corrente — quindi diventa
-      // comunque la nuova ultima soluzione nota.
-      lastSolvedRef.current = { buildings: nextBuildings.map((b) => ({ ...b })), placements: nextPlacements };
       return;
     }
 
@@ -107,37 +86,7 @@ export function useModificheMano({ isSolving, buildings, placements, setBuilding
 
       setBuildings(nextBuildings);
 
-      if (autoPlacement && nextTotalArea <= maxArea) {
-        const nextPlacements = [...placements, autoPlacement];
-        setPlacements(nextPlacements);
-        const nextStatus = layoutStatus(nextBuildings, nextPlacements);
-        setStatus(nextStatus);
-        // Auto-piazzamento immediato (senza passare da solve()): se il layout
-        // risultante è comunque una soluzione completa e valida (tutti gli
-        // edifici piazzati, popolazione coperta), va trattato come un successo
-        // del solver a tutti gli effetti — altrimenti un futuro Risolvi fallito
-        // non avrebbe questo stato come punto di ripristino, pur essendo valido.
-        if (nextStatus === "success") {
-          lastSolvedRef.current = { buildings: nextBuildings.map((b) => ({ ...b })), placements: nextPlacements };
-        }
-      } else {
-        setStatus("idle");
-        // AUTO: l'auto-piazzamento immediato non ha trovato posto per il nuovo
-        // edificio. Proviamo Risolvi su TUTTO lo stato (non solo l'ultimo
-        // arrivato: può essere l'unico modo di far combaciare l'intera griglia).
-        // Se anche Risolvi fallisce, togliamo esattamente l'edificio appena
-        // aggiunto (l'unica cosa che sappiamo per certo essere "di troppo" in
-        // questo tentativo) e ci fermiamo lì, senza altri retry a catena.
-        if (autoMode) {
-          // Nessun aggiustamento dopo la ricerca: se fallisce, solve() riporta
-          // già da sé buildings+placements all'ultima disposizione valida (che
-          // per costruzione non contiene l'edificio appena aggiunto). Il
-          // decremento manuale che si faceva qui prima veniva applicato a uno
-          // stato GIÀ ripristinato, sottraendo due volte — era la causa della
-          // lista edifici che mostrava una soluzione "più vecchia" della mappa.
-          await solve(nextBuildings);
-        }
-      }
+      if (autoPlacement && nextTotalArea <= maxArea) setPlacements([...placements, autoPlacement]);
 
       return;
     }
@@ -147,7 +96,6 @@ export function useModificheMano({ isSolving, buildings, placements, setBuilding
     // piazzare nulla e senza toccare la mappa — prima passava da clearSolution,
     // che avrebbe cancellato l'intera disposizione a schermo.
     setBuildings(nextBuildings);
-    setStatus(layoutStatus(nextBuildings, placements));
   };
 
   const removePlacement = (row: number, col: number) => {
@@ -156,9 +104,6 @@ export function useModificheMano({ isSolving, buildings, placements, setBuilding
     const placement = placements.find(p => p.row === row && p.col === col);
     if (!placement || placement.buildingId === MUNICIPIO.id) return;
 
-    // Stato successivo calcolato esplicitamente (invece di due setState
-    // funzionali indipendenti): serve per poter valutare layoutStatus e
-    // aggiornare lastSolvedRef in modo coerente, vedi sotto.
     const nextBuildings = buildings.map((building) =>
       building.id === placement.buildingId ? { ...building, count: Math.max(0, building.count - 1) } : building
     );
@@ -166,14 +111,6 @@ export function useModificheMano({ isSolving, buildings, placements, setBuilding
 
     setBuildings(nextBuildings);
     setPlacements(nextPlacements);
-    // Prima era un `setStatus("success")` fisso: sbagliato se i conteggi erano
-    // già disallineati (es. un '+' che non era riuscito a piazzare nulla),
-    // perché nascondeva il disallineamento disabilitando Risolvi.
-    const nextStatus = layoutStatus(nextBuildings, nextPlacements);
-    setStatus(nextStatus);
-    if (nextStatus === "success") {
-      lastSolvedRef.current = { buildings: nextBuildings.map((b) => ({ ...b })), placements: nextPlacements };
-    }
   };
 
   const canSwapPlacements = (source: Placement | null, target: Placement) => {
@@ -219,16 +156,6 @@ export function useModificheMano({ isSolving, buildings, placements, setBuilding
         : placement
     );
     setPlacements(nextPlacements);
-    // canMovePlacementTo ha già verificato che la destinazione sia dentro
-    // l'area sbloccata, libera da ostacoli e da altri edifici: la disposizione
-    // resta valida. Se copre tutti i conteggi, diventa la nuova "ultima
-    // soluzione valida" — altrimenti uno spostamento manuale andrebbe perso al
-    // primo Risolvi fallito, che ripristinerebbe una disposizione precedente.
-    const nextStatus = layoutStatus(buildings, nextPlacements);
-    setStatus(nextStatus);
-    if (nextStatus === "success") {
-      lastSolvedRef.current = { buildings: buildings.map((b) => ({ ...b })), placements: nextPlacements };
-    }
   };
 
   const swapPlacements = (source: Placement, target: Placement) => {
@@ -244,14 +171,6 @@ export function useModificheMano({ isSolving, buildings, placements, setBuilding
       return placement;
     });
     setPlacements(nextPlacements);
-    // Uno scambio avviene solo tra edifici della STESSA dimensione (vedi
-    // canSwapPlacements): le celle occupate sono identiche, la disposizione
-    // resta valida. Stesso trattamento di movePlacementTo qui sopra.
-    const nextStatus = layoutStatus(buildings, nextPlacements);
-    setStatus(nextStatus);
-    if (nextStatus === "success") {
-      lastSolvedRef.current = { buildings: buildings.map((b) => ({ ...b })), placements: nextPlacements };
-    }
   };
 
   const cellFromPointer = (clientX: number, clientY: number) => {
@@ -397,10 +316,9 @@ export function useModificheMano({ isSolving, buildings, placements, setBuilding
     // prima le posizioni che toccano una strada collegata all'Ambasciata; se non ce ne sono,
     // la regola di sempre (l'edificio si vedrà staccato)
     const vuoleStrada = !!opt?.strada && building.id !== opt.strada && !opt.senzaStrada.includes(building.id);
-    const collegata = (row: number, col: number) => {
-      const p: Placement = { buildingId: building.id, row, col, w: building.width, h: building.height };
-      return !nonCollegati([...placements, p], opt).has(p);
-    };
+    // (20/12/2026) la rete collegata si calcola una volta, non per ogni posizione provata
+    const tocca = vuoleStrada ? toccaStradaCollegata(placements, opt) : null;
+    const collegata = (row: number, col: number) => !tocca || tocca({ row, col, w: building.width, h: building.height });
     const best = (vuoleStrada ? bestFreePlacement(building.width, building.height, gridRows, gridCols, usabile, libera, collegata) : null)
       ?? bestFreePlacement(building.width, building.height, gridRows, gridCols, usabile, libera);
     return best ? { buildingId: building.id, row: best.row, col: best.col, w: building.width, h: building.height } : null;

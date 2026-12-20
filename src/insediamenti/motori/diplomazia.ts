@@ -613,6 +613,8 @@ function intervento(req: RichiestaDiplomazia, hMax: number, sMax: number, base: 
   };
   const togli = (p: Pezzo) => { p.vivo = false; segna(p, 0); pop -= p.pop; sommaBase -= baseDi(p.id); };
   const rimetti = (p: Pezzo) => { p.vivo = true; segna(p, pezzi.indexOf(p) + 1); pop += p.pop; sommaBase += baseDi(p.id); };
+  /** (20/12/2026) quante caselle libere (per sapere se le strade spostate ci stanno basta contarle) */
+  const contaLibere = () => { let n = 0; for (let k = 0; k < N; k++) if (!occ[k]) n++; return n; };
   /** Caselle libere, dalla più chiusa (una strada lì non toglie spazio utile). */
   const caselleLibere = () => {
     const out: Array<{ k: number; s: number }> = [];
@@ -692,7 +694,7 @@ function intervento(req: RichiestaDiplomazia, hMax: number, sMax: number, base: 
         messi.push(aggiungi(m.t, m.r, m.c)); g = totale() - dipl;
       }
       // le strade spostate devono trovare posto nelle caselle che restano libere
-      const ciStanno = strade.length === 0 || caselleLibere().length >= strade.length;
+      const ciStanno = strade.length === 0 || contaLibere() >= strade.length;
       const rapporto = g / (tolti.length + strade.length + messi.length) - tolti.reduce((x, p) => x + p.classe, 0) * 0.01;
       const piano = messi.map((x) => ({ t: tipi.find((tt) => tt.id === x.id)!, r: x.row, c: x.col }));
       for (const x of messi.reverse()) { togli(x); pezzi.splice(pezzi.indexOf(x), 1); }
@@ -872,7 +874,11 @@ export function ottimizzaDiplomazia(req: RichiestaDiplomazia, progresso?: (t: Te
     const [h, s] = combinazioni[Math.floor(rng() * combinazioni.length)]!;
     const amb = rng() < 0.3 && req.ambasciataOra && haOra ? req.ambasciataOra : pos[Math.floor(rng() * pos.length)]!;
     const bh = varianti[Math.floor(rng() * varianti.length)]!;
-    prova(h, s, bh, amb, true, rng() < 0.5, rng() < 0.5);
+    // (20/12/2026) i posti di adesso solo con l'Ambasciata dove è ora, come nella passata deterministica
+    // (altrove di rado restano liberi: metà dei tentativi casuali andava quasi persa)
+    const qui = !!req.ambasciataOra && amb.row === req.ambasciataOra.row && amb.col === req.ambasciataOra.col;
+    const neiPosti = rng() < 0.5;
+    prova(h, s, bh, amb, true, qui && neiPosti, rng() < 0.5);
     avvisa();
   }
   return risultato(migliori);
