@@ -23,7 +23,7 @@ export type FamigliaKit = "agg" | "sel";
 export type RaritaKit = "base" | "argento" | "oro" | "platino" | "asceso";
 export type OrigineKit = "tutti" | "edifici" | "eventi";
 
-export interface FiltriKit { famiglie: ReadonlySet<FamigliaKit>; rarita: ReadonlySet<RaritaKit>; origine: OrigineKit }
+interface FiltriKit { famiglie: ReadonlySet<FamigliaKit>; rarita: ReadonlySet<RaritaKit>; origine: OrigineKit }
 
 type Prodotto = { kind: "building" | "kit"; id: string; amountPerCollection?: number };
 type Produttore = { id: string; quanti?: number };
@@ -47,7 +47,7 @@ interface Props {
 
 const CDN_ICONE = "https://foezz.innogamescdn.com/assets/shared/icons/reward_icons/reward_icon_";
 
-export function rarita(id: string): RaritaKit {
+function rarita(id: string): RaritaKit {
   return id.startsWith("golden_") ? "oro" : id.startsWith("silver_") ? "argento" : id.startsWith("platinum_") ? "platino"
     : id.includes("_ascended_") ? "asceso" : "base";
 }

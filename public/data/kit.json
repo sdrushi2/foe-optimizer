@@ -13002,45 +13002,45 @@
         "upgrade_kit_GR26G",
         "W_MultiAge_GR26H1",
         "upgrade_kit_GR26H",
-        "W_MultiAge_GR26A1",
-        "upgrade_kit_GR26A",
-        "W_MultiAge_GR26B1",
-        "upgrade_kit_GR26B"
+        "W_MultiAge_GR27A1",
+        "upgrade_kit_GR27A",
+        "W_MultiAge_GR27B1",
+        "upgrade_kit_GR27B"
       ],
       "icona": "selection_kit_epic_GR27_MA_2-10a1b3025"
     },
     "selection_kit_blueprint_gold_5": {
       "names": {
         "en": "Gold Blueprint Kit V",
-        "it": "Gold Blueprint Kit V"
+        "it": "Kit Progetti Oro V"
       },
       "options": []
     },
     "selection_kit_blueprint_gold_4": {
       "names": {
         "en": "Gold Blueprint Kit IV",
-        "it": "Gold Blueprint Kit IV"
+        "it": "Kit Progetti Oro IV"
       },
       "options": []
     },
     "selection_kit_blueprint_gold_3": {
       "names": {
         "en": "Gold Blueprint Kit III",
-        "it": "Gold Blueprint Kit III"
+        "it": "Kit Progetti Oro III"
       },
       "options": []
     },
     "selection_kit_blueprint_gold_2": {
       "names": {
         "en": "Gold Blueprint Kit II",
-        "it": "Gold Blueprint Kit II"
+        "it": "Kit Progetti Oro II"
       },
       "options": []
     },
     "selection_kit_blueprint_gold_1": {
       "names": {
         "en": "Gold Blueprint Kit I",
-        "it": "Gold Blueprint Kit I"
+        "it": "Kit Progetti Oro I"
       },
       "options": []
     }
