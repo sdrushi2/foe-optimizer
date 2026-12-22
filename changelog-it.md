@@ -1,5 +1,11 @@
 # Novità di FoE Optimizer
 
+## Versione 2.055 (22/12/2026)
+### Novità
+- Pirati: pulsante Ultima missione (1.200 di diplomazia, da fare dopo aver raccolto tutte le risorse)
+
+---
+
 ## Versione 2.053 (20/12/2026)
 ### Aggiornamenti
 - Ricerca: ogni scheda (e ogni catalogo del Database) ha la sua, cambiando scheda non resta quella dell'altra

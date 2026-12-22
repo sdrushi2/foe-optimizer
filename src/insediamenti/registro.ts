@@ -185,6 +185,9 @@ const PIRATI: DefInsediamento = {
       costruibili: ["molo"],
       pesi: { capanno: 1, baracca: 2 },
       catene: [],
+      // (22/12/2026, utente) ultima missione: 1200 di diplomazia, dopo aver raccolto tutte le risorse;
+      // grandi = i due da 5 ore (Galeone diplomatico, Baracca residenza)
+      ultimaMissione: { soglia: 1200, grandi: ["galeone", "baracca"] },
     },
   },
   sblocchi: {

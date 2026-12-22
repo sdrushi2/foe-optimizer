@@ -1,5 +1,11 @@
 # FoE Optimizer Changelog
 
+## Version 2.055 (22/12/2026)
+### New
+- Pirates: Last mission button (1,200 diplomacy, to do after collecting all the resources)
+
+---
+
 ## Version 2.053 (20/12/2026)
 ### Update
 - Search: every tab (and every Database catalogue) has its own, switching tabs no longer keeps the other one
