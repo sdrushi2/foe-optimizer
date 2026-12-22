@@ -616,6 +616,15 @@ const VICHINGHI: DefInsediamento = {
     prefisso: "_Vikings_",
     senzaCasella: ["S_Vikings_Street1"],
   },
+  // (22/12/2026, utente con lo screenshot) base 8×8 caselle tutta piena: Ambasciata al centro, 6 Baracche,
+  // 2 Forgiatori di Asce, 6 Pietre runiche e 4 Sentieri (36 di diplomazia, 6 di popolazione libera)
+  partenzaConsigliata: [
+    { id: ID_MUNICIPIO, row: 2, col: 2 },
+    ...[[0, 0], [0, 3], [3, 0], [3, 6], [6, 0], [6, 2]].map(([row, col]) => ({ id: "baracca", row: row!, col: col! })),
+    { id: "asce", row: 0, col: 5 }, { id: "asce", row: 5, col: 5 },
+    ...[[0, 2], [2, 0], [2, 1], [4, 5], [5, 0], [7, 4]].map(([row, col]) => ({ id: "runa", row: row!, col: col! })),
+    ...[[1, 2], [3, 5], [5, 1], [6, 4]].map(([row, col]) => ({ id: "sentiero", row: row!, col: col! })),
+  ],
   // monete di partenza: 6.400 (utente, 22/12/2026). Nel gioco solo i Sentieri costano monete di rame (200)
   valuta: { etichetta: "vichinghiCoinsLabel", titolo: "vichinghiCoinsTitle", iniziale: 6400, titoloIniziale: "vichinghiCoinsStartTitle" },
   testi: {
