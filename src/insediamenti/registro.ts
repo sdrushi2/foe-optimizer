@@ -216,7 +216,7 @@ const PIRATI: DefInsediamento = {
     visitaPrima: "piratiImportVisitOutpostFirst",
     helperNonSupportato: "piratiImportHelperUnsupported",
     nessunMunicipio: "piratiImportNoTownhall",
-    inSviluppo: "insediamentoInSviluppoPirati",
+    // (22/12/2026, utente) planner dei Pirati completo: niente avviso "in sviluppo"
   },
 };
 
@@ -540,7 +540,94 @@ const GIAPPONE: DefInsediamento = {
   },
 };
 
-const DEFINIZIONI: Record<IdInsediamento, DefInsediamento> = { pirati: PIRATI, mughal: MUGHAL, polinesia: POLINESIA, giappone: GIAPPONE };
+// ── Vichinghi ───────────────────────────────────────────────────────────────
+// (22/12/2026, utente) Come il Giappone: strade (Sentiero innevato, 200 monete di rame), residenze e
+// diplomatici che producono monete con la strada, diplomatici senza strada (Pietra runica, Totem del
+// clan, Vecchio salice). Mappa di 25 blocchi: ostacoli della cattura (live, insediamento appena
+// iniziato: 14 blocchi chiusi con un ostacolo ciascuno) sovrapposti allo screenshot del gioco, che
+// mostra anche 7 blocchi chiusi senza ostacolo.
+//   colonne 0 1 2 3 4
+//   riga 0      o o            A Ambasciata 3×4 nell'angolo in alto a sinistra della base
+//   riga 1  o . o o o          B base (2×2 blocchi), o con ostacolo, . senza
+//   riga 2  . A B . o
+//   riga 3  o B B o o
+//   riga 4  o o o o .
+//   riga 5    . . .
+// Niente Ultima missione (utente).
+const RIGHE_VICHINGHI: Array<[riga: number, da: number, a: number]> = [
+  [0, 2, 3], [1, 0, 4], [2, 0, 4], [3, 0, 4], [4, 0, 4], [5, 1, 3],
+];
+const BASE_VICHINGHI = ["2:1", "2:2", "3:1", "3:2"];
+const PERMESSI_VICHINGHI = RIGHE_VICHINGHI.flatMap(([r, da, a]) => Array.from({ length: a - da + 1 }, (_, i) => `${r}:${da + i}`));
+
+const EDIFICI_VICHINGHI: Aspetto[] = [
+  { id: "baracca", entita: "R_Vikings_Residential1", corto: "vichinghiBuildingShackShort", fill: "#58d68d", stroke: "#28b463", icon: "🛖" },
+  { id: "capanna", entita: "R_Vikings_Residential2", corto: "vichinghiBuildingHutShort", ...VERDE, icon: "🛖" },
+  { id: "casa_clan", entita: "R_Vikings_Residential3", corto: "vichinghiBuildingClanHouseShort", fill: "#239b56", stroke: "#1d8348", icon: "🏠" },
+  { id: "asce", entita: "B_Vikings_CulturalGoodsProduction1", corto: "vichinghiBuildingAxesShort", ...ROSA, icon: "🪓" },
+  { id: "idromele", entita: "B_Vikings_CulturalGoodsProduction2", corto: "vichinghiBuildingMeadShort", ...ROSA, icon: "🍺" },
+  { id: "bestie", entita: "B_Vikings_CulturalGoodsProduction3", corto: "vichinghiBuildingHunterShort", ...ROSA, icon: "🏹" },
+  { id: "lana", entita: "B_Vikings_CulturalGoodsProduction4", corto: "vichinghiBuildingWoolShort", ...ROSA, icon: "🐑" },
+  { id: "runa", entita: "J_Vikings_Diplomacy1", corto: "vichinghiBuildingRuneShort", ...AZZURRO, icon: "🪨" },
+  { id: "totem_clan", entita: "J_Vikings_Diplomacy2", corto: "vichinghiBuildingTotemShort", ...AZZURRO, icon: "🗿" },
+  { id: "salice", entita: "J_Vikings_Diplomacy3", corto: "vichinghiBuildingWillowShort", ...AZZURRO, icon: "🌳" },
+  { id: "santuario", entita: "J_Vikings_Diplomacy4", corto: "vichinghiBuildingShrineShort", ...BLU, icon: "🛕" },
+  { id: "mercato", entita: "J_Vikings_Diplomacy5", corto: "vichinghiBuildingMarketShort", ...BLU, icon: "⚖️" },
+  { id: "sala", entita: "J_Vikings_Diplomacy6", corto: "vichinghiBuildingMeadHallShort", ...BLU, icon: "🍻" },
+  { id: "sentiero", entita: "S_Vikings_Street1", corto: "mughalBuildingPathShort", fill: "#a8a29e", stroke: "#78716c", icon: "" },
+];
+
+const VICHINGHI: DefInsediamento = {
+  id: "vichinghi",
+  contenuto: "vikings",
+  municipio: { id: ID_MUNICIPIO, entita: "H_Vikings_Townhall", corto: "vichinghiBuildingEmbassyShort", fill: "#ffc107", stroke: "#e0a800", icon: "🏛️" },
+  // posizione di partenza nel gioco: angolo in alto a sinistra della base (cattura del 22/12/2026)
+  municipioIniziale: { row: 0, col: 0 },
+  edifici: EDIFICI_VICHINGHI,
+  baseBlocchi: BASE_VICHINGHI,
+  blocchiPermessi: PERMESSI_VICHINGHI,
+  baseRighe: 2,
+  baseColonne: 2,
+  importa: {
+    ignorati: ["Y_Vikings_Ship1"],
+    baseBlocchi: BASE_VICHINGHI,
+    blocchiPermessi: PERMESSI_VICHINGHI,
+    ancora: "generica",
+  },
+  // Santuario, Mercato e Sala dell'idromele producono monete (li dispone l'ottimizzatore);
+  // Pietra runica, Totem del clan e Vecchio salice non chiedono la strada
+  ottimizzatore: {
+    residenze: ["baracca", "capanna", "casa_clan"], produttori: ["santuario", "mercato", "sala"],
+    senzaStrada: ["runa", "totem_clan", "salice"], strada: "sentiero",
+    soloDiplomazia: ["santuario", "mercato", "sala", "runa", "totem_clan", "salice"],
+    diplomazia: {
+      titolo: "vichinghiOttimizzaDiplTitle",
+      // tappe e sblocchi dagli advancements del gioco (cattura del 22/12/2026)
+      soglie: [55, 120, 195, 280, 375, 480, 595, 720, 855, 1000],
+      livelli: ["santuario", "idromele", "capanna", "bestie", "totem_clan", "mercato", "lana", "casa_clan", "salice", "sala"],
+      // nuove subito solo le Pietre runiche (5 secondi); Totem (1 ora) e Salice (5 ore) a gradini
+      costruibili: ["runa"],
+      pesi: { capanna: 1, casa_clan: 2 },
+      // nessuna catena dell'Ambasciata nelle definizioni del gioco
+      catene: [],
+    },
+  },
+  sblocchi: {
+    prefisso: "_Vikings_",
+    senzaCasella: ["S_Vikings_Street1"],
+  },
+  // monete di partenza: 6.400 (utente, 22/12/2026). Nel gioco solo i Sentieri costano monete di rame (200)
+  valuta: { etichetta: "vichinghiCoinsLabel", titolo: "vichinghiCoinsTitle", iniziale: 6400, titoloIniziale: "vichinghiCoinsStartTitle" },
+  testi: {
+    comeImportare: "vichinghiImportHowToHintPrefix",
+    visitaPrima: "vichinghiImportVisitOutpostFirst",
+    helperNonSupportato: "mughalImportHelperUnsupported",
+    nessunMunicipio: "vichinghiImportNoTownhall",
+    inSviluppo: "insediamentoInSviluppoVichinghi",
+  },
+};
+
+const DEFINIZIONI: Record<IdInsediamento, DefInsediamento> = { pirati: PIRATI, mughal: MUGHAL, polinesia: POLINESIA, giappone: GIAPPONE, vichinghi: VICHINGHI };
 
 // ── Unione con il catalogo del gioco ────────────────────────────────────────
 

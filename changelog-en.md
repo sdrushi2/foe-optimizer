@@ -2,6 +2,7 @@
 
 ## Version 2.055 (22/12/2026)
 ### New
+- Settlements: new Vikings planner (Optimize coins and Optimize diplomacy)
 - Pirates: Last mission button (1,200 diplomacy, to do after collecting all the resources)
 
 ---

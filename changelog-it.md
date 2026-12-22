@@ -2,6 +2,7 @@
 
 ## Versione 2.055 (22/12/2026)
 ### Novità
+- Insediamenti: nuovo planner dei Vichinghi (Ottimizza monete e Ottimizza diplomazia)
 - Pirati: pulsante Ultima missione (1.200 di diplomazia, da fare dopo aver raccolto tutte le risorse)
 
 ---

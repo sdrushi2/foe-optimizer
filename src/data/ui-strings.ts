@@ -930,10 +930,6 @@ const UI_STRINGS = {
   mughalColProduzioneTitle: { it: (v: string) => `${v} prodotte ogni 5 ore, tra parentesi la differenza con la mappa di partenza`, en: (v: string) => `${v} produced every 5 hours, in brackets the difference from the starting map` },
   mughalColProduzione: { it: "Prod. /5h", en: "Prod. /5h" },
   mughalColPopTitle: { it: "Popolazione libera della soluzione", en: "Free population of the solution" },
-  insediamentoInSviluppoPirati: {
-    it: "Il planner dei Pirati è ancora in sviluppo ed è incompleto.",
-    en: "The Pirates planner is still in development and incomplete.",
-  },
   // (30/11/2026) Partenza consigliata degli insediamenti (componenti/PartenzaConsigliata.tsx)
   r2GrpAiuto: { it: "Aiuto", en: "Help" },
   insPartenzaPulsante: { it: "Partenza consigliata", en: "Recommended start" },
@@ -960,6 +956,41 @@ const UI_STRINGS = {
   insUltimaMigliore: { it: "Meno attesa, poi meno lavori", en: "Shortest wait, then fewest jobs" },
   insValutaNoImport: { it: (v: string) => `${v}: compaiono dopo l'import (estensione o bacchetta).`, en: (v: string) => `${v}: they appear after the import (extension or wand).` },
   // (30/11/2026) Polinesia
+  // ── Vichinghi (22/12/2026) ──
+  vichinghiImportHowToHintPrefix: { it: "Apri FoE, visita l'insediamento dei Vichinghi, poi usa la bacchetta magica", en: "Open FoE, visit the Vikings settlement, then use the magic wand" },
+  vichinghiImportVisitOutpostFirst: { it: "Devi prima visitare il tuo insediamento dei Vichinghi almeno una volta in questa sessione di gioco, poi riprova.", en: "You must visit your Vikings settlement at least once in this game session first, then try again." },
+  vichinghiImportNoTownhall: { it: "Nei dati non c'è l'Ambasciata dei Vichinghi (H_Vikings_Townhall): assicurati di essere nell'insediamento dei Vichinghi quando usi la bacchetta.", en: "The data holds no Vikings Embassy (H_Vikings_Townhall): make sure you are in the Vikings settlement when you use the wand." },
+  vichinghiCoinsLabel: { it: "Monete", en: "Coins" },
+  vichinghiCoinsTitle: {
+    it: (saldo: string, spesa: string, resto: string) => `Monete di rame nell'insediamento: ${saldo} (dall'ultimo import). Gli edifici aggiunti rispetto all'import costano ${spesa}: ne restano ${resto}. Nel gioco solo i Sentieri innevati costano monete di rame (200 l'uno).`,
+    en: (saldo: string, spesa: string, resto: string) => `Copper Coins in the settlement: ${saldo} (from the last import). The buildings added since the import cost ${spesa}: ${resto} left. In the game only Snow Trails cost Copper Coins (200 each).`,
+  },
+  vichinghiCoinsStartTitle: {
+    it: (saldo: string, spesa: string, resto: string) => `Monete di rame di partenza dell'insediamento: ${saldo}. I Sentieri innevati aggiunti costano ${spesa}: ne restano ${resto}. Con l'import della bacchetta qui compaiono le monete che hai davvero.`,
+    en: (saldo: string, spesa: string, resto: string) => `Starting Copper Coins of the settlement: ${saldo}. The added Snow Trails cost ${spesa}: ${resto} left. With the wand import your real Copper Coins appear here.`,
+  },
+  vichinghiOttimizzaDiplTitle: {
+    it: "Cerca come arrivare alla diplomazia scelta togliendo meno edifici grandi possibile (prima le Capanne, poi le Case del clan). Toglie manifatture e Baracche se serve, non aggiunge residenze, tiene tutte le strade e può spostare tutto (l'Ambasciata solo con Blocca l'Ambasciata spento). Costruisce prima quello che si fa subito (Pietre runiche), poi Totem del clan (1 ora) e Vecchi salici (5 ore); niente Santuari, Mercati o Sale dell'idromele nuovi, ma tiene o sposta quelli che ci sono",
+    en: "Looks for a way to reach the chosen diplomacy removing as few large buildings as possible (Huts first, then Clan Houses). It removes goods buildings and Shacks if needed, adds no residences, keeps all roads and can move everything (the Embassy only with Lock the Embassy off). It builds the quickest first (Runestones), then Clan Totems (1 hour) and Old Willows (5 hours); no new Shrines, Markets or Mead Halls, but it keeps or moves the existing ones",
+  },
+  insediamentoInSviluppoVichinghi: {
+    it: "Il planner dei Vichinghi è appena nato: segnalaci quello che non torna.",
+    en: "The Vikings planner is brand new: let us know anything that looks wrong.",
+  },
+  vichinghiBuildingEmbassyShort: { it: "Ambasciata", en: "Embassy" },
+  vichinghiBuildingShackShort: { it: "Baracca", en: "Shack" },
+  vichinghiBuildingHutShort: { it: "Capanna", en: "Hut" },
+  vichinghiBuildingClanHouseShort: { it: "Casa clan", en: "Clan House" },
+  vichinghiBuildingAxesShort: { it: "Asce", en: "Axes" },
+  vichinghiBuildingMeadShort: { it: "Idromele", en: "Mead" },
+  vichinghiBuildingHunterShort: { it: "Bestie", en: "Hunter" },
+  vichinghiBuildingWoolShort: { it: "Lana", en: "Wool" },
+  vichinghiBuildingRuneShort: { it: "Runa", en: "Rune" },
+  vichinghiBuildingTotemShort: { it: "Totem", en: "Totem" },
+  vichinghiBuildingWillowShort: { it: "Salice", en: "Willow" },
+  vichinghiBuildingShrineShort: { it: "Santuario", en: "Shrine" },
+  vichinghiBuildingMarketShort: { it: "Mercato", en: "Market" },
+  vichinghiBuildingMeadHallShort: { it: "Sala", en: "Hall" },
   // ── Giappone (15/12/2026) ──
   giapponeImportHowToHintPrefix: { it: "Apri FoE, visita l'insediamento del Giappone, poi usa la bacchetta magica", en: "Open FoE, visit the Japan settlement, then use the magic wand" },
   giapponeImportVisitOutpostFirst: { it: "Devi prima visitare il tuo insediamento del Giappone almeno una volta in questa sessione di gioco, poi riprova.", en: "You must visit your Japan settlement at least once in this game session first, then try again." },
