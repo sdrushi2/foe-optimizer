@@ -3433,7 +3433,7 @@ export default function App() {
   // 3) CityMapData → edifici piazzati in città
   // 4) allies → alleati posseduti (placement letto da CityEntities/CityMapData)
   // 5) inventory → oggetti, kit e frammenti in inventario
-  const handleImportAll = async (parsed: BookmarkletData, targetProfileId?: string, soloCitta = false) => {
+  const handleImportAll = async (parsed: BookmarkletData, targetProfileId?: string, soloCitta = false, tsInsediamento?: number) => {
     const pid = targetProfileId ?? activeProfileId;
     const inventoryKey = profileStorageKey(pid, "inventory");
     const alliesKey = profileStorageKey(pid, "allies");
@@ -3508,7 +3508,7 @@ export default function App() {
 
     // ── Fase Insediamento (29/11/2026) ──────────────────────────────────────
     // salvato con la città: va nel file della città completa e nel backup
-    salvaInsediamentoCitta(pid, parsed);
+    salvaInsediamentoCitta(pid, parsed, tsInsediamento);
 
     bumpStorage();
   };
@@ -4330,7 +4330,7 @@ export default function App() {
 
   /** Crea o aggiorna una città dal payload (bacchetta o, 2.0, file JSON:
    *  `daJson` = città "ridotta", vedi data/cittaDaJson.ts). */
-  const importaPayload = async (data: BookmarkletData, daJson = false, opz: { daPonte?: boolean } = {}) => {
+  const importaPayload = async (data: BookmarkletData, daJson = false, opz: { daPonte?: boolean; tsInsediamento?: number } = {}) => {
     // (19/11/2026, utente) Ogni tanto, importando la città di un vicino, FoE Helper
     // ha già nome e avatar ma la mappa piena di voci senza edifici: niente id,
     // niente mappa, e la città (anche una già salvata) veniva sovrascritta così.
@@ -4400,7 +4400,7 @@ export default function App() {
 
     // 3) Importa nel nuovo profilo nell'ordine: città → alleati → inventario.
     try {
-      await handleImportAll(data, id, soloCitta);
+      await handleImportAll(data, id, soloCitta, opz.tsInsediamento);
       setAvvisoCitta(esistente ? t("r2CityUpdated", uiLang, name) : t(tipoFinale === "visitata" ? "r2CityAddedVisited" : "r2CityAdded", uiLang, name));
       // Import riuscito: se il bookmarklet usato è più vecchio di quello
       // attuale (_v assente = versione "pre-versionamento", trattata come 0),
@@ -4570,7 +4570,7 @@ export default function App() {
       if (nascosto) { if (!(await importaVisitataNascosta(dati as BookmarkletData))) return; }
       else {
         const prec = activeProfileId;
-        await importaPayload(dati as BookmarkletData, false, { daPonte: true });
+        await importaPayload(dati as BookmarkletData, false, { daPonte: true, tsInsediamento: ultimo.tsInsediamento ?? ultimo.ts });
         // (28/11/2026) una tua città nuova dalla copia dell'estensione (gioco chiuso) non toglie
         // la città già selezionata: si seleziona solo la prima che arriva in un tool vuoto
         if (p.salvato && prec && profiles.some(x => x.id === prec)) switchProfile(prec);
@@ -4679,7 +4679,7 @@ export default function App() {
       // (29/11/2026) l'insediamento salvato con la città: anche quando la città non si
       // reimporta (la sua impronta non guarda l'insediamento)
       const tua = trovaCitta(mie, infoImport(pac.leggero as unknown as BookmarkletData));
-      if (tua) salvaInsediamentoCitta(tua.id, pac.leggero, pac.ts);
+      if (tua) salvaInsediamentoCitta(tua.id, pac.leggero, pac.tsInsediamento ?? pac.ts);
     }
     const profilo = profiles.find(x => x.id === activeProfileId && x.tipo !== "visitata");
     // (22/12/2026, utente) a quando risale l'insediamento salvato: scritta accanto alla valuta

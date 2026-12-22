@@ -101,8 +101,8 @@ salvata). Il monitor e il log restano in inglese.
 - **La seconda riga** dice se l'estensione ha memorizzato l'**insediamento** della città:
   "Insediamento Mughal" in verde, oppure "Nessun insediamento" in grigio. Gli helper leggono
   l'insediamento solo quando lo apri nel gioco: entraci una volta e l'estensione lo
-  memorizza con la città (anche ricaricando il gioco non lo perde; lo toglie quando il gioco
-  dice che non c'è più) e arriva in FoE Optimizer con la città, anche a gioco chiuso. Se non
+  memorizza con la città (anche ricaricando il gioco non lo perde; lo toglie quando
+  l'insediamento è finito) e arriva in FoE Optimizer con la città, anche a gioco chiuso. Se non
   hai un insediamento la riga resta "Nessun insediamento". Con il gioco aperto, se c'è un
   problema la seconda riga dice quello: cosa manca (ricarica il gioco, aspetta l'helper…),
   FoE Helper e Forge Hammer attivi insieme, oppure la città arriva ma il tool non la può
@@ -241,6 +241,8 @@ definizioni salvate, mondi, interruttori, città, log) da incollare in una segna
 
 ## Versioni
 
+- **1.0.2** – ricaricando il gioco (F5) l'insediamento memorizzato non si perde più: resta
+  finché non lo riapri, e si toglie solo quando è finito (valuta, popolazione e beni a zero).
 - **1.0.1** – il menu non dice più "Bridge non attivo qui · ricarica il gioco" per un gioco
   lasciato a lungo in secondo piano: lo stato delle schede resta anche quando Chrome ferma il
   service worker, e una scheda messa in pausa da Chrome mostra "Scheda in pausa · aprila per

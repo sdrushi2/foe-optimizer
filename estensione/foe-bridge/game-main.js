@@ -112,6 +112,22 @@
       }
     })();
   }
+  /** (1.0.2) Resources of each settlement: currency, total population, goods. The game sets them
+   *  to 0 when the settlement ends and the helpers read them at the start, without opening it. */
+  const SETTLEMENT_RESOURCES = {
+    Vikings: ["copper_coins", "total_vikings", "axes", "mead", "horns", "wool"],
+    Japanese: ["koban_coins", "total_japanese", "soy", "paintings", "armor", "instruments"],
+    Egyptians: ["deben", "total_egyptians", "barley", "pottery", "flowers", "sacrificial_offerings"],
+    Aztecs: ["cocoa_beans", "total_aztecs", "maize", "vegetables", "headdress", "stone_figures"],
+    Mughals: ["rupees", "total_mughals", "basmati", "spices", "saree", "lotus"],
+    Polynesia: ["shells", "total_polynesians", "fresh_fish", "coconuts", "kava", "catamarans"],
+    Pirates: ["doubloons", "total_pirates", "pirate_fish", "pirate_spice", "pirate_rum", "pirate_cannons"],
+  };
+  /** Civilizations with every known resource at 0 ([] = resources not read yet). */
+  const settlementsOver = (r) => (!r || typeof r !== "object" ? [] : Object.keys(SETTLEMENT_RESOURCES).filter((f) => {
+    const v = SETTLEMENT_RESOURCES[f].map((k) => r[k]).filter((x) => typeof x === "number");
+    return v.length > 0 && v.every((x) => x <= 0);
+  }));
   /** Own object with at least one key (without listing 63 MB of definitions to count them). */
   const hasKeys = (o) => { for (const k in o) if (Object.prototype.hasOwnProperty.call(o, k)) return true; return false; };
 
@@ -251,7 +267,7 @@
           return { e: typeof x === "string" ? x : (x && x.id) || null, u: !!a.isUnlocked, r: (a.requirements && a.requirements.resources) || {} };
         });
       }
-    } else if (!C || (!("cultural_outpost" in C) && !("CulturalOutpost" in C))) W.push("outpost");
+    } else W.push("outpost");   // (1.0.2) an empty map too: FoE Helper creates it empty at every start, it does not mean "none"
     const R = src.resources();
     if (!R || typeof R !== "object" || Array.isArray(R) || !Object.keys(R).length) W.push("resources"); else d.resources = R;
     const Q = (g("Castle") || {}).curLevel || 0;
@@ -304,9 +320,11 @@
       }
       // handed over in the next idle moment: reading and handing over are two short pieces of work
       post({
-        // outpostKnown (0.10.5): the game said what the settlement is (read, or none: the map is
-        // loaded and empty); false = not read yet in this game session
-        type: "city", kind: "own", reason, ts: Date.now(), outpost, outpostKnown: !!outpost || !(r.data.warn || []).includes("outpost"),
+        // outpostKnown (0.10.5): the settlement was read in this game session. (1.0.2) An empty map
+        // no longer means "none" (it is empty after every reload of the game): outpostGone lists the
+        // civilizations whose resources are all 0, the only sign that a settlement is over
+        type: "city", kind: "own", reason, ts: Date.now(), outpost, outpostKnown: !!outpost,
+        ...(outpost ? {} : { outpostGone: settlementsOver(r.data.resources) }),
         server: r.data.server, player: r.data.playerName || "", playerId: r.playerId, avatar: r.data.portraitUrl || null,
         helper: r.helper, map: r.map, ...(clientVerKnown ? { gameVersion: clientVerKnown } : {}),
         signature: definitionsSignature(source().S), prepMs: Math.round(performance.now() - t0), json,

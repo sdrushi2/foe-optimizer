@@ -95,6 +95,9 @@ export interface PacchettoPonte {
   /** (28/11/2026, estensione 0.10.1) Copia conservata dall'estensione (gioco chiuso), non dal
    *  gioco aperto: per le proprie, solo per creare una città che il tool non ha ancora. */
   salvato?: boolean;
+  /** (23/12/2026, estensione 1.0.2) Quando è stato letto l'insediamento, se il pacchetto porta quello
+   *  conservato dall'estensione (letto prima del pacchetto). */
+  tsInsediamento?: number;
 }
 
 /** Pausa del ponte (24/11/2026): resta anche ricaricando il tool, finché non la si toglie. */
@@ -106,7 +109,7 @@ const INIZIALE: StatoPonte = { presente: false, versione: null, schede: -1, ulti
 /** Messaggio dell'estensione (protocollo in inglese). */
 interface MessaggioPonte {
   type?: unknown; event?: unknown; version?: unknown; gameTabs?: unknown; n?: unknown; kind?: unknown; reason?: unknown;
-  player?: unknown; server?: unknown; ts?: unknown; json?: unknown; signature?: unknown;
+  player?: unknown; server?: unknown; ts?: unknown; outpostTs?: unknown; json?: unknown; signature?: unknown;
   part?: unknown; parts?: unknown; text?: unknown;
 }
 
@@ -154,7 +157,7 @@ function ascolta(e: MessageEvent) {
     try { leggero = { ...(JSON.parse(m.json) as Record<string, unknown>), CityEntities: {} }; impronta = improntaDati(leggero); } catch { /* illeggibile: App lo salta */ }
     const tipo = m.kind === "visited" ? "visitata" : "mia";
     const salvato = m.reason === "stored";
-    const p: PacchettoPonte = { tipo, json: m.json, server: m.server, giocatore: m.player, entitaFirma: typeof m.signature === "string" ? m.signature : "", ts, leggero, impronta, ...(salvato ? { salvato } : {}) };
+    const p: PacchettoPonte = { tipo, json: m.json, server: m.server, giocatore: m.player, entitaFirma: typeof m.signature === "string" ? m.signature : "", ts, leggero, impronta, ...(salvato ? { salvato } : {}), ...(typeof m.outpostTs === "number" ? { tsInsediamento: m.outpostTs } : {}) };
     // una copia conservata non sostituisce quella del gioco aperto, se c'è già
     const prima = pacchetti.get(chiavePacchetto(p));
     if (!(salvato && prima && !prima.salvato)) pacchetti.set(chiavePacchetto(p), p);

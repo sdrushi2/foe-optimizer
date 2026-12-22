@@ -548,7 +548,7 @@ const ownKey = (server, id) => "own:" + server + ":" + id;
  *  stored with it): a package equal to the stored copy is not written again. ~2 ms for 1 MB,
  *  against a 1 MB write to disk (and its change event to every open extension page). */
 function fingerprint(pkg) {
-  const s = pkg.json + "\u0000" + [pkg.outpost || "", pkg.outpostKnown === true, pkg.player || "", pkg.playerId ?? "", pkg.avatar || "", pkg.signature || "", pkg.kind || ""].join("|");
+  const s = pkg.json + "\u0000" + [pkg.outpost || "", pkg.outpostKnown === true, (Array.isArray(pkg.outpostGone) ? pkg.outpostGone : []).join(","), pkg.player || "", pkg.playerId ?? "", pkg.avatar || "", pkg.signature || "", pkg.kind || ""].join("|");
   let a = 0x811c9dc5, b = 5381;
   for (let i = 0; i < s.length; i++) { const c = s.charCodeAt(i); a = Math.imul(a ^ c, 0x01000193); b = (Math.imul(b, 33) + c) | 0; }
   return s.length + "-" + (a >>> 0).toString(36) + "-" + (b >>> 0).toString(36);
@@ -570,11 +570,15 @@ async function fpsDrop(keys) { const f = await fpsGet(); let n = 0; for (const k
  *  One write at a time per city. key → { timer, running, pkg, fp, last (arrival), since (first change not stored) } */
 const OWN_QUIET_MS = 5000, OWN_MAX_MS = 60000;
 const ownPending = new Map();
-/** Settlement of the stored copy, read once (key → { pirateOutpost, outpost } | null). */
+/** Settlement of the stored copy, read once (key → { pirateOutpost, outpost, ts } | null). */
 const ownSettlement = new Map();
+/** (1.0.2) The game says that this settlement is over (its resources are all 0). Without the list
+ *  (game script of an older version, resources not read yet) it is not known: false. */
+const settlementGone = (m, outpost) => !m.outpost && !!outpost && Array.isArray(m.outpostGone) && m.outpostGone.includes(outpost);
 function storeOwn(m, id) {
   const k = ownKey(m.server, id);
   const pkg = { ...m }; delete pkg.tab; delete pkg.from; delete pkg.toTool;
+  if (pkg.outpost) pkg.outpostTs = pkg.ts;   // (1.0.2) when the settlement was read in the game
   const fp = fingerprint(pkg);
   const c = ownPending.get(k) || { timer: null, running: false, pkg: null, fp: null, last: 0, since: 0 };
   ownPending.set(k, c);
@@ -599,22 +603,24 @@ async function writeOwn(k, c) {
     const f = await fpsGet();
     if (f[k] === fp) return;   // same as the stored copy
     // (0.10.5) settlement not read in this game session (game reloaded, settlement not opened
-    // yet): the one stored before stays in the copy, so it is not lost (with an older game
-    // script, without outpostKnown, the same). A settlement the game says is gone is dropped.
-    if (!pkg.outpost && pkg.outpostKnown !== true) {
+    // yet): the one stored before stays in the copy, so it is not lost. (1.0.2) It is dropped only
+    // when its resources are all 0 (settlementGone); before, reloading the game was enough.
+    if (!pkg.outpost) {
       if (!ownSettlement.has(k)) {
         const old = (await chrome.storage.local.get(k))[k];
         let prima = null;
         if (old && typeof old.json === "string" && old.json.includes('"pirateOutpost"')) prima = JSON.parse(old.json).pirateOutpost || null;
-        ownSettlement.set(k, prima ? { pirateOutpost: prima, outpost: old.outpost || null } : null);
+        ownSettlement.set(k, prima ? { pirateOutpost: prima, outpost: old.outpost || null, ts: old.outpostTs || old.ts || null } : null);
       }
-      const s = ownSettlement.get(k);
+      let s = ownSettlement.get(k);
+      if (s && settlementGone(pkg, s.outpost)) ownSettlement.set(k, s = null);
       if (s) {
         const d = JSON.parse(pkg.json);
         d.pirateOutpost = s.pirateOutpost;
         if (Array.isArray(d.warn)) d.warn = d.warn.filter(x => x !== "outpost");
         pkg.json = JSON.stringify(d);
         pkg.outpost = s.outpost;
+        if (s.ts) pkg.outpostTs = s.ts;
       }
     } else ownSettlement.delete(k);   // read again from the copy (just replaced) when needed
     if (ownPending.get(k) !== c) return;   // forgotten meanwhile
@@ -706,9 +712,10 @@ function noteCity(m) {
       }
     }
     // (0.10.5) settlement remembered with the city (shown in the menu also with the game closed):
-    // read now, gone (the game says so), or the one remembered before (not read yet)
-    const outpost = m.outpost ? m.outpost : m.outpostKnown === true ? null : (prev && prev.outpost) || null;
-    if (outpost !== ((prev && prev.outpost) || null)) changed = true;
+    // read now, gone (1.0.2: its resources are all 0), or the one remembered before (not read yet)
+    const before = (prev && prev.outpost) || null;
+    const outpost = m.outpost ? m.outpost : settlementGone(m, before) ? null : before;
+    if (outpost !== before) changed = true;
     w.own[id] = { name: m.player || (prev && prev.name) || "?", avatar: m.avatar || (prev && prev.avatar) || null, on: prev ? !!prev.on : true, ts: prev && !changed ? prev.ts : (m.ts || Date.now()),
       ...(outpost ? { outpost } : {}) };
     storeOwn(m, id);
@@ -914,6 +921,7 @@ function validCity(m, tab) {
   if (m.avatar != null && (typeof m.avatar !== "string" || m.avatar.length > 500)) return bad("avatar");
   if (m.signature != null && !str(m.signature, 300)) return bad("signature");
   if (m.outpost != null && !str(m.outpost, 40)) return bad("settlement");
+  if (m.outpostGone != null && !(Array.isArray(m.outpostGone) && m.outpostGone.length <= 20 && m.outpostGone.every((x) => str(x, 40)))) return bad("settlements over");
   if (m.ts != null && !Number.isFinite(m.ts)) return bad("time");
   if (m.reason != null && !str(m.reason, 40)) return bad("reason");
   return true;

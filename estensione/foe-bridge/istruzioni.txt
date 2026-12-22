@@ -1,4 +1,4 @@
-FoE Optimizer Bridge - versione 1.0.1
+FoE Optimizer Bridge - versione 1.0.2
 ======================================
 
 Grazie per provarla!
@@ -99,7 +99,7 @@ COME SI USA
   città ricorda l'estensione.
 - L'insediamento: gli helper lo leggono solo quando lo apri nel gioco.
   Entraci una volta: il menu scrive "Insediamento ..." e arriva nel tool
-  con la città, anche a gioco chiuso.
+  con la città, anche a gioco chiuso. Ricaricando il gioco non si perde.
 
 COSA PROVARE
 ------------

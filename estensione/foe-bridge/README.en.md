@@ -101,7 +101,7 @@ and the log stay in English.
 - **The second line** says whether the extension has stored the city's **settlement**:
   "Mughals settlement" in green, or "No settlement" in grey. The helpers read the settlement
   only when you open it in the game: enter it once and the extension stores it with the city
-  (it is not lost when you reload the game; it goes when the game says it is gone) and it
+  (it is not lost when you reload the game; it goes when the settlement is over) and it
   reaches FoE Optimizer with the city, also with the game closed. With no settlement the line
   stays "No settlement". With the game open, when there is a problem the second line says
   so: what is missing (reload the game, wait for the helper…), FoE Helper and Forge Hammer
@@ -237,6 +237,8 @@ definitions, worlds, switches, cities, log) to paste into a bug report.
 
 ## Versions
 
+- **1.0.2** – reloading the game (F5) no longer loses the stored settlement: it stays until you
+  open it again, and goes only when it is over (currency, population and goods at zero).
 - **1.0.1** – the menu no longer says "Bridge not running here · reload the game" for a game
   left in the background for a long time: the state of the tabs stays when Chrome stops the
   service worker, and a tab put to sleep by Chrome shows "Tab paused · open it to update".

@@ -133,7 +133,8 @@
       if (!m) return;
       // kind (0.10.0): "own" or "visited" (a site that does not know it treats every city as own)
       if (m.type === "city" && m.kind === "visited") { const k = m.server + "|" + String(m.playerId ?? m.player ?? ""); visits[k] = Math.max(visits[k] || 0, m.ts || 0); }
-      if (m.type === "city") toSite({ event: "city", kind: m.kind === "visited" ? "visited" : "own", reason: m.reason, ts: m.ts, server: m.server, player: m.player, playerId: m.playerId, signature: m.signature, json: m.json });
+      if (m.type === "city") toSite({ event: "city", kind: m.kind === "visited" ? "visited" : "own", reason: m.reason, ts: m.ts, server: m.server, player: m.player, playerId: m.playerId, signature: m.signature, json: m.json,
+        ...(Number.isFinite(m.outpostTs) ? { outpostTs: m.outpostTs } : {}) });   // (1.0.2) when the settlement was read
       else if (m.type === "definitions") {
         toSite({ event: "definitions", signature: m.signature, part: m.part, parts: m.parts, text: m.text });
         let got = parts.get(m.signature);
