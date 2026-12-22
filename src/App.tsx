@@ -49,8 +49,8 @@ import { celleStradeCollegate, type PezzoMappa } from "./data/stradeCollegate";
 import { cittaDaJson } from "./data/cittaDaJson";
 import { messaggioErroreJson } from "./data/erroriJson";
 import { senzaEstensioni } from "./utils/dispositivo";
-import { insediamentoCitta, salvaInsediamentoCitta, type InsediamentoSalvato } from "./data/insediamentoCitta";
-import { ID_INSEDIAMENTI, idDaFazione, idDaTestoBacchetta, type IdInsediamento } from "./insediamenti/ids";
+import { insediamentoCitta, salvaInsediamentoCitta, statoInsediamento, type InsediamentoSalvato } from "./data/insediamentoCitta";
+import { FAZIONE_DI, ID_INSEDIAMENTI, idDaFazione, idDaTestoBacchetta, type IdInsediamento } from "./insediamenti/ids";
 import { definizioniDalPonte, dimenticaVisitateTolte, improntaDati, improntaInsediamento, pacchettiPonte, pacchettoPonte, chiavePonteUltimo, risincronizzaPonte, segnaVisitataTolta, usePaginaVisibile, usePonte, visitataTolta, type PacchettoPonte } from "./data/ponte";
 
 /** Nessun edificio evidenziato (Mappa della città da JSON nel Planner). */
@@ -118,7 +118,7 @@ const PannelloPergamene = lazy(() => import("./components/PannelloPergamene"));
 /** Planner degli insediamenti: il modulo si scarica al primo montaggio (cioè alla prima
  *  apertura della scheda, vedi `plannerAperti`). Non con `lazy`: quello di Preact non
  *  passa il `ref`, che serve alla bacchetta (importFromClipboardText). */
-const PlannerInsediamento = forwardRef<PlannerInsediamentoHandle, { uiLang: UiLang; onNastro: (g: RibbonGroup[]) => void; insediamento?: IdInsediamento }>(function PlannerInsediamentoPigro(props, ref) {
+const PlannerInsediamento = forwardRef<PlannerInsediamentoHandle, { uiLang: UiLang; onNastro: (g: RibbonGroup[]) => void; insediamento?: IdInsediamento; lettoAlle?: number | null }>(function PlannerInsediamentoPigro(props, ref) {
   const [C, setC] = useState<typeof PlannerInsediamentoModulo | null>(null);
   const [errore, setErrore] = useState(false);
   // (28/11/2026) prima del montaggio il catalogo degli edifici (insediamenti.json)
@@ -4660,6 +4660,7 @@ export default function App() {
   // (28/11/2026) Insediamento attivo nel gioco della città selezionata (una città per mondo, un
   // insediamento per città): dal suo pacchetto del ponte, altrimenti dal ricordo del mondo.
   // Serve al nastro (segno sul badge) e a scegliere da solo il tipo del planner.
+  const [lettoAlle, setLettoAlle] = useState<{ tipo: IdInsediamento; ts: number } | null>(null);
   const [nelGioco, setNelGioco] = useState<{ mondo: string; fazione: string | null } | null>(null);
   useEffect(() => {
     // il ricordo di OGNI mondo arrivato, non solo di quello selezionato: l'insediamento si cattura
@@ -4669,17 +4670,21 @@ export default function App() {
     const mie = profiles.filter(x => x.origine !== "json" && x.tipo !== "visitata");
     for (const pac of proprie) {
       const ins = improntaInsediamento(pac.leggero);
-      const warn = (pac.leggero as { warn?: unknown }).warn;
       try {
-        if (ins) localStorage.setItem(chiaveInsediamentoMondo(pac.server), ins.fazione);
-        else if (!(Array.isArray(warn) && warn.includes("outpost"))) localStorage.removeItem(chiaveInsediamentoMondo(pac.server));   // il gioco dice che non c'è
+        const k = chiaveInsediamentoMondo(pac.server);
+        if (ins) localStorage.setItem(k, ins.fazione);
+        // finito o abbandonato (22/12/2026: dalle risorse; prima bastava ricaricare il gioco)
+        else if (statoInsediamento(pac.leggero, localStorage.getItem(k)) === "finito") localStorage.removeItem(k);
       } catch { /* storage pieno: vale per questa volta */ }
       // (29/11/2026) l'insediamento salvato con la città: anche quando la città non si
       // reimporta (la sua impronta non guarda l'insediamento)
       const tua = trovaCitta(mie, infoImport(pac.leggero as unknown as BookmarkletData));
-      if (tua) salvaInsediamentoCitta(tua.id, pac.leggero);
+      if (tua) salvaInsediamentoCitta(tua.id, pac.leggero, pac.ts);
     }
     const profilo = profiles.find(x => x.id === activeProfileId && x.tipo !== "visitata");
+    // (22/12/2026, utente) a quando risale l'insediamento salvato: scritta accanto alla valuta
+    const sv = profilo ? insediamentoCitta(profilo.id) : null, tipoSv = idDaFazione(sv?.fazione);
+    setLettoAlle(prec => (tipoSv && sv?.ts ? (prec?.tipo === tipoSv && prec.ts === sv.ts ? prec : { tipo: tipoSv, ts: sv.ts }) : null));
     // (29/11/2026) città da un file (città completa): il suo insediamento, mai quello del mondo
     if (profilo?.origine === "json") {
       const f = insediamentoCitta(profilo.id)?.fazione ?? null, mondo = "file:" + profilo.id;
@@ -4695,7 +4700,7 @@ export default function App() {
     // senza ricordo del mondo (backup ripristinato, altro browser): quello salvato con la città
     if (fazione === null && profilo) fazione = insediamentoCitta(profilo.id)?.fazione ?? null;
     setNelGioco(prec => (prec && prec.mondo === mondo && prec.fazione === fazione ? prec : { mondo, fazione }));
-  }, [ponte.arrivi, ponte.presente, activeProfileId, profiles]);
+  }, [ponte.arrivi, ponte.presente, activeProfileId, profiles, storageVersion]);
   // il planner passa da solo all'insediamento della città quando cambia città o insediamento
   // (non a ogni pacchetto: se poi si apre a mano un altro tipo, resta quello)
   useEffect(() => {
@@ -4786,11 +4791,10 @@ export default function App() {
       return salvatoQui ? mostraSalvato(dest, salvatoQui) : mostra(dest, false);
     }
     // Senza insediamento nel pacchetto: o nel gioco non c'è, o FoE Helper non l'ha ancora in
-    // memoria (non aperto da quando il gioco è stato caricato: avviso "outpost" della
-    // bacchetta). Nel secondo caso non si sa: vale quello salvato con la città, altrimenti si
+    // memoria (non aperto da quando il gioco è stato caricato); li distinguono le risorse
+    // (22/12/2026, statoInsediamento). Nel secondo caso non si sa: vale quello salvato con la città, altrimenti si
     // tiene quello di questo mondo già mostrato o fotografato, o quello vuoto.
-    const warn = (dellaCitta?.leggero as { warn?: unknown } | null | undefined)?.warn;
-    const nonCaricato = !!dellaCitta && !insCitta && Array.isArray(warn) && warn.includes("outpost");
+    const nonCaricato = !!dellaCitta && !insCitta && statoInsediamento(dellaCitta.leggero, FAZIONE_DI[insediamento]) === "ignoto";
     if (!dellaCitta || nonCaricato) {
       // anche: tua città senza pacchetto (ponte spento, in pausa, città spenta nell'estensione)
       const dest = dellaCitta?.server ?? profilo.mondo ?? salvatoQui?.server;
@@ -5192,21 +5196,25 @@ export default function App() {
       // invRows: edifici già in inventario (con o senza upgrade già applicati)
       for (const row of family.invRows) {
         consumedInvIds.add(row.sourceId);
-        const bldId = row.id;
-        const name = ITALIAN_NAMES.get(bldId) ?? bldId;
-        const b: InventoryRowBuilding = resolveInventoryBase(bldId, name);
-        const rowKey = `row|${family.root}|${bldId}|${row.sourceId}|${row.sourceLv}|${row.level}|${kitKey(row.kitsUsed)}`;
-        b.id = rowKey;
-        b.isFromKit = row.kitsUsed.length > 0;
-        b.kitCount = row.qty;
-        b._invBadge = row.kitsUsed.length === 0 ? "INV" : "INV_UPGRADED";
-        b._fabKitsUsed = row.kitsUsed;
-        b._fabSourceId = row.sourceId;
-        b._fabSourceLv = row.sourceLv;
-        b._invLevel = row.level;
-        b._invIsMax = row.is_max;
-        b._familyName = family.name;
-        pushInventoryRow(b, rowKey);
+        // (23/12/2026) una riga per ogni versione possibile dell'ultimo kit, come per quelle da zero:
+        // sono alternative (Modifica & Massimizza lo sa dalle scorte: stesso edificio e stessi kit)
+        for (const bldId of row.ids) {
+          const name = ITALIAN_NAMES.get(bldId) ?? bldId;
+          const b: InventoryRowBuilding = resolveInventoryBase(bldId, name);
+          const rowKey = `row|${family.root}|${bldId}|${row.sourceId}|${row.sourceLv}|${row.level}|${kitKey(row.kitsUsed)}`;
+          b.id = rowKey;
+          b.isFromKit = row.kitsUsed.length > 0;
+          b.kitCount = row.qty;
+          b._invBadge = row.kitsUsed.length === 0 ? "INV" : "INV_UPGRADED";
+          b._fabKitsUsed = row.kitsUsed;
+          b._fabSourceId = row.sourceId;
+          b._fabSourceLv = row.sourceLv;
+          b._invLevel = row.level;
+          b._invIsMax = row.is_max;
+          b._fabChoices = row.ids.length > 1 ? row.ids : null;
+          b._familyName = family.name;
+          pushInventoryRow(b, rowKey);
+        }
       }
       // output: edifici costruibili da zero (o upgrading da inventory non-max)
       for (const out of family.output) {
@@ -5781,7 +5789,15 @@ export default function App() {
       // 2. Search: per nome (default) o per CityEntityId (prefisso \).
       if (searchTerms.length) {
         const testo = isIdSearch ? (b.cityEntityId?.toLowerCase() ?? "") : visibleNameForSearch;
-        if (!searchTerms.some(t => testo.includes(t))) continue;
+        if (!searchTerms.some(t => testo.includes(t))) {
+          // (23/12/2026, utente) righe fatte coi kit: anche l'edificio di partenza e i kit usati
+          // (salendo di livello molti cambiano nome: Torre della Stampa → Torre di trasmissione)
+          const { _fabSourceId: da, _fabKitsUsed: kits } = b as InventoryRowBuilding;
+          if (!kits?.length) continue;
+          const origine = [...(da ? [isIdSearch ? da : gameNames.get(da) ?? displayName(da, ITALIAN_NAMES.get(da) ?? da, gameLang)] : []),
+            ...Array.from(new Set(kits), k => (isIdSearch ? k : kitName(k, gameLang)))].join("\n").toLowerCase();
+          if (!searchTerms.some(t => origine.includes(t))) continue;
+        }
       }
 
       // 3. Invecchiabili (solo tab Città). Righe di +Inventario (10/11/2026, utente:
@@ -5871,7 +5887,7 @@ export default function App() {
     });
 
     return filtered;
-  }, [tipoEff, baseProdCitta, eraAdjustedSource, deferredSearch, sortCriteria, currentFilters, currentEventFilter, activeTab, importedCityEntityLookup, manualSortTabs, showOnlyDeclassable, declassableBuildings, soloInvecchiabiliDb, statoPronti, soloInvecchiabiliInv, allySlotsPerBuilding, catalogo, tierGe, datiGe]);
+  }, [tipoEff, baseProdCitta, eraAdjustedSource, deferredSearch, sortCriteria, currentFilters, currentEventFilter, activeTab, importedCityEntityLookup, manualSortTabs, showOnlyDeclassable, declassableBuildings, soloInvecchiabiliDb, statoPronti, soloInvecchiabiliInv, allySlotsPerBuilding, catalogo, tierGe, datiGe, gameLang, gameNames]);
 
   // Disegno a rate della tabella: vedi RigheARate (fuori da App).
   const selezioneCtx = useMemo(() => ({ sel: selectedIds, toggle: toggleSelect }), [selectedIds, toggleSelect]);
@@ -8944,7 +8960,7 @@ export default function App() {
             {/* ogni insediamento: montato alla prima scelta, poi resta montato */}
             {ID_INSEDIAMENTI.filter(id => plannerAperti.has(id)).map(id => (
               <div key={id} className={insediamento === id ? "h-full min-h-0 flex flex-col" : "hidden"}>
-                <PlannerInsediamento ref={perPlanner[id].ref} uiLang={uiLang} onNastro={perPlanner[id].onNastro} insediamento={id} />
+                <PlannerInsediamento ref={perPlanner[id].ref} uiLang={uiLang} onNastro={perPlanner[id].onNastro} insediamento={id} lettoAlle={lettoAlle?.tipo === id ? lettoAlle.ts : null} />
               </div>
             ))}
           </div>

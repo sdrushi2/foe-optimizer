@@ -74,9 +74,11 @@ type PlannerInsediamentoProps = {
   /** 2.0: i comandi (Calcolo, Espansioni) stanno nel nastro: PlannerInsediamento
    *  consegna qui i suoi gruppi a ogni cambio di stato. */
   onNastro?: (gruppi: RibbonGroup[]) => void;
+  /** (22/12/2026, utente) Quando l'insediamento della città è stato letto l'ultima volta nel gioco (ms). */
+  lettoAlle?: number | null;
 };
 
-const PlannerInsediamento = forwardRef<PlannerInsediamentoHandle, PlannerInsediamentoProps>(function PlannerInsediamento({ uiLang, onNastro, insediamento = "pirati" }, ref) {
+const PlannerInsediamento = forwardRef<PlannerInsediamentoHandle, PlannerInsediamentoProps>(function PlannerInsediamento({ uiLang, onNastro, insediamento = "pirati", lettoAlle = null }, ref) {
   // configurazione dell'insediamento: stessi nomi delle costanti dei Pirati di prima,
   // così il resto del componente non cambia
   const cfg = configInsediamento(insediamento);
@@ -285,7 +287,7 @@ const PlannerInsediamento = forwardRef<PlannerInsediamentoHandle, PlannerInsedia
 
   return (
     <div className="h-full min-h-0 flex flex-col font-sans">
-      <Pillole baseline={baseline} buildings={buildings} cfg={cfg} costiValuta={costiValuta} hasImportedCity={hasImportedCity} importMessage={importMessage} maxArea={maxArea} obstacleArea={obstacleArea} saldoValuta={saldoValuta} produzione5h={produzione5h} totalArea={totalArea} totalDiplomazia={totalDiplomazia} totalPopProvided={totalPopProvided} totalPopRequired={totalPopRequired} nonPiazzati={nonPiazzati} uiLang={uiLang} onPartenza={cfg.partenzaConsigliata && !partenzaAperta ? () => setPartenzaAperta(true) : undefined} />
+      <Pillole lettoAlle={hasImportedCity ? lettoAlle : null} baseline={baseline} buildings={buildings} cfg={cfg} costiValuta={costiValuta} hasImportedCity={hasImportedCity} importMessage={importMessage} maxArea={maxArea} obstacleArea={obstacleArea} saldoValuta={saldoValuta} produzione5h={produzione5h} totalArea={totalArea} totalDiplomazia={totalDiplomazia} totalPopProvided={totalPopProvided} totalPopRequired={totalPopRequired} nonPiazzati={nonPiazzati} uiLang={uiLang} onPartenza={cfg.partenzaConsigliata && !partenzaAperta ? () => setPartenzaAperta(true) : undefined} />
 
       {/* Layout affiancato (colonna edifici + planner) da 'sm' in su.
           h-full/min-h-0 propagano il vincolo di altezza REALE di App.tsx

@@ -4,6 +4,12 @@
 ### Novità
 - Insediamenti: nuovo planner dei Vichinghi (Ottimizza monete e Ottimizza diplomazia)
 - Pirati: pulsante Ultima missione (1.200 di diplomazia, da fare dopo aver raccolto tutte le risorse)
+- Insediamenti: accanto alla valuta, quando l'insediamento è stato letto nel gioco
+### Correzioni
+- Inventario: la ricerca trova anche gli edifici che coi kit cambiano nome (cerca pure nell'edificio di partenza e nei kit usati)
+- Inventario: se l'ultimo kit fa scegliere fra più versioni, ora compaiono tutte anche partendo da un edificio che hai già
+- Insediamenti: ricaricando il gioco, l'insediamento già letto non sparisce più
+- Insediamenti: koban, conchiglie e monete si aggiornano anche quando cambiano solo quelli
 
 ---
 

@@ -16,6 +16,11 @@ export function idDaFazione(fazione: string | null | undefined): IdInsediamento 
     : fazione === "Japanese" ? "giappone" : fazione === "Vikings" ? "vichinghi" : null;
 }
 
+/** (22/12/2026) Civiltà del gioco di un planner (l'inverso di idDaFazione). */
+export const FAZIONE_DI: Readonly<Record<IdInsediamento, string>> = {
+  mughal: "Mughals", pirati: "Pirates", polinesia: "Polynesia", giappone: "Japanese", vichinghi: "Vikings",
+};
+
 /** (10/12/2026, utente) Planner dell'insediamento contenuto nel testo della bacchetta (dall'Ambasciata
  *  in `pirateOutpost.entities`), o null se il testo non ne contiene uno riconoscibile. */
 export function idDaTestoBacchetta(testo: string): IdInsediamento | null {

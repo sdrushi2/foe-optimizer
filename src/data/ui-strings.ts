@@ -954,6 +954,8 @@ const UI_STRINGS = {
     en: (n: string) => `${n} can't be reached with the current space: this is the highest diplomacy found. More expansions or fewer obstacles are needed.`,
   },
   insUltimaMigliore: { it: "Meno attesa, poi meno lavori", en: "Shortest wait, then fewest jobs" },
+  insLetto: { it: (ora: string, giorno: string) => (giorno ? `letto il ${giorno} alle ${ora}` : `letto alle ${ora}`), en: (ora: string, giorno: string) => (giorno ? `read on ${giorno} at ${ora}` : `read at ${ora}`) },
+  insLettoTitle: { it: "Ultima volta che l'insediamento è stato letto nel gioco. Se ricarichi il gioco resta questo finché non riapri l'insediamento.", en: "Last time the settlement was read in the game. If you reload the game this one stays until you open the settlement again." },
   insValutaNoImport: { it: (v: string) => `${v}: compaiono dopo l'import (estensione o bacchetta).`, en: (v: string) => `${v}: they appear after the import (extension or wand).` },
   // (30/11/2026) Polinesia
   // ── Vichinghi (22/12/2026) ──

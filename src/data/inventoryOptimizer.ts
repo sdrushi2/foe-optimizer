@@ -94,6 +94,9 @@ interface FlatLevel {
 interface InvUnit {
   qty: number;
   id: string;
+  /** (23/12/2026) Edifici possibili per questa unità: più di uno se l'ultimo kit fa scegliere fra più
+   *  versioni (es. Torre di trasmissione o Torre del Globo); `id` è il primo. */
+  ids: string[];
   level: number;
   sourceId: string;
   sourceLv: number;
@@ -982,10 +985,13 @@ function optimizeFamily(
 
   // Collassa unità inv max level: chiave include kitsUsed per non fondere
   // unità con kit diversi (es. 6 già-Platino + 1 Gold-upgradato-a-Platino).
+  // (23/12/2026) Con dei kit usati, tutte le versioni finali possibili (come per le unità da zero);
+  // senza, resta l'edificio che c'è.
   const maxInvGrouped = new Map<string, InvUnit>();
   for (const u of maxInvRows) {
-    const key = `${u.id}|${u.kitsUsed.join(",")}`;
-    if (!maxInvGrouped.has(key)) maxInvGrouped.set(key, { ...u, qty: 0 });
+    const ids = u.kitsUsed.length ? resolveFinalIds(u.kitsUsed) : [u.id];
+    const key = `${ids.join(",")}|${u.kitsUsed.join(",")}`;
+    if (!maxInvGrouped.has(key)) maxInvGrouped.set(key, { ...u, id: ids[0], ids, qty: 0 });
     maxInvGrouped.get(key)!.qty++;
   }
 
@@ -1017,13 +1023,15 @@ function optimizeFamily(
 
     const grouped = new Map<string, InvUnit>();
     for (const u of units) {
-      const id = (lv === n && branching) ? resolveFinalIds(u.kitsUsed)[0]
-        : (branching && altIdsAt[lv - 1].length > 1)
-          // Nessun kit applicato: resta l'edificio d'origine (es. un 9a in
-          // inventario non diventa "9b"); altrimenti il ramo dei kit usati.
-          ? (u.sourceLv === lv ? u.sourceId : resolveIdsAt(lv, u.kitsUsed)[0])
-          : levels[lv - 1].ids[0];
-      const row: InvUnit = { ...u, id, level: lv, is_max: lv === n };
+      // Nessun kit applicato: resta l'edificio d'origine (es. un 9a in inventario non diventa
+      // "9b"); altrimenti tutte le versioni possibili col ramo dei kit usati (23/12/2026: prima solo
+      // la prima, le altre non comparivano nell'Inventario).
+      const ids = u.sourceLv === lv ? [u.sourceId]
+        : lv === n ? resolveFinalIds(u.kitsUsed)
+        : branching ? resolveIdsAt(lv, u.kitsUsed)
+        : levels[lv - 1].ids;
+      const id = ids[0];
+      const row: InvUnit = { ...u, id, ids, level: lv, is_max: lv === n };
       const key = `${row.sourceId}|${row.sourceLv}|${row.level}|${row.id}|${row.kitsUsed.join(",")}`;
       if (!grouped.has(key)) grouped.set(key, { ...row, qty: 0 });
       grouped.get(key)!.qty++;
@@ -1070,7 +1078,7 @@ function buildInvRows(
         }
         const unit: InvUnit = {
           qty: 1, sourceId: id, sourceLv: lv + 1, kitsUsed,
-          id: curId, level: tgt + 1, is_max: tgt === levels.length - 1,
+          id: curId, ids: [curId], level: tgt + 1, is_max: tgt === levels.length - 1,
         };
         if (unit.is_max) {
           maxInvRows.push(unit);

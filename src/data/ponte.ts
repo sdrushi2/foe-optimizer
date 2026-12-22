@@ -311,7 +311,8 @@ function improntaTesto(s: string): string {
  *  alleati (quale, livello, dove), livello del Castello. */
 /**
  * Impronta dell'insediamento (25/11/2026) dentro un pacchetto del ponte: civiltà (dal
- * municipio), aree, edifici con posizione e le valute degli insediamenti (rupie, dobloni).
+ * municipio), aree, edifici con posizione e le valute degli insediamenti (rupie, dobloni; dal
+ * 22/12/2026 anche koban, conchiglie e monete di rame).
  * null se nel pacchetto non c'è un insediamento visitato.
  */
 export function improntaInsediamento(d: unknown): { fazione: string; impronta: string } | null {
@@ -329,7 +330,7 @@ export function improntaInsediamento(d: unknown): { fazione: string; impronta: s
   const r = (o.resources ?? {}) as Record<string, unknown>;
   // sblocchi degli edifici (v9): un nuovo sblocco cambia l'impronta
   const sbloccati = Array.isArray(po.advancements) ? (po.advancements as Array<Record<string, unknown>>).map((a) => (a && a.u === true ? 1 : 0)).join("") : "";
-  return { fazione, impronta: improntaTesto(JSON.stringify([fazione, aree, edifici, r.rupees ?? null, r.doubloons ?? null, sbloccati])) };
+  return { fazione, impronta: improntaTesto(JSON.stringify([fazione, aree, edifici, r.rupees ?? null, r.doubloons ?? null, r.koban_coins ?? null, r.shells ?? null, r.copper_coins ?? null, sbloccati])) };
 }
 
 export function improntaDati(d: unknown): string {

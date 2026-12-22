@@ -28,9 +28,11 @@ export interface PropsPillole {
   /** (30/11/2026) Apre la partenza consigliata; assente = niente suggerimento (pannello già aperto
    *  o insediamento senza partenza consigliata). */
   onPartenza?: () => void;
+  /** (22/12/2026, utente) Ultima lettura dell'insediamento nel gioco (ms); null = niente scritta. */
+  lettoAlle: number | null;
 }
 
-export default function Pillole({ baseline, buildings, cfg, costiValuta, hasImportedCity, importMessage, maxArea, obstacleArea, saldoValuta, produzione5h, totalArea, totalDiplomazia, totalPopProvided, totalPopRequired, nonPiazzati, uiLang, onPartenza }: PropsPillole) {
+export default function Pillole({ baseline, buildings, cfg, costiValuta, hasImportedCity, importMessage, maxArea, obstacleArea, saldoValuta, produzione5h, totalArea, totalDiplomazia, totalPopProvided, totalPopRequired, nonPiazzati, uiLang, onPartenza, lettoAlle }: PropsPillole) {
   const ottValuta = cfg.ottimizzatore && cfg.valuta
     ? t("r2PiOttimizza", uiLang, t(cfg.valuta.etichetta, uiLang) as string) as string : null;
   return (
@@ -102,6 +104,18 @@ export default function Pillole({ baseline, buildings, cfg, costiValuta, hasImpo
                 </span>
               )}
             </div>
+          );
+        })()}
+
+        {/* (22/12/2026, utente) a quando risale l'insediamento mostrato: solo l'ora se è di oggi */}
+        {lettoAlle !== null && (() => {
+          const d = new Date(lettoAlle), loc = uiLang === "it" ? "it-IT" : "en-GB";
+          const ora = d.toLocaleTimeString(loc, { hour: "2-digit", minute: "2-digit" });
+          const oggi = d.toDateString() === new Date().toDateString();
+          return (
+            <span className="px-1 text-[11px] text-slate-500" title={t("insLettoTitle", uiLang) as string}>
+              {t("insLetto", uiLang, ora, oggi ? "" : d.toLocaleDateString(loc, { day: "2-digit", month: "2-digit" }))}
+            </span>
           );
         })()}
 
