@@ -1,5 +1,11 @@
 # Novità di FoE Optimizer
 
+## Versione 2.056 (23/12/2026)
+### Aggiornamenti
+- Insediamenti: Ottimizza trova soluzioni migliori in Giappone, Mughal e Vichinghi
+
+---
+
 ## Versione 2.055 (22/12/2026)
 ### Novità
 - Insediamenti: planner dei Vichinghi

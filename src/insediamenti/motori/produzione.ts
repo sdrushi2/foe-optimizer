@@ -181,6 +181,8 @@ interface Valutazione {
   popolazione?: number;
   /** Produttori messi (collegati) nel riempimento goloso. */
   produttori?: number;
+  /** Valuta che darebbero gli edifici rimasti staccati, se collegati. */
+  staccata?: number;
 }
 
 /** Somme su rettangoli in O(1) (tabella delle somme cumulative, (R+1)×(C+1)). */
@@ -220,6 +222,9 @@ class Valutatore {
   /** (30/11/2026, senza strade) seme del disturbo del riempimento goloso; 0 = nessun disturbo.
    *  Lo stesso seme dà sempre la stessa disposizione (anche nella bisezione dei produttori). */
   seme = 0;
+  /** (23/12/2026) Con le strade il disturbo dipende da tipo e casella (tabella del seme), non
+   *  dall'ordine dei candidati: spostando una strada il resto della disposizione resta uguale. */
+  private tabella: Float32Array; private semeTabella = 0;
   /** (08/12/2026, utente) quanto vale tenere un edificio al posto di adesso: 1,005 = solo a parità;
    *  di più nei giri "prudenti" (senza strade), per trovare disposizioni con pochi lavori. */
   pesoOra = 1.005;
@@ -242,6 +247,7 @@ class Valutatore {
     this.base = new Uint8Array(this.N);
     for (let i = 0; i < this.N; i++) this.base[i] = req.libere[i] ? 0 : 1;
     for (let i = 0; i < req.ambasciata.h; i++) for (let j = 0; j < req.ambasciata.w; j++) this.base[(amb.row + i) * this.C + amb.col + j] = 1;
+    this.tabella = new Float32Array(req.senzaStrade ? 0 : this.N * (req.fisse.length + this.tipi.length));
     this.occ = new Uint8Array(this.N);
     this.adj = new Uint8Array(this.N);
     this.sOcc = new Somme(this.R, this.C); this.sAdj = new Somme(this.R, this.C);
@@ -305,19 +311,27 @@ class Valutatore {
     // senza strade: ogni casella libera è "accanto alla strada" (tutti collegati)
     if (this.req.senzaStrade) for (let i = 0; i < this.N; i++) adj[i] = occ[i] ? 0 : 1;
     // disturbo (senza strade): stessa sequenza a ogni prova con lo stesso seme
-    const rnd = this.seme ? mulberry32(this.seme) : null;
+    const rnd = this.seme && this.req.senzaStrade ? mulberry32(this.seme) : null;
+    const tab = this.seme && !this.req.senzaStrade ? this.tabella : null;
+    if (tab && this.semeTabella !== this.seme) {
+      const caso = mulberry32(this.seme);
+      for (let i = 0; i < tab.length; i++) tab[i] = caso();
+      this.semeTabella = this.seme;
+    }
     sAdj.carica(adj, R, C);
     sOcc.carica(occ, R, C);
     const edifici: EdificioPiazzato[] = [];
     let pop = 0;
     // 1. manifatture: la posizione che copre meno caselle di bordo strada (lascia il bordo
     //    alle residenze) e, a parità, tocca più bordi della mappa/Ambasciata/strade
-    for (const { tipo, quante, senzaStrada } of this.req.fisse) {
+    for (let f = 0; f < this.req.fisse.length; f++) {
+      const { tipo, quante, senzaStrada } = this.req.fisse[f]!;
       if (senzaStrada) continue;
       const oraT = this.ora.get(tipo.id), bonusOra = 3 + (this.pesoOra - 1.005) * 200;
       // (20/12/2026) il punteggio più basso possibile per un numero di caselle coperte: senza disturbo,
       // un posto che anche così non batte il migliore si salta senza contare i contatti
-      const sconto = 2 * (tipo.w + tipo.h) + (oraT ? bonusOra : 0);
+      const ampiezza = tab ? tipo.w + tipo.h : 0;
+      const sconto = 2 * (tipo.w + tipo.h) + (oraT ? bonusOra : 0) + ampiezza;
       for (let k = 0; k < quante; k++) {
         let best = -1, bestScore = Infinity;
         for (let r = 0; r + tipo.h <= R; r++) for (let c = 0; c + tipo.w <= C; c++) {
@@ -335,7 +349,7 @@ class Valutatore {
             if (r + tipo.h === R || occ[(r + tipo.h) * C + c + j]) contatto++;
           }
           // (02/12/2026) a parità (meno di una casella coperta) vince il posto di adesso
-          const score = coperte * 10 - contatto - (rnd ? rnd() * (tipo.w + tipo.h) : 0) - (oraT && oraT[r * C + c] ? bonusOra : 0);
+          const score = coperte * 10 - contatto - (rnd ? rnd() * (tipo.w + tipo.h) : tab ? tab[f * this.N + r * C + c]! * ampiezza : 0) - (oraT && oraT[r * C + c] ? bonusOra : 0);
           if (score < bestScore) { bestScore = score; best = r * C + c; }
         }
         if (best < 0) return { valido: false, valutaOra: 0, bordo };
@@ -403,6 +417,7 @@ class Valutatore {
     }
     const disturbo = new Float64Array(nC).fill(1);
     if (rnd) for (let a = 0; a < nC; a++) disturbo[a] = 0.85 + rnd() * 0.3;
+    else if (tab) for (let a = 0; a < nC; a++) disturbo[a] = 0.85 + tab[(this.req.fisse.length + cT[a]!) * this.N + cR[a]! * C + cC[a]!]! * 0.3;
     // (02/12/2026) spinta minima (+0,5%) per i posti di adesso: decide solo i casi quasi alla pari
     if (this.ora.size) for (let a = 0; a < nC; a++) { const m = this.ora.get(res[cT[a]!]!.id); if (m && m[cR[a]! * C + cC[a]!]) disturbo[a] *= this.pesoOra; }
     const vivo = new Uint8Array(nC).fill(1);
@@ -489,19 +504,21 @@ class Valutatore {
     }
     // 4. popolazione: residenze staccate dove c'è posto (quella con più pop per casella)
     // solo quante ne servono: se la popolazione basta, il buco resta vuoto (richiesta utente)
+    let staccata = 0;
+    for (let t = 0; t < T; t++) staccata += (conto[t]! - collegate[t]!) * res[t]!.valutaOra;
     if (pop < 0) {
       const ordinate = res.slice(0, this.nRes).map((tp, t) => ({ tp, t })).sort((a, b) => b.tp.pop / (b.tp.w * b.tp.h) - a.tp.pop / (a.tp.w * a.tp.h));
       for (const { tp, t } of ordinate) {
         for (let r = 0; r + tp.h <= R && pop < 0 && conto[t]! < maxT[t]!; r++) for (let c = 0; c + tp.w <= C && pop < 0 && conto[t]! < maxT[t]!; c++) {
           if (!this.libero(r, c, tp.w, tp.h)) continue;
           this.occupa(r, c, tp.w, tp.h);
-          pop += tp.pop; conto[t]!++;
+          pop += tp.pop; conto[t]!++; staccata += tp.valutaOra;
           if (completa) edifici.push({ id: tp.id, row: r, col: c, w: tp.w, h: tp.h, collegato: false });
         }
       }
     }
     if (pop < 0) return { valido: false, valutaOra: rupie, bordo, produttori: nProd };
-    return { valido: true, valutaOra: rupie, bordo, edifici: completa ? edifici : undefined, popolazione: pop, produttori: nProd };
+    return { valido: true, valutaOra: rupie, bordo, edifici: completa ? edifici : undefined, popolazione: pop, produttori: nProd, staccata };
   }
 }
 
@@ -747,7 +764,98 @@ function potaStrade(req: Pick<RichiestaOttimizzatore, "righe" | "colonne" | "lib
   return rete;
 }
 
-type VoceArchivio = { valutaOra: number; amb: { row: number; col: number }; strade: number[]; seme?: number; pesoOra?: number };
+
+/** (23/12/2026, utente) Collega gli edifici rimasti staccati: il riempimento goloso li mette alla
+ *  fine, solo per la popolazione. Per ognuno si prova a portargli accanto una strada della rete
+ *  (stesso numero di strade), spostando l'edificio che sta su quella casella e quelli che
+ *  restano senza strada. Modifica `edifici`; restituisce rete e valuta in più. */
+function collegaStaccati(req: RichiestaOttimizzatore, amb: { row: number; col: number }, strade: number[], edifici: EdificioPiazzato[]): { strade: number[]; inPiu: number } {
+  const valore = new Map([...req.residenze, ...(req.produttori ?? [])].map((t) => [t.id, t.valutaOra]));
+  const R = req.righe, C = req.colonne, N = R * C, VUOTA = -1, BLOCCO = -2, STRADA = -3;
+  const g = new Int32Array(N), suAmb = new Uint8Array(N);
+  const vic: number[][] = [];
+  const inAmb = (i: number) => { const r = Math.floor(i / C), c = i % C; return r >= amb.row && r < amb.row + req.ambasciata.h && c >= amb.col && c < amb.col + req.ambasciata.w; };
+  for (let i = 0; i < N; i++) {
+    const c = i % C;
+    vic.push([i - C, i + C, c > 0 ? i - 1 : -1, c < C - 1 ? i + 1 : -1].filter((x) => x >= 0 && x < N));
+    g[i] = !req.libere[i] || inAmb(i) ? BLOCCO : VUOTA;
+    if (!inAmb(i) && vic[i]!.some(inAmb)) suAmb[i] = 1;
+  }
+  let rete = strade.slice(), inPiu = 0;
+  for (const x of rete) g[x] = STRADA;
+  const metti = (k: number, v: number) => { const e = edifici[k]!; for (let i = 0; i < e.h; i++) for (let j = 0; j < e.w; j++) g[(e.row + i) * C + e.col + j] = v; };
+  edifici.forEach((_, k) => metti(k, k));
+  const vuoto = (r: number, c: number, w: number, h: number) => { for (let i = 0; i < h; i++) for (let j = 0; j < w; j++) if (g[(r + i) * C + c + j] !== VUOTA) return false; return true; };
+  const bordo = (r: number, c: number, w: number, h: number) => {
+    const out: number[] = [];
+    for (let i = 0; i < h; i++) { if (c > 0) out.push((r + i) * C + c - 1); if (c + w < C) out.push((r + i) * C + c + w); }
+    for (let j = 0; j < w; j++) { if (r > 0) out.push((r - 1) * C + c + j); if (r + h < R) out.push((r + h) * C + c + j); }
+    return out;
+  };
+  const tocca = (r: number, c: number, w: number, h: number) => {
+    for (let i = 0; i < h; i++) { if (c > 0 && g[(r + i) * C + c - 1] === STRADA) return true; if (c + w < C && g[(r + i) * C + c + w] === STRADA) return true; }
+    for (let j = 0; j < w; j++) { if (r > 0 && g[(r - 1) * C + c + j] === STRADA) return true; if (r + h < R && g[(r + h) * C + c + j] === STRADA) return true; }
+    return false;
+  };
+  const visto = new Int32Array(N); let gen = 0; const coda = new Int32Array(N);
+  const tuttaCollegata = (ss: number[]) => {
+    gen++; let n = 0, i = 0;
+    for (const x of ss) if (suAmb[x]) { visto[x] = gen; coda[n++] = x; }
+    while (i < n) for (const y of vic[coda[i++]!]!) if (g[y] === STRADA && visto[y] !== gen) { visto[y] = gen; coda[n++] = y; }
+    return n === ss.length;
+  };
+  /** Porta una strada in `x` togliendo `via`; false (e tutto com'era) se non si può. */
+  const prova = (d: number, x: number, via: number): boolean => {
+    const chi = g[x]!;
+    if (chi >= 0) metti(chi, VUOTA);
+    g[via] = VUOTA; g[x] = STRADA;
+    const nuova = rete.map((s) => (s === via ? x : s));
+    const tolti: number[] = chi >= 0 ? [chi] : [];
+    const fatti: Array<{ k: number; row: number; col: number }> = [];
+    let ok = tuttaCollegata(nuova);
+    if (ok) {
+      edifici.forEach((e, k) => { if (k !== chi && k !== d && e.collegato && !tocca(e.row, e.col, e.w, e.h)) tolti.push(k); });
+      for (const k of tolti) if (k !== chi) metti(k, VUOTA);
+      for (const k of tolti.slice().sort((a, b) => edifici[b]!.w * edifici[b]!.h - edifici[a]!.w * edifici[a]!.h)) {
+        const e = edifici[k]!;
+        let best = -1, bestD = Infinity;
+        for (let r = 0; r + e.h <= R; r++) for (let c = 0; c + e.w <= C; c++) {
+          const dist = Math.abs(r - e.row) + Math.abs(c - e.col);
+          if (dist >= bestD || !vuoto(r, c, e.w, e.h) || (e.collegato && !tocca(r, c, e.w, e.h))) continue;
+          best = r * C + c; bestD = dist;
+        }
+        if (best < 0) { ok = false; break; }
+        fatti.push({ k, row: e.row, col: e.col });
+        e.row = Math.floor(best / C); e.col = best % C; metti(k, k);
+      }
+    }
+    if (ok) { rete = nuova; return true; }
+    for (const f of fatti) { metti(f.k, VUOTA); edifici[f.k]!.row = f.row; edifici[f.k]!.col = f.col; }
+    g[x] = VUOTA; g[via] = STRADA;
+    for (const k of tolti) metti(k, k);
+    return false;
+  };
+  for (let fatto = true; fatto;) {
+    fatto = false;
+    const staccati = edifici.map((_, k) => k).filter((k) => !edifici[k]!.collegato && (valore.get(edifici[k]!.id) ?? 0) > 0)
+      .sort((a, b) => valore.get(edifici[b]!.id)! - valore.get(edifici[a]!.id)!);
+    cerca: for (const d of staccati) {
+      const e = edifici[d]!;
+      if (tocca(e.row, e.col, e.w, e.h)) { e.collegato = true; inPiu += valore.get(e.id)!; fatto = true; break; }
+      for (const x of bordo(e.row, e.col, e.w, e.h)) {
+        if (g[x] === BLOCCO || g[x] === STRADA || (!suAmb[x] && !vic[x]!.some((y) => g[y] === STRADA))) continue;
+        for (const via of rete) if (prova(d, x, via)) { e.collegato = true; inPiu += valore.get(e.id)!; fatto = true; break cerca; }
+      }
+    }
+  }
+  return { strade: rete, inPiu };
+}
+
+/** `pronta`: (23/12/2026) disposizione già completa (edifici staccati collegati da
+ *  `collegaStaccati`), da non ricalcolare col riempimento goloso. */
+type VoceArchivio = { valutaOra: number; amb: { row: number; col: number }; strade: number[]; seme?: number; pesoOra?: number; pronta?: Valutazione };
+/** (23/12/2026) Quanto spesso la ricottura cambia la disposizione degli edifici invece delle strade. */
+const PROB_SEME = 0.05;
 type Archivio = Map<number, VoceArchivio>;
 /** (20/12/2026) Conti già fatti per una voce dell'archivio (ogni miglioramento è un oggetto nuovo):
  *  i risultati parziali, mandati ogni AVVISO_MS, rifacevano da capo valutazione completa e potatura
@@ -785,12 +893,12 @@ function contaLavori(req: RichiestaOttimizzatore, amb: { row: number; col: numbe
   return n;
 }
 
-function registra(archivi: Archivio[], amb: { row: number; col: number }, strade: number[], s: number, seme?: number) {
+function registra(archivi: Archivio[], amb: { row: number; col: number }, strade: number[], s: number, seme?: number, pronta?: Valutazione) {
   if (s <= -1e5) return;
   const k = strade.length;
   for (const archivio of archivi) {
     const prec = archivio.get(k);
-    if (!prec || s > prec.valutaOra + 1e-9) archivio.set(k, { valutaOra: s, amb, strade: strade.slice(), ...(seme ? { seme } : {}) });
+    if (!prec || s > prec.valutaOra + 1e-9) archivio.set(k, { valutaOra: s, amb, strade: strade.slice(), ...(seme ? { seme } : {}), ...(pronta ? { pronta } : {}) });
   }
 }
 
@@ -842,16 +950,43 @@ function cresci(req: RichiestaOttimizzatore, amb: { row: number; col: number }, 
 }
 
 /** Ricottura con numero di strade libero: obiettivo rupie − λ·strade; ogni stato valido
- *  visitato aggiorna l'archivio del suo numero di strade. */
-function ricuoci(req: RichiestaOttimizzatore, amb: { row: number; col: number }, partenza: number[], lambda: number, iter: number, rng: () => number, scadenza: number, archivio: Archivio[]) {
+ *  visitato aggiorna l'archivio del suo numero di strade. (23/12/2026) Lo stato è la rete più il
+ *  seme del riempimento (`seme0` alla partenza): ogni tanto si cambia il seme invece delle strade,
+ *  così la stessa rete si prova con più disposizioni degli edifici (prima sempre la stessa). */
+function ricuoci(req: RichiestaOttimizzatore, amb: { row: number; col: number }, partenza: number[], lambda: number, seme0: number, iter: number, rng: () => number, scadenza: number, archivio: Archivio[]) {
   const v = new Valutatore(req, amb);
   const rete = new Rete(v);
   rete.imposta(partenza);
+  v.seme = seme0;
   const f = (s: number, k: number) => s - lambda * k;
+  /** Disposizioni su cui `collegaStaccati` è già stato provato. */
+  const provate = new Set<string>();
+  /** Registra la rete; se collegando gli edifici staccati può battere la migliore, ci prova. */
+  const tieni = (val: Valutazione, s: number) => {
+    registra(archivio, amb, rete.strade, s, v.seme);
+    const st = val.staccata ?? 0;
+    if (!val.valido || !st || !(s + st > (archivio[archivio.length - 1]!.get(rete.strade.length)?.valutaOra ?? -Infinity) + 1e-9)) return;
+    const chiave = v.seme + ':' + rete.strade.slice().sort((a, b) => a - b).join();
+    if (provate.has(chiave)) return;
+    provate.add(chiave);
+    const piena = v.valuta(rete.strade, true);
+    const col = collegaStaccati(req, amb, rete.strade, piena.edifici!);
+    if (!col.inPiu) return;
+    piena.valutaOra += col.inPiu;
+    registra(archivio, amb, col.strade, piena.valutaOra, v.seme, piena);
+  };
   let cur = f(punteggio(v.valuta(rete.strade, false)), rete.strade.length);
   for (let it = 0; it < iter; it++) {
     if ((it & 255) === 0 && Date.now() > scadenza) return;
     const T = 12 * (1 - it / iter) + 0.1;
+    if (rng() < PROB_SEME) {
+      // altra disposizione degli edifici sulla stessa rete
+      const prima = v.seme;
+      v.seme = rng() < 0.1 ? 0 : 1 + Math.floor(rng() * 2147483646);
+      const val = v.valuta(rete.strade, false), s = punteggio(val), n = f(s, rete.strade.length);
+      if (n >= cur || rng() < Math.exp((n - cur) / T)) { cur = n; tieni(val, s); } else v.seme = prima;
+      continue;
+    }
     const m = rng();
     if (m < 0.25 || rete.strade.length < 2) {
       // aggiungi (non oltre le strade che si possono pagare)
@@ -860,16 +995,16 @@ function ricuoci(req: RichiestaOttimizzatore, amb: { row: number; col: number },
       if (!fr.length) continue;
       const su = fr[Math.floor(rng() * fr.length)]!;
       rete.aggiungi(su);
-      const s = punteggio(v.valuta(rete.strade, false)), n = f(s, rete.strade.length);
-      if (n >= cur || rng() < Math.exp((n - cur) / T)) { cur = n; registra(archivio, amb, rete.strade, s); }
+      const val = v.valuta(rete.strade, false), s = punteggio(val), n = f(s, rete.strade.length);
+      if (n >= cur || rng() < Math.exp((n - cur) / T)) { cur = n; tieni(val, s); }
       else rete.togli(su);
     } else if (m < 0.5) {
       // togli
       const via = rete.strade[Math.floor(rng() * rete.strade.length)]!;
       if (!rete.collegataSenza(via)) continue;
       rete.togli(via);
-      const s = punteggio(v.valuta(rete.strade, false)), n = f(s, rete.strade.length);
-      if (n >= cur || rng() < Math.exp((n - cur) / T)) { cur = n; registra(archivio, amb, rete.strade, s); }
+      const val = v.valuta(rete.strade, false), s = punteggio(val), n = f(s, rete.strade.length);
+      if (n >= cur || rng() < Math.exp((n - cur) / T)) { cur = n; tieni(val, s); }
       else rete.aggiungi(via);
     } else {
       // sposta
@@ -880,8 +1015,8 @@ function ricuoci(req: RichiestaOttimizzatore, amb: { row: number; col: number },
       if (!fr.length) { rete.aggiungi(via); continue; }
       const su = fr[Math.floor(rng() * fr.length)]!;
       rete.aggiungi(su);
-      const s = punteggio(v.valuta(rete.strade, false)), n = f(s, rete.strade.length);
-      if (n >= cur || rng() < Math.exp((n - cur) / T)) { cur = n; registra(archivio, amb, rete.strade, s); }
+      const val = v.valuta(rete.strade, false), s = punteggio(val), n = f(s, rete.strade.length);
+      if (n >= cur || rng() < Math.exp((n - cur) / T)) { cur = n; tieni(val, s); }
       else { rete.togli(su); rete.aggiungi(via); }
     }
   }
@@ -896,9 +1031,11 @@ function tentativi(req: RichiestaOttimizzatore, archivio: Archivio, cache?: Cach
   const elabora = (a: VoceArchivio): Elaborata => {
     const vt = new Valutatore(req, a.amb);
     vt.seme = a.seme ?? 0;
-    const val = vt.valuta(a.strade, true);
+    const val = a.pronta ? { ...a.pronta, edifici: a.pronta.edifici!.map((e) => ({ ...e })) } : vt.valuta(a.strade, true);
     if (!val.valido) return null;
-    const strade = potaStrade(req, a.amb, a.strade, val.edifici!);
+    const col = collegaStaccati(req, a.amb, potaStrade(req, a.amb, a.strade, val.edifici!), val.edifici!);
+    const strade = col.strade;
+    val.valutaOra += col.inPiu;
     // caselle vuote: né edifici né strade (né Ambasciata, né bloccate)
     const pieno = new Uint8Array(req.righe * req.colonne);
     for (const s of strade) pieno[s] = 1;
@@ -1014,10 +1151,10 @@ export function ottimizza(req: RichiestaOttimizzatore, progresso?: (t: Tentativo
     const p = migliori[giro % migliori.length]!;
     const lambda = lambdas[Math.floor(giro / migliori.length) % lambdas.length]!;
     // parte dalla migliore rete già trovata per questa posizione (o da una crescita veloce)
-    let partenza: number[] | null = null, ps = -Infinity;
-    for (const a of perPos.get(p)!.values()) if (a.valutaOra - lambda * a.strade.length > ps) { ps = a.valutaOra - lambda * a.strade.length; partenza = a.strade; }
+    let partenza: number[] | null = null, seme0 = 0, ps = -Infinity;
+    for (const a of perPos.get(p)!.values()) if (a.valutaOra - lambda * a.strade.length > ps) { ps = a.valutaOra - lambda * a.strade.length; partenza = a.strade; seme0 = a.seme ?? 0; }
     if (!partenza) { giro++; continue; }
-    ricuoci(req, p, partenza, lambda, 20000, rng, scadenza, [archivio, perPos.get(p)!]);
+    ricuoci(req, p, partenza, lambda, seme0, 20000, rng, scadenza, [archivio, perPos.get(p)!]);
     giro++;
     avvisa();
   }

@@ -1,5 +1,11 @@
 # FoE Optimizer Changelog
 
+## Version 2.056 (23/12/2026)
+### Update
+- Settlements: Optimize finds better solutions in Japan, Mughal and Vikings
+
+---
+
 ## Version 2.055 (22/12/2026)
 ### New
 - Settlements: Vikings planner
