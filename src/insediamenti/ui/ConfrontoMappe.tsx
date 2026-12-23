@@ -75,6 +75,9 @@ export function accoppiaOstacoli(righe: number, colonne: number, ostacolo: (r: n
   return ruolo;
 }
 
+/** (24/12/2026, utente) Edificio da togliere: scurito e a righe rosse a 45°, oltre al bordo rosso. */
+const RIGHE_TOLTO = "repeating-linear-gradient(135deg, rgba(200,10,10,.8) 0 2px, transparent 2px 9px), linear-gradient(rgba(15,5,10,.45), rgba(15,5,10,.45))";
+
 interface PropsMappa {
   righe: number;
   colonne: number;
@@ -149,18 +152,21 @@ export function MappaSolaLettura({ righe, colonne, maschera, ostacoli, piazzamen
             if (!b) return null;
             const s = stato.get(p);
             const staccato = !!staccati?.has(p);
+            const daTogliere = s === "tolto" && !provvisorie?.has(p);
             return (
               <div key={`${p.buildingId}-${p.row}-${p.col}`}
                 className={[
                   "relative z-10 flex flex-col items-center justify-center rounded border",
                   // (28/11/2026, utente) niente bordo sugli spostati: l'ottimizzatore sposta quasi tutto
-                  provvisorie?.has(p) ? "outline outline-[3px] outline-amber-400" : s === "tolto" ? "outline outline-[3px] outline-red-500" : s === "nuovo" ? "outline outline-[3px] outline-white" : "",
+                  provvisorie?.has(p) ? "outline outline-[3px] outline-amber-400" : daTogliere ? "outline outline-[3px] outline-red-500" : s === "nuovo" ? "outline outline-[3px] outline-white" : "",
                   staccato ? "!border-dashed saturate-50 opacity-70" : "",
                 ].join(" ")}
-                style={{ gridRow: `${p.row + 1} / span ${p.h}`, gridColumn: `${p.col + 1} / span ${p.w}`, padding: "2px", ...buildingColorStyle(b) }}>
+                style={{ gridRow: `${p.row + 1} / span ${p.h}`, gridColumn: `${p.col + 1} / span ${p.w}`, padding: "2px", ...buildingColorStyle(b), ...(daTogliere ? { backgroundImage: RIGHE_TOLTO } : {}) }}>
                 {b.icon && <span className="text-lg md:text-xl drop-shadow-md">{b.icon}</span>}
                 {b.icon && (
-                  <span className="overflow-hidden whitespace-nowrap px-1 text-center text-[8px] font-black uppercase tracking-tighter text-black/60 md:text-[10px]">
+                  <span className={cx("overflow-hidden whitespace-nowrap px-1 text-center text-[8px] font-black uppercase tracking-tighter md:text-[10px]", daTogliere ? "" : "text-black/60")}
+                    // bianco fisso: nel tema chiaro text-white diventa scuro
+                    style={daTogliere ? { color: "rgba(255,255,255,.92)" } : undefined}>
                     {t(b.shortNameKey, uiLang)}
                   </span>
                 )}
