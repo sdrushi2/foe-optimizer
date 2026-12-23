@@ -66,7 +66,7 @@ export default function MappaPlanner({ ALLOWED_BLOCK_SET, MUNICIPIO, addExpansio
     <>
       <div ref={gridWrapperRef} className="flex items-start justify-center w-full sm:flex-1 sm:min-h-0">
         <div
-          ref={gridContainerRef}
+          ref={gridContainerRef} data-mappa
           className="grid gap-1 bg-slate-900 p-2 rounded border border-slate-800 relative select-none"
           style={{
             gridTemplateRows: `repeat(${gridRows}, minmax(0, 1fr))`,

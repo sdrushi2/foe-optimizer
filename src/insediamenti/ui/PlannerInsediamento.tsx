@@ -32,13 +32,13 @@ import { iconaBeniCulturali, iconaDiplomazia, iconaResidenziali } from "./icone"
 import { t, type UiLang } from "../../data/ui-strings";
 import { diplomaziaDisposizione } from "../motori/diplomazia";
 import { cx, durata } from "./comuni";
-import { FrecciaConfronto, MappaSolaLettura, RiepilogoConfronto } from "./ConfrontoMappe";
+import { ColonnaConfronto, MappaSolaLettura, RiepilogoConfronto } from "./ConfrontoMappe";
 import { caricaSblocchi, salvaSblocchi, type StatoSblocchi } from "../importa/sblocchi";
 import { configInsediamento, type IdInsediamento } from "../registro";
 import { caricaCatalogo, insediamentoCatalogo } from "../catalogo";
 import { ID_MUNICIPIO, nonCollegati, valuta5hDi } from "../disposizione";
 import PannelloSoluzioni from "./componenti/PannelloSoluzioni";
-import type { RigaSoluzione } from "./componenti/righeSoluzioni";
+import { riquadroSoluzioni } from "./componenti/righeSoluzioni";
 import Legenda from "./componenti/Legenda";
 import Pillole from "./componenti/Pillole";
 import PartenzaConsigliata from "./componenti/PartenzaConsigliata";
@@ -288,14 +288,16 @@ const PlannerInsediamento = forwardRef<PlannerInsediamentoHandle, PlannerInsedia
     const provvisorie = passiScelti.subito.provvisorie.map(pezzo);
     return { mostra: passo, subito: [...passiScelti.subito.pezzi.map(pezzo), ...provvisorie], provvisorie: new Set(provvisorie) };
   }, [passiScelti, passo]);
-  // (23/12/2026, utente) tempo della soluzione cliccata, per le Variazioni: vale finché la mappa resta la sua
-  const [rigaScelta, setRigaScelta] = useState<RigaSoluzione | null>(null);
+  // (23/12/2026, utente) tempi della soluzione cliccata, per le Variazioni: valgono finché la mappa resta la sua
+  const [mappaDellaRiga, setMappaDellaRiga] = useState(false);
   const appenaScelta = useRef(false);
-  const scegliRiga = (riga: RigaSoluzione) => { appenaScelta.current = true; setRigaScelta(riga); };
+  const suScelta = () => { appenaScelta.current = true; setMappaDellaRiga(true); };
   useEffect(() => {
     if (appenaScelta.current) appenaScelta.current = false;
-    else setRigaScelta(null);
+    else setMappaDellaRiga(false);
   }, [placements]);
+  const riquadro = riquadroSoluzioni({ applicaDiplomazia, applicaTentativo, applicaUltima, attesaDi, baseline, buildings, cfg, costiValuta, modoOtt, ottimizzando, partenzaDipl, partenzaOtt, puoContinuare, puoRiprendereDipl, saldoValuta, sceltoDipl, sogliaDipl, tentativi, tentativiDipl, tentativoScelto, uiLang, ultima });
+  const rigaScelta = (mappaDellaRiga && riquadro?.righe.find((r) => r.scelta)) || null;
   const { confronto } = useConfronto({ expansions, passi, cfg, hasImportedCity, disposizioneCambiata, editMode, buildUnlockedBlockSet, baseline, BASE_BLOCK_ROWS, BASE_BLOCK_COLS, placements, minUnlockedBlockRow, minUnlockedBlockCol, INITIAL_BUILDINGS, uiLang, obstacles, costiValuta });
 
   useNastro({ annulla, reset, avviaOttimizzatore, fermaOttimizzatore, avviaDiplomazia, avviaUltima, cambiaSogliaDipl, cambiaSpostaAmbasciata, cambiaTogliOstacolo, togliOstacolo, conOstacoli, editMode, ottimizzando, modoOtt, sogliaDipl, totalDiplomazia, livelliSbloccati, ambasciataBloccata, ottimizzatoreUsato, puoContinuare, puoRiprendereDipl, hasChangesFromBaseline, hasImportedCity, candidateExpansionBlocks, removableExpansionKeys, uiLang, onNastro, cfg, soglieDipl, livelliDipl, buildings, tentativi, tentativiDipl, setEditMode, partenzaAperta, apriPartenza: () => setPartenzaAperta((v) => !v) });
@@ -359,10 +361,7 @@ const PlannerInsediamento = forwardRef<PlannerInsediamentoHandle, PlannerInsedia
               titolo={t(passi && passo === 2 ? "insPassoSubito" : "confrontoAttuale", uiLang) as string} uiLang={uiLang} />
           )}
           {confronto && !daRicalcolare && (
-            <div className="flex shrink-0 flex-col items-center justify-center gap-2 lg:w-[190px]">
-              <FrecciaConfronto />
-              <div className="hidden w-full lg:flex lg:justify-center"><RiepilogoConfronto d={confronto.riepilogo} valuta={cfg.valuta ? t(cfg.valuta.etichetta, uiLang) as string : ""} tempo={rigaScelta} uiLang={uiLang} /></div>
-            </div>
+            <ColonnaConfronto d={confronto.riepilogo} valuta={cfg.valuta ? t(cfg.valuta.etichetta, uiLang) as string : ""} riga={rigaScelta} uiLang={uiLang} />
           )}
           <div className={confronto ? (daRicalcolare ? "hidden" : "flex min-h-0 min-w-0 flex-1 flex-col") : "contents"}>
           {confronto && (passi && passiScelti ? (
@@ -383,7 +382,7 @@ const PlannerInsediamento = forwardRef<PlannerInsediamentoHandle, PlannerInsedia
           </div>
           </div>
           </div>
-          {confronto && !daRicalcolare && <div className="flex justify-center lg:hidden"><RiepilogoConfronto d={confronto.riepilogo} valuta={cfg.valuta ? t(cfg.valuta.etichetta, uiLang) as string : ""} tempo={rigaScelta} uiLang={uiLang} /></div>}
+          {confronto && !daRicalcolare && <div className="flex justify-center lg:hidden"><RiepilogoConfronto d={confronto.riepilogo} valuta={cfg.valuta ? t(cfg.valuta.etichetta, uiLang) as string : ""} riga={rigaScelta} uiLang={uiLang} /></div>}
           </div>
 
           <GuidaImport cfg={cfg} editMode={editMode} hasImportedCity={hasImportedCity} uiLang={uiLang} />
@@ -413,7 +412,7 @@ const PlannerInsediamento = forwardRef<PlannerInsediamentoHandle, PlannerInsedia
             scroll è già gestito dal contenitore esterno. */}
         <div className="order-1 min-w-0 mt-1 sm:mt-0 sm:flex sm:h-full sm:min-h-0 sm:flex-col">
           {/* (23/12/2026, utente) un riquadro solo per valuta, diplomazia e ultima missione: clic = sulla mappa */}
-          <PannelloSoluzioni applicaDiplomazia={applicaDiplomazia} applicaTentativo={applicaTentativo} applicaUltima={applicaUltima} attesaDi={attesaDi} baseline={baseline} buildings={buildings} cfg={cfg} costiValuta={costiValuta} modoOtt={modoOtt} ottimizzando={ottimizzando} partenzaDipl={partenzaDipl} partenzaOtt={partenzaOtt} puoContinuare={puoContinuare} puoRiprendereDipl={puoRiprendereDipl} saldoValuta={saldoValuta} sceltoDipl={sceltoDipl} secondiOtt={secondiOtt} sogliaDipl={sogliaDipl} suScelta={scegliRiga} tentativi={tentativi} tentativiDipl={tentativiDipl} tentativoScelto={tentativoScelto} uiLang={uiLang} ultima={ultima} />
+          <PannelloSoluzioni ottimizzando={ottimizzando} riquadro={riquadro} secondiOtt={secondiOtt} suScelta={suScelta} uiLang={uiLang} />
           <Legenda buildingCategories={buildingCategories} buildings={buildings} tenuto={tenuto} cambiaTenuto={cambiaTenuto} escluso={escluso} cambiaEscluso={cambiaEscluso} canEditGrid={canEditGrid} cfg={cfg} costiValuta={costiValuta} hasStatsWarning={hasStatsWarning} maxArea={maxArea} sbloccato={sbloccato} totalArea={totalArea} uiLang={uiLang} updateCount={updateCount} />
         </div>
       </div>

@@ -12,12 +12,13 @@
  *   in verde.
  * - `RiepilogoConfronto`: la freccia e l'elenco delle variazioni fra le due mappe.
  */
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ArrowRight } from "lucide-react";
 import { buildingColorStyle, CELL_SIZE_PX, type BuildingType, type Placement } from "../griglia";
 import { t, type UiLang } from "../../data/ui-strings";
 import { formatInt } from "../../utils/format";
-import { Pastiglia, coloreTempo, cx } from "./comuni";
+import { Pastiglia, cx } from "./comuni";
+import type { RigaSoluzione } from "./componenti/righeSoluzioni";
 
 export type StatoConfronto = "uguale" | "spostato" | "tolto" | "nuovo";
 
@@ -115,7 +116,7 @@ export function MappaSolaLettura({ righe, colonne, maschera, ostacoli, piazzamen
     <div className="flex min-h-0 min-w-0 flex-1 flex-col">
       {titolo && <div className="mb-1 min-h-5 text-center text-[11px] font-bold uppercase tracking-wide text-slate-400">{titolo}</div>}
       <div ref={ref} className="flex min-h-[200px] min-w-0 flex-1 items-start justify-center">
-        <div
+        <div data-mappa
           className="pointer-events-none relative grid select-none gap-1 rounded border border-slate-800 bg-slate-900 p-2 opacity-90"
           style={{
             gridTemplateRows: `repeat(${righe}, minmax(0, 1fr))`,
@@ -192,15 +193,45 @@ export interface DatiRiepilogo {
   rupieDopo: number;
 }
 
-/** La freccia fra le due mappe. */
-export function FrecciaConfronto() {
-  return <ArrowRight size={56} strokeWidth={2.5} className="text-violet-300" aria-hidden="true" />;
+/**
+ * La freccia e, su schermi larghi, le Variazioni fra le due mappe. (24/12/2026, utente) Il riquadro è centrato in
+ * verticale sulle mappe, che partono dall'alto e non riempiono la colonna: si misurano (`data-mappa`). Se non
+ * c'è posto per la freccia sopra, il riquadro scende.
+ */
+export function ColonnaConfronto(props: PropsRiepilogo) {
+  const ref = useRef<HTMLDivElement | null>(null);
+  useLayoutEffect(() => {
+    const colonna = ref.current, riga = colonna?.parentElement;
+    if (!colonna || !riga) return;
+    const freccia = colonna.firstElementChild as HTMLElement, riquadro = colonna.lastElementChild as HTMLElement;
+    const mappe = [...riga.querySelectorAll<HTMLElement>("[data-mappa]")];
+    const centra = () => {
+      const r = mappe.map((m) => m.getBoundingClientRect()).filter((x) => x.height > 0);
+      if (!r.length) return;
+      const centro = (Math.min(...r.map((x) => x.top)) + Math.max(...r.map((x) => x.bottom))) / 2 - colonna.getBoundingClientRect().top;
+      // riquadro nascosto (schermi stretti): si centra la freccia
+      const alto = riquadro.offsetHeight ? riquadro.offsetHeight / 2 + freccia.offsetHeight + 8 : freccia.offsetHeight / 2;
+      colonna.style.paddingTop = `${Math.max(0, Math.round(centro - alto))}px`;
+    };
+    centra();
+    const ro = new ResizeObserver(centra);
+    for (const x of [...mappe, riga, riquadro]) ro.observe(x);
+    return () => ro.disconnect();
+  });
+  return (
+    <div ref={ref} className="flex shrink-0 flex-col items-center gap-2 lg:w-[190px]">
+      <div><ArrowRight size={56} strokeWidth={2.5} className="text-violet-300" aria-hidden="true" /></div>
+      <div className="hidden w-full lg:flex lg:justify-center"><RiepilogoConfronto {...props} /></div>
+    </div>
+  );
 }
+
+interface PropsRiepilogo { d: DatiRiepilogo; valuta: string; riga: RigaSoluzione | null; uiLang: UiLang }
 
 /** Il riepilogo delle variazioni (sotto la freccia su schermi larghi, sotto le mappe sugli altri), con lo stile
  *  del riquadro Soluzioni (23/12/2026, utente). `valuta`: nome della valuta dell'insediamento (Rupie,
- *  Conchiglie…); `tempo`: quello della soluzione scelta, null se la mappa non è più la sua. */
-export function RiepilogoConfronto({ d, valuta, tempo, uiLang }: { d: DatiRiepilogo; valuta: string; tempo: { tempo: number; tempoTesto: string; tempoTitolo: string } | null; uiLang: UiLang }) {
+ *  Conchiglie…); `riga`: la soluzione scelta (per i tempi), null se la mappa non è più la sua. */
+export function RiepilogoConfronto({ d, valuta, riga, uiLang }: PropsRiepilogo) {
   const L = (k: Parameters<typeof t>[0], ...a: unknown[]) => t(k, uiLang, ...a) as string;
   const segno = (n: number) => (n > 0 ? `+${formatInt(n)}` : `−${formatInt(-n)}`);
   const diffValuta = Math.round(d.rupieDopo) - Math.round(d.rupiePrima);
@@ -208,6 +239,12 @@ export function RiepilogoConfronto({ d, valuta, tempo, uiLang }: { d: DatiRiepil
     <li key={nome} className="flex justify-between gap-2">
       <span className="text-slate-300">{nome}</span>
       <span className={cx("whitespace-nowrap font-semibold", colore)}>{valore}{nota && <span className="font-normal text-slate-400"> ({nota})</span>}</span>
+    </li>
+  );
+  const voceTempo = (nome: string, testo: string, colore: string, titolo: string) => (
+    <li key={nome} className="flex items-baseline justify-between gap-2" title={titolo}>
+      <span className="text-slate-300">{nome}</span>
+      <span className={cx("whitespace-nowrap text-[13px] font-bold", colore)}>{testo}</span>
     </li>
   );
   const colori = (classe: string, testo: string) => <span><span className={cx("mr-1 inline-block h-2 w-2 rounded-sm align-middle", classe)} />{testo}</span>;
@@ -220,12 +257,8 @@ export function RiepilogoConfronto({ d, valuta, tempo, uiLang }: { d: DatiRiepil
         </div>
       )}
       <ul className="space-y-0.5">
-        {tempo && (
-          <li className="flex items-baseline justify-between gap-2" title={tempo.tempoTitolo}>
-            <span className="text-slate-300">{L("confrontoTempo")}</span>
-            <span className={cx("whitespace-nowrap text-[13px] font-bold", coloreTempo(tempo.tempo))}>{tempo.tempoTesto}</span>
-          </li>
-        )}
+        {riga && voceTempo(L("confrontoTempo"), riga.tempoTesto, riga.coloreTempo, riga.tempoTitolo)}
+        {riga?.ricostruzione && voceTempo(L("insRicostruzione"), riga.ricostruzione.testo, riga.ricostruzione.colore, riga.ricostruzione.titolo)}
         {d.stradeNuove > 0 && voce(L("confrontoStradeNuove"), formatInt(d.stradeNuove), undefined, `${formatInt(d.stradeNuove * d.costoStrada)} ${valuta.toLowerCase()}`)}
         {d.stradeSpostate > 0 && voce(L("confrontoStradeSpostate"), formatInt(d.stradeSpostate))}
         {d.daSpostare > 0 && voce(L("confrontoDaSpostare"), formatInt(d.daSpostare))}

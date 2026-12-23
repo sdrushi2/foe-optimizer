@@ -885,8 +885,8 @@ const UI_STRINGS = {
     en: (v: string) => `The solution that produces the most ${v}; on a tie, the one with less work`,
   },
   mughalDiplMigliore: {
-    it: "La soluzione migliore: meno tempo, poi meno residenze grandi e manifatture demolite, infine meno lavori",
-    en: "The best solution: least time, then the fewest large residences and factories demolished, then the least work",
+    it: "La soluzione migliore: meno tempo fra costruzione e ricostruzione, poi meno residenze grandi e manifatture demolite, infine meno lavori",
+    en: "The best solution: least time to build and rebuild, then the fewest large residences and factories demolished, then the least work",
   },
   mughalColDiplTitle: { it: "Diplomazia totale con i bonus delle catene", en: "Total diplomacy with chain bonuses" },
   insDiplomaziaLabel: { it: "Dipl", en: "Dipl" },
@@ -975,10 +975,8 @@ const UI_STRINGS = {
   insTempoSubito: { it: "subito", en: "now" },
   insTempoSubitoTitle: { it: "Si può costruire tutto subito", en: "Everything can be built now" },
   insTempoProdTitle: { it: "Quanto aspettare prima di completare la soluzione: il tempo di costruzione delle case nuove che danno la popolazione necessaria", en: "How long before you can complete the solution: the construction time of the new houses that give the population needed" },
-  insTempoDiplTitle: {
-    it: (a: string, r: string) => `${a} per costruire quello che manca (il più lungo) + ${r} per ricostruire dopo quello che la soluzione toglie`,
-    en: (a: string, r: string) => `${a} to build what's missing (the longest) + ${r} to rebuild afterwards what the solution removes`,
-  },
+  insRicostruzione: { it: "Ricostruzione dopo", en: "Rebuild afterwards" },
+  insRicostruzioneTitle: { it: "Quanto ci vorrà, raggiunta la tappa, a ricostruire quello che la soluzione toglie: prima le residenze, poi produttori e manifatture", en: "How long it will take, once the stage is reached, to rebuild what the solution removes: residences first, then producers and factories" },
   insUltimaTitolo: { it: (n: string) => `Ultima missione · ${n} di diplomazia`, en: (n: string) => `Last mission · ${n} diplomacy` },
   insUltimaNessuna: {
     it: "Nessuna soluzione: l'Ambasciata non entra da nessuna parte nello spazio di adesso.",
