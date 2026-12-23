@@ -23,3 +23,7 @@ const PROPRIE = import.meta.glob<string>("../../assets/icons/insediamenti/*/*.pn
 export function iconaInsediamento(contenuto: string, nome: "badge" | "valuta"): string | undefined {
   return PROPRIE[`../../assets/icons/insediamenti/${contenuto}/${nome}.png`];
 }
+
+/** Strumento che toglie un ostacolo (ostacolo.png nella cartella comune); finché il file non c'è il
+ *  pulsante usa un'icona provvisoria. */
+export const iconaOstacolo: string | undefined = Object.values(import.meta.glob<string>("../../assets/icons/insediamenti/ostacolo.png", { eager: true, import: "default" }))[0];

@@ -77,6 +77,7 @@ export default function SoluzioniProduzione({ applicaTentativo, attesaDi, baseli
         const migliore = visibili[0];
         // Attesa solo se almeno una soluzione ne ha (la tabella è stretta)
         const attese = new Map(visibili.map((tt) => [tt, attesaDi?.(tt) ?? null] as const));
+        const conOstacolo = visibili.some((tt) => tt.ostacolo);
         const conAttesa = [...attese.values()].some(Boolean);
         // (28/11/2026, utente) tutte, non più le 10 migliori: con Continua sparivano quelle con
         // poche strade (spesso le più comode); il riquadro Soluzioni ha la sua barra di scorrimento
@@ -91,7 +92,11 @@ export default function SoluzioniProduzione({ applicaTentativo, attesaDi, baseli
         // (28/11/2026, utente) una colonna per tipo di edificio (residenze e produttori che
         // compaiono nelle soluzioni o nella partenza, nell'ordine della legenda), con la sola
         // differenza rispetto alla partenza
-        const tipi = ordineTipi.filter((id) => visibili.some((tt) => totali(tt)[id]) || !!partenzaOtt?.perTipo[id]);
+        // tabella affollata (Attesa o Ostacolo): via le colonne dove non cambia niente e la differenza della
+        // produzione nel suggerimento, così la produzione resta in vista
+        const affollata = conAttesa || conOstacolo;
+        const tipi = ordineTipi.filter((id) => (visibili.some((tt) => totali(tt)[id]) || !!partenzaOtt?.perTipo[id])
+          && (!affollata || !partenzaOtt || visibili.some((tt) => (totali(tt)[id] ?? 0) !== (partenzaOtt.perTipo[id] ?? 0))));
         const corti = new Map(buildings.map((b) => [b.id, t(b.shortNameKey, uiLang) as string]));
         return (
           <section className="mb-2 flex shrink-0 flex-col rounded border border-violet-400/40 bg-violet-500/10 p-2 text-xs sm:max-h-[50%] sm:min-h-0">
@@ -107,14 +112,15 @@ export default function SoluzioniProduzione({ applicaTentativo, attesaDi, baseli
               <div className="py-1 text-slate-400">{ottimizzando ? t("mughalTentativiAttesa", uiLang)
                 : tentativi.length > 0 ? t("mughalTentativiNessunoMeglio", uiLang, valuta) : t("mughalTentativiNessuno", uiLang)}</div>
             ) : (
-              <div className="min-h-0 overflow-y-auto"><table className={cx("w-full border-collapse font-mono text-[11px]", conAttesa && "[&_td]:!px-0.5 [&_th]:!px-0.5")}>
+              <div className="min-h-0 overflow-y-auto"><table className={cx("w-full border-collapse font-mono text-[11px]", affollata && "[&_td]:!px-0.5 [&_th]:!px-0.5")}>
                 <thead>
                   <tr className="sticky top-0 bg-slate-900 text-[10.5px] text-slate-400">
                     <th className="w-3 px-0.5 py-0.5" />
                     {conStrade && <th className="px-1 py-0.5 text-right font-medium">{t("mughalColStrade", uiLang)}</th>}
                     {conStrade && <th className="px-1 py-0.5 text-right font-medium" title={t("mughalColRimasteTitle", uiLang)}>{t("mughalColRimaste", uiLang)}</th>}
-                    {tipi.map((id) => <th key={id} className="px-1 py-0.5 text-right font-medium" title={t("mughalColTipoTitle", uiLang, nomi.get(id) ?? id, comando)}>{corti.get(id) ?? id}</th>)}
+                    {tipi.map((id) => <th key={id} className={cx("px-1 py-0.5 text-right font-medium", affollata && "max-w-[42px] truncate")} title={t("mughalColTipoTitle", uiLang, nomi.get(id) ?? id, comando)}>{corti.get(id) ?? id}</th>)}
                     {partenzaOtt && <th className="px-1 py-0.5 text-right font-medium" title={t("mughalColLavoriProdTitle", uiLang)}>{t("mughalColLavori", uiLang)}</th>}
+                    {conOstacolo && <th className="px-1 py-0.5 text-right font-medium" title={t("insColOstacoloTitle", uiLang)}>{t("insColOstacolo", uiLang)}</th>}
                     {conAttesa && <th className="px-1 py-0.5 text-right font-medium" title={t("insColAttesaProdTitle", uiLang)}>{t("insColAttesa", uiLang)}</th>}
                     <th className="px-1 py-0.5 text-right font-medium" title={t("mughalColPopTitle", uiLang)}>{t("piratiColPop", uiLang)}</th>
                     <th className="px-1 py-0.5 text-right font-medium" title={t("mughalColProduzioneTitle", uiLang, valuta)}>{t("mughalColProduzione", uiLang)}</th>
@@ -155,13 +161,14 @@ export default function SoluzioniProduzione({ applicaTentativo, attesaDi, baseli
                           const l = lavori(tt);
                           return <td className="px-1 py-0.5 text-right text-amber-200" title={t("mughalLavoriDettaglio", uiLang, l.tolti, l.nuovi, l.spostati) as string}>{l.totale}</td>;
                         })()}
+                        {conOstacolo && <td className={cx("px-1 py-0.5 text-right", tt.ostacolo ? "text-emerald-300" : "text-slate-500")}>{tt.ostacolo ? "−1" : "0"}</td>}
                         {conAttesa && (() => {
                           const a = attese.get(tt);
                           return <td className={cx("px-1 py-0.5 text-right", a ? "text-orange-300" : "text-slate-500")}
                             title={a?.demoliti || (a && !a.subito) ? t("insAttesaPiuTitle", uiLang, durata(a.attesa)) as string : undefined}>{a ? durata(a.attesa) + (a.subito && !a.demoliti ? "" : "+") : "–"}</td>;
                         })()}
                         <td className="px-1 py-0.5 text-right text-sky-300">{formatInt(tt.popolazione)}</td>
-                        <td className="px-1 py-0.5 text-right text-amber-300">{formatInt(Math.round(tt.valutaOra * 5))}{partenzaOtt && diff(Math.round(tt.valutaOra * 5) - Math.round(partenzaOtt.valutaOra * 5), true)}</td>
+                        <td className="px-1 py-0.5 text-right text-amber-300" title={affollata && partenzaOtt ? `${tt.valutaOra >= partenzaOtt.valutaOra ? "+" : "−"}${formatInt(Math.abs(Math.round(tt.valutaOra * 5) - Math.round(partenzaOtt.valutaOra * 5)))}` : undefined}>{formatInt(Math.round(tt.valutaOra * 5))}{partenzaOtt && !affollata && diff(Math.round(tt.valutaOra * 5) - Math.round(partenzaOtt.valutaOra * 5), true)}</td>
                       </tr>
                     );
                   })}

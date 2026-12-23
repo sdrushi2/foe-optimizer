@@ -4,11 +4,11 @@ import type { BuildingType, EditMode } from "../../griglia";
 import { type UiLang, t } from "../../../data/ui-strings";
 import type { ConfigInsediamento } from "../../registro";
 import { type Dispatch, type SetStateAction, useEffect, useRef } from "react";
-import { Flag, Handshake, Lightbulb, Lock, LockOpen, type LucideIcon, Pause, Play, Sparkles, SquareMinus, SquarePlus, Trash2, Undo2 } from "lucide-react";
+import { Flag, Handshake, Lightbulb, Lock, LockOpen, type LucideIcon, Pause, Pickaxe, Play, Sparkles, SquareMinus, SquarePlus, Trash2, Undo2 } from "lucide-react";
 import type { RibbonGroup, RibbonItem } from "../../../ui/ribbon/Ribbon";
 import type { Tentativo } from "../../motori/produzione";
 import type { TentativoDipl } from "../../motori/diplomazia";
-import { iconaDiplomazia, iconaInsediamento } from "../icone";
+import { iconaDiplomazia, iconaInsediamento, iconaOstacolo } from "../icone";
 
 
 export interface DipendenzeNastro {
@@ -20,6 +20,10 @@ export interface DipendenzeNastro {
   avviaUltima: () => void;
   cambiaSogliaDipl: (n: number) => void;
   cambiaSpostaAmbasciata: () => void;
+  cambiaTogliOstacolo: () => void;
+  /** (23/12/2026) Opzione di Ottimizza valuta, e se sulla mappa ci sono ostacoli. */
+  togliOstacolo: boolean;
+  conOstacoli: boolean;
   editMode: EditMode;
   ottimizzando: boolean;
   modoOtt: "produzione" | "diplomazia" | "ultima";
@@ -50,14 +54,14 @@ export interface DipendenzeNastro {
   apriPartenza: () => void;
 }
 
-export function useNastro({ annulla, reset, avviaOttimizzatore, fermaOttimizzatore, avviaDiplomazia, avviaUltima, cambiaSogliaDipl, cambiaSpostaAmbasciata, editMode, ottimizzando, modoOtt, sogliaDipl, totalDiplomazia, livelliSbloccati, ambasciataBloccata, ottimizzatoreUsato, puoContinuare, puoRiprendereDipl, hasChangesFromBaseline, hasImportedCity, candidateExpansionBlocks, removableExpansionKeys, uiLang, onNastro, cfg, soglieDipl, livelliDipl, buildings, tentativi, tentativiDipl, setEditMode, partenzaAperta, apriPartenza }: DipendenzeNastro) {
+export function useNastro({ annulla, reset, avviaOttimizzatore, fermaOttimizzatore, avviaDiplomazia, avviaUltima, cambiaSogliaDipl, cambiaSpostaAmbasciata, cambiaTogliOstacolo, togliOstacolo, conOstacoli, editMode, ottimizzando, modoOtt, sogliaDipl, totalDiplomazia, livelliSbloccati, ambasciataBloccata, ottimizzatoreUsato, puoContinuare, puoRiprendereDipl, hasChangesFromBaseline, hasImportedCity, candidateExpansionBlocks, removableExpansionKeys, uiLang, onNastro, cfg, soglieDipl, livelliDipl, buildings, tentativi, tentativiDipl, setEditMode, partenzaAperta, apriPartenza }: DipendenzeNastro) {
   // ── Nastro (2.0) ────────────────────────────────────────────────────────
   // Come il Planner: i gruppi si ricostruiscono quando cambia lo stato che
   // mostrano (firma); i click passano da azioniRef (funzioni correnti).
-  const azioniRef = useRef({ annulla, reset, avviaOttimizzatore, fermaOttimizzatore, avviaDiplomazia, avviaUltima, cambiaSogliaDipl, cambiaSpostaAmbasciata, apriPartenza });
-  azioniRef.current = { annulla, reset, avviaOttimizzatore, fermaOttimizzatore, avviaDiplomazia, avviaUltima, cambiaSogliaDipl, cambiaSpostaAmbasciata, apriPartenza };
+  const azioniRef = useRef({ annulla, reset, avviaOttimizzatore, fermaOttimizzatore, avviaDiplomazia, avviaUltima, cambiaSogliaDipl, cambiaSpostaAmbasciata, cambiaTogliOstacolo, apriPartenza });
+  azioniRef.current = { annulla, reset, avviaOttimizzatore, fermaOttimizzatore, avviaDiplomazia, avviaUltima, cambiaSogliaDipl, cambiaSpostaAmbasciata, cambiaTogliOstacolo, apriPartenza };
   /** (08/12/2026, utente) tutte le tappe della diplomazia già sbloccate nel gioco */
-  const firmaNastro = [partenzaAperta, ottimizzando, modoOtt, sogliaDipl, totalDiplomazia, livelliSbloccati.join(","), ambasciataBloccata, ottimizzatoreUsato, tentativi.length > 0, tentativiDipl.length > 0, puoContinuare, puoRiprendereDipl, hasChangesFromBaseline, hasImportedCity, editMode,
+  const firmaNastro = [partenzaAperta, ottimizzando, modoOtt, sogliaDipl, totalDiplomazia, livelliSbloccati.join(","), ambasciataBloccata, togliOstacolo, conOstacoli, ottimizzatoreUsato, tentativi.length > 0, tentativiDipl.length > 0, puoContinuare, puoRiprendereDipl, hasChangesFromBaseline, hasImportedCity, editMode,
     candidateExpansionBlocks.length, removableExpansionKeys.size, uiLang].join("|");
   const onNastroRef = useRef(onNastro);
   onNastroRef.current = onNastro;
@@ -121,6 +125,10 @@ export function useNastro({ annulla, reset, avviaOttimizzatore, fermaOttimizzato
         ...(!cfg.ottimizzatore.strada ? [] : [b("blocca-ambasciata", ambasciataBloccata ? Lock : LockOpen, L("r2PiBloccaAmbasciata"), () => a().cambiaSpostaAmbasciata(),
           { active: ambasciataBloccata, disabled: ottimizzando || !hasImportedCity,
             title: L(!hasImportedCity ? "r2PiBloccaAmbasciataVuoto" : ambasciataBloccata ? "r2PiBloccaAmbasciataSi" : "r2PiBloccaAmbasciataNo") })]),
+        // (23/12/2026, utente) solo per Ottimizza valuta: spento con gli altri due ottimizzatori
+        b("togli-ostacolo", Pickaxe, L("r2PiTogliOstacolo"), () => a().cambiaTogliOstacolo(),
+          { img: iconaOstacolo, active: togliOstacolo && conOstacoli, disabled: ottimizzando || !conOstacoli || altroUsato("produzione"),
+            title: conOstacoli ? t(togliOstacolo ? "r2PiTogliOstacoloSi" : "r2PiTogliOstacoloNo", uiLang, valuta) as string : L("r2PiTogliOstacoloVuoto") }),
       ]] } satisfies RibbonGroup]),
       { id: "pi-espansioni", label: L("r2GrpExpansions"), icon: SquarePlus, priority: 2, rows: [[
         b("piu", SquarePlus, L("r2PiAddExp"), () => setEditMode(c => (c === "add-expansion" ? "obstacle" : "add-expansion")),

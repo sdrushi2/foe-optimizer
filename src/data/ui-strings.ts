@@ -829,6 +829,19 @@ const UI_STRINGS = {
     it: "Un ottimizzatore alla volta: premi Reset per usare questo",
     en: "One optimizer at a time: press Reset to use this one",
   },
+  // (23/12/2026, utente) strumento che toglie un ostacolo, vinto nelle missioni dell'insediamento
+  r2PiTogliOstacolo: { it: "Togli un ostacolo", en: "Remove an obstacle" },
+  r2PiTogliOstacoloSi: {
+    it: (v: string) => `Acceso: Ottimizza ${v.toLowerCase()} può togliere un ostacolo, quello che fa produrre di più (in verde sulla mappa del gioco). Se non conviene lo lascia dov'è. Si spegne quando nel gioco lo hai tolto`,
+    en: (v: string) => `On: Optimize ${v.toLowerCase()} can remove one obstacle, the one that makes you produce the most (green on the game map). If it is not worth it, it stays where it is. It turns off once you have removed it in the game`,
+  },
+  r2PiTogliOstacoloNo: {
+    it: (v: string) => `Hai uno strumento per rimuovere un ostacolo? Accendi e Ottimizza ${v.toLowerCase()} sceglie quale togliere`,
+    en: (v: string) => `Do you have an impediment removal item? Turn this on and Optimize ${v.toLowerCase()} chooses which one to remove`,
+  },
+  r2PiTogliOstacoloVuoto: { it: "Non ci sono ostacoli sulla mappa", en: "There are no obstacles on the map" },
+  insColOstacolo: { it: "Ost.", en: "Obst." },
+  insColOstacoloTitle: { it: "−1 = questa soluzione toglie un ostacolo: cliccala per vedere quale (in verde sulla mappa del gioco)", en: "−1 = this solution removes an obstacle: click it to see which one (green on the game map)" },
   r2PiBloccaAmbasciataVuoto: {
     it: "Senza un insediamento importato l'Ambasciata si sposta liberamente: il blocco vale per quella del gioco, dopo l'import",
     en: "Without an imported settlement the Embassy moves freely: the lock applies to the one in the game, after the import",

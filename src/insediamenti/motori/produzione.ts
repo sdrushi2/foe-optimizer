@@ -27,6 +27,8 @@
  * Un giro parte da vuoto, dalla mappa di adesso o da una soluzione già trovata, con un tetto o un
  * costo delle strade diverso ogni volta (così si coprono tutti i numeri di strade), e su una posizione
  * dell'Ambasciata: prima un assaggio di tante, poi di più quelle che promettono.
+ * «Togli un ostacolo» (`ostacoli`): al massimo uno, quello che rende di più. Per la ricerca un posto è la
+ * coppia posizione dell'Ambasciata + ostacolo tolto (o nessuno).
  * Modulo puro (nessun React): gira nel worker e nel banco di prova (node).
  */
 import { AVVISO_MS, MAX_COLONNE, contaBit, mulberry32 } from "./comuni";
@@ -48,6 +50,8 @@ export interface RichiestaOttimizzatore {
   /** righe×colonne, 1 = casella utilizzabile (blocco sbloccato, niente ostacolo). */
   libere: Uint8Array | number[];
   ambasciata: { w: number; h: number };
+  /** (23/12/2026, utente) Ostacoli fra cui se ne può togliere uno, ognuno con le sue caselle (non `libere`). */
+  ostacoli?: Array<Array<{ row: number; col: number }>>;
   /** Edifici nel numero scelto dall'utente: manifatture e diplomatici con popolazione (sempre
    *  collegati); `senzaStrada` per Canale d'acqua e Vialetto (dove resta posto). */
   fisse: Array<{ tipo: TipoOttimizzatore; quante: number; senzaStrada?: boolean }>;
@@ -91,7 +95,7 @@ export interface RichiestaOttimizzatore {
    *  gioco, come la colonna Lavori); senza, rispetto a `edificiOra` e `ambasciataOra`. */
   rifLavori?: { edifici: Array<{ id: string; row: number; col: number }>; ambasciata?: { row: number; col: number } };
   /** Ripresa dalla pausa (26/11/2026): i tentativi già trovati, da cui la ricerca riparte. */
-  partenze?: Array<Pick<Tentativo, "ambasciata" | "celleStrada" | "edifici">>;
+  partenze?: Array<Pick<Tentativo, "ambasciata" | "celleStrada" | "edifici" | "ostacolo">>;
 }
 
 interface EdificioPiazzato {
@@ -119,6 +123,8 @@ export interface Tentativo {
   /** (08/12/2026, utente) Senza strade: lavori rispetto a `rifLavori` (nuovi, spostati, tolti,
    *  Ambasciata spostata compresa). C'è un tentativo per numero di lavori. */
   lavori?: number;
+  /** Caselle dell'ostacolo da togliere (assente = nessuno). */
+  ostacolo?: Array<{ row: number; col: number }>;
 }
 
 /** Posizioni valide dell'Ambasciata, ridotte a metà (o a un quarto) se l'area è simmetrica. */
@@ -230,8 +236,9 @@ function contaLavori(req: RichiestaOttimizzatore, amb: { row: number; col: numbe
 
 // ── ricerca ─────────────────────────────────────────────────────────────────
 
-/** Una posizione dell'Ambasciata: caselle libere senza di lei e caselle libere accanto (righe di bit). */
-interface Posto { row: number; col: number; base: Int32Array; suAmb: Int32Array }
+/** Una posizione dell'Ambasciata con un ostacolo tolto (indice, −1 nessuno): caselle libere senza di lei
+ *  e caselle libere accanto (righe di bit). */
+interface Posto { row: number; col: number; ostacolo: number; base: Int32Array; suAmb: Int32Array }
 
 /** Una disposizione in corso. Righe e colonne hanno la cornice (+1 rispetto alla mappa). */
 class Stato {
@@ -260,7 +267,7 @@ class Stato {
 }
 
 /** Soluzione dell'archivio: la migliore per numero di strade (senza strade: per numero di lavori). */
-interface Voce { valutaOra: number; lavori: number; amb: { row: number; col: number }; strade: number[]; edifici: EdificioPiazzato[] }
+interface Voce { valutaOra: number; lavori: number; ostacolo: number; amb: { row: number; col: number }; strade: number[]; edifici: EdificioPiazzato[] }
 type Archivio = Map<number, Voce>;
 
 /** Dove può stare un edificio nuovo: accanto a una strada collegata, lontano dalle strade, ovunque. */
@@ -277,7 +284,6 @@ const SPOSTA = 0.03;
 function ricerca(req: RichiestaOttimizzatore, posizioni: Array<{ row: number; col: number }>, scadenza: number, archivio: Archivio, avvisa: () => void): void {
   const R = req.righe, C = req.colonne, A = req.ambasciata;
   if (C > MAX_COLONNE) throw new Error(`mappa troppo larga: ${C} colonne`);
-  if (!posizioni.length) return;
   const rnd = mulberry32(req.seme ?? 1);
   const caso = (n: number) => Math.floor(rnd() * n);
   const conStrade = !req.senzaStrade;
@@ -303,14 +309,33 @@ function ricerca(req: RichiestaOttimizzatore, posizioni: Array<{ row: number; co
   const libere = new Int32Array(R + 2);
   let celle = 0;
   for (let r = 0; r < R; r++) for (let c = 0; c < C; c++) if (req.libere[r * C + c]) { libere[r + 1]! |= 1 << (c + 1); celle++; }
-  const posti = posizioni.map(({ row, col }): Posto => {
+  const ostacoli = req.ostacoli ?? [];
+  if (ostacoli.length) celle += Math.max(...ostacoli.map((o) => o.length));
+  /** Righe di bit delle caselle di ogni ostacolo. */
+  const bitOstacolo = ostacoli.map((o) => { const b = new Int32Array(R + 2); for (const q of o) b[q.row + 1]! |= 1 << (q.col + 1); return b; });
+  const crea = (row: number, col: number, ostacolo: number): Posto | null => {
     const base = libere.slice(), suAmb = new Int32Array(R + 2), m = ((1 << A.w) - 1) << (col + 1);
+    if (ostacolo >= 0) for (let r = 0; r < R + 2; r++) base[r]! |= bitOstacolo[ostacolo]![r]!;
+    for (let i = 0; i < A.h; i++) if ((base[row + 1 + i]! & m) !== m) return null;
     for (let i = 0; i < A.h; i++) { base[row + 1 + i]! &= ~m; suAmb[row + 1 + i]! |= (m << 1) | (m >>> 1); }
     suAmb[row]! |= m; suAmb[row + 1 + A.h]! |= m;
     for (let r = 0; r < R + 2; r++) suAmb[r]! &= base[r]!;
-    return { row, col, base, suAmb };
+    return { row, col, ostacolo, base, suAmb };
+  };
+  const posti: Posto[] = [];
+  for (const { row, col } of posizioni) for (let o = -1; o < ostacoli.length; o++) { const p = crea(row, col, o); if (p) posti.push(p); }
+  // Ambasciata libera: anche le posizioni che si aprono solo togliendo l'ostacolo
+  if (!req.ambasciataFissa) ostacoli.forEach((o, k) => {
+    const visti = new Set<number>();
+    for (const q of o) for (let row = Math.max(0, q.row - A.h + 1); row <= Math.min(R - A.h, q.row); row++) for (let col = Math.max(0, q.col - A.w + 1); col <= Math.min(C - A.w, q.col); col++) {
+      if (visti.has(row * C + col)) continue;
+      visti.add(row * C + col);
+      const p = crea(row, col, k);
+      if (p) posti.push(p);
+    }
   });
-  const postoIn = new Map(posti.map((p) => [p.row * C + p.col, p]));
+  const chiavePosto = (row: number, col: number, ostacolo: number) => ((ostacolo + 1) * R + row) * C + col;
+  const postoIn = new Map(posti.map((p) => [chiavePosto(p.row, p.col, p.ostacolo), p]));
 
   // disposizione di adesso: per tipo, bit accesi negli angoli degli edifici
   const rif = req.rifLavori ?? { edifici: req.edificiOra ?? [], ambasciata: req.ambasciataOra };
@@ -482,12 +507,25 @@ function ricerca(req: RichiestaOttimizzatore, posizioni: Array<{ row: number; co
   const registra = (s: Stato) => {
     if (s.manca || s.nStrade > maxStrade) return;
     const k = conStrade ? s.nStrade : s.lavori, prec = archivio.get(k);
-    if (prec && (s.valuta < prec.valutaOra - 1e-6 || (s.valuta < prec.valutaOra + 1e-6 && s.lavori >= prec.lavori))) return;
+    if (prec && s.valuta < prec.valutaOra - 1e-6) return;
+    // se le caselle dell'ostacolo restano vuote non serve toglierlo (se le strade da parcheggiare ci stanno lo stesso)
+    let ostacolo = s.amb.ostacolo;
+    if (ostacolo >= 0) {
+      const b = bitOstacolo[ostacolo]!;
+      let vuote = -ostacoli[ostacolo]!.length, sopra = false;
+      for (let r = 1; r <= R; r++) { vuote += contaBit(s.vuote[r]!); if (b[r]! & ~s.vuote[r]!) sopra = true; }
+      if (!sopra && vuote >= esistenti - s.nStrade) ostacolo = -1;
+    }
+    // a parità di valuta meglio senza togliere l'ostacolo, poi con meno lavori
+    if (prec && s.valuta < prec.valutaOra + 1e-6) {
+      const conO = ostacolo >= 0, precO = prec.ostacolo >= 0;
+      if (conO !== precO ? conO : s.lavori >= prec.lavori) return;
+    }
     const strade: number[] = [];
     if (conStrade) for (let r = 1; r <= R; r++) for (let c = 1; c <= C; c++) if ((s.strade[r]! >>> c) & 1) strade.push((r - 1) * C + c - 1);
     const edifici: EdificioPiazzato[] = [];
     for (let i = 0; i < s.n; i++) { const t = s.t[i]!; edifici.push({ id: tipi[t]!.id, row: s.r[i]! - 1, col: s.c[i]! - 1, w: largo[t]!, h: alto[t]!, collegato: vuoleStrada[t]! > 0 && s.coll[i]! > 0 }); }
-    archivio.set(k, { valutaOra: s.valuta, lavori: s.lavori, amb: { row: s.amb.row, col: s.amb.col }, strade, edifici });
+    archivio.set(k, { valutaOra: s.valuta, lavori: s.lavori, ostacolo, amb: { row: s.amb.row, col: s.amb.col }, strade, edifici });
   };
 
   /** Toglie una strada a caso. */
@@ -527,29 +565,44 @@ function ricerca(req: RichiestaOttimizzatore, posizioni: Array<{ row: number; co
     }
   };
 
+  /** Passa a un altro posto: via chi sta sotto l'Ambasciata nuova o sull'ostacolo che torna. */
+  const vaiA = (s: Stato, p: Posto) => {
+    if (p.row !== s.amb.row || p.col !== s.amb.col) sgombra(s, p.row + 1, p.col + 1, A.w, A.h);
+    if (s.amb.ostacolo >= 0 && s.amb.ostacolo !== p.ostacolo) for (const q of ostacoli[s.amb.ostacolo]!) sgombra(s, q.row + 1, q.col + 1, 1, 1);
+    for (let r = 1; r <= R; r++) { s.vuote[r]! |= p.base[r]! & ~s.amb.base[r]!; s.strade[r]! &= p.base[r]!; s.vuote[r]! &= p.base[r]!; }
+    s.amb = p;
+  };
   /** L'Ambasciata scivola di una casella (a volte due o tre), togliendo quello che trova. */
   const spostaAmbasciata = (s: Stato): boolean => {
     const d = (rnd() < 0.7 ? 1 : 2 + caso(2)) * (rnd() < 0.5 ? 1 : -1), inRiga = rnd() < 0.5;
-    const col = s.amb.col + (inRiga ? d : 0), p = col >= 0 && col < C ? postoIn.get((s.amb.row + (inRiga ? 0 : d)) * C + col) : undefined;
+    const col = s.amb.col + (inRiga ? d : 0), row = s.amb.row + (inRiga ? 0 : d);
+    const p = row >= 0 && col >= 0 && row < R && col < C ? postoIn.get(chiavePosto(row, col, s.amb.ostacolo)) : undefined;
     if (!p) return false;
-    sgombra(s, p.row + 1, p.col + 1, A.w, A.h);
-    for (let r = 1; r <= R; r++) { s.vuote[r]! |= p.base[r]! & ~s.amb.base[r]!; s.strade[r]! &= p.base[r]!; s.vuote[r]! &= p.base[r]!; }
-    s.amb = p;
+    vaiA(s, p);
+    return true;
+  };
+  /** Si toglie un altro ostacolo (o nessuno) con l'Ambasciata dov'è. */
+  const cambiaOstacolo = (s: Stato): boolean => {
+    const o = caso(ostacoli.length + 1) - 1, p = o === s.amb.ostacolo ? undefined : postoIn.get(chiavePosto(s.amb.row, s.amb.col, o));
+    if (!p) return false;
+    vaiA(s, p);
     return true;
   };
 
+  if (!posti.length) return;
   let cur = new Stato(R, T, celle, posti[0]!), pr = new Stato(R, T, celle, posti[0]!);
   /** Voto di ogni posizione dell'Ambasciata provata: la migliore fine di giro. */
   const voti = new Map<Posto, number>();
   const stradeOra = (req.stradeOra ?? []).filter((q) => q.row >= 0 && q.col >= 0 && q.row < R && q.col < C).map((q) => q.row * C + q.col);
-  const posOra = rif.ambasciata && postoIn.get(rif.ambasciata.row * C + rif.ambasciata.col);
+  const postiOra = rif.ambasciata ? posti.filter((p) => p.row === rif.ambasciata!.row && p.col === rif.ambasciata!.col) : [], posOra = postiOra[0];
 
   // ripresa: le soluzioni già trovate entrano nell'archivio
   const vuota = (p: Posto) => {
     cur.amb = p; cur.n = 0; cur.nStrade = 0; cur.pop = 0; cur.conto.fill(0); cur.vuote.set(p.base); cur.strade.fill(0);
   };
   for (const pt of req.partenze ?? []) {
-    const p = postoIn.get(pt.ambasciata.row * C + pt.ambasciata.col);
+    const o = pt.ostacolo ? ostacoli.findIndex((x) => x.some((q) => q.row === pt.ostacolo![0]!.row && q.col === pt.ostacolo![0]!.col)) : -1;
+    const p = postoIn.get(chiavePosto(pt.ambasciata.row, pt.ambasciata.col, o));
     if (!p) continue;
     vuota(p); carica(cur, pt.celleStrada.map((q) => q.row * C + q.col), pt.edifici);
     rete(cur); conti(cur); registra(cur);
@@ -560,15 +613,15 @@ function ricerca(req: RichiestaOttimizzatore, posizioni: Array<{ row: number; co
     let posto = posti[caso(posti.length)]!, mosse = MOSSE_GIRO * (giro % 4 === 0 ? 3 : 1), caldo = 0.25;
     let ripresa: Voce | null = null, daOra = false;
     const x = rnd();
-    if (posizioni.length > 1 && (giro <= Math.min(ASSAGGI, posizioni.length) || x < 0.12)) {
+    if (posti.length > 1 && (giro <= Math.min(ASSAGGI, posti.length) || x < 0.12)) {
       if (giro === 1 && posOra) posto = posOra; else for (let q = 0; q < 5 && voti.has(posto); q++) posto = posti[caso(posti.length)]!;
       mosse = MOSSE_ASSAGGIO;
     } else if (archivio.size > 3 && x < 0.42) {
       ripresa = [...archivio.values()][caso(archivio.size)]!;
-      posto = postoIn.get(ripresa.amb.row * C + ripresa.amb.col)!; caldo = 0.15;
+      posto = postoIn.get(chiavePosto(ripresa.amb.row, ripresa.amb.col, ripresa.ostacolo))!; caldo = 0.15;
     } else if (posOra && conOra && x < (conStrade ? 0.47 : 0.65)) {
-      posto = posOra; daOra = true; caldo = 0.1;
-    } else if (posizioni.length > 1) {
+      posto = postiOra[caso(postiOra.length)]!; daOra = true; caldo = 0.1;
+    } else if (posti.length > 1) {
       const o = [...voti].sort((a, b) => b[1] - a[1]);
       posto = o[Math.floor(o.length * 0.25 * rnd() * rnd())]![0];
     }
@@ -595,7 +648,7 @@ function ricerca(req: RichiestaOttimizzatore, posizioni: Array<{ row: number; co
       pr.copia(cur);
       const m = rnd();
       if (posti.length > 1 && rnd() < SPOSTA) {
-        if (!spostaAmbasciata(pr)) continue;
+        if (!(ostacoli.length && (posizioni.length === 1 || rnd() < 0.3) ? cambiaOstacolo(pr) : spostaAmbasciata(pr))) continue;
       } else if (conStrade && m < 0.65) {
         // strade: sposta (0,35), aggiungi (0,15), togli (0,15)
         if (m < 0.35 || m >= 0.5 || pr.nStrade >= tetto) levaStrada(pr);
@@ -620,7 +673,7 @@ function ricerca(req: RichiestaOttimizzatore, posizioni: Array<{ row: number; co
       pr.punti = punteggio(pr);
       if (pr.punti >= cur.punti || rnd() < Math.exp((pr.punti - cur.punti) / temperatura)) { const s = cur; cur = pr; pr = s; registra(cur); }
     }
-    if (posizioni.length > 1) voti.set(cur.amb, Math.max(voti.get(cur.amb) ?? -Infinity, cur.manca ? -Infinity : cur.valuta - 0.3 * densita * cur.nStrade - costoLavoro * cur.lavori));
+    if (posti.length > 1) voti.set(cur.amb, Math.max(voti.get(cur.amb) ?? -Infinity, cur.manca ? -Infinity : cur.valuta - 0.3 * densita * cur.nStrade - costoLavoro * cur.lavori));
     avvisa();
   }
 }
@@ -651,7 +704,7 @@ function tentativi(req: RichiestaOttimizzatore, archivio: Archivio): Tentativo[]
     rimettiAlPosto(edifici, req.edificiOra);
     const collegate: Record<string, number> = {};
     for (const e of edifici) if (e.collegato && conValuta.has(e.id)) collegate[e.id] = (collegate[e.id] ?? 0) + 1;
-    const t: Tentativo = { strade: a.strade.length, valutaOra: a.valutaOra, ambasciata, celleStrada: a.strade.map(casella), edifici, popolazione, collegate, parcheggiate: [] };
+    const t: Tentativo = { strade: a.strade.length, valutaOra: a.valutaOra, ambasciata, celleStrada: a.strade.map(casella), edifici, popolazione, collegate, parcheggiate: [], ...(a.ostacolo >= 0 ? { ostacolo: req.ostacoli![a.ostacolo]! } : {}) };
     if (req.senzaStrade) {
       t.lavori = contaLavori(req, ambasciata, edifici);
       // i ritocchi possono togliere lavori: chi ora ne ha di più e non produce di più esce
@@ -663,7 +716,7 @@ function tentativi(req: RichiestaOttimizzatore, archivio: Archivio): Tentativo[]
       const A = req.ambasciata, piene = new Set(a.strade);
       const segna = (e: { row: number; col: number; w: number; h: number }) => { for (let i = 0; i < e.h; i++) for (let j = 0; j < e.w; j++) piene.add((e.row + i) * C + e.col + j); };
       segna({ ...ambasciata, ...A }); edifici.forEach(segna);
-      const vuota = (s: number) => !!req.libere[s] && !piene.has(s);
+      const tolto = new Set(t.ostacolo?.map((q) => q.row * C + q.col)), vuota = (s: number) => (!!req.libere[s] || tolto.has(s)) && !piene.has(s);
       const scelte = new Set((req.stradeOra ?? []).map((s) => s.row * C + s.col).filter(vuota).slice(0, inPiu));
       for (let s = 0; s < req.righe * C && scelte.size < inPiu; s++) if (vuota(s)) scelte.add(s);
       t.parcheggiate = [...scelte].map(casella);
@@ -695,7 +748,7 @@ export function unisciTentativi(liste: Tentativo[][]): Tentativo[] {
   const perK = new Map<number, Tentativo>();
   for (const l of liste) for (const t of l) {
     const p = perK.get(chiave(t));
-    if (!p || t.valutaOra > p.valutaOra + 1e-9) perK.set(chiave(t), t);
+    if (!p || t.valutaOra > p.valutaOra + 1e-9 || (t.valutaOra > p.valutaOra - 1e-9 && !!p.ostacolo && !t.ostacolo)) perK.set(chiave(t), t);
   }
   const out: Tentativo[] = [];
   for (const t of [...perK.values()].sort((a, b) => chiave(a) - chiave(b))) {

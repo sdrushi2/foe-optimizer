@@ -1,6 +1,7 @@
 // Ottimizzatori dell'insediamento (rupie e diplomazia): stato, worker, pausa e ripresa, soluzioni (28/11/2026, tolto da PlannerInsediamento.tsx)
 import LavoratoreDiplomazia from "../../motori/lavoratoreDiplomazia?worker&inline";
 import { type Baseline, type EditMode, type BuildingType, type Placement, cellKey, storageCell } from "../../griglia";
+import { accoppiaOstacoli } from "../ConfrontoMappe";
 import { ID_MUNICIPIO, nonCollegati, valutaOraDi } from "../../disposizione";
 import LavoratoreProduzione from "../../motori/lavoratoreProduzione?worker&inline";
 import LavoratoreUltima from "../../motori/lavoratoreUltima?worker&inline";
@@ -49,6 +50,7 @@ export interface DipendenzeOttimizzatori {
   scollegati: Set<Placement>;
   setBuildings: Dispatch<SetStateAction<BuildingType[]>>;
   setPlacements: Dispatch<SetStateAction<Placement[]>>;
+  setObstacles: Dispatch<SetStateAction<Set<string>>>;
   totalDiplomazia: number;
   hasImportedCity: boolean;
   /** (30/11/2026) Messaggio breve sotto le pillole (lo stesso dell'import). */
@@ -72,12 +74,34 @@ function diplomaziaMassima(req: RichiestaDiplomazia): number {
   return Math.floor(Math.max(0, celle) * densita) + esistenti + catene;
 }
 
-export function useOttimizzatori({ cfg, sbloccato, escluso, tenuto, buildings, gridRows, gridCols, gridMask, obstacles, MUNICIPIO, baseline, scartoGioco, placements, saldoValuta, costiValuta, editMode, scollegati, setBuildings, setPlacements, totalDiplomazia, hasImportedCity, setImportMessage, uiLang }: DipendenzeOttimizzatori) {
+export function useOttimizzatori({ cfg, sbloccato, escluso, tenuto, buildings, gridRows, gridCols, gridMask, obstacles, MUNICIPIO, baseline, scartoGioco, placements, saldoValuta, costiValuta, editMode, scollegati, setBuildings, setPlacements, setObstacles, totalDiplomazia, hasImportedCity, setImportMessage, uiLang }: DipendenzeOttimizzatori) {
   // (25/11/2026) ottimizzatore della disposizione (solo se cfg.ottimizzatore): tentativi, uno
   // per numero di strade; quello mostrato sulla mappa; ricerca in corso e secondi passati
   const [tentativi, setTentativi] = useState<Tentativo[]>([]);
   const [tentativoScelto, setTentativoScelto] = useState<number | null>(null);
   /** I passi della soluzione mostrata: valgono finché sulla mappa c'è proprio lei (`finale`). */
+  /** (23/12/2026, utente) "Togli un ostacolo": lo strumento vinto nelle missioni. Si usa una volta sola:
+   *  si spegne quando la città letta ha meno ostacoli di prima (Reset e ponte rifanno l'import, e
+   *  spegnerla ogni volta la renderebbe inutile). */
+  const [togliOstacolo, setTogliOstacolo] = useState(false);
+  const ostacoliLettiRef = useRef(baseline.obstacles.size);
+  useEffect(() => {
+    if (baseline.obstacles.size < ostacoliLettiRef.current) setTogliOstacolo(false);
+    ostacoliLettiRef.current = baseline.obstacles.size;
+  }, [baseline]);
+  /** Gli ostacoli prima di mostrare una soluzione che ne toglie uno (`mostrati` = senza quello): le ricerche
+   *  e le altre soluzioni partono sempre da `veri`. */
+  const [ostacoliSoluzione, setOstacoliSoluzione] = useState<{ veri: Set<string>; mostrati: Set<string> } | null>(null);
+  const ostacoliVeri = ostacoliSoluzione?.mostrati === obstacles ? ostacoliSoluzione.veri : obstacles;
+  const chiaveCasella = (q: { row: number; col: number }) => cellKey(storageCell(q.row, q.col));
+  const pezziOstacolo = useMemo(() => {
+    const ruoli = accoppiaOstacoli(gridRows, gridCols, (r, col) => !!gridMask[r]?.[col] && ostacoliVeri.has(cellKey(storageCell(r, col))));
+    return [...ruoli].flatMap(([k, ruolo]) => {
+      if (ruolo === "coda") return [];
+      const [row, col] = k.split(",").map(Number) as [number, number];
+      return [[{ row, col }, ...(ruolo === "destra" ? [{ row, col: col + 1 }] : ruolo === "sotto" ? [{ row: row + 1, col }] : [])]];
+    });
+  }, [gridRows, gridCols, gridMask, ostacoliVeri]);
   const [passiScelti, setPassiScelti] = useState<{ finale: Placement[]; passi: Passi | null } | null>(null);
   const [ottimizzando, setOttimizzando] = useState(false);
   const [secondiOtt, setSecondiOtt] = useState(0);
@@ -150,7 +174,7 @@ export function useOttimizzatori({ cfg, sbloccato, escluso, tenuto, buildings, g
     if (!opt) return null;
     const libere = new Uint8Array(gridRows * gridCols);
     for (let r = 0; r < gridRows; r++) for (let c = 0; c < gridCols; c++) {
-      libere[r * gridCols + c] = gridMask[r]?.[c] && !obstacles.has(cellKey(storageCell(r, c))) ? 1 : 0;
+      libere[r * gridCols + c] = gridMask[r]?.[c] && !ostacoliVeri.has(cellKey(storageCell(r, c))) ? 1 : 0;
     }
     const tipo = (b: BuildingType): TipoOttimizzatore => ({ id: b.id, w: b.width, h: b.height, pop: b.pop, valutaOra: valutaOraDi(b) });
     // (07/12/2026, utente) lucchetto: le copie sulla mappa restano (minimo); senza la casella
@@ -179,6 +203,7 @@ export function useOttimizzatori({ cfg, sbloccato, escluso, tenuto, buildings, g
       ...(Object.keys(minimi).length ? { minimi } : {}),
       ...(Object.keys(massimi).length ? { massimi } : {}),
       tempoMs: 1e12,
+      ...(togliOstacolo && pezziOstacolo.length ? { ostacoli: pezziOstacolo } : {}),
       // (30/11/2026) Polinesia: niente strade, tutti collegati
       ...(opt.strada ? {} : { senzaStrade: true }),
       // strade già costruite nel gioco (import): non si eliminano, al massimo si parcheggiano,
@@ -199,7 +224,7 @@ export function useOttimizzatori({ cfg, sbloccato, escluso, tenuto, buildings, g
     return req;
   };
   const firmaRichiesta = (req: RichiestaOttimizzatore) =>
-    [req.righe, req.colonne, Array.from(req.libere).join(""), JSON.stringify(req.fisse), JSON.stringify(req.minimi ?? {}), JSON.stringify(req.massimi ?? {}), req.residenze.map((r) => r.id).join(","), (req.produttori ?? []).map((r) => r.id).join(","), req.stradeEsistenti, req.maxStrade ?? "", JSON.stringify(req.ambasciataFissa ?? null)].join("|");
+    [req.righe, req.colonne, Array.from(req.libere).join(""), JSON.stringify(req.fisse), JSON.stringify(req.minimi ?? {}), JSON.stringify(req.massimi ?? {}), req.residenze.map((r) => r.id).join(","), (req.produttori ?? []).map((r) => r.id).join(","), req.stradeEsistenti, req.maxStrade ?? "", JSON.stringify(req.ambasciataFissa ?? null), JSON.stringify(req.ostacoli ?? [])].join("|");
   /** Lancia i worker, che girano finché non si preme Pausa (28/11/2026, come il Planner).
    *  `base` = soluzioni da cui ripartire quando si riprende (`ripresa`: semi nuovi). */
   const lanciaOttimizzatore = (req: RichiestaOttimizzatore, base: Tentativo[], ripresa: boolean) => {
@@ -213,7 +238,7 @@ export function useOttimizzatori({ cfg, sbloccato, escluso, tenuto, buildings, g
     const liste: Tentativo[][] = Array.from({ length: quanti }, () => []);
     let finiti = 0;
     const seme0 = ripresa ? (Date.now() % 100000) * 10 : 1;
-    const partenze = base.map(({ ambasciata, celleStrada, edifici }) => ({ ambasciata, celleStrada, edifici }));
+    const partenze = base.map(({ ambasciata, celleStrada, edifici, ostacolo }) => ({ ambasciata, celleStrada, edifici, ...(ostacolo ? { ostacolo } : {}) }));
     setOttimizzando(true);
     lavoratoriRef.current = Array.from({ length: quanti }, (_, i) => {
       const w = new LavoratoreProduzione();
@@ -291,10 +316,12 @@ export function useOttimizzatori({ cfg, sbloccato, escluso, tenuto, buildings, g
       ...(opt.strada ? [...tt.celleStrada, ...tt.parcheggiate].map((q) => ({ id: opt.strada!, row: q.row, col: q.col, w: 1, h: 1 })) : [])];
     const prima = baseline.placements.map((p) => ({ id: p.buildingId, row: p.row + scartoGioco.row, col: p.col + scartoGioco.col }));
     const rapide = buildings.filter((b) => opt.residenze.includes(b.id) && (b.tempo ?? 0) < SUBITO && sbloccato(b.cityentityId) && !escluso(b.cityentityId)).map((b) => b.id);
-    return calcolaPassi(prima, dopo, tipi, gridRows, gridCols, (r, col) => !!gridMask[r]?.[col] && !obstacles.has(cellKey(storageCell(r, col))), rapide, ID_MUNICIPIO, opt.strada, veloce);
+    const tolto = new Set(tt.ostacolo?.map(chiaveCasella));
+    const libera = (r: number, col: number) => { const k = cellKey(storageCell(r, col)); return !!gridMask[r]?.[col] && (!ostacoliVeri.has(k) || tolto.has(k)); };
+    return calcolaPassi(prima, dopo, tipi, gridRows, gridCols, libera, rapide, ID_MUNICIPIO, opt.strada, veloce);
   };
   // per la tabella: i conti di una soluzione già vista non si rifanno (arrivano copie nuove a ogni avviso)
-  const attese = useMemo(() => new Map<string, Passi | null>(), [baseline, cfg, sbloccato, escluso, obstacles, gridMask]); // eslint-disable-line react-hooks/exhaustive-deps
+  const attese = useMemo(() => new Map<string, Passi | null>(), [baseline, cfg, sbloccato, escluso, ostacoliVeri, gridMask]); // eslint-disable-line react-hooks/exhaustive-deps
   const attesaDi = (tt: Tentativo): Passi | null => {
     const k = [{ id: "", ...tt.ambasciata }, ...tt.edifici, ...tt.celleStrada.map((q) => ({ id: "", ...q }))].map((p) => p.id + p.row + "," + p.col).join(";");
     let a = attese.get(k);
@@ -305,6 +332,11 @@ export function useOttimizzatori({ cfg, sbloccato, escluso, tenuto, buildings, g
   const applicaTentativo = (tt: Tentativo) => {
     const opt = cfg.ottimizzatore;
     if (!opt) return;
+    // l'ostacolo tolto da questa soluzione (e di nuovo al suo posto quello di un'altra mostrata prima)
+    const tolto = new Set(tt.ostacolo?.map(chiaveCasella));
+    const mostrati = tolto.size ? new Set([...ostacoliVeri].filter((k) => !tolto.has(k))) : ostacoliVeri;
+    setObstacles(mostrati);
+    setOstacoliSoluzione(tolto.size ? { veri: ostacoliVeri, mostrati } : null);
     const pl: Placement[] = [{ buildingId: ID_MUNICIPIO, row: tt.ambasciata.row, col: tt.ambasciata.col, w: MUNICIPIO.width, h: MUNICIPIO.height }];
     if (opt.strada) for (const s of [...tt.celleStrada, ...tt.parcheggiate]) pl.push({ buildingId: opt.strada, row: s.row, col: s.col, w: 1, h: 1 });
     for (const e of tt.edifici) pl.push({ buildingId: e.id, row: e.row, col: e.col, w: e.w, h: e.h });
@@ -463,6 +495,7 @@ export function useOttimizzatori({ cfg, sbloccato, escluso, tenuto, buildings, g
    *  partenze e ricerche da riprendere. */
   const azzeraOttimizzatori = () => {
     fermaOttimizzatore();
+    setOstacoliSoluzione(null);
     setTentativi([]);
     setTentativiDipl([]);
     setPartenzaOtt(null);
@@ -592,6 +625,9 @@ export function useOttimizzatori({ cfg, sbloccato, escluso, tenuto, buildings, g
     avviaOttimizzatore,
     puoContinuare,
     applicaTentativo,
+    togliOstacolo,
+    cambiaTogliOstacolo: () => setTogliOstacolo((v) => !v),
+    conOstacoli: pezziOstacolo.length > 0,
     attesaDi: hasImportedCity ? attesaDi : null,
     passiScelti: passiScelti?.finale === placements ? passiScelti.passi : null,
     avviaDiplomazia,
