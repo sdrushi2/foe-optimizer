@@ -158,7 +158,7 @@ export default function SoluzioniProduzione({ applicaTentativo, attesaDi, baseli
                         {conAttesa && (() => {
                           const a = attese.get(tt);
                           return <td className={cx("px-1 py-0.5 text-right", a ? "text-orange-300" : "text-slate-500")}
-                            title={a && !a.subito ? t("insPassiNo", uiLang, durata(a.attesa)) as string : undefined}>{a ? durata(a.attesa) + (a.subito ? "" : "+") : "–"}</td>;
+                            title={a?.demoliti || (a && !a.subito) ? t("insAttesaPiuTitle", uiLang, durata(a.attesa)) as string : undefined}>{a ? durata(a.attesa) + (a.subito && !a.demoliti ? "" : "+") : "–"}</td>;
                         })()}
                         <td className="px-1 py-0.5 text-right text-sky-300">{formatInt(tt.popolazione)}</td>
                         <td className="px-1 py-0.5 text-right text-amber-300">{formatInt(Math.round(tt.valutaOra * 5))}{partenzaOtt && diff(Math.round(tt.valutaOra * 5) - Math.round(partenzaOtt.valutaOra * 5), true)}</td>

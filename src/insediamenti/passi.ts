@@ -4,26 +4,30 @@
  * manifatture e i produttori nuovi non si possono costruire tutti subito. Qui si calcola cosa fare
  * prima: tutto al posto definitivo tranne meno edifici possibile, e nel loro spazio (e nelle caselle
  * vuote) case provvisorie, prima quelle vecchie e poi quelle che si costruiscono in pochi secondi. Se
- * serve spazio, anche le strade che portano solo agli edifici rimandati si mettono da parte.
+ * serve spazio, anche le strade che portano solo agli edifici rimandati si mettono da parte. Se non basta
+ * nemmeno rimandando tutto il nuovo, si demolisce per un po' qualche edificio che c'è già.
  * Modulo puro (nessun React).
  */
 import { mulberry32 } from "./motori/comuni";
 
 /** Sotto questi secondi un edificio conta come pronto subito. */
 export const SUBITO = 60;
-/** Combinazioni di edifici da rimandare provate al massimo, e incastri per ognuna. */
-const MAX_COMBINAZIONI = 600, INCASTRI = 24;
+/** Combinazioni di edifici provate al massimo per ogni numero di rimandati, e incastri per ognuna. */
+const MAX_COMBINAZIONI = 250, INCASTRI = 16;
 
-/** `strada`: per funzionare deve toccare una strada collegata. */
-export interface TipoPasso { id: string; w: number; h: number; pop: number; tempo: number; strada: boolean }
+/** `strada`: per funzionare deve toccare una strada collegata; `valuta`: produce valuta. */
+export interface TipoPasso { id: string; w: number; h: number; pop: number; tempo: number; strada: boolean; valuta: boolean }
 export interface PezzoPasso { id: string; row: number; col: number; w: number; h: number }
 
 export interface Passi {
   /** Secondi da aspettare prima di completare la soluzione. */
   attesa: number;
   /** Cosa costruire subito: i pezzi della soluzione (senza i rimandati) e le case provvisorie. null se
-   *  la popolazione non basta nemmeno rimandando tutto quello che è nuovo. */
+   *  non ci si arriva in nessun modo. */
   subito: { pezzi: PezzoPasso[]; provvisorie: PezzoPasso[] } | null;
+  /** Edifici che ci sono già da demolire nel primo passo e ricostruire nel secondo (con `veloce` basta
+   *  sapere se ce ne sono: tutti). */
+  demoliti: number;
 }
 
 /**
@@ -145,21 +149,27 @@ export function calcolaPassi(prima: ReadonlyArray<{ id: string; row: number; col
   const densita = Math.max(0, ...case_.map(({ t }) => t.pop / (t.w * t.h)));
   const vuoteBase = base.reduce((s, x) => s + (x ? 0 : 1), 0);
   // meno edifici rimandati possibile; a parità meno lavori per le case provvisorie
-  let provate = 0;
-  for (let n = veloce ? candidati.length : 0; n <= candidati.length; n++) {
-    let scelto: { pezzi: PezzoPasso[]; provvisorie: PezzoPasso[]; lavori: number } | null = null;
-    const prova = (lista: PezzoPasso[]) => {
+  type Primo = { pezzi: PezzoPasso[]; provvisorie: PezzoPasso[]; lavori: number };
+  /** Il miglior primo passo rimandando `n` pezzi di `lista` più quelli `sempre`. `costo`: quanto pesa
+   *  rimandare un pezzo (vince prima il costo più basso, poi meno lavori). */
+  const conRimandati = (lista: readonly PezzoPasso[], n: number, sempre: readonly PezzoPasso[], costo: (p: PezzoPasso) => number): (Primo & { via: PezzoPasso[] }) | null => {
+    let scelto: (Primo & { via: PezzoPasso[]; costo: number }) | null = null, provate = 0;
+    const tieni = (x: Primo, via: PezzoPasso[]) => {
+      const k = via.reduce((t, p) => t + costo(p), 0);
+      if (!scelto || k < scelto.costo || (k === scelto.costo && x.lavori < scelto.lavori)) scelto = { ...x, via, costo: k };
+    };
+    const prova = (scelti: PezzoPasso[]) => {
       provate++;
-      const via = new Set(lista);
+      const via = new Set([...sempre, ...scelti]);
       let serve = -senza, spazio = vuoteBase;
       for (const p of via) { serve += tipi.get(p.id)!.pop; spazio += p.w * p.h; }
       const restanti = dopo.filter((p) => !via.has(p));
-      if (serve <= 0) { if (!scelto || scelto.lavori > 0) scelto = { pezzi: restanti, provvisorie: [], lavori: 0 }; return; }
+      if (serve <= 0) { tieni({ pezzi: restanti, provvisorie: [], lavori: 0 }, scelti); return; }
       const g = base.slice();
       for (const p of via) segna(g, p, 0);
       if (spazio * densita >= serve) {
         const r1 = incastra(g, serve);
-        if (r1) { if (!scelto || r1.lavori < scelto.lavori) scelto = { pezzi: restanti, provvisorie: r1.pezzi, lavori: r1.lavori }; return; }
+        if (r1) { tieni({ pezzi: restanti, provvisorie: r1.pezzi, lavori: r1.lavori }, scelti); return; }
       }
       // con le strade inutili da parte: poi tornano al loro posto se è rimasto libero, altrimenti nelle caselle vuote
       const sciolte = inutili(via);
@@ -174,15 +184,35 @@ export function calcolaPassi(prima: ReadonlyArray<{ id: string; row: number; col
       const pezzi = restanti.filter((p) => !spostate.has(p));
       for (let k = 0; k < g.length && daPosare > 0; k++) if (!g[k]) { g[k] = 1; pezzi.push({ id: idStrada!, row: Math.floor(k / colonne), col: k % colonne, w: 1, h: 1 }); daPosare--; }
       if (daPosare > 0) return;
-      const lavori = r2.lavori + spostate.size;
-      if (!scelto || lavori < scelto.lavori) scelto = { pezzi, provvisorie: r2.pezzi, lavori };
+      tieni({ pezzi, provvisorie: r2.pezzi, lavori: r2.lavori + spostate.size }, scelti);
     };
     const combina = (da: number, via: PezzoPasso[]) => {
       if (via.length === n) { prova(via); return; }
-      for (let i = da; i <= candidati.length - (n - via.length) && (provate < MAX_COMBINAZIONI || n === candidati.length); i++) combina(i + 1, [...via, candidati[i]!]);
+      for (let i = da; i <= lista.length - (n - via.length) && provate < MAX_COMBINAZIONI; i++) combina(i + 1, [...via, lista[i]!]);
     };
     combina(0, []);
-    if (scelto) { const { pezzi, provvisorie } = scelto as { pezzi: PezzoPasso[]; provvisorie: PezzoPasso[] }; return { attesa, subito: { pezzi, provvisorie } }; }
+    return scelto;
+  };
+  const zero = () => 0;
+  /** Meno rimandati possibile fra i nuovi, con `sempre` demoliti. */
+  const rimanda = (sempre: readonly PezzoPasso[]): Passi | null => {
+    // se non basta rimandarli tutti è inutile provare con meno
+    if (!conRimandati(candidati, candidati.length, sempre, zero)) return null;
+    for (let n = veloce ? candidati.length : 0; n <= candidati.length; n++) {
+      const x = conRimandati(candidati, n, sempre, zero);
+      if (x) return { attesa, subito: { pezzi: x.pezzi, provvisorie: x.provvisorie }, demoliti: sempre.length };
+    }
+    return null;
+  };
+  const semplice = rimanda([]);
+  if (semplice) return semplice;
+  // non basta: si demolisce per un po' quello che c'è già, meno possibile; prima le manifatture (chi
+  // produce valuta per ultimo), poi i più rapidi da ricostruire
+  const nuovo = new Set(candidati), costo = (p: PezzoPasso) => { const t = tipi.get(p.id)!; return t.tempo + (t.valuta ? 1e7 : 0); };
+  const esistenti = dopo.filter((p) => (tipi.get(p.id)?.pop ?? 0) < 0 && !nuovo.has(p)).sort((a, b) => costo(a) - costo(b));
+  for (let n = veloce ? esistenti.length : 1; n <= esistenti.length; n++) {
+    const x = conRimandati(esistenti, n, candidati, costo);
+    if (x) return rimanda(x.via);
   }
-  return { attesa, subito: null };
+  return { attesa, subito: null, demoliti: 0 };
 }

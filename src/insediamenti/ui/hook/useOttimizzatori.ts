@@ -286,7 +286,7 @@ export function useOttimizzatori({ cfg, sbloccato, escluso, tenuto, buildings, g
   const passiDi = (tt: Tentativo, veloce: boolean): Passi | null => {
     const opt = cfg.ottimizzatore;
     if (!opt || !hasImportedCity) return null;
-    const tipi = new Map(buildings.map((b) => [b.id, { id: b.id, w: b.width, h: b.height, pop: b.pop, tempo: b.tempo ?? 0, strada: !!opt.strada && b.id !== opt.strada && !opt.senzaStrada.includes(b.id) }]));
+    const tipi = new Map(buildings.map((b) => [b.id, { id: b.id, w: b.width, h: b.height, pop: b.pop, tempo: b.tempo ?? 0, strada: !!opt.strada && b.id !== opt.strada && !opt.senzaStrada.includes(b.id), valuta: valutaOraDi(b) > 0 }]));
     const dopo = [{ id: ID_MUNICIPIO, ...tt.ambasciata, w: MUNICIPIO.width, h: MUNICIPIO.height }, ...tt.edifici,
       ...(opt.strada ? [...tt.celleStrada, ...tt.parcheggiate].map((q) => ({ id: opt.strada!, row: q.row, col: q.col, w: 1, h: 1 })) : [])];
     const prima = baseline.placements.map((p) => ({ id: p.buildingId, row: p.row + scartoGioco.row, col: p.col + scartoGioco.col }));
