@@ -569,20 +569,38 @@
       <!-- ═══════════════════════════════════════════════════════ -->
       <section id="importare">
         <h2>🪄 3. Importare la città</h2>
-        <p class="lede">La bacchetta magica porta qui la tua città dal gioco con due clic. Si prepara una volta sola.</p>
+        <p class="lede">Serve un'estensione che legge i dati del gioco, poi scegli: automatico con FoE Optimizer Bridge (consigliato) o a mano con la bacchetta.</p>
 
+        <h3>Prima di tutto: FoE Helper o Forge Hammer</h3>
+        <p>Sono estensioni gratuite del browser (non fanno parte di questo progetto) che leggono i dati di Forge of Empires mentre giochi. Ne basta una: FoE Helper (<a href="https://chromewebstore.google.com/detail/foe-helper/bkagcmloachflbbkfmfiggipaelfamdf" target="_blank" rel="noopener">Chrome</a>, <a href="https://addons.mozilla.org/en-US/firefox/addon/foe-helper/" target="_blank" rel="noopener">Firefox</a>) oppure Forge Hammer (<a href="https://chromewebstore.google.com/detail/forge-hammer/kmicglnhmpaebfcoiojigbnepklclboa" target="_blank" rel="noopener">Chrome</a>, <a href="https://addons.mozilla.org/en-US/firefox/addon/forge-hammer/" target="_blank" rel="noopener">Firefox</a>). Insieme non funzionano: tienine attiva una sola. Serve con tutti e due i metodi.</p>
+
+        <h3>Automatico, con FoE Optimizer Bridge (consigliato)</h3>
+        <p>La nostra estensione: la città arriva qui da sola mentre giochi, con inventario, alleati e insediamento, e si aggiorna a ogni modifica, senza cliccare niente.</p>
         <ol class="steps">
           <li>
-            <h4>Installa FoE Helper o Forge Hammer</h4>
-            <p>Sono estensioni gratuite del browser (non fanno parte di questo progetto) che leggono i dati di Forge of Empires mentre giochi. Ne basta una: FoE Helper (<a href="https://chromewebstore.google.com/detail/foe-helper/bkagcmloachflbbkfmfiggipaelfamdf" target="_blank" rel="noopener">Chrome</a>, <a href="https://addons.mozilla.org/en-US/firefox/addon/foe-helper/" target="_blank" rel="noopener">Firefox</a>) oppure Forge Hammer (<a href="https://chromewebstore.google.com/detail/forge-hammer/kmicglnhmpaebfcoiojigbnepklclboa" target="_blank" rel="noopener">Chrome</a>, <a href="https://addons.mozilla.org/en-US/firefox/addon/forge-hammer/" target="_blank" rel="noopener">Firefox</a>).</p>
+            <h4>Installa l'estensione</h4>
+            <p><a href="https://chromewebstore.google.com/detail/eedhjnglkiejoklcpnmgdbklblojhmgn?utm_source=foe-optimizer&amp;utm_medium=sito&amp;utm_content=guida-it" target="_blank" rel="noopener">Chrome Web Store</a>, anche per Edge, Brave e Opera; <a href="https://addons.mozilla.org/firefox/addon/foe-optimizer-bridge/?utm_source=foe-optimizer&amp;utm_medium=sito&amp;utm_content=guida-it" target="_blank" rel="noopener">Firefox Add-ons</a>. Chrome con la protezione avanzata può dire che l'estensione «non è ritenuta attendibile»: succede a tutte le estensioni nuove e sparisce dopo qualche mese.</p>
           </li>
+          <li>
+            <h4>Apri il gioco</h4>
+            <p>Entra nella tua città, nello stesso browser. Le schede già aperte si collegano da sole, non serve ricaricarle.</p>
+          </li>
+          <li>
+            <h4>Torna qui: fatto</h4>
+            <p>Accanto alla bacchetta, in alto, compare LIVE e la città arriva in pochi secondi. Un clic su LIVE mette in pausa o fa ripartire gli aggiornamenti.</p>
+          </li>
+        </ol>
+
+        <h3>A mano, con la bacchetta</h3>
+        <p>Senza installare altro: un segnalibro copia i dati dal gioco, la bacchetta li legge qui. Il segnalibro si prepara una volta sola, poi bastano due clic.</p>
+        <ol class="steps">
           <li>
             <h4>Trascina la bacchetta nella barra dei preferiti</h4>
             <p>Tieni premuto sulla bacchetta verde in alto (o su quella del pannello Guida › Come importare la città) e lasciala nella barra dei preferiti: diventa un segnalibro, rinominabile come vuoi. Non vedi la barra? Mostrala con <kbd>Ctrl</kbd>+<kbd>Maiusc</kbd>+<kbd>B</kbd> (<kbd>Cmd</kbd>+<kbd>Maiusc</kbd>+<kbd>B</kbd> su Mac).</p>
           </li>
           <li>
             <h4>Nel gioco, clicca il segnalibro</h4>
-            <p>Con Forge of Empires aperto e l'estensione attiva, clicca il segnalibro: copia in silenzio i dati negli appunti del computer. Non vedrai nulla: è normale. Se qualcosa non va compare un messaggio.</p>
+            <p>Con Forge of Empires aperto e l'helper attivo, clicca il segnalibro: copia in silenzio i dati negli appunti del computer. Non vedrai nulla: è normale. Se qualcosa non va compare un messaggio.</p>
           </li>
           <li>
             <h4>Torna qui e clicca la bacchetta</h4>
@@ -591,21 +609,20 @@
         </ol>
 
         <div class="callout">
-          <strong>Per aggiornare</strong> ripeti i passi 3 e 4. La città viene riconosciuta dall'id del giocatore e <strong>aggiornata</strong>: non si crea una copia.
+          <strong>Per aggiornare</strong> ripeti i passi 2 e 3. Con tutti e due i metodi la città viene riconosciuta dall'id del giocatore e <strong>aggiornata</strong>: non si crea una copia.
         </div>
 
         <h3>Cosa viene importato</h3>
         <table>
           <tbody>
             <tr><td class="k">La tua città</td><td>Mappa ed edifici, inventario, alleati e magazzino delle risorse (Pergamene, Gettoni Valore…).</td></tr>
-            <tr><td class="k">La città di un altro</td><td>Clicca il segnalibro mentre visiti la sua città: entra come <strong>città visitata</strong>. Solo la mappa: il gioco non mostra inventario e alleati degli altri giocatori.</td></tr>
-            <tr><td class="k">Insediamento</td><td>Se l'hai aperto nella sessione di gioco, arriva insieme alla città e lo trovi nella scheda Insediamenti.</td></tr>
+            <tr><td class="k">La città di un altro</td><td>Visitala nel gioco, poi accendi il suo interruttore nel menu dell'estensione, oppure clicca il segnalibro mentre la visiti: entra come <strong>città visitata</strong>. Solo la mappa: il gioco non mostra inventario e alleati degli altri giocatori.</td></tr>
+            <tr><td class="k">Insediamento</td><td>Aprilo una volta nel gioco: arriva insieme alla città e lo trovi nella scheda Insediamenti.</td></tr>
           </tbody>
         </table>
 
         <h3>Altri modi</h3>
         <ul>
-          <li><strong>Con l'estensione FoE Optimizer Bridge</strong> (<a href="https://chromewebstore.google.com/detail/eedhjnglkiejoklcpnmgdbklblojhmgn?utm_source=foe-optimizer&amp;utm_medium=sito&amp;utm_content=guida-it" target="_blank" rel="noopener">Chrome Web Store</a>, anche per Edge, Brave e Opera; <a href="https://addons.mozilla.org/firefox/addon/foe-optimizer-bridge/?utm_source=foe-optimizer&amp;utm_medium=sito&amp;utm_content=guida-it" target="_blank" rel="noopener">Firefox Add-ons</a>): porta qui da sola la tua città, con inventario, alleati e insediamenti, mentre giochi, e la aggiorna a ogni modifica, senza segnalibro né bacchetta. Serve FoE Helper o Forge Hammer. L'indicatore LIVE accanto alla bacchetta dice se è collegata; un clic la mette in pausa o la fa ripartire. Chrome con la protezione avanzata può dire che l'estensione «non è ritenuta attendibile»: succede a tutte le estensioni nuove e sparisce dopo qualche mese.</li>
           <li><strong>Da un file JSON</strong>: la voce "Importa da JSON" in fondo al selettore delle città. Legge la città completa esportata dal selettore (con inventario e alleati) oppure solo la città: l'export del selettore, il pulsante JSON della Mappa, il Planner o il piano di Forge Hammer. Solo la città vuol dire mappa e Grandi Edifici completi, statistiche degli altri edifici dal catalogo, niente inventario né alleati. Le città da JSON finiscono sempre tra le importate: non toccano mai le città importate con la bacchetta o il ponte, e viceversa.</li>
           <li><strong>Da un backup</strong>: Opzioni › Ripristina backup riporta tutte le città e le impostazioni salvate con Esporta backup, anche su un altro computer. Sostituisce quelle che ci sono.</li>
         </ul>
@@ -1005,7 +1022,7 @@
         <p class="lede">Aiuto sempre a portata di mano.</p>
         <ul>
           <li><strong>Guida</strong>: apre questa pagina.</li>
-          <li><strong>Come importare la città</strong>: i passi della bacchetta, con il video e una bacchetta da trascinare.</li>
+          <li><strong>Come importare la città</strong>: i due metodi passo per passo: l'estensione FoE Optimizer Bridge e la bacchetta, con il video e una bacchetta da trascinare.</li>
           <li><strong>Come usare il planner</strong>: il video tutorial del Planner.</li>
           <li><strong>Novità</strong>: le novità di ogni versione.</li>
           <li><strong>Informazioni</strong>: il progetto, cosa il sito non fa (niente pubblicità, cookie né tracciamento), i contatti, il codice sorgente, l'informativa sulla privacy e, se ti va, un caffè per l'autore.</li>

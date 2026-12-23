@@ -382,20 +382,44 @@ const UI_STRINGS = {
     it: "Il video tutorial mostra passo passo come usare il Planner.",
     en: "The video tutorial shows step by step how to use the Planner.",
   },
+  // (23/12/2026, utente) prima l'helper, poi le due strade: estensione (consigliata) o bacchetta
   r2ImpIntro: {
-    it: "La bacchetta magica porta qui la tua città dal gioco con due clic: un segnalibro copia i dati mentre giochi, la bacchetta li legge e li importa. Si prepara una volta sola.",
-    en: "The magic wand brings your city here from the game in two clicks: a bookmark copies the data while you play, the wand reads and imports it. You only set it up once.",
+    it: "Serve un'estensione che legge i dati del gioco, poi scegli come portarli qui: in automatico con FoE Optimizer Bridge (consigliato) o a mano con la bacchetta.",
+    en: "You need an extension that reads the game data, then choose how to bring it here: automatically with FoE Optimizer Bridge (recommended) or by hand with the wand.",
   },
-  r2ImpSteps: { it: "I passi", en: "Steps" },
-  r2ImpStep1: { it: "Installa FoE Helper o Forge Hammer", en: "Install FoE Helper or Forge Hammer" },
-  r2ImpStep1Body: {
-    it: "Sono estensioni gratuite del browser, non fanno parte di questo progetto: leggono i dati di Forge of Empires mentre giochi. Ne basta una.",
-    en: "These are free browser extensions, not part of this project: they read Forge of Empires data while you play. One is enough.",
+  r2ImpFirst: { it: "Prima di tutto", en: "First of all" },
+  r2ImpHelper: { it: "Installa FoE Helper o Forge Hammer", en: "Install FoE Helper or Forge Hammer" },
+  r2ImpHelperBody: {
+    it: "Sono estensioni gratuite del browser, non fanno parte di questo progetto: leggono i dati di Forge of Empires mentre giochi. Ne basta una (insieme non funzionano) e serve con tutti e due i metodi.",
+    en: "These are free browser extensions, not part of this project: they read Forge of Empires data while you play. One is enough (they don't work together) and both methods need it.",
+  },
+  r2ImpChoose: { it: "Poi scegli il metodo", en: "Then choose the method" },
+  r2ImpBridge: { it: "Automatico, con FoE Optimizer Bridge", en: "Automatic, with FoE Optimizer Bridge" },
+  r2ImpRecommended: { it: "Consigliato", en: "Recommended" },
+  r2ImpBridgeIntro: {
+    it: "La nostra estensione: la città arriva qui da sola mentre giochi e si aggiorna a ogni modifica, senza cliccare niente.",
+    en: "Our own extension: your city comes here by itself while you play and updates at every change, with nothing to click.",
+  },
+  r2ImpBridge1: { it: "Installa l'estensione", en: "Install the extension" },
+  r2ImpBridge2: { it: "Apri il gioco", en: "Open the game" },
+  r2ImpBridge2Body: {
+    it: "Entra nella tua città, nello stesso browser. Le schede già aperte si collegano da sole, non serve ricaricarle.",
+    en: "Enter your city, in the same browser. Tabs already open connect by themselves, no need to reload them.",
+  },
+  r2ImpBridge3: { it: "Torna qui: fatto", en: "Come back here: done" },
+  r2ImpBridge3Body: {
+    it: "Accanto alla bacchetta, in alto, compare LIVE e la città arriva in pochi secondi. Un clic su LIVE mette in pausa o fa ripartire gli aggiornamenti.",
+    en: "LIVE appears next to the wand, at the top, and your city arrives in a few seconds. Click LIVE to pause or restart the updates.",
+  },
+  r2ImpWand: { it: "A mano, con la bacchetta", en: "By hand, with the wand" },
+  r2ImpWandIntro: {
+    it: "Senza installare altro: un segnalibro copia i dati dal gioco, la bacchetta li legge qui. Due clic ogni volta che vuoi aggiornare.",
+    en: "Nothing else to install: a bookmark copies the data from the game, the wand reads it here. Two clicks every time you want to update.",
   },
   r2ImpStep2: { it: "Trascina la bacchetta nella barra dei preferiti", en: "Drag the wand to your bookmarks bar" },
   r2ImpStep2Body: {
-    it: "Tieni premuto sul pulsante verde (questo qui o quello in alto, accanto al nome del tool) e lascialo nella barra dei preferiti: diventa un segnalibro, che puoi rinominare come vuoi.",
-    en: "Press and hold the green button (this one or the one at the top, next to the tool's name) and drop it on your bookmarks bar: it becomes a bookmark you can rename as you like.",
+    it: "Tieni premuto sul pulsante verde (questo qui o quello in alto, accanto al nome del tool) e lascialo nella barra dei preferiti: diventa un segnalibro, che puoi rinominare come vuoi. Si fa una volta sola.",
+    en: "Press and hold the green button (this one or the one at the top, next to the tool's name) and drop it on your bookmarks bar: it becomes a bookmark you can rename as you like. You only do it once.",
   },
   r2ImpStep2Tip: {
     it: "La barra dei preferiti non si vede? Mostrala con Ctrl+Maiusc+B (Cmd+Maiusc+B su Mac).",
@@ -404,8 +428,8 @@ const UI_STRINGS = {
   r2ImpDragTitle: { it: "Trascinami nella barra dei preferiti", en: "Drag me to the bookmarks bar" },
   r2ImpStep3: { it: "Nel gioco, clicca il segnalibro", en: "In the game, click the bookmark" },
   r2ImpStep3Body: {
-    it: "Con Forge of Empires aperto e l'estensione attiva, clicca il segnalibro: copia in silenzio i dati negli appunti del computer. Se qualcosa non va, compare un messaggio.",
-    en: "With Forge of Empires open and the extension active, click the bookmark: it silently copies the data to your computer's clipboard. If something goes wrong, a message appears.",
+    it: "Con Forge of Empires aperto e l'helper attivo, clicca il segnalibro: copia in silenzio i dati negli appunti del computer. Se qualcosa non va, compare un messaggio.",
+    en: "With Forge of Empires open and the helper active, click the bookmark: it silently copies the data to your computer's clipboard. If something goes wrong, a message appears.",
   },
   r2ImpStep4: { it: "Torna qui e clicca la bacchetta", en: "Come back here and click the wand" },
   r2ImpStep4Body: {
@@ -413,11 +437,8 @@ const UI_STRINGS = {
     en: "FoE Optimizer reads the clipboard and imports the city. The first time, your browser may ask for permission to read the clipboard: allow it.",
   },
   r2ImpUpdateTitle: { it: "Per aggiornare:", en: "To update:" },
-  r2ImpUpdateBody: {
-    it: "ripeti i passi 3 e 4. La città viene riconosciuta dall'id del giocatore e aggiornata, senza crearne una copia.",
-    en: "repeat steps 3 and 4. The city is recognised by the player id and updated, without creating a copy.",
-  },
-  r2ImpVideo: { it: "Video tutorial", en: "Video tutorial" },
+  r2ImpUpdateBody: { it: "ripeti i passi 2 e 3.", en: "repeat steps 2 and 3." },
+  r2ImpVideo: { it: "Video tutorial della bacchetta", en: "Wand video tutorial" },
   r2ImpVideoNote: {
     it: "Il video mostra l'interfaccia della versione 1: i passi sono gli stessi.",
     en: "The video shows the version 1 interface: the steps are the same.",
@@ -425,38 +446,33 @@ const UI_STRINGS = {
   r2ImpWhat: { it: "Cosa viene importato", en: "What gets imported" },
   r2ImpWhatMine: { it: "La tua città:", en: "Your city:" },
   r2ImpWhatMineBody: {
-    it: "mappa ed edifici, inventario, alleati e magazzino.",
-    en: "map and buildings, inventory, allies and storage.",
+    it: "mappa ed edifici, inventario, alleati e magazzino. Viene riconosciuta dall'id del giocatore: reimportandola si aggiorna, senza crearne una copia.",
+    en: "map and buildings, inventory, allies and storage. It is recognised by the player id: importing it again updates it, without creating a copy.",
   },
   r2ImpWhatVisited: { it: "La città di un altro giocatore:", en: "Another player's city:" },
   r2ImpWhatVisitedBody: {
-    it: "clicca il segnalibro mentre la visiti; entra come città visitata (solo la mappa: il gioco non mostra inventario e alleati degli altri).",
-    en: "click the bookmark while visiting it; it is added as a visited city (map only: the game doesn't show other players' inventory and allies).",
+    it: "visitala nel gioco, poi accendi il suo interruttore nel menu dell'estensione, oppure clicca il segnalibro mentre la visiti. Arriva solo la mappa: il gioco non mostra inventario e alleati degli altri.",
+    en: "visit it in the game, then turn on its switch in the extension's menu, or click the bookmark while visiting it. Only the map comes: the game doesn't show other players' inventory and allies.",
   },
-  r2ImpWhatPirates: { it: "L'Insediamento dei Pirati:", en: "The Pirate Settlement:" },
-  r2ImpWhatPiratesBody: {
-    it: "se l'hai aperto nella sessione di gioco, arriva insieme alla città e lo trovi nella scheda Insediamenti.",
-    en: "if you opened it during the game session, it comes along with the city and you'll find it in the Settlements tab.",
+  r2ImpWhatSettlement: { it: "Il tuo insediamento:", en: "Your settlement:" },
+  r2ImpWhatSettlementBody: {
+    it: "aprilo una volta nel gioco: arriva insieme alla città e lo trovi nella scheda Insediamenti.",
+    en: "open it once in the game: it comes along with the city and you'll find it in the Settlements tab.",
   },
   r2ImpOther: { it: "Altri modi", en: "Other ways" },
-  r2ImpOtherBridge: { it: "Con l'estensione FoE Optimizer Bridge:", en: "With the FoE Optimizer Bridge extension:" },
-  r2ImpOtherBridgeBody: {
-    it: "porta qui da sola la tua città (con inventario, alleati e insediamenti) mentre giochi e la aggiorna a ogni modifica, senza segnalibro né bacchetta. Serve FoE Helper o Forge Hammer. L'indicatore LIVE accanto alla bacchetta dice se è collegata e la mette in pausa.",
-    en: "brings your city (with inventory, allies and settlements) here by itself while you play and updates it at every change, without bookmark or wand. It needs FoE Helper or Forge Hammer. The LIVE indicator next to the wand tells you whether it is connected and pauses it.",
-  },
   r2ImpOtherJson: { it: "Da un file JSON:", en: "From a JSON file:" },
   r2ImpOtherJsonBody: {
     it: "Importa da JSON, in fondo al selettore delle città, legge l'export di FoE Optimizer o il piano di Forge Hammer.",
     en: "Import from JSON, at the bottom of the city selector, reads a FoE Optimizer export or a Forge Hammer plan.",
   },
-  r2ImpOtherBackup: { it: "Backup:", en: "Backup:" },
+  r2ImpOtherBackup: { it: "Da un backup:", en: "From a backup:" },
   r2ImpOtherBackupBody: {
     it: "Opzioni › Esporta backup salva in un file tutte le città e le impostazioni; Ripristina backup le riporta qui (anche su un altro computer) e sostituisce quelle che ci sono.",
     en: "Options › Export backup saves every city and setting to a file; Restore backup brings them back (even on another computer) and replaces what is there.",
   },
   r2ImpPrivacy: {
-    it: "Il segnalibro copia solo i dati che l'estensione mette a disposizione, e solo negli appunti del tuo computer: non viene inviato nulla a nessun server.",
-    en: "The bookmark copies only the data the extension provides, and only to your computer's clipboard: nothing is sent to any server.",
+    it: "I tuoi dati restano nel tuo browser: estensione e segnalibro leggono solo quello che l'helper ha già in memoria e non inviano nulla a nessun server.",
+    en: "Your data stays in your browser: the extension and the bookmark only read what the helper already has in memory and send nothing to any server.",
   },
   r2About: { it: "Informazioni", en: "About" },
   r2EffTitle: { it: "Come si calcola l'efficienza", en: "How efficiency is calculated" },

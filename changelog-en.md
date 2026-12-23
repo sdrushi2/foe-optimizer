@@ -2,14 +2,14 @@
 
 ## Version 2.055 (22/12/2026)
 ### New
-- Settlements: new Vikings planner (Optimize coins and Optimize diplomacy)
-- Pirates: Last mission button (1,200 diplomacy, to do after collecting all the resources)
-- Settlements: next to the currency, when the settlement was read in the game
+- Settlements: Vikings planner
+- Pirates: Last mission
+### Update
+- Help: "How to import your city" redone
 ### Bug Fixes
-- Inventory: the search also finds buildings whose name changes with the kits (it looks at the starting building and the kits used too)
-- Inventory: when the last kit lets you choose between versions, they all appear even when starting from a building you already own
-- Settlements: reloading the game no longer clears the settlement already read
-- Settlements: koban, shells and coins update even when only they change
+- Inventory: the search also finds buildings whose name changes with the kits
+- Inventory: all the versions a kit lets you choose now appear
+- Settlements: no longer lost when reloading the game
 
 ---
 
