@@ -3,7 +3,7 @@
 import { Flag } from "lucide-react";
 import type { SoluzioneUltima } from "../../motori/ultimaMissione";
 import { totaleLavori } from "../../motori/diplomazia";
-import { cx } from "../comuni";
+import { cx, durata } from "../comuni";
 import { formatInt } from "../../../utils/format";
 import { t, type UiLang } from "../../../data/ui-strings";
 import type { BuildingType } from "../../griglia";
@@ -42,8 +42,6 @@ export default function SoluzioniUltima({ applicaUltima, buildings, cfg, modoOtt
   const criteri = (s: SoluzioneUltima) => [s.attesa ?? 0, s.lavori ? totaleLavori(s.lavori) : 0, s.primi, s.secondi];
   const prima = (a: SoluzioneUltima, b: SoluzioneUltima) => { const x = criteri(a), y = criteri(b); for (let i = 0; i < x.length; i++) if (x[i] !== y[i]) return x[i]! < y[i]!; return false; };
   const migliore = raggiunta ? sol.filter((s) => s.diplomazia >= ultima.soglia).reduce((m, s) => (prima(s, m) ? s : m)) : null;
-  const durata = (sec: number) => (sec < 60 ? `${sec}s` : sec < 3600 ? `${Math.round(sec / 60)}m`
-    : `${Math.floor(sec / 3600)}h${Math.round((sec % 3600) / 60) ? `${Math.round((sec % 3600) / 60)}m` : ""}`);
   return (
     <section className="mb-2 flex shrink-0 flex-col rounded border border-sky-400/40 bg-sky-500/10 p-2 text-xs sm:max-h-[50%] sm:min-h-0">
       <div className="mb-1 flex items-center gap-2">

@@ -2,7 +2,7 @@
 import { Handshake } from "lucide-react";
 import { ID_MUNICIPIO } from "../../disposizione";
 import { type TentativoDipl, chiaveTentativoDipl, totaleLavori } from "../../motori/diplomazia";
-import { cx } from "../comuni";
+import { cx, durata } from "../comuni";
 import { formatInt } from "../../../utils/format";
 import { t, type UiLang } from "../../../data/ui-strings";
 import type { BuildingType } from "../../griglia";
@@ -59,8 +59,6 @@ export default function SoluzioniDiplomazia({ applicaDiplomazia, buildings, cfg,
         // (05/12/2026, utente) Attesa (costruzione più lunga fra i nuovi) e Ricostr. (residenze tolte, poi
         // produttori e manifatture tolti), calcolate dal motore. ★ = Attesa + Ricostr. più bassa, poi i
         // criteri di sempre; la scelta resta all'utente.
-        const durata = (sec: number) => (sec < 60 ? `${sec}s` : sec < 3600 ? `${Math.round(sec / 60)}m`
-          : `${Math.floor(sec / 3600)}h${Math.round((sec % 3600) / 60) ? `${Math.round((sec % 3600) / 60)}m` : ""}`);
         const criteri = (tt: TentativoDipl) => [(tt.attesa ?? 0) + (tt.ricostr ?? 0), tt.pesantiTolti, tt.mediTolti, manifTolte(tt), totaleLavori(tt.lavori)];
         const migliore = tentativiDipl.reduce<TentativoDipl | null>((m, tt) => {
           if (!m) return tt;

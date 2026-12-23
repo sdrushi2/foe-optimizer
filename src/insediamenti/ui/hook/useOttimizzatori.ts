@@ -5,8 +5,9 @@ import { ID_MUNICIPIO, nonCollegati, valutaOraDi } from "../../disposizione";
 import LavoratoreProduzione from "../../motori/lavoratoreProduzione?worker&inline";
 import LavoratoreUltima from "../../motori/lavoratoreUltima?worker&inline";
 import { type RichiestaUltima, type SoluzioneUltima, type TipoUltima, unisciUltima } from "../../motori/ultimaMissione";
+import { type Passi, SUBITO, calcolaPassi } from "../../passi";
 import type { ConfigInsediamento } from "../../registro";
-import { type Dispatch, type SetStateAction, useCallback, useEffect, useRef, useState } from "react";
+import { type Dispatch, type SetStateAction, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { t, type UiLang } from "../../../data/ui-strings";
 import { formatInt } from "../../../utils/format";
 import { type RichiestaDiplomazia, type TentativoDipl, type TipoDipl, chiaveTentativoDipl, lavoriTra, posizioniAmbasciataDipl, unisciDiplomazia } from "../../motori/diplomazia";
@@ -39,6 +40,8 @@ export interface DipendenzeOttimizzatori {
   obstacles: Set<string>;
   MUNICIPIO: BuildingType;
   baseline: Baseline;
+  /** Da sommare alle posizioni della mappa del gioco per averle in quella di adesso (espansioni diverse). */
+  scartoGioco: { row: number; col: number };
   placements: Placement[];
   saldoValuta: number | null;
   costiValuta: Record<string, number>;
@@ -69,11 +72,13 @@ function diplomaziaMassima(req: RichiestaDiplomazia): number {
   return Math.floor(Math.max(0, celle) * densita) + esistenti + catene;
 }
 
-export function useOttimizzatori({ cfg, sbloccato, escluso, tenuto, buildings, gridRows, gridCols, gridMask, obstacles, MUNICIPIO, baseline, placements, saldoValuta, costiValuta, editMode, scollegati, setBuildings, setPlacements, totalDiplomazia, hasImportedCity, setImportMessage, uiLang }: DipendenzeOttimizzatori) {
+export function useOttimizzatori({ cfg, sbloccato, escluso, tenuto, buildings, gridRows, gridCols, gridMask, obstacles, MUNICIPIO, baseline, scartoGioco, placements, saldoValuta, costiValuta, editMode, scollegati, setBuildings, setPlacements, totalDiplomazia, hasImportedCity, setImportMessage, uiLang }: DipendenzeOttimizzatori) {
   // (25/11/2026) ottimizzatore della disposizione (solo se cfg.ottimizzatore): tentativi, uno
   // per numero di strade; quello mostrato sulla mappa; ricerca in corso e secondi passati
   const [tentativi, setTentativi] = useState<Tentativo[]>([]);
   const [tentativoScelto, setTentativoScelto] = useState<number | null>(null);
+  /** I passi della soluzione mostrata: valgono finché sulla mappa c'è proprio lei (`finale`). */
+  const [passiScelti, setPassiScelti] = useState<{ finale: Placement[]; passi: Passi | null } | null>(null);
   const [ottimizzando, setOttimizzando] = useState(false);
   const [secondiOtt, setSecondiOtt] = useState(0);
   const [partenzaOtt, setPartenzaOtt] = useState<{ strade: number; collegate: number; valutaOra: number; perTipo: Record<string, number>; confrontabile: boolean; posizioni: Array<{ id: string; row: number; col: number }> } | null>(null);
@@ -276,6 +281,26 @@ export function useOttimizzatori({ cfg, sbloccato, escluso, tenuto, buildings, g
   // bloccata) è la stessa dell'ultima ricerca; altrimenti Ottimizza riparte da capo
   const reqAttuale = cfg.ottimizzatore && tentativi.length > 0 && !ottimizzando ? richiestaOttimizzatore() : null;
   const puoContinuare = modoOtt === "produzione" && !!reqAttuale && !!ultimaRichiestaRef.current && firmaRichiesta(reqAttuale) === ultimaRichiestaRef.current.firma;
+  /** (23/12/2026, utente) Le case nuove lunghe da costruire danno popolazione solo alla fine: quanto si
+   *  aspetta e cosa si può fare subito (passi.ts). Solo rispetto a una città importata. */
+  const passiDi = (tt: Tentativo, veloce: boolean): Passi | null => {
+    const opt = cfg.ottimizzatore;
+    if (!opt || !hasImportedCity) return null;
+    const tipi = new Map(buildings.map((b) => [b.id, { id: b.id, w: b.width, h: b.height, pop: b.pop, tempo: b.tempo ?? 0, strada: !!opt.strada && b.id !== opt.strada && !opt.senzaStrada.includes(b.id) }]));
+    const dopo = [{ id: ID_MUNICIPIO, ...tt.ambasciata, w: MUNICIPIO.width, h: MUNICIPIO.height }, ...tt.edifici,
+      ...(opt.strada ? [...tt.celleStrada, ...tt.parcheggiate].map((q) => ({ id: opt.strada!, row: q.row, col: q.col, w: 1, h: 1 })) : [])];
+    const prima = baseline.placements.map((p) => ({ id: p.buildingId, row: p.row + scartoGioco.row, col: p.col + scartoGioco.col }));
+    const rapide = buildings.filter((b) => opt.residenze.includes(b.id) && (b.tempo ?? 0) < SUBITO && sbloccato(b.cityentityId) && !escluso(b.cityentityId)).map((b) => b.id);
+    return calcolaPassi(prima, dopo, tipi, gridRows, gridCols, (r, col) => !!gridMask[r]?.[col] && !obstacles.has(cellKey(storageCell(r, col))), rapide, ID_MUNICIPIO, opt.strada, veloce);
+  };
+  // per la tabella: i conti di una soluzione già vista non si rifanno (arrivano copie nuove a ogni avviso)
+  const attese = useMemo(() => new Map<string, Passi | null>(), [baseline, cfg, sbloccato, escluso, obstacles, gridMask]); // eslint-disable-line react-hooks/exhaustive-deps
+  const attesaDi = (tt: Tentativo): Passi | null => {
+    const k = [{ id: "", ...tt.ambasciata }, ...tt.edifici, ...tt.celleStrada.map((q) => ({ id: "", ...q }))].map((p) => p.id + p.row + "," + p.col).join(";");
+    let a = attese.get(k);
+    if (a === undefined) attese.set(k, (a = passiDi(tt, true)));
+    return a;
+  };
   /** Mostra un tentativo sulla mappa (come un Risolvi: Annulla torna all'import). */
   const applicaTentativo = (tt: Tentativo) => {
     const opt = cfg.ottimizzatore;
@@ -288,6 +313,7 @@ export function useOttimizzatori({ cfg, sbloccato, escluso, tenuto, buildings, g
     const nb = buildings.map((b) => ({ ...b, count: conti.get(b.id) ?? 0 }));
     setBuildings(nb);
     setPlacements(pl);
+    setPassiScelti({ finale: pl, passi: passiDi(tt, false) });
     setTentativoScelto(tt.lavori ?? tt.strade);
   };
 
@@ -566,6 +592,8 @@ export function useOttimizzatori({ cfg, sbloccato, escluso, tenuto, buildings, g
     avviaOttimizzatore,
     puoContinuare,
     applicaTentativo,
+    attesaDi: hasImportedCity ? attesaDi : null,
+    passiScelti: passiScelti?.finale === placements ? passiScelti.passi : null,
     avviaDiplomazia,
     puoRiprendereDipl,
     azzeraOttimizzatori,

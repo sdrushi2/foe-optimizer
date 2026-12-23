@@ -3,6 +3,7 @@
 ## Versione 2.056 (23/12/2026)
 ### Aggiornamenti
 - Insediamenti: Ottimizza valuta e Ottimizza diplomazia rifatti, soluzioni migliori e più veloci
+- Insediamenti: soluzioni in due passi quando serve aspettare una casa lunga da costruire
 
 ---
 

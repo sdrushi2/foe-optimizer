@@ -3,7 +3,8 @@ import type { Baseline, BuildingType } from "../../griglia";
 import { Sparkles } from "lucide-react";
 import type { Tentativo } from "../../motori/produzione";
 import { type UiLang, t } from "../../../data/ui-strings";
-import { cx } from "../comuni";
+import { cx, durata } from "../comuni";
+import type { Passi } from "../../passi";
 import type { ConfigInsediamento } from "../../registro";
 import { formatInt } from "../../../utils/format";
 import { ID_MUNICIPIO } from "../../disposizione";
@@ -16,6 +17,8 @@ export interface PropsSoluzioniProduzione {
   costiValuta: Record<string, number>;
   modoOtt: "produzione" | "diplomazia" | "ultima";
   ottimizzando: boolean;
+  /** (23/12/2026, utente) Attesa di una soluzione (null = si fa tutta subito); assente senza import. */
+  attesaDi: ((tt: Tentativo) => Passi | null) | null;
   partenzaOtt: { strade: number; collegate: number; valutaOra: number; perTipo: Record<string, number>; confrontabile: boolean; posizioni: Array<{ id: string; row: number; col: number }> } | null;
   puoContinuare: boolean;
   saldoValuta: number | null;
@@ -25,7 +28,7 @@ export interface PropsSoluzioniProduzione {
   uiLang: UiLang;
 }
 
-export default function SoluzioniProduzione({ applicaTentativo, baseline, buildings, cfg, costiValuta, modoOtt, ottimizzando, partenzaOtt, puoContinuare, saldoValuta, secondiOtt, tentativi, tentativoScelto, uiLang }: PropsSoluzioniProduzione) {
+export default function SoluzioniProduzione({ applicaTentativo, attesaDi, baseline, buildings, cfg, costiValuta, modoOtt, ottimizzando, partenzaOtt, puoContinuare, saldoValuta, secondiOtt, tentativi, tentativoScelto, uiLang }: PropsSoluzioniProduzione) {
   return (
     <>
       {/* (30/11/2026) anche dopo una ricerca senza risultati (partenzaOtt): "Nessuna disposizione trovata" */}
@@ -72,6 +75,9 @@ export default function SoluzioniProduzione({ applicaTentativo, baseline, buildi
           .sort((x, y) => y.valutaOra - x.valutaOra || x.strade - y.strade || (x.lavori ?? 0) - (y.lavori ?? 0));
         // (08/12/2026, utente) ★ = più valuta, a parità meno strade e meno lavori (la prima)
         const migliore = visibili[0];
+        // Attesa solo se almeno una soluzione ne ha (la tabella è stretta)
+        const attese = new Map(visibili.map((tt) => [tt, attesaDi?.(tt) ?? null] as const));
+        const conAttesa = [...attese.values()].some(Boolean);
         // (28/11/2026, utente) tutte, non più le 10 migliori: con Continua sparivano quelle con
         // poche strade (spesso le più comode); il riquadro Soluzioni ha la sua barra di scorrimento
         const ordineTipi = [...opt.residenze, ...opt.produttori];
@@ -101,7 +107,7 @@ export default function SoluzioniProduzione({ applicaTentativo, baseline, buildi
               <div className="py-1 text-slate-400">{ottimizzando ? t("mughalTentativiAttesa", uiLang)
                 : tentativi.length > 0 ? t("mughalTentativiNessunoMeglio", uiLang, valuta) : t("mughalTentativiNessuno", uiLang)}</div>
             ) : (
-              <div className="min-h-0 overflow-y-auto"><table className="w-full border-collapse font-mono text-[11px]">
+              <div className="min-h-0 overflow-y-auto"><table className={cx("w-full border-collapse font-mono text-[11px]", conAttesa && "[&_td]:!px-0.5 [&_th]:!px-0.5")}>
                 <thead>
                   <tr className="sticky top-0 bg-slate-900 text-[10.5px] text-slate-400">
                     <th className="w-3 px-0.5 py-0.5" />
@@ -109,6 +115,7 @@ export default function SoluzioniProduzione({ applicaTentativo, baseline, buildi
                     {conStrade && <th className="px-1 py-0.5 text-right font-medium" title={t("mughalColRimasteTitle", uiLang)}>{t("mughalColRimaste", uiLang)}</th>}
                     {tipi.map((id) => <th key={id} className="px-1 py-0.5 text-right font-medium" title={t("mughalColTipoTitle", uiLang, nomi.get(id) ?? id, comando)}>{corti.get(id) ?? id}</th>)}
                     {partenzaOtt && <th className="px-1 py-0.5 text-right font-medium" title={t("mughalColLavoriProdTitle", uiLang)}>{t("mughalColLavori", uiLang)}</th>}
+                    {conAttesa && <th className="px-1 py-0.5 text-right font-medium" title={t("insColAttesaProdTitle", uiLang)}>{t("insColAttesa", uiLang)}</th>}
                     <th className="px-1 py-0.5 text-right font-medium" title={t("mughalColPopTitle", uiLang)}>{t("piratiColPop", uiLang)}</th>
                     <th className="px-1 py-0.5 text-right font-medium" title={t("mughalColProduzioneTitle", uiLang, valuta)}>{t("mughalColProduzione", uiLang)}</th>
                   </tr>
@@ -147,6 +154,11 @@ export default function SoluzioniProduzione({ applicaTentativo, baseline, buildi
                         {partenzaOtt && (() => {
                           const l = lavori(tt);
                           return <td className="px-1 py-0.5 text-right text-amber-200" title={t("mughalLavoriDettaglio", uiLang, l.tolti, l.nuovi, l.spostati) as string}>{l.totale}</td>;
+                        })()}
+                        {conAttesa && (() => {
+                          const a = attese.get(tt);
+                          return <td className={cx("px-1 py-0.5 text-right", a ? "text-orange-300" : "text-slate-500")}
+                            title={a && !a.subito ? t("insPassiNo", uiLang, durata(a.attesa)) as string : undefined}>{a ? durata(a.attesa) + (a.subito ? "" : "+") : "–"}</td>;
                         })()}
                         <td className="px-1 py-0.5 text-right text-sky-300">{formatInt(tt.popolazione)}</td>
                         <td className="px-1 py-0.5 text-right text-amber-300">{formatInt(Math.round(tt.valutaOra * 5))}{partenzaOtt && diff(Math.round(tt.valutaOra * 5) - Math.round(partenzaOtt.valutaOra * 5), true)}</td>

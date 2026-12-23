@@ -31,6 +31,7 @@ import type { RibbonGroup } from "../../ui/ribbon/Ribbon";
 import { iconaBeniCulturali, iconaDiplomazia, iconaResidenziali } from "./icone";
 import { t, type UiLang } from "../../data/ui-strings";
 import { diplomaziaDisposizione } from "../motori/diplomazia";
+import { cx, durata } from "./comuni";
 import { FrecciaConfronto, MappaSolaLettura, RiepilogoConfronto } from "./ConfrontoMappe";
 import { caricaSblocchi, salvaSblocchi, type StatoSblocchi } from "../importa/sblocchi";
 import { configInsediamento, type IdInsediamento } from "../registro";
@@ -50,7 +51,7 @@ import { useGriglia } from "./hook/useGriglia";
 import { useImport } from "./hook/useImport";
 import { useConfronto } from "./hook/useConfronto";
 import MappaPlanner from "./componenti/MappaPlanner";
-import {
+import { parseBlockKey,
   type BuildingType,
   type Placement,
   type EditMode,
@@ -274,11 +275,25 @@ const PlannerInsediamento = forwardRef<PlannerInsediamentoHandle, PlannerInsedia
   // staccate danno solo popolazione, le manifatture e i diplomatici non producono.
   const scollegati = useMemo(() => nonCollegati(placements, cfg.ottimizzatore), [placements, cfg]);
 
-  const { ottimizzatoreUsato, tentativi, tentativoScelto, ottimizzando, secondiOtt, partenzaOtt, modoOtt, ambasciataBloccata, cambiaSpostaAmbasciata, tentativiDipl, sceltoDipl, partenzaDipl, livelliDipl, soglieDipl, livelliSbloccati, sogliaDipl, fermaOttimizzatore, avviaOttimizzatore, puoContinuare, applicaTentativo, avviaDiplomazia, puoRiprendereDipl, azzeraOttimizzatori, applicaDiplomazia, cambiaSogliaDipl, avviaUltima, ultima, applicaUltima } = useOttimizzatori({ cfg, sbloccato, escluso, tenuto, buildings, gridRows, gridCols, gridMask, obstacles, MUNICIPIO, baseline, placements, saldoValuta, costiValuta, editMode, scollegati, setBuildings, setPlacements, totalDiplomazia, hasImportedCity, setImportMessage, uiLang });
+  const scartoGioco = useMemo(() => {
+    const pos = Array.from(buildUnlockedBlockSet(baseline.expansions)).map(parseBlockKey);
+    return { row: (Math.min(...pos.map((b) => b.row)) - minUnlockedBlockRow) * BLOCK_SIZE, col: (Math.min(...pos.map((b) => b.col)) - minUnlockedBlockCol) * BLOCK_SIZE };
+  }, [baseline, buildUnlockedBlockSet, minUnlockedBlockRow, minUnlockedBlockCol]);
+  const { attesaDi, passiScelti, ottimizzatoreUsato, tentativi, tentativoScelto, ottimizzando, secondiOtt, partenzaOtt, modoOtt, ambasciataBloccata, cambiaSpostaAmbasciata, tentativiDipl, sceltoDipl, partenzaDipl, livelliDipl, soglieDipl, livelliSbloccati, sogliaDipl, fermaOttimizzatore, avviaOttimizzatore, puoContinuare, applicaTentativo, avviaDiplomazia, puoRiprendereDipl, azzeraOttimizzatori, applicaDiplomazia, cambiaSogliaDipl, avviaUltima, ultima, applicaUltima } = useOttimizzatori({ cfg, sbloccato, escluso, tenuto, buildings, gridRows, gridCols, gridMask, obstacles, MUNICIPIO, baseline, scartoGioco, placements, saldoValuta, costiValuta, editMode, scollegati, setBuildings, setPlacements, totalDiplomazia, hasImportedCity, setImportMessage, uiLang });
   const { annulla, reset } = useImport({ uiLang, setImportMessage, cfg, buildings, MUNICIPIO, MUNICIPIO_INITIAL_PLACEMENT, setBuildings, setExpansions, setObstacles, setPlacements, setEditMode, setImportedExpansions, setImportedObstacleCells, setBaseline, setHasImportedCity, azzeraOttimizzatori, setMondo, setSaldoValuta, INITIAL_BUILDINGS, setCostiValuta, setSblocchi, ref, hasChangesFromBaseline, mondo, ottimizzando, saldoValuta, costiValuta, sblocchi, placements, obstacles, expansions, importedExpansions, importedObstacleCells, baseline, hasImportedCity, importMessage, INITIAL_PLACEMENTS });
-  const { confronto } = useConfronto({ cfg, hasImportedCity, disposizioneCambiata, editMode, buildUnlockedBlockSet, baseline, BASE_BLOCK_ROWS, BASE_BLOCK_COLS, placements, minUnlockedBlockRow, minUnlockedBlockCol, INITIAL_BUILDINGS, uiLang, obstacles, costiValuta });
+  // (23/12/2026, utente) soluzione in due passi: "1. Subito" e "2. Dopo 5h" sopra la mappa nuova
+  const [passo, setPasso] = useState<1 | 2>(1);
+  const passi = useMemo(() => {
+    if (!passiScelti?.subito) return null;
+    const pezzo = (p: { id: string; row: number; col: number; w: number; h: number }): Placement => ({ buildingId: p.id, row: p.row, col: p.col, w: p.w, h: p.h });
+    const provvisorie = passiScelti.subito.provvisorie.map(pezzo);
+    return { mostra: passo, subito: [...passiScelti.subito.pezzi.map(pezzo), ...provvisorie], provvisorie: new Set(provvisorie) };
+  }, [passiScelti, passo]);
+  const { confronto } = useConfronto({ expansions, passi, cfg, hasImportedCity, disposizioneCambiata, editMode, buildUnlockedBlockSet, baseline, BASE_BLOCK_ROWS, BASE_BLOCK_COLS, placements, minUnlockedBlockRow, minUnlockedBlockCol, INITIAL_BUILDINGS, uiLang, obstacles, costiValuta });
 
   useNastro({ annulla, reset, avviaOttimizzatore, fermaOttimizzatore, avviaDiplomazia, avviaUltima, cambiaSogliaDipl, cambiaSpostaAmbasciata, editMode, ottimizzando, modoOtt, sogliaDipl, totalDiplomazia, livelliSbloccati, ambasciataBloccata, ottimizzatoreUsato, puoContinuare, puoRiprendereDipl, hasChangesFromBaseline, hasImportedCity, candidateExpansionBlocks, removableExpansionKeys, uiLang, onNastro, cfg, soglieDipl, livelliDipl, buildings, tentativi, tentativiDipl, setEditMode, partenzaAperta, apriPartenza: () => setPartenzaAperta((v) => !v) });
+
+  const edificioDi = (id: string) => (id === ID_MUNICIPIO ? MUNICIPIO : INITIAL_BUILDINGS.find((b) => b.id === id));
 
   // categorie dell'insediamento (insediamenti/registro.ts)
   // (28/11/2026) icone del gioco al posto delle emoji nei titoli delle sezioni
@@ -333,11 +348,8 @@ const PlannerInsediamento = forwardRef<PlannerInsediamentoHandle, PlannerInsedia
           <div className={confronto ? "flex w-full flex-col gap-2 sm:flex-1 sm:min-h-0" : "contents"}>
           <div className={confronto ? "flex w-full flex-row gap-2 flex-1 min-h-0" : "contents"}>
           {confronto && (
-            <MappaSolaLettura righe={confronto.righe} colonne={confronto.colonne} maschera={confronto.maschera}
-              ostacoli={baseline.obstacles} piazzamenti={baseline.placements} stato={confronto.statoPrima}
-              staccati={confronto.staccatiPrima} ostacoliTolti={confronto.ostacoliTolti}
-              edificio={(id) => (id === ID_MUNICIPIO ? MUNICIPIO : INITIAL_BUILDINGS.find((b) => b.id === id))}
-              titolo={t("confrontoAttuale", uiLang) as string} uiLang={uiLang} />
+            <MappaSolaLettura {...confronto.sinistra} edificio={edificioDi}
+              titolo={t(passi && passo === 2 ? "insPassoSubito" : "confrontoAttuale", uiLang) as string} uiLang={uiLang} />
           )}
           {confronto && !daRicalcolare && (
             <div className="flex shrink-0 flex-col items-center justify-center gap-2 lg:w-[190px]">
@@ -346,8 +358,21 @@ const PlannerInsediamento = forwardRef<PlannerInsediamentoHandle, PlannerInsedia
             </div>
           )}
           <div className={confronto ? (daRicalcolare ? "hidden" : "flex min-h-0 min-w-0 flex-1 flex-col") : "contents"}>
-          {confronto && <div className="mb-1 text-center text-[11px] font-bold uppercase tracking-wide text-violet-200">{t("confrontoNuova", uiLang)}</div>}
+          {confronto && (passi && passiScelti ? (
+            <div className="mb-1 flex h-5 items-center justify-center gap-1 text-[11px] font-bold leading-none">
+              {([1, 2] as const).map((n) => (
+                <button key={n} type="button" onClick={() => setPasso(n)} aria-pressed={passo === n} title={t(n === 1 ? "insPassoSubitoTitle" : "insPassoDopoTitle", uiLang, durata(passiScelti.attesa)) as string}
+                  className={cx("rounded border px-2 py-[3px]", passo === n ? "border-violet-400 bg-violet-500/30 text-violet-100" : "border-slate-600 text-slate-400 hover:text-slate-200")}>
+                  {n === 1 ? t("insPassoSubito", uiLang) : t("insPassoDopo", uiLang, durata(passiScelti.attesa))}
+                </button>
+              ))}
+            </div>
+          ) : <div className="mb-1 min-h-5 text-center text-[11px] font-bold uppercase tracking-wide text-violet-200">{t("confrontoNuova", uiLang)}</div>)}
+          {confronto && passiScelti && !passiScelti.subito && <div className="mb-1 text-center text-[11px] text-orange-300">{t("insPassiNo", uiLang, durata(passiScelti.attesa))}</div>}
+          {confronto?.destra && <MappaSolaLettura {...confronto.destra} edificio={edificioDi} titolo="" uiLang={uiLang} />}
+          <div className={confronto?.destra ? "hidden" : "contents"}>
           <MappaPlanner ALLOWED_BLOCK_SET={ALLOWED_BLOCK_SET} MUNICIPIO={MUNICIPIO} addExpansion={addExpansion} buildings={buildings} canEditGrid={canEditGrid} canMovePlacementTo={canMovePlacementTo} canSwapPlacements={canSwapPlacements} cancelDrag={cancelDrag} candidateExpansionBlocks={candidateExpansionBlocks} statoConfronto={confronto?.statoDopo ?? null} dragTargetCell={dragTargetCell} draggedPlacement={draggedPlacement} editMode={editMode} finishDrag={finishDrag} gridCols={gridCols} gridContainerRef={gridContainerRef} gridMask={gridMask} gridRows={gridRows} gridWrapperRef={gridWrapperRef} gridWrapperSize={gridWrapperSize} handlePlacementPointerDown={handlePlacementPointerDown} handlePlacementPointerMove={handlePlacementPointerMove} hasImportedCity={hasImportedCity} importedExpansions={importedExpansions} importedObstacleCells={importedObstacleCells} mappaFissa={mappaFissa} minDisplayBlockCol={minDisplayBlockCol} minDisplayBlockRow={minDisplayBlockRow} minUnlockedBlockCol={minUnlockedBlockCol} minUnlockedBlockRow={minUnlockedBlockRow} municipioBlockKeys={municipioBlockKeys} nonRemovableExpansionKeys={nonRemovableExpansionKeys} obstacles={obstacles} placements={placements} removableExpansionKeys={removableExpansionKeys} removeExpansion={removeExpansion} removeObstacle={removeObstacle} removePlacement={removePlacement} rimettiOstacolo={rimettiOstacolo} scollegati={scollegati} suppressClickAfterDragRef={suppressClickAfterDragRef} toggleObstacle={toggleObstacle} uiLang={uiLang} unlockedBlocks={unlockedBlocks} />
+          </div>
           </div>
           </div>
           {confronto && !daRicalcolare && <div className="flex justify-center lg:hidden"><RiepilogoConfronto d={confronto.riepilogo} valuta={cfg.valuta ? t(cfg.valuta.etichetta, uiLang) as string : ""} uiLang={uiLang} /></div>}
@@ -385,7 +410,7 @@ const PlannerInsediamento = forwardRef<PlannerInsediamentoHandle, PlannerInsedia
           <SoluzioniDiplomazia applicaDiplomazia={applicaDiplomazia} buildings={buildings} cfg={cfg} modoOtt={modoOtt} ottimizzando={ottimizzando} partenzaDipl={partenzaDipl} puoRiprendereDipl={puoRiprendereDipl} sceltoDipl={sceltoDipl} secondiOtt={secondiOtt} sogliaDipl={sogliaDipl} tentativiDipl={tentativiDipl} uiLang={uiLang} />
           {/* (04/12/2026) Ultima missione: una soluzione per numero di Chahar bagh */}
           <SoluzioniUltima applicaUltima={applicaUltima} buildings={buildings} cfg={cfg} modoOtt={modoOtt} ottimizzando={ottimizzando} secondiOtt={secondiOtt} ultima={ultima} uiLang={uiLang} />
-          <SoluzioniProduzione applicaTentativo={applicaTentativo} baseline={baseline} buildings={buildings} cfg={cfg} costiValuta={costiValuta} modoOtt={modoOtt} ottimizzando={ottimizzando} partenzaOtt={partenzaOtt} puoContinuare={puoContinuare} saldoValuta={saldoValuta} secondiOtt={secondiOtt} tentativi={tentativi} tentativoScelto={tentativoScelto} uiLang={uiLang} />
+          <SoluzioniProduzione applicaTentativo={applicaTentativo} attesaDi={attesaDi} baseline={baseline} buildings={buildings} cfg={cfg} costiValuta={costiValuta} modoOtt={modoOtt} ottimizzando={ottimizzando} partenzaOtt={partenzaOtt} puoContinuare={puoContinuare} saldoValuta={saldoValuta} secondiOtt={secondiOtt} tentativi={tentativi} tentativoScelto={tentativoScelto} uiLang={uiLang} />
           <Legenda buildingCategories={buildingCategories} buildings={buildings} tenuto={tenuto} cambiaTenuto={cambiaTenuto} escluso={escluso} cambiaEscluso={cambiaEscluso} canEditGrid={canEditGrid} cfg={cfg} costiValuta={costiValuta} hasStatsWarning={hasStatsWarning} maxArea={maxArea} sbloccato={sbloccato} totalArea={totalArea} uiLang={uiLang} updateCount={updateCount} />
         </div>
       </div>

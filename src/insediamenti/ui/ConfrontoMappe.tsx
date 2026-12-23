@@ -90,10 +90,13 @@ interface PropsMappa {
   staccati?: Set<Placement>;
   /** (28/11/2026) Ostacoli che nella disposizione nuova sono tolti: in verde. */
   ostacoliTolti?: Set<string>;
+  /** (23/12/2026) Case provvisorie del primo passo: bordo ambra. */
+  provvisorie?: Set<Placement>;
 }
 
-/** Mappa di sinistra: sola lettura, rosso = da togliere. */
-export function MappaSolaLettura({ righe, colonne, maschera, ostacoli, piazzamenti, edificio, stato, titolo, uiLang, staccati, ostacoliTolti }: PropsMappa) {
+/** Mappa di sola lettura (quella di sinistra e il primo passo a destra): rosso = da togliere, bianco =
+ *  nuovo, ambra = casa provvisoria. */
+export function MappaSolaLettura({ righe, colonne, maschera, ostacoli, piazzamenti, edificio, stato, titolo, uiLang, staccati, ostacoliTolti, provvisorie }: PropsMappa) {
   const ref = useRef<HTMLDivElement | null>(null);
   const [dim, setDim] = useState<{ width: number; height: number } | null>(null);
   useEffect(() => {
@@ -109,7 +112,7 @@ export function MappaSolaLettura({ righe, colonne, maschera, ostacoli, piazzamen
   const coppie = useMemo(() => accoppiaOstacoli(righe, colonne, (r, c) => !!maschera[r]?.[c] && ostacoli.has(`${r},${c}`)), [righe, colonne, maschera, ostacoli]);
   return (
     <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-      {titolo && <div className="mb-1 text-center text-[11px] font-bold uppercase tracking-wide text-slate-400">{titolo}</div>}
+      {titolo && <div className="mb-1 min-h-5 text-center text-[11px] font-bold uppercase tracking-wide text-slate-400">{titolo}</div>}
       <div ref={ref} className="flex min-h-[200px] min-w-0 flex-1 items-start justify-center">
         <div
           className="pointer-events-none relative grid select-none gap-1 rounded border border-slate-800 bg-slate-900 p-2 opacity-90"
@@ -149,7 +152,7 @@ export function MappaSolaLettura({ righe, colonne, maschera, ostacoli, piazzamen
                 className={[
                   "relative z-10 flex flex-col items-center justify-center rounded border",
                   // (28/11/2026, utente) niente bordo sugli spostati: l'ottimizzatore sposta quasi tutto
-                  s === "tolto" ? "outline outline-[3px] outline-red-500" : "",
+                  provvisorie?.has(p) ? "outline outline-[3px] outline-amber-400" : s === "tolto" ? "outline outline-[3px] outline-red-500" : s === "nuovo" ? "outline outline-[3px] outline-white" : "",
                   staccato ? "!border-dashed saturate-50 opacity-70" : "",
                 ].join(" ")}
                 style={{ gridRow: `${p.row + 1} / span ${p.h}`, gridColumn: `${p.col + 1} / span ${p.w}`, padding: "2px", ...buildingColorStyle(b) }}>
@@ -169,6 +172,9 @@ export function MappaSolaLettura({ righe, colonne, maschera, ostacoli, piazzamen
 }
 
 export interface DatiRiepilogo {
+  /** (23/12/2026) Primo passo di una soluzione in due passi, e quante case provvisorie ha. */
+  primoPasso: boolean;
+  provvisorie: number;
   /** tipo → differenza di numero (solo quelli che cambiano), già con il nome */
   numeri: Array<{ nome: string; diff: number }>;
   stradeNuove: number;
@@ -227,7 +233,7 @@ export function RiepilogoConfronto({ d, valuta, uiLang }: { d: DatiRiepilogo; va
             <span className={`font-mono font-bold ${d.ambasciataSpostata ? "text-amber-300" : "text-slate-400"}`}>{L(d.ambasciataSpostata ? "confrontoSi" : "confrontoNo")}</span>
           </li>
           <li className="flex justify-between gap-2">
-            <span>{L("confrontoPopLibera")}</span>
+            <span>{L(d.primoPasso ? "confrontoPopLiberaSubito" : "confrontoPopLibera")}</span>
             <span className="font-mono font-bold text-sky-300">{formatInt(d.popolazioneDopo)}</span>
           </li>
         </ul>
@@ -241,6 +247,7 @@ export function RiepilogoConfronto({ d, valuta, uiLang }: { d: DatiRiepilogo; va
         <div className="mt-1.5 flex flex-wrap gap-x-2 gap-y-0.5 border-t border-violet-400/30 pt-1.5 text-[10px] text-slate-400">
           <span><span className="mr-1 inline-block h-2 w-2 rounded-sm bg-red-500 align-middle" />{L("confrontoLegTolto")}</span>
           <span><span className="mr-1 inline-block h-2 w-2 rounded-sm bg-white align-middle" />{L("confrontoLegNuovo")}</span>
+          {d.provvisorie > 0 && <span><span className="mr-1 inline-block h-2 w-2 rounded-sm bg-amber-400 align-middle" />{L("confrontoLegProvvisorio")}</span>}
           {d.ostacoliTolti > 0 && <span><span className="mr-1 inline-block h-2 w-2 rounded-sm bg-emerald-400 align-middle" />{L("confrontoLegOstacolo")}</span>}
         </div>
       </div>

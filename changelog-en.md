@@ -3,6 +3,7 @@
 ## Version 2.056 (23/12/2026)
 ### Update
 - Settlements: Optimize currency and Optimize diplomacy rebuilt, better and faster solutions
+- Settlements: solutions in two steps when you have to wait for a house that takes long to build
 
 ---
 
