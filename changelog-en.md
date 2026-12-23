@@ -2,7 +2,7 @@
 
 ## Version 2.056 (23/12/2026)
 ### Update
-- Settlements: Optimize finds better solutions in Japan, Mughal and Vikings
+- Settlements: Optimize currency and Optimize diplomacy rebuilt, better and faster solutions
 
 ---
 

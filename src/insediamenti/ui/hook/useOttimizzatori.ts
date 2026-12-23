@@ -122,7 +122,7 @@ export function useOttimizzatori({ cfg, sbloccato, escluso, tenuto, buildings, g
   // tutti sbloccati); una scelta a mano vale finché non si reimporta o si fa Reset
   const sogliaDipl = sogliaScelta ?? soglieDipl[Math.min(ultimoLivello + 1, soglieDipl.length - 1)] ?? 0;
 
-  // ── Ottimizzatore della disposizione (25/11/2026, Mughal) ─────────────────
+  // ── Ottimizzatore della disposizione (25/11/2026) ─────────────────────────
   // Le manifatture le sceglie l'utente (numero nella legenda); il motore riempie con le
   // residenze sbloccate cercando più rupie e meno strade, e propone un tentativo per ogni
   // numero di strade. Gira in più worker, ognuno con una parte delle posizioni dell'Ambasciata,
@@ -208,7 +208,7 @@ export function useOttimizzatori({ cfg, sbloccato, escluso, tenuto, buildings, g
     const liste: Tentativo[][] = Array.from({ length: quanti }, () => []);
     let finiti = 0;
     const seme0 = ripresa ? (Date.now() % 100000) * 10 : 1;
-    const partenze = base.map((tt) => ({ ambasciata: tt.ambasciata, strade: tt.celleStrada }));
+    const partenze = base.map(({ ambasciata, celleStrada, edifici }) => ({ ambasciata, celleStrada, edifici }));
     setOttimizzando(true);
     lavoratoriRef.current = Array.from({ length: quanti }, (_, i) => {
       const w = new LavoratoreProduzione();
@@ -291,7 +291,7 @@ export function useOttimizzatori({ cfg, sbloccato, escluso, tenuto, buildings, g
     setTentativoScelto(tt.lavori ?? tt.strade);
   };
 
-  // ── Ottimizzatore della diplomazia (28/11/2026, Mughal) ───────────────────
+  // ── Ottimizzatore della diplomazia (28/11/2026) ───────────────────────────
   // Arrivare alla soglia scelta togliendo meno edifici grandi possibile (Haveli, poi Shanti):
   // manifatture e Bhavan si tolgono senza problemi, nessuna residenza nuova, le strade restano
   // tutte (si rimettono dove capita), tutto si può spostare. Parte dalla mappa di adesso.
@@ -346,7 +346,7 @@ export function useOttimizzatori({ cfg, sbloccato, escluso, tenuto, buildings, g
       ...(amb ? { ambasciataOra: { row: amb.row, col: amb.col } } : {}),
       ...(ambasciataBloccata && amb ? { ambasciataFissa: true } : {}),
       tempoMs: 1e12,
-      // la mappa di adesso: per contare i lavori e per la ricerca a intervento minimo
+      // la mappa di adesso: la ricerca parte da lì e conta i lavori
       ora: pl.filter((p) => p.buildingId !== ID_MUNICIPIO).map((p) => {
         const b = bs.find((x) => x.id === p.buildingId);
         return { id: p.buildingId, row: p.row, col: p.col, w: p.w, h: p.h, pop: b?.pop ?? 0, dipl: b?.diplomacy ?? 0 };
@@ -402,8 +402,7 @@ export function useOttimizzatori({ cfg, sbloccato, escluso, tenuto, buildings, g
     ultimaDiplRef.current = { req, reqs, firma: firmaDiplomazia(req) };
     lanciaDiplomazia(reqs, [], false);
   };
-  /** Worker della diplomazia, fino a Pausa. `ripresa`: si riparte dalle soluzioni `base` con semi
-   *  nuovi e solo le ripartenze casuali (le passate deterministiche sono già state fatte). */
+  /** Worker della diplomazia, fino a Pausa. `ripresa`: si riparte dalle soluzioni `base` con semi nuovi. */
   // (05/12/2026) una richiesta per gradino: i worker si dividono fra i gradini (almeno uno ciascuno)
   const lanciaDiplomazia = (reqs: RichiestaDiplomazia[], base: TentativoDipl[], ripresa: boolean) => {
     const req0 = reqs[0]!;
@@ -428,7 +427,7 @@ export function useOttimizzatori({ cfg, sbloccato, escluso, tenuto, buildings, g
       // la posizione di adesso dell'Ambasciata la prova per prima il worker che la riceve (uno per gradino)
       const { req, i: j0, q } = compiti[i]!;
       const mie = fissa ? posizioni : posizioni.filter((_, j) => j % q === j0);
-      w.postMessage({ ...req, posizioni: mie, seme: ripresa ? (Date.now() % 100000) * 10 + i + 1 : j0 + 1, ...(ripresa ? { ripresa: true } : {}) });
+      w.postMessage({ ...req, posizioni: mie, seme: ripresa ? (Date.now() % 100000) * 10 + i + 1 : j0 + 1, partenze: base });
       return w;
     });
   };

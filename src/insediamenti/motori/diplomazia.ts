@@ -1,10 +1,11 @@
 /**
- * Ottimizzatore della diplomazia degli insediamenti (28/11/2026, nato per i Mughal).
+ * Ottimizzatore della diplomazia degli insediamenti (28/11/2026, nato per i Mughal; ricerca riscritta
+ * il 23/12/2026).
  *
- * (28/11/2026) Generico: niente nomi di edifici qui dentro. Cosa si costruisce (`costruibili`), le
- * catene dell'Ambasciata (`catene`) e quanto pesa togliere ogni residenza (`peso`) arrivano con la
- * richiesta, dalla configurazione dell'insediamento (insediamenti/registro.ts). Gli esempi qui sotto
- * sono quelli dei Mughal.
+ * Generico: niente nomi di edifici qui dentro. Cosa si costruisce (`costruibili`), le catene
+ * dell'Ambasciata (`catene`) e quanto pesa togliere ogni residenza (`peso`) arrivano con la richiesta,
+ * dalla configurazione dell'insediamento (insediamenti/registro.ts). Gli esempi qui sotto sono quelli
+ * dei Mughal.
  *
  * Per sbloccare i livelli dell'incursione serve una diplomazia totale ≥ una soglia (102 … 1260).
  * Regole (dall'utente):
@@ -12,15 +13,14 @@
  *   togliere un Haveli costa di più (gli edifici grandi sono lunghi da ricostruire);
  * - nessuna residenza nuova: la popolazione viene solo da quelle che restano (anche staccate
  *   dalla strada) e non deve mai essere negativa;
- * - si costruiscono solo Canali d'acqua e Vialetti (sbloccati). I diplomatici (Chhatri,
- *   Baldacchino, Chahar bagh) MAI nuovi: costruirli richiede almeno un'ora (28/11/2026); quelli
- *   che ci sono si tengono, anche spostati, o si tolgono. Danno diplomazia anche senza strada;
+ * - si costruiscono solo i `costruibili`; ogni altro edificio si tiene, anche spostato, o si toglie.
+ *   Danno diplomazia anche senza strada;
  * - le strade non si tolgono mai: si mettono dove capita negli spazi che avanzano;
  * - l'Ambasciata e tutto il resto si possono spostare;
- * - (28/11/2026, utente) l'obiettivo è il minimo indispensabile: una volta sbloccato il livello
- *   si demolisce tutto, quindi niente margine. A parità di Haveli e Shanti tolti vince chi fa
- *   meno lavori (edifici tolti + nuovi + spostati, strade e Ambasciata comprese); la tabella
- *   mostra ogni compromesso non dominato fra grandi tolti e lavori.
+ * - l'obiettivo è il minimo indispensabile: una volta sbloccato il livello si demolisce tutto, quindi
+ *   niente margine. A parità di Haveli e Shanti tolti vince chi fa meno lavori (edifici tolti + nuovi +
+ *   spostati, strade e Ambasciata comprese); la tabella mostra ogni compromesso non dominato fra
+ *   grandi tolti, lavori, attesa e ricostruzione.
  *
  * Catene dei Mughal (dalle definizioni del gioco, ChainStartAbility / ChainLinkAbility "chain_mughals"):
  * l'Ambasciata (6×9) ha tre attacchi: sopra (Canale 3×2 sopra le colonne 2–4), sotto (Canale
@@ -29,24 +29,16 @@
  * catena: Canale +10/+20/+30, Vialetto +5/+10/+15/+20/+25; oltre, la catena si allunga senza
  * bonus (resta la diplomazia base).
  *
- * Ricerca a intervento minimo (prima di tutto, con l'Ambasciata dov'è): tutto resta al suo posto,
- * si aggiungono Canali e Vialetti negli spazi vuoti e, se non basta, si toglie un edificio alla volta
- * (manifatture, Bhavan, poi Shanti e Haveli nei limiti della combinazione) scegliendo sempre la
- * mossa con più diplomazia per lavoro; arrivati alla soglia si tolgono le aggiunte che non servono e
- * si rimettono gli edifici tolti che ci stanno ancora. (28/11/2026) Si prova anche spostando le
- * strade che stanno sotto un posto (un lavoro ciascuna).
- *
- * Ricerca completa (riorganizza tutto): per ogni posizione dell'Ambasciata e per ogni combinazione di
- * residenze tenute (Haveli, Shanti, Bhavan) si dispone tutto con un riempimento goloso: si prenotano
- * le caselle delle catene, si mettono le residenze tenute (prima nei loro posti di adesso, se
- * liberi), poi i diplomatici più densi che la popolazione regge, le catene, e si riempie il resto con
- * Canali e Vialetti, lasciando sempre abbastanza caselle libere per tutte le strade (anche con le
- * strade di adesso ferme dove sono). Poi si tolgono le aggiunte che non servono (`pota`), gli
- * edifici di adesso che ci stanno tornano al loro posto (`ripristina`) e le strade vanno prima dove
- * sono adesso (`posaStrade`). Il risultato: i compromessi migliori fra Haveli e Shanti tolti e
- * lavori.
+ * Ricerca «togli e riempi» (come quella della produzione): si tiene una disposizione completa, di
+ * solito a partire dalla mappa di adesso, e a ogni mossa se ne cambia un pezzo (un edificio da
+ * costruire sopra quello che c'è, qualche edificio tolto o rimesso, un riquadro sgombrato); poi si
+ * sistema: gli edifici di adesso che ci stanno tornano al loro posto, si costruisce finché si arriva
+ * alla soglia, si toglie il superfluo. La mossa si accetta come in una ricottura simulata sul numero
+ * di lavori più il peso, diverso a ogni giro, di grandi tolti, attesa e ricostruzione: così escono
+ * tutti i compromessi.
  * Modulo puro (nessun React): gira nel worker e nel banco di prova (node).
  */
+import { AVVISO_MS, MAX_COLONNE, contaBit, mulberry32 } from "./comuni";
 
 export interface TipoDipl {
   id: string;
@@ -68,9 +60,8 @@ export interface RichiestaDiplomazia {
   soglia: number;
   /** Strade da rimettere tutte (1×1). */
   strade: number;
-  /** Residenze presenti, con le loro posizioni di adesso (si prova a lasciarle lì). `peso`:
-   *  costo di toglierne una (0 = libera, 1 = media, 2 = pesante; Mughal: Bhavan, Shanti, Haveli).
-   *  Al massimo un tipo di peso 1 e uno di peso 2. */
+  /** Residenze presenti, con le loro posizioni di adesso. `peso`:
+   *  costo di toglierne una (0 = libera, 1 = media, 2 = pesante; Mughal: Bhavan, Shanti, Haveli). */
   residenze: Array<{ tipo: TipoDipl; peso: 0 | 1 | 2; posizioni: Array<{ row: number; col: number }> }>;
   /** Diplomatici già costruiti (Chhatri, Baldacchino, Chahar bagh) con le loro posizioni: se ne
    *  tengono al massimo tanti quanti sono adesso (mai nuovi). */
@@ -87,13 +78,12 @@ export interface RichiestaDiplomazia {
   /** Solo queste posizioni dell'Ambasciata (per dividere il lavoro fra i worker). */
   posizioni?: Array<{ row: number; col: number }>;
   /** (28/11/2026) "Blocca l'Ambasciata" acceso: l'Ambasciata resta in `ambasciataOra`. Più worker
-   *  lavorano sulla stessa posizione con semi diversi; l'intervento minimo solo nel primo. */
+   *  lavorano sulla stessa posizione con semi diversi. */
   ambasciataFissa?: boolean;
-  /** (28/11/2026) Ripresa dalla pausa: solo le ripartenze casuali (le passate deterministiche,
-   *  intervento minimo compreso, le ha già fatte la prima corsa). */
-  ripresa?: boolean;
-  /** Disposizione di adesso, strade comprese (Ambasciata esclusa): per contare i lavori e per la
-   *  ricerca a intervento minimo. `pop` e `dipl` servono anche per le manifatture. */
+  /** Ripresa dalla pausa: le soluzioni già trovate, da cui la ricerca riparte. */
+  partenze?: TentativoDipl[];
+  /** Disposizione di adesso, strade comprese (Ambasciata esclusa): per contare i lavori e
+   *  come punto di partenza della ricerca. `pop` e `dipl` servono anche per le manifatture. */
   ora?: Array<PezzoDipl & { pop: number; dipl: number }>;
   /** Id della strada (nella disposizione di adesso). */
   idStrada?: string;
@@ -145,17 +135,6 @@ export interface TentativoDipl {
  */
 export interface CatenaDipl { id: string; r: number; c: number; dr: number; dc: number; bonus: number[] }
 
-function mulberry32(seed: number) {
-  let a = seed >>> 0;
-  return () => {
-    a = (a + 0x6d2b79f5) >>> 0;
-    let t = a;
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
-
 /** Chiave numerica di una casella (anche fuori mappa: le catene possono uscire dai bordi). */
 const chiavePos = (r: number, c: number) => (r + 2048) * 8192 + c + 2048;
 
@@ -180,10 +159,6 @@ export function diplomaziaDisposizione(
   return tot;
 }
 
-// ── disposizione golosa per una posizione dell'Ambasciata e un insieme di residenze ──
-
-interface Esito { dipl: number; pop: number; pezzi: PezzoDipl[]; strade: number[] }
-
 /** Posizioni valide dell'Ambasciata (tutte: le catene non sono simmetriche). */
 export function posizioniAmbasciataDipl(req: Pick<RichiestaDiplomazia, "righe" | "colonne" | "libere" | "ambasciata">): Array<{ row: number; col: number }> {
   const { righe: R, colonne: C, libere: L, ambasciata: A } = req;
@@ -194,221 +169,6 @@ export function posizioniAmbasciataDipl(req: Pick<RichiestaDiplomazia, "righe" |
     if (ok) out.push({ row: r, col: c });
   }
   return out;
-}
-
-/** Disposizione golosa. `neiPostiDiAdesso`: residenze e diplomatici prima nei loro posti di adesso;
- *  `stradeFerme` (28/11/2026): le strade di adesso restano dove sono (ogni strada spostata è un
- *  lavoro) e il resto si dispone intorno. Le strade le posa poi `posaStrade` (dopo `pota`): qui si
- *  controlla solo che ci stiano. */
-function disponi(req: RichiestaDiplomazia, amb: { row: number; col: number }, tenute: number[], rng: (() => number) | null, neiPostiDiAdesso: boolean, stradeFerme: boolean): Esito | null {
-  const R = req.righe, C = req.colonne, N = R * C;
-  const occ = new Uint8Array(N);       // 1 = occupata / non utilizzabile
-  const pren = new Uint8Array(N);      // 1 = prenotata per una catena
-  for (let i = 0; i < N; i++) occ[i] = req.libere[i] ? 0 : 1;
-  let libere = 0;
-  for (let i = 0; i < N; i++) if (!occ[i]) libere++;
-  const A = req.ambasciata;
-  for (let i = 0; i < A.h; i++) for (let j = 0; j < A.w; j++) occ[(amb.row + i) * C + amb.col + j] = 1;
-  libere -= A.w * A.h;
-  const pezzi: PezzoDipl[] = [];
-  // strade ancora da posare (quelle ferme occupano già la loro casella)
-  let daPosare = req.strade;
-  if (stradeFerme) for (const o of req.ora ?? []) {
-    if (o.id !== req.idStrada || o.row < 0 || o.col < 0 || o.row >= R || o.col >= C || daPosare <= 0) continue;
-    const k = o.row * C + o.col;
-    if (occ[k]) continue;
-    occ[k] = 1; libere--; daPosare--;
-  }
-
-  /** Rettangolo dentro la mappa, né occupato né prenotato per una catena. */
-  const vuoto = (r: number, c: number, w: number, h: number) => {
-    if (r < 0 || c < 0 || r + h > R || c + w > C) return false;
-    for (let i = 0; i < h; i++) for (let j = 0; j < w; j++) {
-      const k = (r + i) * C + c + j;
-      if (occ[k] || pren[k]) return false;
-    }
-    return true;
-  };
-  const metti = (t: TipoDipl, r: number, c: number) => {
-    for (let i = 0; i < t.h; i++) for (let j = 0; j < t.w; j++) { const k = (r + i) * C + c + j; occ[k] = 1; pren[k] = 0; }
-    libere -= t.w * t.h;
-    pezzi.push({ id: t.id, row: r, col: c, w: t.w, h: t.h });
-  };
-  /** Posto per un rettangolo: quello che tocca più bordi e caselle occupate (lascia meno buchi). */
-  const cerca = (t: TipoDipl, origini: Array<{ row: number; col: number }> | null): { r: number; c: number; fermo: boolean } | null => {
-    if (origini) for (const o of origini) if (vuoto(o.row, o.col, t.w, t.h)) return { r: o.row, c: o.col, fermo: true };
-    let best = -1, bestS = -Infinity;
-    for (let r = 0; r + t.h <= R; r++) for (let c = 0; c + t.w <= C; c++) {
-      if (!vuoto(r, c, t.w, t.h)) continue;
-      let s = 0;
-      for (let i = 0; i < t.h; i++) {
-        if (c === 0 || occ[(r + i) * C + c - 1] || pren[(r + i) * C + c - 1]) s++;
-        if (c + t.w === C || occ[(r + i) * C + c + t.w] || pren[(r + i) * C + c + t.w]) s++;
-      }
-      for (let j = 0; j < t.w; j++) {
-        if (r === 0 || occ[(r - 1) * C + c + j] || pren[(r - 1) * C + c + j]) s++;
-        if (r + t.h === R || occ[(r + t.h) * C + c + j] || pren[(r + t.h) * C + c + j]) s++;
-      }
-      if (rng) s += rng() * 1.5;
-      if (s > bestS) { bestS = s; best = r * C + c; }
-    }
-    return best < 0 ? null : { r: Math.floor(best / C), c: best % C, fermo: false };
-  };
-  /** Si può mettere un pezzo di quest'area lasciando posto a tutte le strade? */
-  const ciStaConStrade = (area: number) => libere - area >= daPosare;
-
-  // 1. prenota le catene (fino all'ultimo bonus): la prima casella occupata le ferma
-  const catene: Array<{ tipo: TipoDipl; posti: Array<{ r: number; c: number }>; bonus: number[] }> = [];
-  const prenota = (tipo: TipoDipl | undefined, r0: number, c0: number, dr: number, dc: number, bonus: number[]) => {
-    if (!tipo) return;
-    const posti: Array<{ r: number; c: number }> = [];
-    for (let i = 0, r = r0, c = c0; i < bonus.length; i++, r += dr, c += dc) {
-      if (!vuoto(r, c, tipo.w, tipo.h)) break;
-      posti.push({ r, c });
-      for (let a = 0; a < tipo.h; a++) for (let b = 0; b < tipo.w; b++) pren[(r + a) * C + c + b] = 1;
-    }
-    catene.push({ tipo, posti, bonus });
-  };
-  for (const ct of req.catene) prenota(req.costruibili.find((t) => t.id === ct.id), amb.row + ct.r, amb.col + ct.c, ct.dr, ct.dc, ct.bonus);
-
-  // 2. residenze tenute (prima le grandi), nei loro posti se liberi
-  let pop = 0;
-  const ordine = tenute.map((n, i) => ({ i, n })).sort((a, b) => req.residenze[b.i]!.tipo.w * req.residenze[b.i]!.tipo.h - req.residenze[a.i]!.tipo.w * req.residenze[a.i]!.tipo.h);
-  for (const { i, n } of ordine) {
-    const res = req.residenze[i]!;
-    const origini = neiPostiDiAdesso ? res.posizioni.slice() : null;
-    for (let k = 0; k < n; k++) {
-      // le caselle prenotate per le catene restano libere: se non ci sta altrove, la catena si accorcia
-      let p = cerca(res.tipo, origini);
-      if (!p) { pren.fill(0); for (const ct of catene) ct.posti = []; p = cerca(res.tipo, origini); }
-      if (!p) return null;
-      if (!ciStaConStrade(res.tipo.w * res.tipo.h)) return null;
-      metti(res.tipo, p.r, p.c);
-      if (p.fermo && origini) origini.splice(origini.findIndex(o => o.row === p.r && o.col === p.c), 1);
-      pop += res.tipo.pop;
-    }
-  }
-  // 2b. (07/12/2026, utente) le copie col lucchetto degli altri tipi (manifatture, Canali, Vialetti…):
-  //     tutte, prima nei loro posti di adesso
-  let dipl = 0;
-  const tenuti = new Set(req.tenuti ?? []);
-  const residenzeId = new Set(req.residenze.map((r) => r.tipo.id)), diplomaticiId = new Set(req.diplomatici.map((d) => d.tipo.id));
-  for (const id of tenuti) {
-    // i costruibili (casella accesa) li mettono catene e riempimento, e la potatura non scende sotto
-    // il numero di adesso: qui solo quelli che non si costruiscono più
-    if (residenzeId.has(id) || diplomaticiId.has(id) || id === req.idStrada || req.costruibili.some((t) => t.id === id)) continue;
-    const copie = (req.ora ?? []).filter((o) => o.id === id);
-    if (!copie.length) continue;
-    const t: TipoDipl = { id, w: copie[0]!.w, h: copie[0]!.h, pop: copie[0]!.pop, dipl: copie[0]!.dipl };
-    const origini = neiPostiDiAdesso ? copie.map((o) => ({ row: o.row, col: o.col })) : null;
-    for (let k = 0; k < copie.length; k++) {
-      let p = cerca(t, origini);
-      if (!p) { pren.fill(0); for (const ct of catene) ct.posti = []; p = cerca(t, origini); }
-      if (!p || !ciStaConStrade(t.w * t.h)) return null;
-      metti(t, p.r, p.c);
-      if (p.fermo && origini) origini.splice(origini.findIndex(o => o.row === p.r && o.col === p.c), 1);
-      pop += t.pop; dipl += t.dipl;
-    }
-  }
-  // la popolazione non scende mai sotto zero (le manifatture tenute ne consumano)
-  if (pop < 0) return null;
-  // le catene prenotate devono restare possibili anche con le strade
-  const areaCatene = () => catene.reduce((s, ct) => s + ct.posti.length * ct.tipo.w * ct.tipo.h, 0);
-
-  // 3. diplomatici dal più denso, finché la popolazione e lo spazio reggono (catene comprese).
-  //    (28/11/2026, utente) MAI diplomatici nuovi: costruirli richiede almeno un'ora. Si
-  //    tengono (anche spostati) al massimo quelli che ci sono adesso.
-  //    (07/12/2026) quelli col lucchetto per primi, e tutti: se non ci stanno la disposizione non vale
-  const densita = (d: { tipo: TipoDipl }) => d.tipo.dipl / (d.tipo.w * d.tipo.h);
-  const dipls = [...req.diplomatici].sort((a, b) => Number(tenuti.has(b.tipo.id)) - Number(tenuti.has(a.tipo.id)) || densita(b) - densita(a));
-  const posiDip = new Map(dipls.map(d => [d.tipo.id, neiPostiDiAdesso ? d.posizioni.slice() : null]));
-  for (const d of dipls) {
-    const obbligo = tenuti.has(d.tipo.id);
-    for (let n = 0; n < d.posizioni.length; n++) {
-      if (pop + d.tipo.pop < 0) { if (obbligo) return null; break; }
-      const area = d.tipo.w * d.tipo.h;
-      if (libere - area - areaCatene() < daPosare) { if (obbligo) return null; break; }
-      const orig = posiDip.get(d.tipo.id) ?? null;
-      const p = cerca(d.tipo, orig);
-      if (!p) { if (obbligo) return null; break; }
-      metti(d.tipo, p.r, p.c);
-      if (p.fermo && orig) orig.splice(orig.findIndex(o => o.row === p.r && o.col === p.c), 1);
-      pop += d.tipo.pop; dipl += d.tipo.dipl;
-    }
-  }
-  // 4. catene nelle caselle prenotate (se le strade ci stanno ancora)
-  for (const ct of catene) {
-    for (let i = 0; i < ct.posti.length; i++) {
-      const { r, c } = ct.posti[i]!;
-      if (!ciStaConStrade(ct.tipo.w * ct.tipo.h)) { ct.posti.length = i; break; }
-      metti(ct.tipo, r, c);
-      dipl += ct.tipo.dipl + (ct.bonus[i] ?? 0);
-    }
-  }
-  pren.fill(0);
-  // 5. riempimento: Canali e Vialetti (anche in coda alle catene, stessa diplomazia base);
-  //    niente diplomatici (vedi sopra)
-  const riempitivi = req.costruibili;
-  for (let giro = true; giro;) {
-    giro = false;
-    for (const t of riempitivi) {
-      if (t.pop < 0 && pop + t.pop < 0) continue;
-      if (!ciStaConStrade(t.w * t.h)) continue;
-      const p = cerca(t, null);
-      if (!p) continue;
-      metti(t, p.r, p.c);
-      pop += t.pop; dipl += t.dipl;
-      giro = true;
-    }
-  }
-  // 6. le strade devono starci (le posa posaStrade, dopo pota)
-  let vuote = 0;
-  for (let k = 0; k < N; k++) if (!occ[k]) vuote++;
-  if (vuote < daPosare) return null;
-  return { dipl, pop, pezzi, strade: [] };
-}
-
-/**
- * Strade nelle caselle rimaste libere (28/11/2026): prima dove sono adesso (una strada ferma è un
- * lavoro in meno), poi nelle caselle più chiuse (lasciano spazi più puliti). null se non ci stanno.
- */
-function posaStrade(req: RichiestaDiplomazia, amb: { row: number; col: number }, pezzi: PezzoDipl[]): number[] | null {
-  const R = req.righe, C = req.colonne, N = R * C, A = req.ambasciata;
-  const occ = new Uint8Array(N);
-  for (let i = 0; i < N; i++) occ[i] = req.libere[i] ? 0 : 1;
-  for (let i = 0; i < A.h; i++) for (let j = 0; j < A.w; j++) occ[(amb.row + i) * C + amb.col + j] = 1;
-  for (const p of pezzi) for (let i = 0; i < p.h; i++) for (let j = 0; j < p.w; j++) occ[(p.row + i) * C + p.col + j] = 1;
-  const strade: number[] = [];
-  const presa = new Uint8Array(N);
-  for (const o of req.ora ?? []) {
-    if (strade.length >= req.strade) break;
-    if (o.id !== req.idStrada || o.row < 0 || o.col < 0 || o.row >= R || o.col >= C) continue;
-    const k = o.row * C + o.col;
-    if (!occ[k] && !presa[k]) { presa[k] = 1; strade.push(k); }
-  }
-  if (strade.length < req.strade) {
-    const vuote: Array<{ k: number; s: number }> = [];
-    for (let k = 0; k < N; k++) if (!occ[k] && !presa[k]) {
-      const r = Math.floor(k / C), c = k % C;
-      let s = 0;
-      if (r === 0 || occ[k - C]) s++;
-      if (r === R - 1 || occ[k + C]) s++;
-      if (c === 0 || occ[k - 1]) s++;
-      if (c === C - 1 || occ[k + 1]) s++;
-      vuote.push({ k, s });
-    }
-    if (strade.length + vuote.length < req.strade) return null;
-    vuote.sort((a, b) => b.s - a.s || a.k - b.k);
-    for (const v of vuote.slice(0, req.strade - strade.length)) strade.push(v.k);
-  }
-  return strade;
-}
-
-// ── lavori ───────────────────────────────────────────────────────────────
-
-/** Tolti / nuovi / spostati rispetto a `req.ora` (stesso tipo nello stesso posto = fermo). */
-function contaLavori(req: RichiestaDiplomazia, amb: { row: number; col: number }, pezzi: PezzoDipl[], strade: Array<{ row: number; col: number }>): Lavori {
-  return lavoriTra(req.ora ?? [], req.colonne, req.idStrada, req.ambasciataOra, amb, pezzi, strade);
 }
 
 /** (08/12/2026, bug dell'utente) chiave di una soluzione nella lista: oltre a residenze tolte e lavori
@@ -441,453 +201,415 @@ export function lavoriTra(ora: ReadonlyArray<{ id: string; row: number; col: num
   return l;
 }
 
-/** Diplomazia base per id (residenze 0). */
-function basi(req: RichiestaDiplomazia): Map<string, number> {
-  const m = new Map<string, number>();
-  for (const p of req.ora ?? []) m.set(p.id, p.dipl);
-  for (const d of req.diplomatici) m.set(d.tipo.id, d.tipo.dipl);
-  for (const t of req.costruibili) m.set(t.id, t.dipl);
-  return m;
-}
-
-/**
- * Ricerca completa: toglie gli edifici aggiunti che non servono per stare sopra la soglia (prima
- * quelli che non sono al loro posto di adesso, dai meno diplomatici): meno lavori, stesso scopo.
- * (28/11/2026) Senza un pezzo che non sta su una casella delle catene la diplomazia cala solo della
- * sua base: il ricalcolo completo serve solo per quelli sulle catene.
- */
-function pota(req: RichiestaDiplomazia, amb: { row: number; col: number }, e: Esito, base: Map<string, number>): Esito {
-  const C = req.colonne;
-  const prima = new Map<string, number>(), qui = new Set<string>();
-  for (const p of req.ora ?? []) { prima.set(p.id, (prima.get(p.id) ?? 0) + 1); qui.add(p.id + ":" + (p.row * C + p.col)); }
-  const residenze = new Set(req.residenze.map((r) => r.tipo.id));
-  const suCatena = caselleCatene(req, amb);
-  const baseDi = (id: string) => base.get(id) ?? 0;
-  let pezzi = e.pezzi.slice();
-  const conto = new Map<string, number>();
-  for (const p of pezzi) conto.set(p.id, (conto.get(p.id) ?? 0) + 1);
-  const candidati = pezzi
-    .filter((p) => !residenze.has(p.id))
-    .sort((a, b) => Number(qui.has(a.id + ":" + (a.row * C + a.col))) - Number(qui.has(b.id + ":" + (b.row * C + b.col))) || baseDi(a.id) - baseDi(b.id));
-  let dipl = diplomaziaDisposizione(pezzi, amb, baseDi, req.catene);
-  const via = new Set<PezzoDipl>();
-  for (const c of candidati) {
-    if ((conto.get(c.id) ?? 0) <= (prima.get(c.id) ?? 0)) continue;   // non è un edificio in più
-    const d = suCatena.has(chiavePos(c.row, c.col))
-      ? diplomaziaDisposizione(pezzi.filter((p) => p !== c && !via.has(p)), amb, baseDi, req.catene)
-      : dipl - baseDi(c.id);
-    if (d < req.soglia) continue;
-    via.add(c); dipl = d; conto.set(c.id, conto.get(c.id)! - 1);
-  }
-  if (!via.size) return e;
-  pezzi = pezzi.filter((p) => !via.has(p));
-  const popDi = new Map<string, number>();
-  for (const p of req.ora ?? []) popDi.set(p.id, p.pop);
-  for (const r of req.residenze) popDi.set(r.tipo.id, r.tipo.pop);
-  for (const d of req.diplomatici) popDi.set(d.tipo.id, d.tipo.pop);
-  return { ...e, pezzi, dipl, pop: pezzi.reduce((s, p) => s + (popDi.get(p.id) ?? 0), 0) };
-}
-
-/**
- * (28/11/2026) Dopo la potatura restano caselle libere: gli edifici di adesso che ci stanno tornano
- * al loro posto. Uno dello stesso tipo spostato altrove torna indietro (uno spostamento in meno),
- * altrimenti si rimette quello tolto (una demolizione in meno), se la popolazione regge. Non si toccano i pezzi sulle caselle delle
- * catene (darebbero meno bonus) né le strade (le posa `posaStrade`).
- */
-function ripristina(req: RichiestaDiplomazia, amb: { row: number; col: number }, e: Esito): Esito {
-  if (!req.ora) return e;
-  const R = req.righe, C = req.colonne, N = R * C, A = req.ambasciata;
-  const occ = new Uint8Array(N);
-  for (let i = 0; i < N; i++) occ[i] = req.libere[i] ? 0 : 1;
-  for (let i = 0; i < A.h; i++) for (let j = 0; j < A.w; j++) occ[(amb.row + i) * C + amb.col + j] = 1;
-  const segna = (p: PezzoDipl, v: 0 | 1) => { for (let i = 0; i < p.h; i++) for (let j = 0; j < p.w; j++) occ[(p.row + i) * C + p.col + j] = v; };
-  const libero = (p: PezzoDipl) => {
-    if (p.row < 0 || p.col < 0 || p.row + p.h > R || p.col + p.w > C) return false;
-    for (let i = 0; i < p.h; i++) for (let j = 0; j < p.w; j++) if (occ[(p.row + i) * C + p.col + j]) return false;
-    return true;
-  };
-  const pezzi = e.pezzi.slice();
-  for (const p of pezzi) segna(p, 1);
-  const suCatena = caselleCatene(req, amb);
-  const k = (id: string, row: number, col: number) => id + ":" + (row * C + col);
-  const giusti = new Set(req.ora.map((o) => k(o.id, o.row, o.col)));
-  const fermi = new Set<string>();
-  for (const p of pezzi) if (giusti.has(k(p.id, p.row, p.col))) fermi.add(k(p.id, p.row, p.col));
-  const peso = new Map(req.residenze.map((r) => [r.tipo.id, r.peso]));
-  // prima le demolizioni che contano (Haveli, Shanti), poi i diplomatici, le altre residenze (danno
-  // popolazione) e per ultime le manifatture (ne consumano)
-  const priorita = (id: string, dipl: number) => (peso.get(id) === 2 ? 0 : peso.get(id) === 1 ? 1 : dipl > 0 ? 2 : peso.has(id) ? 3 : 4);
-  const daRimettere = req.ora
-    .filter((o) => o.id !== req.idStrada && !fermi.has(k(o.id, o.row, o.col)))
-    .sort((a, b) => priorita(a.id, a.dipl) - priorita(b.id, b.dipl));
-  let pop = e.pop, cambiato = false;
-  for (const o of daRimettere) {
-    if (!libero(o)) continue;
-    // uno dello stesso tipo fuori posto (e non su una catena) torna qui
-    const i = pezzi.findIndex((p) => p.id === o.id && !fermi.has(k(p.id, p.row, p.col)) && !suCatena.has(chiavePos(p.row, p.col)));
-    if (i >= 0) segna(pezzi[i]!, 0);
-    else if (pop + o.pop < 0) continue;
-    else pop += o.pop;
-    const nuovo: PezzoDipl = { id: o.id, row: o.row, col: o.col, w: o.w, h: o.h };
-    if (i >= 0) pezzi[i] = nuovo; else pezzi.push(nuovo);
-    segna(nuovo, 1);
-    fermi.add(k(o.id, o.row, o.col));
-    cambiato = true;
-  }
-  if (!cambiato) return e;
-  const base = basi(req);
-  return { ...e, pezzi, pop, dipl: diplomaziaDisposizione(pezzi, amb, (id) => base.get(id) ?? 0, req.catene) };
-}
-
-/** Caselle (chiavePos) dove un pezzo di catena dà un bonus. */
-function caselleCatene(req: RichiestaDiplomazia, amb: { row: number; col: number }): Set<number> {
-  const out = new Set<number>();
-  for (const ct of req.catene) for (let i = 0; i < ct.bonus.length; i++) out.add(chiavePos(amb.row + ct.r + i * ct.dr, amb.col + ct.c + i * ct.dc));
-  return out;
-}
-
-// ── ricerca a intervento minimo ──────────────────────────────────────────
-
-interface Pezzo extends PezzoDipl { pop: number; dipl: number; classe: number; nuovo: boolean; vivo: boolean }
-
-/** Tutto resta dov'è; si aggiunge e, se serve, si toglie il minimo. `hMax`/`sMax`: Haveli e Shanti
- *  che si possono togliere. (28/11/2026) Con `spostaStrade` le strade sotto un posto si possono
- *  spostare in una casella libera (un lavoro ciascuna), altrimenti bloccano ogni mossa che le tocca:
- *  si provano tutte e due, la scelta golosa non è sempre migliore con più mosse. null se non si
- *  arriva alla soglia. */
-function intervento(req: RichiestaDiplomazia, hMax: number, sMax: number, base: Map<string, number>, spostaStrade: boolean): { e: Esito; h: number; s: number; lavori: Lavori } | null {
-  const amb = req.ambasciataOra;
-  if (!amb || !req.ora) return null;
-  const R = req.righe, C = req.colonne, N = R * C, A = req.ambasciata;
-  // -1 non utilizzabile / Ambasciata, STRADA strada, 0 libera, k+1 pezzo k
-  const STRADA = -2;
-  const occ = new Int32Array(N);
-  for (let i = 0; i < N; i++) occ[i] = req.libere[i] ? 0 : -1;
-  for (let i = 0; i < A.h; i++) for (let j = 0; j < A.w; j++) occ[(amb.row + i) * C + amb.col + j] = -1;
-  const pesi = new Map(req.residenze.map((r) => [r.tipo.id, r.peso]));
-  const fissi = new Set([...req.diplomatici.map((d) => d.tipo.id), ...req.catene.map((ct) => ct.id), ...req.costruibili.map((t) => t.id)]);
-  const pezzi: Pezzo[] = [];
-  const dentro = (r: number, c: number) => r >= 0 && c >= 0 && r < R && c < C;
-  const segna = (p: Pezzo, v: number) => { for (let i = 0; i < p.h; i++) for (let j = 0; j < p.w; j++) { const r = p.row + i, c = p.col + j; if (dentro(r, c)) occ[r * C + c] = v; } };
-  let pop = 0, sommaBase = 0;
-  const baseDi = (id: string) => base.get(id) ?? 0;
-  const stradeOra: number[] = [];
-  for (const o of req.ora) {
-    if (o.id === req.idStrada) { if (dentro(o.row, o.col)) { stradeOra.push(o.row * C + o.col); occ[o.row * C + o.col] = STRADA; } continue; }
-    // classe: 0 manifattura, 1 residenza libera, 2 Shanti, 3 Haveli, 9 non si toglie (diplomazia)
-    const peso = pesi.get(o.id);
-    // (07/12/2026) col lucchetto non si toglie
-    const p: Pezzo = { ...o, classe: fissi.has(o.id) || req.tenuti?.includes(o.id) ? 9 : peso === undefined ? 0 : peso === 0 ? 1 : peso + 1, nuovo: false, vivo: true };
-    pezzi.push(p); segna(p, pezzi.length); pop += o.pop; sommaBase += baseDi(o.id);
-  }
-  const vivi = () => pezzi.filter((p) => p.vivo);
-  // (28/11/2026) diplomazia tenuta aggiornata a ogni mossa: somma delle basi più le catene lette
-  // dalla griglia (prima si ricalcolava tutto, mappa delle posizioni compresa, a ogni prova)
-  const totale = () => {
-    let t = sommaBase;
-    for (const ct of req.catene) {
-      for (let i = 0, r = amb.row + ct.r, c = amb.col + ct.c; i < ct.bonus.length && dentro(r, c); i++, r += ct.dr, c += ct.dc) {
-        const v = occ[r * C + c]!;
-        const p = v > 0 ? pezzi[v - 1]! : null;
-        if (!p || !p.vivo || p.row !== r || p.col !== c || p.id !== ct.id) break;
-        t += ct.bonus[i]!;
-      }
-    }
-    return t;
-  };
-  let dipl = totale();
-  // si costruiscono solo i costruibili (Mughal: Canali e Vialetti): i diplomatici richiedono almeno
-  // un'ora (utente)
-  const tipi = req.costruibili;
-  // caselle d'attacco delle catene: solo lì l'aggiunta può valere più della base
-  const catene = caselleCatene(req, amb);
-  const vuoto = (r: number, c: number, w: number, h: number) => {
-    if (r < 0 || c < 0 || r + h > R || c + w > C) return false;
-    for (let i = 0; i < h; i++) for (let j = 0; j < w; j++) if (occ[(r + i) * C + c + j]) return false;
-    return true;
-  };
-  const aggiungi = (t: TipoDipl, r: number, c: number): Pezzo => {
-    const p: Pezzo = { id: t.id, row: r, col: c, w: t.w, h: t.h, pop: t.pop, dipl: t.dipl, classe: 9, nuovo: true, vivo: true };
-    pezzi.push(p); segna(p, pezzi.length); pop += t.pop; sommaBase += baseDi(t.id);
-    return p;
-  };
-  const togli = (p: Pezzo) => { p.vivo = false; segna(p, 0); pop -= p.pop; sommaBase -= baseDi(p.id); };
-  const rimetti = (p: Pezzo) => { p.vivo = true; segna(p, pezzi.indexOf(p) + 1); pop += p.pop; sommaBase += baseDi(p.id); };
-  /** (20/12/2026) quante caselle libere (per sapere se le strade spostate ci stanno basta contarle) */
-  const contaLibere = () => { let n = 0; for (let k = 0; k < N; k++) if (!occ[k]) n++; return n; };
-  /** Caselle libere, dalla più chiusa (una strada lì non toglie spazio utile). */
-  const caselleLibere = () => {
-    const out: Array<{ k: number; s: number }> = [];
-    for (let k = 0; k < N; k++) if (!occ[k]) {
-      const r = Math.floor(k / C), c = k % C;
-      out.push({ k, s: (r === 0 || occ[k - C] ? 1 : 0) + (r === R - 1 || occ[k + C] ? 1 : 0) + (c === 0 || occ[k - 1] ? 1 : 0) + (c === C - 1 || occ[k + 1] ? 1 : 0) });
-    }
-    return out.sort((a, b) => b.s - a.s || a.k - b.k);
-  };
-  /** Miglior aggiunta (più diplomazia; a parità, il posto che lascia meno buchi), dentro `zona` se data. */
-  const migliore = (zona: { row: number; col: number; w: number; h: number } | null): { t: TipoDipl; r: number; c: number; g: number } | null => {
-    let best: { t: TipoDipl; r: number; c: number; g: number } | null = null, bestS = -1;
-    for (const t of tipi) {
-      if (pop + t.pop < 0) continue;
-      const r0 = zona ? Math.max(0, zona.row - t.h + 1) : 0, r1 = zona ? Math.min(R - t.h, zona.row + zona.h - 1) : R - t.h;
-      const c0 = zona ? Math.max(0, zona.col - t.w + 1) : 0, c1 = zona ? Math.min(C - t.w, zona.col + zona.w - 1) : C - t.w;
-      for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) {
-        if (!vuoto(r, c, t.w, t.h)) continue;
-        let g = t.dipl;
-        if (catene.has(chiavePos(r, c))) { const p = aggiungi(t, r, c); g = totale() - dipl; togli(p); pezzi.pop(); }
-        if (best && g < best.g) continue;
-        let sc = 0;
-        for (let i = 0; i < t.h; i++) { if (c === 0 || occ[(r + i) * C + c - 1]) sc++; if (c + t.w === C || occ[(r + i) * C + c + t.w]) sc++; }
-        for (let j = 0; j < t.w; j++) { if (r === 0 || occ[(r - 1) * C + c + j]) sc++; if (r + t.h === R || occ[(r + t.h) * C + c + j]) sc++; }
-        if (!best || g > best.g || sc > bestS) { best = { t, r, c, g }; bestS = sc; }
-      }
-    }
-    return best;
-  };
-  let h = 0, s = 0;
-  for (let giri = 0; dipl < req.soglia && giri < 500; giri++) {
-    // A: aggiungere e basta (1 lavoro)
-    const a = migliore(null);
-    let scelta: { rapporto: number; fai: () => void } | null = null;
-    if (a && a.g > 0) {
-      // se una sola aggiunta basta, è la mossa giusta
-      if (dipl + a.g >= req.soglia) { aggiungi(a.t, a.r, a.c); dipl = totale(); break; }
-      scelta = { rapporto: a.g, fai: () => { aggiungi(a.t, a.r, a.c); } };
-    }
-    // B: togliere gli edifici sotto un posto (anche più d'uno, es. due Bhavan per un Vialetto) e
-    //    spostare le strade che ci sono, costruirci e riempire il resto dello spazio liberato
-    //    (tolti + strade spostate + 1 + k lavori)
-    for (const t of tipi) for (let r = 0; r + t.h <= R; r++) for (let c = 0; c + t.w <= C; c++) {
-      const sotto = new Set<Pezzo>();
-      const strade: number[] = [];
-      let ok = true;
-      for (let i = 0; i < t.h && ok; i++) for (let j = 0; j < t.w; j++) {
-        const k = (r + i) * C + c + j, v = occ[k]!;
-        if (v === -1 || (v === STRADA && !spostaStrade)) { ok = false; break; }
-        if (v === STRADA) strade.push(k);
-        else if (v > 0) sotto.add(pezzi[v - 1]!);
-      }
-      if (!ok || (sotto.size === 0 && strade.length === 0)) continue;
-      let dh = 0, ds = 0, dpop = 0;
-      for (const p of sotto) {
-        if (p.nuovo || p.classe === 9) { ok = false; break; }
-        if (p.classe === 2) ds++;
-        if (p.classe === 3) dh++;
-        dpop += p.pop;
-      }
-      if (!ok || s + ds > sMax || h + dh > hMax || pop - dpop + t.pop < 0) continue;
-      const tolti = [...sotto];
-      for (const p of tolti) togli(p);
-      for (const k of strade) occ[k] = 0;
-      const messi: Pezzo[] = [aggiungi(t, r, c)];
-      let g = totale() - dipl;
-      // riquadro dello spazio liberato (il posto stesso compreso)
-      const zona = { row: r, col: c, w: t.w, h: t.h };
-      for (const p of tolti) {
-        const r1 = Math.max(zona.row + zona.h, p.row + p.h), c1 = Math.max(zona.col + zona.w, p.col + p.w);
-        zona.row = Math.min(zona.row, p.row); zona.col = Math.min(zona.col, p.col);
-        zona.h = r1 - zona.row; zona.w = c1 - zona.col;
-      }
-      while (dipl + g < req.soglia) {
-        const m = migliore(zona);
-        if (!m || m.g <= 0) break;
-        messi.push(aggiungi(m.t, m.r, m.c)); g = totale() - dipl;
-      }
-      // le strade spostate devono trovare posto nelle caselle che restano libere
-      const ciStanno = strade.length === 0 || contaLibere() >= strade.length;
-      const rapporto = g / (tolti.length + strade.length + messi.length) - tolti.reduce((x, p) => x + p.classe, 0) * 0.01;
-      const piano = messi.map((x) => ({ t: tipi.find((tt) => tt.id === x.id)!, r: x.row, c: x.col }));
-      for (const x of messi.reverse()) { togli(x); pezzi.splice(pezzi.indexOf(x), 1); }
-      for (const k of strade) occ[k] = STRADA;
-      for (const p of tolti) rimetti(p);
-      if (ciStanno && g > 0 && (!scelta || rapporto > scelta.rapporto)) {
-        scelta = { rapporto, fai: () => {
-          for (const p of tolti) { togli(p); if (p.classe === 2) s++; if (p.classe === 3) h++; }
-          for (const k of strade) occ[k] = 0;
-          for (const x of piano) aggiungi(x.t, x.r, x.c);
-          for (const v of caselleLibere().slice(0, strade.length)) occ[v.k] = STRADA;
-        } };
-      }
-    }
-    if (!scelta) return null;
-    scelta.fai();
-    dipl = totale();
-  }
-  if (dipl < req.soglia) return null;
-  // pulizia: via le aggiunte che non servono (dalle meno utili), poi si rimette ciò che ci sta ancora
-  for (const p of pezzi.filter((x) => x.nuovo && x.vivo).sort((x, y) => x.dipl - y.dipl)) {
-    if (pop - p.pop < 0) continue;
-    togli(p);
-    const d = totale();
-    if (d >= req.soglia) dipl = d; else rimetti(p);
-  }
-  for (const p of pezzi.filter((x) => !x.nuovo && !x.vivo).sort((x, y) => y.classe - x.classe)) {
-    if (!vuoto(p.row, p.col, p.w, p.h) || pop + p.pop < 0) continue;
-    rimetti(p);
-    if (p.classe === 2) s--; if (p.classe === 3) h--;
-  }
-  // le strade spostate tornano al loro posto se è di nuovo libero
-  const ora = new Set(stradeOra);
-  const fuori: number[] = [];
-  for (let k = 0; k < N; k++) if (occ[k] === STRADA && !ora.has(k)) fuori.push(k);
-  for (const k of stradeOra) if (occ[k] === 0 && fuori.length) { occ[fuori.pop()!] = 0; occ[k] = STRADA; }
-  dipl = totale();
-  const strade: number[] = [];
-  for (let k = 0; k < N; k++) if (occ[k] === STRADA) strade.push(k);
-  const restano = vivi().map(({ id, row, col, w, h: hh }) => ({ id, row, col, w, h: hh }));
-  const e: Esito = { dipl, pop, pezzi: restano, strade };
-  const lavori = contaLavori(req, amb, restano, strade.map((k) => ({ row: Math.floor(k / C), col: k % C })));
-  return { e, h, s, lavori };
-}
-
 // ── ricerca ──────────────────────────────────────────────────────────────
 
-/** Chiave di un tentativo: Haveli e Shanti tolti e lavori. */
-const chiave = (h: number, s: number, l: number, a = 0, r = 0) => h + ":" + s + ":" + l + ":" + a + ":" + r;
-
-/** (05/12/2026) Attesa e ricostruzione di una disposizione rispetto ad adesso (vedi TentativoDipl). */
-function tempiTentativo(req: RichiestaDiplomazia, conti: Record<string, number>): { attesa: number; ricostr: number } {
-  const ora: Record<string, number> = {};
-  for (const p of req.ora ?? []) ora[p.id] = (ora[p.id] ?? 0) + 1;
-  const tempo = (id: string) => req.tempi?.[id] ?? 0;
-  let attesa = 0, fase1 = 0, fase2 = 0;
-  for (const id of new Set([...Object.keys(ora), ...Object.keys(conti)])) {
-    const d = (conti[id] ?? 0) - (ora[id] ?? 0);
-    if (id === req.idStrada) continue;
-    if (d > 0) attesa = Math.max(attesa, tempo(id));
-    else if (d < 0) {
-      const f = req.ricostruzione?.[id];
-      if (f === 1) fase1 = Math.max(fase1, tempo(id)); else if (f === 2) fase2 = Math.max(fase2, tempo(id));
-    }
+/** Una disposizione in corso. Righe e colonne hanno la cornice (+1 rispetto alla mappa). Le strade non
+ *  sono pezzi: quelle di adesso contano come ferme finché nessun edificio copre la loro casella, le
+ *  altre basta che trovino caselle vuote. */
+class Stato {
+  /** Edifici: tipo, riga, colonna. */
+  n = 0;
+  t: Int16Array; r: Int16Array; c: Int16Array;
+  /** Quanti edifici per tipo. */
+  conto: Int32Array;
+  /** Righe di bit: caselle senza edifici (con o senza strada). */
+  vuote: Int32Array;
+  pop = 0; dipl = 0; lavori = 0; pesanti = 0; medi = 0; attesa = 0; ricostr = 0;
+  /** Punteggio secondo il giro in corso (lavori e penalità: più basso è meglio) e se arriva alla soglia. */
+  punti = 0; valido = false;
+  constructor(righe: number, tipi: number, massimo: number) {
+    this.t = new Int16Array(massimo); this.r = new Int16Array(massimo); this.c = new Int16Array(massimo);
+    this.conto = new Int32Array(tipi); this.vuote = new Int32Array(righe + 2);
   }
-  return { attesa, ricostr: fase1 + fase2 };
+  copia(o: Stato) {
+    const n = (this.n = o.n);
+    for (let i = 0; i < n; i++) { this.t[i] = o.t[i]!; this.r[i] = o.r[i]!; this.c[i] = o.c[i]!; }
+    this.conto.set(o.conto); this.vuote.set(o.vuote); this.pop = o.pop;
+  }
 }
 
-/** Ogni quanto (ms) al massimo si mandano i risultati parziali. */
-const AVVISO_MS = 400;
+/** Mosse di un giro intero e di un assaggio di una posizione dell'Ambasciata. */
+const MOSSE_GIRO = 20000, MOSSE_ASSAGGIO = 3000;
 
-/** Ricerca completa (worker o banco): i compromessi migliori fra grandi tolti e lavori. `progresso`
- *  riceve le righe man mano, al massimo ogni AVVISO_MS. */
-export function ottimizzaDiplomazia(req: RichiestaDiplomazia, progresso?: (t: TentativoDipl[]) => void): TentativoDipl[] {
-  const rng = mulberry32(req.seme ?? 1);
-  const scadenza = Date.now() + req.tempoMs;
-  let ultimoAvviso = 0;
-  const avvisa = (subito = false) => {
-    if (!progresso) return;
-    const ora = Date.now();
-    if (!subito && ora - ultimoAvviso < AVVISO_MS) return;
-    ultimoAvviso = ora;
-    progresso(risultato(migliori));
-  };
-  const base = basi(req);
-  let pos = req.posizioni ?? (req.ambasciataFissa && req.ambasciataOra ? [req.ambasciataOra] : posizioniAmbasciataDipl(req));
-  // la posizione di adesso per prima (meno spostamenti)
-  let haOra = false;
-  if (req.ambasciataOra) {
-    const o = req.ambasciataOra;
-    const i = pos.findIndex(p => p.row === o.row && p.col === o.col);
-    if (i >= 0) { haOra = true; pos = [pos[i]!, ...pos.slice(0, i), ...pos.slice(i + 1)]; }
-  }
-  const res = req.residenze;
-  const iH = res.findIndex(r => r.peso === 2), iS = res.findIndex(r => r.peso === 1);
-  const nH = iH >= 0 ? res[iH]!.posizioni.length : 0, nS = iS >= 0 ? res[iS]!.posizioni.length : 0;
-  // residenze libere (Bhavan): poche varianti del numero tenuto
-  const libereIdx = res.map((r, i) => (r.peso === 0 ? i : -1)).filter(i => i >= 0);
-  // (07/12/2026, utente) col lucchetto si tengono tutte
-  const tenutiSet = new Set(req.tenuti ?? []);
-  const variantiLibere = (i: number, n: number) => (tenutiSet.has(res[i]!.tipo.id) ? [n] : [...new Set([0, Math.round(n / 4), Math.round(n / 2), Math.round((3 * n) / 4), n])]);
-  const hMassimo = iH >= 0 && tenutiSet.has(res[iH]!.tipo.id) ? 0 : nH, sMassimo = iS >= 0 && tenutiSet.has(res[iS]!.tipo.id) ? 0 : nS;
-  // conteggi di adesso dei tipi col lucchetto: nessuna disposizione può averne di meno
-  const minimiTenuti = new Map<string, number>();
-  for (const o of req.ora ?? []) if (tenutiSet.has(o.id) && o.id !== req.idStrada) minimiTenuti.set(o.id, (minimiTenuti.get(o.id) ?? 0) + 1);
+/** La ricerca (worker o banco di prova), fino alla scadenza: ogni disposizione valida va a `salva`.
+ *  `avvisa` alla fine di ogni giro. */
+function ricerca(req: RichiestaDiplomazia, posizioni: Array<{ row: number; col: number }>, scadenza: number, salva: (t: TentativoDipl) => void, trovati: () => TentativoDipl[], avvisa: () => void): void {
+  const R = req.righe, C = req.colonne, A = req.ambasciata;
+  if (C > MAX_COLONNE) throw new Error(`mappa troppo larga: ${C} colonne`);
+  if (!posizioni.length) return;
+  const rnd = mulberry32(req.seme ?? 1);
+  const caso = (n: number) => Math.floor(rnd() * n);
+  const tuttiOra = req.ora ?? [], edificiOra = tuttiOra.filter((o) => o.id !== req.idStrada);
 
-  const migliori = new Map<string, TentativoDipl>();
-  const salva = (h: number, s: number, amb: { row: number; col: number }, e: Esito, lavori: Lavori) => {
-    if (e.dipl < req.soglia) return;
-    const conti: Record<string, number> = {};
-    for (const x of e.pezzi) conti[x.id] = (conti[x.id] ?? 0) + 1;
-    for (const [id, n] of minimiTenuti) if ((conti[id] ?? 0) < n) return;
-    const { attesa, ricostr } = tempiTentativo(req, conti);
-    const k = chiave(h, s, totaleLavori(lavori), attesa, ricostr);
-    const p = migliori.get(k);
-    if (p && p.diplomazia >= e.dipl) return;
-    migliori.set(k, {
-      pesantiTolti: h, mediTolti: s, diplomazia: e.dipl, popolazione: e.pop, ambasciata: amb,
-      edifici: e.pezzi, strade: e.strade.map(x => ({ row: Math.floor(x / req.colonne), col: x % req.colonne })),
-      conti, lavori, attesa, ricostr,
-    });
-  };
-  const registra = (amb: { row: number; col: number }, e0: Esito) => {
-    if (e0.dipl < req.soglia) return;
-    // via le aggiunte inutili, poi al loro posto gli edifici che ci stanno di nuovo, poi ancora via
-    // quello che quei ritorni rendono inutile
-    const e = pota(req, amb, ripristina(req, amb, pota(req, amb, e0, base)), base);
-    // Haveli e Shanti tolti: dal risultato (ripristina può rimetterne qualcuno)
-    let h = nH, s = nS;
-    for (const p of e.pezzi) { if (iH >= 0 && p.id === res[iH]!.tipo.id) h--; if (iS >= 0 && p.id === res[iS]!.tipo.id) s--; }
-    // le strade dopo la potatura: più caselle libere, più strade restano dove sono
-    const sk = posaStrade(req, amb, e.pezzi);
-    if (!sk) return;
-    const strade = sk.map(x => ({ row: Math.floor(x / req.colonne), col: x % req.colonne }));
-    salva(h, s, amb, { ...e, strade: sk }, contaLavori(req, amb, e.pezzi, strade));
-  };
-  const prova = (h: number, s: number, bh: number[], amb: { row: number; col: number }, casuale: boolean, fermi: boolean, stradeFerme: boolean) => {
-    const tenute = res.map((r, i) => (i === iH ? nH - h : i === iS ? nS - s : r.peso === 0 ? 0 : r.posizioni.length));
-    libereIdx.forEach((i, j) => { tenute[i] = bh[j]!; });
-    const e = disponi(req, amb, tenute, casuale ? rng : null, fermi, stradeFerme);
-    if (e) registra(amb, e);
-  };
-  // combinazioni dalla più leggera (meno Haveli, poi meno Shanti)
-  const combinazioni: Array<[number, number]> = [];
-  for (let h = 0; h <= hMassimo; h++) for (let s = 0; s <= sMassimo; s++) combinazioni.push([h, s]);
-  const varianti = libereIdx.length ? cartesiano(libereIdx.map(i => variantiLibere(i, res[i]!.posizioni.length))) : [[]];
+  // tipi: quelli costruibili (quanti si vuole) e quelli che ci sono (mai più di adesso)
+  const pesoDi = new Map(req.residenze.map((x) => [x.tipo.id, x.peso]));
+  const tipi: TipoDipl[] = [...req.costruibili];
+  const aggiungiTipo = (t: TipoDipl) => { if (!tipi.some((x) => x.id === t.id)) tipi.push(t); };
+  for (const x of [...req.residenze, ...req.diplomatici]) aggiungiTipo(x.tipo);
+  for (const o of edificiOra) aggiungiTipo({ id: o.id, w: o.w, h: o.h, pop: o.pop, dipl: o.dipl });
+  const T = tipi.length, nCostr = req.costruibili.length;
+  const indice = new Map(tipi.map((t, i) => [t.id, i]));
+  const largo = Int32Array.from(tipi, (t) => t.w), alto = Int32Array.from(tipi, (t) => t.h);
+  const popT = Float64Array.from(tipi, (t) => t.pop), diplT = Float64Array.from(tipi, (t) => t.dipl);
+  const maschera = Int32Array.from(tipi, (t) => (1 << t.w) - 1);
+  const pesoT = Int32Array.from(tipi, (t) => pesoDi.get(t.id) ?? 0);
+  const tempoT = Float64Array.from(tipi, (t) => req.tempi?.[t.id] ?? 0), faseT = Int32Array.from(tipi, (t) => req.ricostruzione?.[t.id] ?? 0);
+  // disposizione di adesso: quanti per tipo e, per tipo, i bit degli angoli
+  const quantiOra = new Int32Array(T), ora = tipi.map(() => new Int32Array(R + 2));
+  const suMappa = (o: { row: number; col: number; w: number; h: number }) => o.row >= 0 && o.col >= 0 && o.row + o.h <= R && o.col + o.w <= C;
+  for (const o of edificiOra) { const t = indice.get(o.id)!; quantiOra[t]!++; if (suMappa(o)) ora[t]![o.row + 1]! |= 1 << (o.col + 1); }
+  const tenuti = new Set(req.tenuti ?? []);
+  /** Copie che non si possono togliere (lucchetto) e copie al massimo. */
+  const minT = Int32Array.from(tipi, (t, i) => (tenuti.has(t.id) ? quantiOra[i]! : 0));
+  const maxT = Int32Array.from(tipi, (_, i) => (i < nCostr ? 1e9 : quantiOra[i]!));
+  const rimettibili = edificiOra.filter(suMappa).map((o) => ({ t: indice.get(o.id)!, r: o.row + 1, c: o.col + 1 }));
 
-  // le passate deterministiche (0 e 1) le fa un worker solo: con l'Ambasciata bloccata tutti hanno la
-  // stessa posizione e rifarebbero gli stessi conti (28/11/2026: prima la passata 1 la rifacevano
-  // tutti); alla ripresa sono già state fatte
-  const deterministiche = !req.ripresa && (!req.ambasciataFissa || (req.seme ?? 1) === 1);
-  // 0. intervento minimo (solo il worker che ha la posizione di adesso dell'Ambasciata)
-  if (deterministiche && haOra && req.ora) {
-    for (const [hMax, sMax] of combinazioni) for (const spostaStrade of [false, true]) {
-      const r = intervento(req, hMax, sMax, base, spostaStrade);
-      if (r) salva(r.h, r.s, req.ambasciataOra!, r.e, r.lavori);
+  // mappa a righe di bit
+  const libere = new Int32Array(R + 2), base = new Int32Array(R + 2), stradeOra = new Int32Array(R + 2);
+  let celle = 0;
+  for (let r = 0; r < R; r++) for (let c = 0; c < C; c++) if (req.libere[r * C + c]) { libere[r + 1]! |= 1 << (c + 1); celle++; }
+  const casaStrade = tuttiOra.filter((o) => o.id === req.idStrada && suMappa(o));
+  let amb = posizioni[0]!, ambSpostata = 0;
+  /** Catene dell'Ambasciata: tipo e posti con bonus (angoli con la cornice). */
+  let catene: Array<{ t: number; bonus: number[]; posti: Array<{ r: number; c: number }> }> = [];
+  const poniAmbasciata = (p: { row: number; col: number }) => {
+    amb = p; base.set(libere);
+    ambSpostata = req.ambasciataOra && (req.ambasciataOra.row !== p.row || req.ambasciataOra.col !== p.col) ? 1 : 0;
+    const m = ((1 << A.w) - 1) << (p.col + 1);
+    for (let i = 0; i < A.h; i++) base[p.row + 1 + i]! &= ~m;
+    stradeOra.fill(0);
+    for (const o of casaStrade) stradeOra[o.row + 1]! |= (1 << (o.col + 1)) & base[o.row + 1]!;
+    catene = [];
+    for (const ct of req.catene) {
+      const t = indice.get(ct.id);
+      if (t === undefined) continue;
+      const posti: Array<{ r: number; c: number }> = [];
+      for (let i = 0, r = p.row + 1 + ct.r, c = p.col + 1 + ct.c; i < ct.bonus.length && r >= 1 && c >= 1 && r + alto[t]! <= R + 1 && c + largo[t]! <= C + 1; i++, r += ct.dr, c += ct.dc) posti.push({ r, c });
+      catene.push({ t, bonus: ct.bonus, posti });
     }
-    avvisa(true);
-  }
-  // 1. passata deterministica, a giri sulle posizioni (la posizione di adesso per prima): a ogni
-  //    giro tutte le combinazioni, così anche quelle con più demolizioni vengono provate presto.
-  //    Nei posti di adesso solo con l'Ambasciata dove è ora (altrimenti di rado restano liberi).
-  outer: for (const amb of deterministiche ? pos : []) {
-    const ora = !!req.ambasciataOra && req.ambasciataOra.row === amb.row && req.ambasciataOra.col === amb.col;
-    for (const [h, s] of combinazioni) {
-      if (Date.now() > scadenza) break outer;
-      // (28/11/2026) anche con le strade ferme dove sono: ogni strada spostata è un lavoro
-      for (const bh of varianti) for (const ferme of [false, true]) {
-        prova(h, s, bh, amb, false, false, ferme);
-        if (ora) prova(h, s, bh, amb, false, true, ferme);
+  };
+
+  const angoli = new Int32Array(R + 2);
+  /** Angoli dove il tipo t ci sta (in `angoli`); con `senzaStrade` non sopra le strade di adesso. */
+  const posti = (s: Stato, t: number, senzaStrade: boolean) => {
+    const w = largo[t]!, h = alto[t]!, V = s.vuote;
+    let n = 0;
+    for (let r = 1; r + h <= R + 1; r++) {
+      let x = V[r]!;
+      if (senzaStrade) { x &= ~stradeOra[r]!; for (let i = 1; i < h; i++) x &= V[r + i]! & ~stradeOra[r + i]!; }
+      else for (let i = 1; i < h; i++) x &= V[r + i]!;
+      for (let j = 1; j < w && x; j++) x &= x >>> 1;
+      angoli[r] = x;
+      if (x) n += contaBit(x);
+    }
+    return n;
+  };
+  const ciSta = (s: Stato, t: number, r: number, c: number) => {
+    const m = maschera[t]! << c;
+    for (let i = 0; i < alto[t]!; i++) if ((s.vuote[r + i]! & m) !== m) return false;
+    return true;
+  };
+  const metti = (s: Stato, t: number, r: number, c: number) => {
+    const m = maschera[t]! << c, n = s.n++;
+    for (let i = 0; i < alto[t]!; i++) s.vuote[r + i]! &= ~m;
+    s.t[n] = t; s.r[n] = r; s.c[n] = c;
+    s.conto[t]!++; s.pop += popT[t]!;
+  };
+  const leva = (s: Stato, i: number) => {
+    const t = s.t[i]!, m = maschera[t]! << s.c[i]!, u = --s.n;
+    for (let j = 0; j < alto[t]!; j++) s.vuote[s.r[i]! + j]! |= m;
+    s.conto[t]!--; s.pop -= popT[t]!;
+    if (i !== u) { s.t[i] = s.t[u]!; s.r[i] = s.r[u]!; s.c[i] = s.c[u]!; }
+  };
+  /** Un edificio al suo posto di adesso? */
+  const fermo = (s: Stato, i: number) => (ora[s.t[i]!]![s.r[i]!]! >>> s.c[i]!) & 1;
+  /** Edifici tolti dalla mossa (tipi), da rimettere altrove se conviene. */
+  const tolti = new Int16Array(celle + 1);
+  let nTolti = 0;
+  const togli = (s: Stato, i: number) => { if (s.t[i]! >= nCostr) tolti[nTolti++] = s.t[i]!; leva(s, i); };
+  const sgombra = (s: Stato, r0: number, c0: number, w: number, h: number) => {
+    for (let q = s.n - 1; q >= 0; q--) {
+      const t = s.t[q]!;
+      if (s.r[q]! < r0 + h && s.r[q]! + alto[t]! > r0 && s.c[q]! < c0 + w && s.c[q]! + largo[t]! > c0) togli(s, q);
+    }
+  };
+  const pezzoIn = (s: Stato, t: number, r: number, c: number) => {
+    for (let i = 0; i < s.n; i++) if (s.t[i] === t && s.r[i] === r && s.c[i] === c) return true;
+    return false;
+  };
+  /** Un posto con bonus di una catena? */
+  const inCatena = (t: number, r: number, c: number) => catene.some((ct) => ct.t === t && ct.posti.some((p) => p.r === r && p.c === c));
+  /** Diplomazia: basi più i bonus delle catene. */
+  const diplomazia = (s: Stato) => {
+    let d = 0;
+    for (let t = 0; t < T; t++) d += s.conto[t]! * diplT[t]!;
+    for (const ct of catene) if (s.conto[ct.t]) for (let i = 0; i < ct.posti.length && pezzoIn(s, ct.t, ct.posti[i]!.r, ct.posti[i]!.c); i++) d += ct.bonus[i]!;
+    return d;
+  };
+  /** Mette t nel migliore di qualche posto a caso, prima senza coprire strade. false se non ci sta. */
+  const piazza = (s: Stato, t: number): boolean => {
+    let n = posti(s, t, true);
+    if (!n && !(n = posti(s, t, false))) return false;
+    const w = largo[t]!, h = alto[t]!, V = s.vuote;
+    let mr = 0, mc = 0, mv = -Infinity;
+    for (let k = Math.min(3, n); k > 0; k--) {
+      let j = caso(n), r = 1;
+      for (;; r++) { const x = angoli[r]!; if (!x) continue; const q = contaBit(x); if (j < q) break; j -= q; }
+      let x = angoli[r]!;
+      while (j--) x &= x - 1;
+      const c = 31 - Math.clz32(x & -x), m = maschera[t]! << c, lati = (1 << (c - 1)) | (1 << (c + w));
+      let contatti = contaBit(~V[r - 1]! & m) + contaBit(~V[r + h]! & m), sopra = 0;
+      for (let i = 0; i < h; i++) { contatti += contaBit(~V[r + i]! & lati); sopra += contaBit(stradeOra[r + i]! & m); }
+      const v = contatti - 4 * sopra + rnd() * 2;
+      if (v > mv) { mv = v; mr = r; mc = c; }
+    }
+    metti(s, t, mr, mc);
+    return true;
+  };
+  /** Primo posto libero di una catena a caso; false se non ce n'è. */
+  const allungaCatena = (s: Stato): boolean => {
+    if (!catene.length) return false;
+    const ct = catene[caso(catene.length)]!;
+    if (ct.t >= nCostr) return false;
+    for (const p of ct.posti) {
+      if (pezzoIn(s, ct.t, p.r, p.c)) continue;
+      if (!ciSta(s, ct.t, p.r, p.c)) return false;
+      metti(s, ct.t, p.r, p.c);
+      return true;
+    }
+    return false;
+  };
+
+  // pesi del giro: quanti lavori vale togliere una residenza pesante o media, un'ora di attesa o di ricostruzione
+  let limiteTempo = Infinity;
+  /** Probabilità che un edificio di adesso torni da solo al suo posto quando ci sta: 1 per restare vicini
+   *  alla mappa di adesso, meno per le disposizioni più compatte. */
+  let ritorno = 1;
+  let pesoPesante = 0, pesoMedio = 0, pesoAttesa = 0, pesoRicostr = 0;
+  const diplUnita = Math.max(1, ...req.costruibili.map((t) => t.dipl)), densita = Math.max(0, ...req.costruibili.map((t) => t.dipl / (t.w * t.h)));
+  /** Penalità per ogni copia col lucchetto che manca: più di quanto varrebbe il suo spazio riempito. */
+  const pesoManca = Float64Array.from(tipi, (t) => 3 + (2.5 * t.w * t.h * densita + 2 * t.dipl) / diplUnita);
+  const nStradeMappa = casaStrade.length;
+  const conti = (s: Stato) => {
+    s.dipl = diplomazia(s);
+    let lavori = ambSpostata, attesa = 0, fase1 = 0, fase2 = 0, pesanti = 0, medi = 0, manca = 0;
+    for (let i = 0; i < s.n; i++) lavori -= fermo(s, i);
+    for (let t = 0; t < T; t++) {
+      const a = quantiOra[t]!, b = s.conto[t]!;
+      lavori += a > b ? a : b;
+      if (b < minT[t]!) manca += (minT[t]! - b) * pesoManca[t]!;
+      if (b > a) { if (tempoT[t]! > attesa) attesa = tempoT[t]!; }
+      else if (b < a) {
+        if (pesoT[t] === 2) pesanti += a - b; else if (pesoT[t] === 1) medi += a - b;
+        if (faseT[t] === 1) { if (tempoT[t]! > fase1) fase1 = tempoT[t]!; } else if (faseT[t] === 2 && tempoT[t]! > fase2) fase2 = tempoT[t]!;
       }
     }
+    // strade: ferme quelle di adesso non coperte (al massimo quante ne servono), le altre in caselle vuote
+    let vuote = 0, ferme = 0;
+    for (let r = 1; r <= R; r++) { vuote += contaBit(s.vuote[r]!); ferme += contaBit(s.vuote[r]! & stradeOra[r]!); }
+    if (vuote < req.strade) manca += (req.strade - vuote) * 1.5;
+    lavori += Math.max(nStradeMappa, req.strade) - Math.min(ferme, req.strade);
+    const sotto = s.dipl < req.soglia ? 1 + (req.soglia - s.dipl) / diplUnita : 0;
+    s.lavori = lavori; s.attesa = attesa; s.ricostr = fase1 + fase2; s.pesanti = pesanti; s.medi = medi;
+    s.valido = !manca && !sotto && s.pop >= 0;
+    s.punti = lavori + pesoPesante * pesanti + pesoMedio * medi + (pesoAttesa * attesa + pesoRicostr * s.ricostr) / 3600
+      + manca + 2 * sotto + (s.pop < 0 ? 2 - s.pop / 20 : 0);
+  };
+  const ordine = new Int16Array(celle + 1), giriRimessa = rimettibili.length;
+  /** Dopo una mossa: si costruisce finché si arriva alla soglia, si toglie il superfluo, gli edifici di
+   *  adesso che ci stanno tornano al loro posto e i tolti che contano si rimettono altrove. */
+  const sistema = (s: Stato) => {
+    // edifici di adesso al loro posto (da un punto a caso)
+    if (giriRimessa && (ritorno === 1 || rnd() < 2 * ritorno)) for (let k = 0, j = caso(giriRimessa); k < giriRimessa; k++, j = j + 1 === giriRimessa ? 0 : j + 1) {
+      const e = rimettibili[j]!;
+      if (s.pop + popT[e.t]! < 0 || !ciSta(s, e.t, e.r, e.c)) continue;
+      if (ritorno < 1 && rnd() > ritorno) continue;
+      // uno dello stesso tipo fuori posto torna qui, altrimenti si rimette quello tolto
+      if (s.conto[e.t]! >= (e.t < nCostr ? quantiOra[e.t]! : maxT[e.t]!)) {
+        let q = -1;
+        for (let i = 0; i < s.n; i++) if (s.t[i] === e.t && !fermo(s, i) && !inCatena(e.t, s.r[i]!, s.c[i]!)) { q = i; break; }
+        if (q < 0) continue;
+        leva(s, q);
+      }
+      metti(s, e.t, e.r, e.c);
+    }
+    // tolti con un peso o col lucchetto, e a volte gli altri: in un altro posto, se ci stanno
+    for (let k = 0; k < nTolti; k++) {
+      const t = tolti[k]!;
+      if (s.conto[t]! >= maxT[t]! || s.pop + popT[t]! < 0) continue;
+      if (s.conto[t]! < minT[t]! || rnd() < (pesoT[t] ? 0.8 : 0.3)) piazza(s, t);
+    }
+    for (let t = nCostr; t < T; t++) while (s.conto[t]! < minT[t]! && piazza(s, t));
+    for (let d = diplomazia(s), k = 0; d < req.soglia && nCostr && k < celle; k++) {
+      if (!(rnd() < 0.5 && allungaCatena(s))) {
+        // quello con più diplomazia a caso fra quelli che ci stanno; di solito basta il primo tentativo
+        let ok = false;
+        const da = caso(nCostr);
+        for (let q = 0; q < nCostr && !ok; q++) { const t = (da + q) % nCostr; if (s.pop + popT[t]! >= 0 && (pesoAttesa === 0 || tempoT[t]! <= limiteTempo)) ok = piazza(s, t); }
+        if (!ok) break;
+      }
+      d = diplomazia(s);
+    }
+    // popolazione sotto zero: via chi la consuma (non i tenuti)
+    for (let i = s.n - 1; i >= 0 && s.pop < 0; i--) { const t = s.t[i]!; if (popT[t]! < 0 && s.conto[t]! > minT[t]!) leva(s, i); }
+    // via i nuovi che non servono, in ordine casuale
+    let nuovi = 0;
+    for (let i = 0; i < s.n; i++) if (s.t[i]! < nCostr && s.conto[s.t[i]!]! > quantiOra[s.t[i]!]! && !fermo(s, i)) ordine[nuovi++] = i;
+    let margine = nuovi ? diplomazia(s) - req.soglia : 0;
+    if (nuovi && margine > 0) {
+      for (let k = nuovi - 1; k > 0; k--) { const j = caso(k + 1), x = ordine[k]!; ordine[k] = ordine[j]!; ordine[j] = x; }
+      for (let k = 0; k < nuovi; k++) {
+        const i = ordine[k]!, t = s.t[i]!;
+        if (diplT[t]! > margine || s.pop - popT[t]! < 0 || s.conto[t]! <= quantiOra[t]!) continue;
+        const r = s.r[i]!, c = s.c[i]!;
+        leva(s, i);
+        const m = diplomazia(s) - req.soglia;
+        if (m < 0) { metti(s, t, r, c); const u = s.n - 1; if (i !== u) { const a = s.t[i]!, b = s.r[i]!, d = s.c[i]!; s.t[i] = t; s.r[i] = r; s.c[i] = c; s.t[u] = a; s.r[u] = b; s.c[u] = d; } continue; }
+        margine = m;
+        // chi era in fondo è venuto al posto i: gli indici in `ordine` si aggiornano
+        for (let q = k + 1; q < nuovi; q++) if (ordine[q] === s.n) ordine[q] = i;
+      }
+    }
+    conti(s);
+  };
+
+  /** Da uno stato a un tentativo completo, strade comprese. */
+  const completa = (s: Stato): TentativoDipl => {
+    const edifici: PezzoDipl[] = [], contiT: Record<string, number> = {};
+    for (let i = 0; i < s.n; i++) { const t = s.t[i]!, id = tipi[t]!.id; edifici.push({ id, row: s.r[i]! - 1, col: s.c[i]! - 1, w: largo[t]!, h: alto[t]! }); contiT[id] = (contiT[id] ?? 0) + 1; }
+    const strade = posaStrade(s);
+    return { pesantiTolti: s.pesanti, mediTolti: s.medi, diplomazia: s.dipl, popolazione: s.pop, ambasciata: amb, edifici, strade, conti: contiT,
+      lavori: lavoriTra(tuttiOra, C, req.idStrada, req.ambasciataOra, amb, edifici, strade), attesa: s.attesa, ricostr: s.ricostr };
+  };
+  /** Strade: prima dove sono adesso (ferme), poi nelle caselle vuote più chiuse (spazi più puliti). */
+  const posaStrade = (s: Stato): Array<{ row: number; col: number }> => {
+    const V = s.vuote, ferme: Array<{ row: number; col: number }> = [], altre: Array<{ row: number; col: number; s: number }> = [];
+    for (let r = 1; r <= R; r++) for (let c = 1; c <= C; c++) {
+      if (!((V[r]! >>> c) & 1)) continue;
+      if ((stradeOra[r]! >>> c) & 1) ferme.push({ row: r - 1, col: c - 1 });
+      else altre.push({ row: r - 1, col: c - 1, s: 4 - ((V[r - 1]! >>> c) & 1) - ((V[r + 1]! >>> c) & 1) - ((V[r]! >>> (c - 1)) & 1) - ((V[r]! >>> (c + 1)) & 1) });
+    }
+    altre.sort((a, b) => b.s - a.s);
+    return [...ferme, ...altre.map(({ row, col }) => ({ row, col }))].slice(0, req.strade);
+  };
+
+  /** Già trovati (stessi tolti, lavori e tempi) con la loro diplomazia. */
+  const visti = new Map<number, number>();
+  /** I tempi possibili sono pochi: un numero progressivo per ognuno. */
+  const tempiVisti = new Map<number, number>();
+  const numero = (sec: number) => { let n = tempiVisti.get(sec); if (n === undefined) tempiVisti.set(sec, (n = tempiVisti.size)); return n; };
+  const registra = (s: Stato) => {
+    if (!s.valido) return;
+    const k = (((s.pesanti * 128 + s.medi) * 1024 + s.lavori) * 256 + numero(s.attesa)) * 256 + numero(s.ricostr), d = visti.get(k);
+    if (d !== undefined && d >= s.dipl) return;
+    visti.set(k, s.dipl);
+    salva(completa(s));
+  };
+
+  let cur = new Stato(R, T, celle + 1), pr = new Stato(R, T, celle + 1);
+  const carica = (s: Stato, p: { row: number; col: number }, edifici: ReadonlyArray<{ id: string; row: number; col: number }>) => {
+    poniAmbasciata(p);
+    s.n = 0; s.pop = 0; s.conto.fill(0); s.vuote.set(base);
+    for (const e of edifici) {
+      const t = indice.get(e.id);
+      if (t !== undefined && s.conto[t]! < maxT[t]! && suMappa({ ...e, w: largo[t]!, h: alto[t]! }) && ciSta(s, t, e.row + 1, e.col + 1)) metti(s, t, e.row + 1, e.col + 1);
+    }
+  };
+  /** Voto (più basso è meglio) delle posizioni dell'Ambasciata provate. */
+  const voti = new Map<{ row: number; col: number }, number>();
+  const oraQui = req.ambasciataOra && posizioni.find((p) => p.row === req.ambasciataOra!.row && p.col === req.ambasciataOra!.col);
+
+  for (let giro = 0; Date.now() < scadenza; giro++) {
+    // pesi: i primi giri quelli estremi, poi a caso (così si coprono tutti i compromessi)
+    pesoPesante = pesoMedio = pesoAttesa = pesoRicostr = 0; limiteTempo = Infinity;
+    const g = giro < 4 ? giro : caso(6);
+    if (g === 1 || g >= 3) { pesoPesante = Math.pow(20, rnd()); pesoMedio = pesoPesante * (0.2 + 0.4 * rnd()); }
+    if (g === 3) { pesoPesante = 40; pesoMedio = 10 + 20 * rnd(); }   // tenere tutte le grandi
+    if (g === 2 || g === 4) pesoRicostr = 5 * rnd();
+    if (g === 0 || g === 5) { pesoAttesa = 10 * rnd(); if (rnd() < 0.7) limiteTempo = tempoT[caso(Math.max(1, nCostr))] ?? Infinity; }
+    // da dove: la mappa di adesso, una soluzione già trovata, un'altra posizione dell'Ambasciata
+    const buoni = trovati(), x = rnd();
+    let caldo = 1.2;
+    ritorno = giro < 3 || rnd() < 0.4 ? 1 : 0.6 * rnd();
+    nTolti = 0;
+    let mosse = MOSSE_GIRO, posto = posizioni[0]!;
+    if (buoni.length && giro > 3 && x < 0.45) { const b = buoni[caso(buoni.length)]!; carica(cur, b.ambasciata, b.edifici); caldo = 0.7; }
+    else {
+      if (oraQui && (posizioni.length === 1 || giro < 4 || x < (buoni.length ? 0.7 : 0.2))) posto = oraQui;
+      else if (voti.size < 8 || rnd() < 0.7) { posto = posizioni[caso(posizioni.length)]!; if (posizioni.length > 1) mosse = MOSSE_ASSAGGIO; }
+      else { const o = [...voti].sort((a, b) => a[1] - b[1]); posto = o[Math.floor(o.length * 0.25 * rnd() * rnd())]![0]; }
+      carica(cur, posto, edificiOra);
+    }
+    sistema(cur); registra(cur);
+
+    if (ritorno < 1) caldo *= 1 + Math.min(10, pesoMedio) * 0.2;
+    const raffredda = Math.log(0.12 / caldo) / mosse;
+    let temperatura = caldo;
+    for (let i = 0; i < mosse; i++) {
+      if ((i & 63) === 0) { temperatura = caldo * Math.exp(raffredda * i); if (Date.now() > scadenza) break; }
+      pr.copia(cur); nTolti = 0;
+      const m = rnd();
+      if (m < 0.4 && nCostr) {
+        // un edificio da costruire in un posto a caso, togliendo quello che c'è sotto
+        const t = caso(nCostr), r = 1 + caso(R - alto[t]! + 1), c = 1 + caso(C - largo[t]! + 1), mm = maschera[t]! << c;
+        let ok = tempoT[t]! <= limiteTempo;
+        for (let q = 0; q < alto[t]! && ok; q++) if ((base[r + q]! & mm) !== mm) ok = false;
+        if (!ok) continue;
+        sgombra(pr, r, c, largo[t]!, alto[t]!);
+        metti(pr, t, r, c);
+      } else if (m < 0.5 && catene.length) {
+        // il prossimo posto di una catena, togliendo quello che c'è sotto
+        const ct = catene[caso(catene.length)]!;
+        if (ct.t >= nCostr) continue;
+        const p = ct.posti.find((q) => !pezzoIn(pr, ct.t, q.r, q.c)), mm = maschera[ct.t]! << (p?.c ?? 0);
+        let ok = !!p;
+        for (let q = 0; q < alto[ct.t]! && ok; q++) if ((base[p!.r + q]! & mm) !== mm) ok = false;
+        if (!ok || !p) continue;
+        sgombra(pr, p.r, p.c, largo[ct.t]!, alto[ct.t]!);
+        metti(pr, ct.t, p.r, p.c);
+      } else if (m < 0.8) {
+        for (let q = 1 + caso(3); q > 0 && pr.n; q--) togli(pr, caso(pr.n));
+      } else if (m < 0.9 && rimettibili.length) {
+        // un edificio di adesso torna al suo posto, togliendo quello che c'è sotto
+        const e = rimettibili[caso(rimettibili.length)]!, mm = maschera[e.t]! << e.c;
+        let ok = pr.conto[e.t]! < maxT[e.t]!;
+        for (let q = 0; q < alto[e.t]! && ok; q++) if ((base[e.r + q]! & mm) !== mm) ok = false;
+        if (!ok) continue;
+        sgombra(pr, e.r, e.c, largo[e.t]!, alto[e.t]!);
+        if (pr.conto[e.t]! < maxT[e.t]!) metti(pr, e.t, e.r, e.c);
+      } else {
+        const h = 2 + caso(3), w = 2 + caso(3);
+        sgombra(pr, 1 + caso(Math.max(1, R - h + 1)), 1 + caso(Math.max(1, C - w + 1)), w, h);
+      }
+      sistema(pr);
+      if (pr.punti <= cur.punti || rnd() < Math.exp((cur.punti - pr.punti) / temperatura)) { const s = cur; cur = pr; pr = s; registra(cur); }
+    }
+    // voto della posizione: i lavori, senza i pesi del giro (chi non arriva alla soglia resta dietro)
+    if (posizioni.length > 1 && posto === amb) voti.set(amb, Math.min(voti.get(amb) ?? Infinity, cur.valido ? cur.lavori : 1000 + req.soglia - cur.dipl));
     avvisa();
   }
-  // 2. con il tempo che resta: ripartenze casuali (combinazione, posizione, Bhavan tenute e varianti a caso)
-  while (Date.now() < scadenza && combinazioni.length) {
-    const [h, s] = combinazioni[Math.floor(rng() * combinazioni.length)]!;
-    const amb = rng() < 0.3 && req.ambasciataOra && haOra ? req.ambasciataOra : pos[Math.floor(rng() * pos.length)]!;
-    const bh = varianti[Math.floor(rng() * varianti.length)]!;
-    // (20/12/2026) i posti di adesso solo con l'Ambasciata dove è ora, come nella passata deterministica
-    // (altrove di rado restano liberi: metà dei tentativi casuali andava quasi persa)
-    const qui = !!req.ambasciataOra && amb.row === req.ambasciataOra.row && amb.col === req.ambasciataOra.col;
-    const neiPosti = rng() < 0.5;
-    prova(h, s, bh, amb, true, qui && neiPosti, rng() < 0.5);
-    avvisa();
-  }
+}
+
+/** Ricerca completa (worker o banco): i compromessi migliori fra grandi tolti, lavori, attesa e
+ *  ricostruzione. `progresso` riceve le righe man mano, al massimo ogni AVVISO_MS. */
+export function ottimizzaDiplomazia(req: RichiestaDiplomazia, progresso?: (t: TentativoDipl[]) => void): TentativoDipl[] {
+  const posizioni = req.posizioni ?? (req.ambasciataFissa && req.ambasciataOra ? [req.ambasciataOra] : posizioniAmbasciataDipl(req));
+  const migliori = new Map<string, TentativoDipl>();
+  for (const t of req.partenze ?? []) tieni(migliori, t);
+  let ultimoAvviso = 0;
+  ricerca(req, posizioni, Date.now() + req.tempoMs, (t) => tieni(migliori, t), () => risultato(migliori), () => {
+    if (!progresso || Date.now() - ultimoAvviso < AVVISO_MS) return;
+    ultimoAvviso = Date.now();
+    progresso(risultato(migliori));
+  });
   return risultato(migliori);
 }
 
-function cartesiano(liste: number[][]): number[][] {
-  let out: number[][] = [[]];
-  for (const l of liste) out = out.flatMap(a => l.map(x => [...a, x]));
-  return out;
+/** Tiene un tentativo se è il primo con gli stessi tolti, lavori e tempi, o ha più diplomazia. */
+function tieni(m: Map<string, TentativoDipl>, t: TentativoDipl) {
+  const k = [t.pesantiTolti, t.mediTolti, totaleLavori(t.lavori), t.attesa, t.ricostr].join(":");
+  const p = m.get(k);
+  if (!p || t.diplomazia > p.diplomazia) m.set(k, t);
 }
 
 /** Righe della tabella Soluzioni (28/11/2026, utente), dai meno lavori: tutti i tentativi non
@@ -901,7 +623,7 @@ function risultato(m: Map<string, TentativoDipl>): TentativoDipl[] {
   for (const t of tutti) {
     // (05/12/2026) dominato solo se l'altro non fa nemmeno aspettare o ricostruire di più
     if (!scelti.some(o => o.pesantiTolti <= t.pesantiTolti && o.mediTolti <= t.mediTolti && totaleLavori(o.lavori) <= totaleLavori(t.lavori)
-      && (o.attesa ?? 0) <= (t.attesa ?? 0) && (o.ricostr ?? 0) <= (t.ricostr ?? 0))) scelti.push(t);
+      && o.attesa <= t.attesa && o.ricostr <= t.ricostr)) scelti.push(t);
   }
   const perLavori = (a: TentativoDipl, b: TentativoDipl) => totaleLavori(a.lavori) - totaleLavori(b.lavori)
     || a.pesantiTolti - b.pesantiTolti || a.mediTolti - b.mediTolti || b.diplomazia - a.diplomazia;
@@ -917,10 +639,6 @@ function risultato(m: Map<string, TentativoDipl>): TentativoDipl[] {
 /** Unisce i risultati di più worker. */
 export function unisciDiplomazia(liste: TentativoDipl[][]): TentativoDipl[] {
   const m = new Map<string, TentativoDipl>();
-  for (const l of liste) for (const t of l) {
-    const k = chiave(t.pesantiTolti, t.mediTolti, totaleLavori(t.lavori), t.attesa ?? 0, t.ricostr ?? 0);
-    const p = m.get(k);
-    if (!p || t.diplomazia > p.diplomazia) m.set(k, t);
-  }
+  for (const l of liste) for (const t of l) tieni(m, t);
   return risultato(m);
 }

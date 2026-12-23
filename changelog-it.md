@@ -2,7 +2,7 @@
 
 ## Versione 2.056 (23/12/2026)
 ### Aggiornamenti
-- Insediamenti: Ottimizza trova soluzioni migliori in Giappone, Mughal e Vichinghi
+- Insediamenti: Ottimizza valuta e Ottimizza diplomazia rifatti, soluzioni migliori e più veloci
 
 ---
 

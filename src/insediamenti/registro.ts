@@ -29,7 +29,8 @@ import type { CatenaDipl } from "./motori/diplomazia";
 import type { IdInsediamento } from "./ids";
 export type { IdInsediamento } from "./ids";
 
-/** (28/11/2026) Ottimizzatore della diplomazia di un insediamento. */
+/** (28/11/2026) Ottimizzatore della diplomazia di un insediamento. Cosa può costruire non sta qui: sono
+ *  i `soloDiplomazia` sbloccati che non chiedono la strada, dai più rapidi (useOttimizzatori). */
 interface ConfigDiplomazia {
   /** Soglie dei livelli da sbloccare, in ordine. */
   soglie: number[];
@@ -38,10 +39,8 @@ interface ConfigDiplomazia {
   livelli: string[];
   /** Suggerimento del pulsante Ottimizza diplomazia (le regole con i nomi degli edifici). */
   titolo: UiKey;
-  /** Edifici che l'ottimizzatore può costruire (veloci da costruire), in ordine di preferenza. */
-  costruibili: string[];
   /** Quanto costa togliere una residenza: 1 = media, 2 = pesante (le altre 0, si tolgono
-   *  liberamente). Al massimo una residenza per peso: sono le colonne della tabella Soluzioni. */
+   *  liberamente). Una residenza per peso: sono le colonne della tabella Soluzioni. */
   pesi: Record<string, 1 | 2>;
   /** Catene che partono dall'Ambasciata (definizioni del gioco). */
   catene: CatenaDipl[];
@@ -181,8 +180,6 @@ const PIRATI: DefInsediamento = {
       // Molo largo hanno lo stesso tech_id (piers) e si sbloccano insieme a 280
       soglie: [32, 120, 195, 280, 375, 480, 595, 720, 855, 1000],
       livelli: ["imbarcazione", "spezie", "capanno", "molo_lungo", "rum", "brigantino", "cannoni", "baracca", "galeone", "grande_molo"],
-      // come in Polinesia solo quello che si costruisce in 5 secondi: il Molo piccolo
-      costruibili: ["molo"],
       pesi: { capanno: 1, baracca: 2 },
       catene: [],
       // (22/12/2026, utente) ultima missione: 1200 di diplomazia, dopo aver raccolto tutte le risorse;
@@ -281,8 +278,6 @@ const MUGHAL: DefInsediamento = {
       titolo: "r2PiOttimizzaDiplTitle",
       soglie: [102, 214, 307, 400, 540, 700, 870, 1050, 1260],
       livelli: ["canale", "sari", "shanti", "chhatri", "spezie", "baldacchino", "loto", "charbagh", "haveli"],
-      // (28/11/2026, utente) mai diplomatici nuovi: costruirli richiede almeno un'ora
-      costruibili: ["canale", "vialetto"],
       pesi: { shanti: 1, haveli: 2 },
       // ChainStartAbility / ChainLinkAbility "chain_mughals": Canali (3×2) sopra e sotto le colonne
       // 2–4 dell'Ambasciata (6×9), impilati in verticale; Vialetti (2×3) a destra, accanto alle
@@ -401,9 +396,6 @@ const POLINESIA: DefInsediamento = {
       titolo: "polinesiaOttimizzaDiplTitle",
       soglie: [30, 120, 195, 280, 375, 480, 595, 720, 855, 1000],
       livelli: ["danza", "cocco", "palafitta", "statua_v", "kava", "cucina", "catamarano", "famiglia", "natura", "magazzino"],
-      // come nei Mughal solo gli edifici che si costruiscono in 5 secondi: il Totem mascherato (le
-      // Statue in mezz'ora, il Totem della natura in un'ora: mai nuovi, si tengono o si spostano)
-      costruibili: ["totem"],
       pesi: { palafitta: 1, famiglia: 2 },
       // nessuna catena dell'Ambasciata nelle definizioni del gioco
       catene: [],
@@ -509,8 +501,6 @@ const GIAPPONE: DefInsediamento = {
       // torii sacro (3×1) non è fra le tappe
       soglie: [30, 60, 100, 140, 198, 254, 315, 381, 453, 530],
       livelli: ["santuario", "galleria", "shoin", "torii_v", "armiere", "sala", "strumenti", "shinden", "zen", "dojo"],
-      // nuove subito solo le Lanterne (5 secondi); Portali torii (30 min) e Giardino Zen (5 ore) a gradini
-      costruibili: ["lanterna"],
       pesi: { shoin: 1, shinden: 2 },
       // nessuna catena dell'Ambasciata nelle definizioni del gioco
       catene: [],
@@ -605,8 +595,6 @@ const VICHINGHI: DefInsediamento = {
       // tappe e sblocchi dagli advancements del gioco (cattura del 22/12/2026)
       soglie: [55, 120, 195, 280, 375, 480, 595, 720, 855, 1000],
       livelli: ["santuario", "idromele", "capanna", "bestie", "totem_clan", "mercato", "lana", "casa_clan", "salice", "sala"],
-      // nuove subito solo le Pietre runiche (5 secondi); Totem (1 ora) e Salice (5 ore) a gradini
-      costruibili: ["runa"],
       pesi: { capanna: 1, casa_clan: 2 },
       // nessuna catena dell'Ambasciata nelle definizioni del gioco
       catene: [],
