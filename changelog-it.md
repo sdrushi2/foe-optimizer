@@ -5,6 +5,7 @@
 - Insediamenti: Ottimizza valuta e Ottimizza diplomazia rifatti, soluzioni migliori e più veloci
 - Insediamenti: soluzioni in due passi quando serve aspettare una casa lunga da costruire
 - Insediamenti: opzione "Togli un ostacolo", Ottimizza sceglie quale
+- Insediamenti: riquadro Soluzioni rifatto, più chiaro e uguale per tutti gli ottimizzatori
 
 ---
 

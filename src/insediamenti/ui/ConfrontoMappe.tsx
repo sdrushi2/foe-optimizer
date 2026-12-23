@@ -17,6 +17,7 @@ import { ArrowRight } from "lucide-react";
 import { buildingColorStyle, CELL_SIZE_PX, type BuildingType, type Placement } from "../griglia";
 import { t, type UiLang } from "../../data/ui-strings";
 import { formatInt } from "../../utils/format";
+import { Pastiglia, coloreTempo, cx } from "./comuni";
 
 export type StatoConfronto = "uguale" | "spostato" | "tolto" | "nuovo";
 
@@ -175,8 +176,8 @@ export interface DatiRiepilogo {
   /** (23/12/2026) Primo passo di una soluzione in due passi, e quante case provvisorie ha. */
   primoPasso: boolean;
   provvisorie: number;
-  /** tipo → differenza di numero (solo quelli che cambiano), già con il nome */
-  numeri: Array<{ nome: string; diff: number }>;
+  /** Differenza di numero per tipo (solo quelli che cambiano), con nomi e colore. */
+  numeri: Array<{ id: string; breve: string; nome: string; colore: string; diff: number }>;
   stradeNuove: number;
   stradeSpostate: number;
   costoStrada: number;
@@ -196,60 +197,57 @@ export function FrecciaConfronto() {
   return <ArrowRight size={56} strokeWidth={2.5} className="text-violet-300" aria-hidden="true" />;
 }
 
-/** Il riepilogo delle variazioni (sotto la freccia su schermi larghi, sotto le mappe sugli altri). */
-/** `valuta`: nome della valuta dell'insediamento (Rupie, Conchiglie…). */
-export function RiepilogoConfronto({ d, valuta, uiLang }: { d: DatiRiepilogo; valuta: string; uiLang: UiLang }) {
+/** Il riepilogo delle variazioni (sotto la freccia su schermi larghi, sotto le mappe sugli altri), con lo stile
+ *  del riquadro Soluzioni (23/12/2026, utente). `valuta`: nome della valuta dell'insediamento (Rupie,
+ *  Conchiglie…); `tempo`: quello della soluzione scelta, null se la mappa non è più la sua. */
+export function RiepilogoConfronto({ d, valuta, tempo, uiLang }: { d: DatiRiepilogo; valuta: string; tempo: { tempo: number; tempoTesto: string; tempoTitolo: string } | null; uiLang: UiLang }) {
   const L = (k: Parameters<typeof t>[0], ...a: unknown[]) => t(k, uiLang, ...a) as string;
   const segno = (n: number) => (n > 0 ? `+${formatInt(n)}` : `−${formatInt(-n)}`);
-  const diffRupie = Math.round(d.rupieDopo) - Math.round(d.rupiePrima);
+  const diffValuta = Math.round(d.rupieDopo) - Math.round(d.rupiePrima);
+  const voce = (nome: string, valore: string, colore = "text-slate-100", nota = "") => (
+    <li key={nome} className="flex justify-between gap-2">
+      <span className="text-slate-300">{nome}</span>
+      <span className={cx("whitespace-nowrap font-semibold", colore)}>{valore}{nota && <span className="font-normal text-slate-400"> ({nota})</span>}</span>
+    </li>
+  );
+  const colori = (classe: string, testo: string) => <span><span className={cx("mr-1 inline-block h-2 w-2 rounded-sm align-middle", classe)} />{testo}</span>;
   return (
-      <div className="w-full max-w-[260px] rounded border border-violet-400/40 bg-violet-500/10 p-2 text-[11px] text-slate-200">
-        <div className="mb-1 font-bold uppercase tracking-wide text-violet-200">{L("confrontoTitolo")}</div>
-        <ul className="space-y-0.5">
-          {d.numeri.map((n) => (
-            <li key={n.nome} className="flex justify-between gap-2">
-              <span className="truncate">{n.nome}</span>
-              <span className={`font-mono font-bold ${n.diff > 0 ? "text-green-400" : "text-red-400"}`}>{segno(n.diff)}</span>
-            </li>
-          ))}
-          {d.stradeNuove > 0 && (
-            <li className="flex justify-between gap-2">
-              <span>{L("confrontoStradeNuove")}</span>
-              <span className="font-mono font-bold text-amber-300">{d.stradeNuove} <span className="text-red-400">(−{formatInt(d.stradeNuove * d.costoStrada)})</span></span>
-            </li>
-          )}
-          {d.stradeSpostate > 0 && (
-            <li className="flex justify-between gap-2"><span>{L("confrontoStradeSpostate")}</span><span className="font-mono font-bold text-amber-300">{d.stradeSpostate}</span></li>
-          )}
-          {d.daSpostare > 0 && (
-            <li className="flex justify-between gap-2"><span>{L("confrontoDaSpostare")}</span><span className="font-mono font-bold text-amber-300">{d.daSpostare}</span></li>
-          )}
-          {d.ostacoliTolti > 0 && (
-            <li className="flex justify-between gap-2"><span>{L("confrontoOstacoliTolti")}</span><span className="font-mono font-bold text-emerald-400">{d.ostacoliTolti}</span></li>
-          )}
-          {/* (28/11/2026, utente) sempre, con SÌ / NO */}
-          <li className="flex justify-between gap-2">
-            <span>{L("confrontoAmbasciata")}</span>
-            <span className={`font-mono font-bold ${d.ambasciataSpostata ? "text-amber-300" : "text-slate-400"}`}>{L(d.ambasciataSpostata ? "confrontoSi" : "confrontoNo")}</span>
-          </li>
-          <li className="flex justify-between gap-2">
-            <span>{L(d.primoPasso ? "confrontoPopLiberaSubito" : "confrontoPopLibera")}</span>
-            <span className="font-mono font-bold text-sky-300">{formatInt(d.popolazioneDopo)}</span>
-          </li>
-        </ul>
-        <div className="mt-1.5 border-t border-violet-400/30 pt-1.5">
-          <div className="text-slate-400">{L("confrontoValuta", valuta)}</div>
-          <div className="font-mono font-bold text-amber-300">
-            {formatInt(Math.round(d.rupiePrima))} → {formatInt(Math.round(d.rupieDopo))}
-            {diffRupie !== 0 && <span className={diffRupie > 0 ? "text-green-400" : "text-red-400"}> ({segno(diffRupie)})</span>}
-          </div>
+    <div className="w-full max-w-[260px] rounded border border-slate-700 bg-slate-900/60 p-2 text-[11px] tabular-nums text-slate-200">
+      <h2 className="mb-1.5 text-xs font-bold uppercase tracking-wide text-slate-100">{L("confrontoTitolo")}</h2>
+      {d.numeri.length > 0 && (
+        <div className="mb-2 flex flex-wrap gap-1">
+          {d.numeri.map((n) => <Pastiglia key={n.id} testo={`${segno(n.diff)} ${n.breve}`} nome={n.nome} colore={n.colore} />)}
         </div>
-        <div className="mt-1.5 flex flex-wrap gap-x-2 gap-y-0.5 border-t border-violet-400/30 pt-1.5 text-[10px] text-slate-400">
-          <span><span className="mr-1 inline-block h-2 w-2 rounded-sm bg-red-500 align-middle" />{L("confrontoLegTolto")}</span>
-          <span><span className="mr-1 inline-block h-2 w-2 rounded-sm bg-white align-middle" />{L("confrontoLegNuovo")}</span>
-          {d.provvisorie > 0 && <span><span className="mr-1 inline-block h-2 w-2 rounded-sm bg-amber-400 align-middle" />{L("confrontoLegProvvisorio")}</span>}
-          {d.ostacoliTolti > 0 && <span><span className="mr-1 inline-block h-2 w-2 rounded-sm bg-emerald-400 align-middle" />{L("confrontoLegOstacolo")}</span>}
+      )}
+      <ul className="space-y-0.5">
+        {tempo && (
+          <li className="flex items-baseline justify-between gap-2" title={tempo.tempoTitolo}>
+            <span className="text-slate-300">{L("confrontoTempo")}</span>
+            <span className={cx("whitespace-nowrap text-[13px] font-bold", coloreTempo(tempo.tempo))}>{tempo.tempoTesto}</span>
+          </li>
+        )}
+        {d.stradeNuove > 0 && voce(L("confrontoStradeNuove"), formatInt(d.stradeNuove), undefined, `${formatInt(d.stradeNuove * d.costoStrada)} ${valuta.toLowerCase()}`)}
+        {d.stradeSpostate > 0 && voce(L("confrontoStradeSpostate"), formatInt(d.stradeSpostate))}
+        {d.daSpostare > 0 && voce(L("confrontoDaSpostare"), formatInt(d.daSpostare))}
+        {d.ostacoliTolti > 0 && voce(L("confrontoOstacoliTolti"), formatInt(d.ostacoliTolti))}
+        {/* (28/11/2026, utente) sempre, con SÌ / NO */}
+        {voce(L("confrontoAmbasciata"), L(d.ambasciataSpostata ? "confrontoSi" : "confrontoNo"), d.ambasciataSpostata ? undefined : "text-slate-400")}
+        {voce(L(d.primoPasso ? "confrontoPopLiberaSubito" : "confrontoPopLibera"), formatInt(d.popolazioneDopo), d.popolazioneDopo < 0 ? "text-red-300" : undefined)}
+      </ul>
+      <div className="mt-2 border-t border-slate-700 pt-1.5">
+        <div className="text-slate-400">{L("confrontoValuta", valuta)}</div>
+        <div className="flex flex-wrap items-baseline gap-x-1.5 leading-[21px]">
+          <span className="whitespace-nowrap text-slate-400">{formatInt(Math.round(d.rupiePrima))} →</span>
+          <span className="text-[15px] font-bold text-slate-100">{formatInt(Math.round(d.rupieDopo))}</span>
+          {diffValuta !== 0 && Math.round(d.rupiePrima) > 0 && <span className={cx("ml-auto font-semibold", diffValuta > 0 ? "text-amber-300" : "text-red-300")}>{segno(diffValuta)}</span>}
         </div>
       </div>
+      <div className="mt-1.5 flex flex-wrap gap-x-2 gap-y-0.5 border-t border-slate-700 pt-1.5 text-[10px] text-slate-400">
+        {colori("bg-red-500", L("confrontoLegTolto"))}
+        {colori("bg-white", L("confrontoLegNuovo"))}
+        {d.provvisorie > 0 && colori("bg-amber-400", L("confrontoLegProvvisorio"))}
+        {d.ostacoliTolti > 0 && colori("bg-emerald-400", L("confrontoLegOstacolo"))}
+      </div>
+    </div>
   );
 }

@@ -1,6 +1,6 @@
 // Confronto fra la disposizione del gioco e quella nuova (mappa di sinistra e Variazioni), solo con gli ottimizzatori (28/11/2026, tolto da PlannerInsediamento.tsx)
 import { BLOCK_SIZE, type Placement, blockKey, cellKey, parseBlockKey, parseCellKey, storageCell, type Baseline, type BuildingType, type EditMode } from "../../griglia";
-import type { UiLang } from "../../../data/ui-strings";
+import { type UiLang, t } from "../../../data/ui-strings";
 import type { ConfigInsediamento } from "../../registro";
 import { type DatiRiepilogo, accoppiaOstacoli, confrontaDisposizioni } from "../ConfrontoMappe";
 import { ID_MUNICIPIO, nonCollegati, valuta5hDi } from "../../disposizione";
@@ -61,7 +61,7 @@ export function useConfronto({ cfg, hasImportedCity, disposizioneCambiata, editM
     const cP = conta(pPrima), cD = conta(pDopo);
     const numeri = INITIAL_BUILDINGS
       .filter((b) => b.id !== opt.strada && (cD.get(b.id) ?? 0) !== (cP.get(b.id) ?? 0))
-      .map((b) => ({ nome: b.nome[uiLang], diff: (cD.get(b.id) ?? 0) - (cP.get(b.id) ?? 0) }));
+      .map((b) => ({ id: b.id, breve: t(b.shortNameKey, uiLang) as string, nome: b.nome[uiLang], colore: b.fill, diff: (cD.get(b.id) ?? 0) - (cP.get(b.id) ?? 0) }));
     const rupie5h = (l: Placement[]) => valuta5hDi(l, opt, INITIAL_BUILDINGS);
     // finché si costruiscono, le case nuove lunghe non danno né popolazione né valuta
     const inCorso = (p: Placement) => { const b = INITIAL_BUILDINGS.find((x) => x.id === p.buildingId); return statoDopo.get(p) === "nuovo" && !!b && b.pop > 0 && (b.tempo ?? 0) >= SUBITO; };

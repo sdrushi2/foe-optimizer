@@ -31,6 +31,14 @@ export function cx(...parts: Array<string | false | null | undefined>) {
   return parts.filter(Boolean).join(" ");
 }
 
+/** Semaforo del tempo (23/12/2026, utente): verde fino a 1 ora, giallo sotto le 5, arancione da 5 in su. */
+export const coloreTempo = (sec: number) => { const min = Math.round(sec / 60); return min <= 60 ? "text-green-300" : min < 300 ? "text-yellow-300" : "text-orange-400"; };
+
+/** Edificio in più o in meno, con lo sfondo del colore che ha sulla mappa (Soluzioni e Variazioni). */
+export function Pastiglia({ testo, nome, colore }: { testo: string; nome: string; colore: string }) {
+  return <span className="whitespace-nowrap rounded-sm px-1.5 text-[11px] leading-[17px] text-slate-100" style={{ backgroundColor: colore + "40" }} title={nome}>{testo}</span>;
+}
+
 /** Durata breve: 5s, 30m, 5h, 1h30m. */
 export const durata = (sec: number) => (sec < 60 ? `${sec}s` : sec < 3600 ? `${Math.round(sec / 60)}m`
   : `${Math.floor(sec / 3600)}h${Math.round((sec % 3600) / 60) ? `${Math.round((sec % 3600) / 60)}m` : ""}`);
