@@ -16,6 +16,12 @@ chiave. Se si contraddicono vince il codice, poi `docs/V2.md`, poi la skill.
 - **Mai commit né push**: li fa l'utente con GitHub Desktop. Non eliminare file senza chiedere.
 - Prima di modificare guarda `git status`: ci possono essere modifiche dell'utente non ancora salvate.
 
+## File grandi
+
+- Mai leggere per intero `docs/V2.md`, `src/App.tsx`, `src/data/ui-strings.ts`, i JSON delle città o i file
+  MainParser: cerca per parola chiave e leggi solo le righe che servono.
+- Tieni corto l'output dei comandi.
+
 ## Verifica, in proporzione alla modifica
 
 Una volta sola a fine richiesta, non dopo ogni ritocco.
@@ -28,6 +34,15 @@ Una volta sola a fine richiesta, non dopo ogni ritocco.
 - **Prova nella pagina** se cambia qualcosa di visibile o un comando. Per i ritocchi grafici basta che guardi l'utente.
 - **Prova in inglese** solo con testi nuovi o cambiati in spazi stretti, o con un pannello nuovo quando è finito.
 - `check-all.bat` lo lancia l'utente prima del commit: ha delle pause e rifà `npm ci`.
+
+## Prove nella pagina
+
+- Per insediamenti, Planner e tabelle usa uno script Playwright in Python, non il pannello del browser:
+  finestra 1700x1000, lingua italiana, import di una città vera da `D:\FOE\RECUPERO DATI`
+  (`input[type=file]` numero 1), poi premi i pulsanti, leggi i testi e gli errori della pagina e fai uno screenshot.
+- Prova sempre nell'insediamento dove è stato segnalato il problema, e di' se non è stato possibile.
+- Tieni gli script in `planner-test/prove`, fuori da git, e riusali.
+- Il pannello del browser va bene per i ritocchi grafici che guarda l'utente.
 
 ## Nello stesso giro
 

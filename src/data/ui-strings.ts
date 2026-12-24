@@ -793,8 +793,8 @@ const UI_STRINGS = {
   tenutoAria: { it: (n: string) => `Tieni ${n} in città`, en: (n: string) => `Keep ${n} in the city` },
   r2PiOttimizza: { it: (v: string) => `Ottimizza ${v.toLowerCase()}`, en: (v: string) => `Optimize ${v.toLowerCase()}` },
   r2PiOttimizzaTitle: {
-    it: "Cerca la disposizione con più rupie e meno strade: scegli prima nella legenda quante manifatture mettere, le residenze le aggiunge lui (solo quelle sbloccate). Propone una soluzione per ogni numero di strade e continua finché non premi Pausa",
-    en: "Looks for the layout with the most rupees and the fewest roads: first choose in the legend how many factories to place, it adds the residences itself (unlocked ones only). It suggests one solution for each number of roads and keeps going until you press Pause",
+    it: (v: string) => `Cerca la disposizione con più ${v.toLowerCase()} e meno strade: scegli prima nella legenda quante manifatture mettere, le residenze le aggiunge lui (solo quelle sbloccate). Propone una soluzione per ogni numero di strade e continua finché non premi Pausa`,
+    en: (v: string) => `Looks for the layout with the most ${v.toLowerCase()} and the fewest roads: first choose in the legend how many factories to place, it adds the residences itself (unlocked ones only). It suggests one solution for each number of roads and keeps going until you press Pause`,
   },
   // (30/11/2026) insediamenti senza strade (Polinesia)
   r2PiOttimizzaTitleSenzaStrade: {
@@ -818,12 +818,12 @@ const UI_STRINGS = {
   r2GrpOpzioniOtt: { it: "Opzioni", en: "Options" },
   r2PiBloccaAmbasciata: { it: "Blocca l'Ambasciata", en: "Lock the Embassy" },
   r2PiBloccaAmbasciataSi: {
-    it: "Acceso: Ottimizza rupie, Ottimizza diplomazia e Ultima missione lasciano l'Ambasciata dov'è (spostarla nel gioco è lungo e complicato). Clic per permettere di spostarla",
-    en: "On: Optimize rupees, Optimize diplomacy and Last mission leave the Embassy where it is (moving it in the game is long and complicated). Click to allow moving it",
+    it: "Acceso: gli ottimizzatori lasciano l'Ambasciata dov'è (spostarla nel gioco è lungo e complicato). Clic per permettere di spostarla",
+    en: "On: the optimizers leave the Embassy where it is (moving it in the game is long and complicated). Click to allow moving it",
   },
   r2PiBloccaAmbasciataNo: {
-    it: "Spento: Ottimizza rupie, Ottimizza diplomazia e Ultima missione possono spostare l'Ambasciata. Clic per tenerla ferma dov'è",
-    en: "Off: Optimize rupees, Optimize diplomacy and Last mission can move the Embassy. Click to keep it where it is",
+    it: "Spento: gli ottimizzatori possono spostare l'Ambasciata. Clic per tenerla ferma dov'è",
+    en: "Off: the optimizers can move the Embassy. Click to keep it where it is",
   },
   r2PiUnoAllaVolta: {
     it: "Un ottimizzatore alla volta: premi Reset per usare questo",

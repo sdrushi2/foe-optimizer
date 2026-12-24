@@ -1,5 +1,11 @@
 # Novità di FoE Optimizer
 
+## Versione 2.058 (25/12/2026)
+### Correzioni
+- Insediamenti: niente più soluzioni doppie nel riquadro Soluzioni
+
+---
+
 ## Versione 2.057 (24/12/2026)
 ### Aggiornamenti
 - Insediamenti: Aggiungi e Rimuovi espansioni restano aperti, per farne più di una di seguito

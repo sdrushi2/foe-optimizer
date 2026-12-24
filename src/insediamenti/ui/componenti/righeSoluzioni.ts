@@ -62,12 +62,25 @@ const minore = (a: number[], b: number[]) => { const i = a.findIndex((v, j) => v
 const confronta = (a: number[], b: number[]) => { const i = a.findIndex((v, j) => v !== b[j]); return i < 0 ? 0 : a[i]! - b[i]!; };
 
 /** Via le soluzioni che non sono migliori di un'altra in niente e sono peggiori in qualcosa (criteri: meno è
- *  meglio). Quella scelta resta sempre, per non farla sparire da sotto gli occhi. */
-function senzaDoppioni<T>(lista: T[], criteri: (x: T) => number[], scelta: (x: T) => boolean): T[] {
-  const c = lista.map(criteri);
+ *  meglio). Quella scelta resta sempre, per non farla sparire da sotto gli occhi.
+ *  (25/12/2026, utente) Di quelle pari in tutto e con gli stessi edifici (`conti`), solo disposti in modo diverso,
+ *  ne resta una: quella scelta o la prima della lista. */
+function senzaDoppioni<T>(tutte: T[], criteri: (x: T) => number[], conti: (x: T) => Conti, scelta: (x: T) => boolean): T[] {
+  const uniche = new Map<string, T>();
+  for (const x of tutte) {
+    const k = JSON.stringify([criteri(x), Object.entries(conti(x)).filter(([, n]) => n).sort(([a], [b]) => (a < b ? -1 : 1))]);
+    if (!uniche.has(k) || scelta(x)) uniche.set(k, x);
+  }
+  const lista = [...uniche.values()], c = lista.map(criteri);
   const batte = (a: number[], b: number[]) => a.every((v, j) => v <= b[j]!) && a.some((v, j) => v < b[j]!);
   return lista.filter((x, i) => scelta(x) || !c.some((a) => batte(a, c[i]!)));
 }
+
+const contaEdifici = (edifici: ReadonlyArray<{ id: string }>): Conti => {
+  const conti: Conti = {};
+  for (const e of edifici) conti[e.id] = (conti[e.id] ?? 0) + 1;
+  return conti;
+};
 
 function etichette({ buildings, uiLang }: Comuni) {
   const per = new Map(buildings.map((b) => [b.id, b]));
@@ -131,8 +144,7 @@ function righeProduzione(d: DatiProduzione): RigaSoluzione[] {
   // l'edificio nuovo più lungo
   const secondi = new Map(buildings.map((b) => [b.id, b.tempo ?? 0]));
   const piuLungo = (tt: Tentativo) => {
-    const n: Conti = {};
-    for (const x of tt.edifici) n[x.id] = (n[x.id] ?? 0) + 1;
+    const n = contaEdifici(tt.edifici);
     return Math.max(0, ...Object.keys(n).filter((id) => n[id]! > (prima.get(id)?.size ?? 0)).map((id) => secondi.get(id) ?? 0));
   };
   // (28/11/2026, utente) mai quelle che costano più di quanto c'è, né (se la mappa di adesso è
@@ -144,13 +156,12 @@ function righeProduzione(d: DatiProduzione): RigaSoluzione[] {
       return { tt, passi, tempo: passi ? passi.totale : piuLungo(tt), demolire: !!passi && (!passi.subito || passi.demoliti > 0), spesa: nuove(tt) * costo, lavori: lavoriDi(tt), scelta: d.tentativoScelto === (tt.lavori ?? tt.strade) };
     });
   // (08/12/2026, utente) ★ = più valuta, a parità meno strade e meno lavori: è sempre la prima
-  const righe = senzaDoppioni(tutte, (x) => [-prod5(x.tt.valutaOra), x.spesa, x.tempo, x.demolire ? 1 : 0, partenza ? totaleLavori(x.lavori) : 0, x.tt.ostacolo ? 1 : 0], (x) => x.scelta)
+  const righe = senzaDoppioni(tutte, (x) => [-prod5(x.tt.valutaOra), x.spesa, x.tempo, x.demolire ? 1 : 0, partenza ? totaleLavori(x.lavori) : 0, x.tt.ostacolo ? 1 : 0], (x) => contaEdifici(x.tt.edifici), (x) => x.scelta)
     .sort((x, y) => y.tt.valutaOra - x.tt.valutaOra || x.tt.strade - y.tt.strade || (x.tt.lavori ?? 0) - (y.tt.lavori ?? 0));
   const tipi = [...opt.residenze, ...opt.produttori];
   const colore = semaforo(righe.map((x) => x.tempo));
   return righe.map(({ tt, passi, tempo, demolire, spesa, lavori, scelta }, i) => {
-    const conti: Conti = {};
-    for (const e of tt.edifici) conti[e.id] = (conti[e.id] ?? 0) + 1;
+    const conti = contaEdifici(tt.edifici);
     const daFare = opt.strada ? nuove(tt) : 0;
     return {
       chiave: tt.strade + ":" + (tt.lavori ?? ""),
@@ -208,7 +219,7 @@ function righeDiplomazia(d: DatiDiplomazia): RigaSoluzione[] {
   const tempo = (tt: TentativoDipl) => (tt.attesa ?? 0) + (tt.ricostr ?? 0);
   const scelta = (tt: TentativoDipl) => d.sceltoDipl === chiaveTentativoDipl(tt);
   // la diplomazia in più della soglia non serve: non conta
-  const lista = senzaDoppioni(d.tentativiDipl, (tt) => [tt.attesa ?? 0, tt.ricostr ?? 0, totaleLavori(lavori(tt)), ...tipi.map((id) => tolti(tt, id))], scelta);
+  const lista = senzaDoppioni(d.tentativiDipl, (tt) => [tt.attesa ?? 0, tt.ricostr ?? 0, totaleLavori(lavori(tt)), ...tipi.map((id) => tolti(tt, id))], (tt) => tt.conti, scelta);
   // (05/12/2026, utente) ★ = Attesa + Ricostruzione più bassa, poi meno residenze grandi, meno manifatture e
   // meno lavori. (23/12/2026, utente) la ★ sempre in cima, poi per Attesa, Ricostruzione e Lavori
   const criteri = (tt: TentativoDipl) => [tempo(tt), tt.pesantiTolti, tt.mediTolti, tolti(tt, "manif"), totaleLavori(lavori(tt))];

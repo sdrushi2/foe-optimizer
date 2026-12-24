@@ -1,5 +1,11 @@
 # FoE Optimizer Changelog
 
+## Version 2.058 (25/12/2026)
+### Bug Fixes
+- Settlements: no more duplicate solutions in the Solutions panel
+
+---
+
 ## Version 2.057 (24/12/2026)
 ### Update
 - Settlements: Add and Remove expansions stay open, so you can do several in a row
