@@ -914,9 +914,11 @@ const UI_STRINGS = {
   confrontoPopLiberaSubito: { it: "Popolazione libera", en: "Free population" },
   // (23/12/2026, utente) soluzioni che contano su case nuove lunghe da costruire
   insPassoSubito: { it: "1. Subito", en: "1. Now" },
-  insPassoSubitoTitle: { it: (d: string) => `Quello che puoi costruire adesso: le case nuove danno popolazione solo fra ${d}. Le case col bordo giallo restano finché non sono pronte`, en: (d: string) => `What you can build now: the new houses give population only in ${d}. The houses with a yellow border stay until they are ready` },
+  insPassoSubitoTitle: { it: (d: string) => `Quello che puoi costruire adesso: le case nuove danno popolazione solo fra ${d}. Le case nuove devono toccare una strada finché non sono finite, poi si possono spostare. Quelle col bordo giallo restano finché non sono pronte`, en: (d: string) => `What you can build now: the new houses give population only in ${d}. New houses must touch a road until they are finished, then they can be moved. The ones with a yellow border stay until they are ready` },
   insPassoDopo: { it: (d: string) => `2. Dopo ${d}`, en: (d: string) => `2. After ${d}` },
-  insPassoDopoTitle: { it: (d: string) => `Quando le case nuove sono pronte (${d}): via le provvisorie e si completa la soluzione`, en: (d: string) => `When the new houses are ready (${d}): remove the temporary ones and complete the solution` },
+  insPassoDopoTitle: { it: (d: string) => `Quando le case nuove sono pronte (${d}): via le provvisorie, si sposta quello che serve e si completa la soluzione`, en: (d: string) => `When the new houses are ready (${d}): remove the temporary ones, move what is needed and complete the solution` },
+  insPassoSubitoUltimaTitle: { it: (d: string) => `Quello che puoi costruire adesso: gli edifici nuovi devono toccare una strada finché non sono finiti (${d}) e solo allora danno diplomazia e popolazione. Le case col bordo giallo sono provvisorie`, en: (d: string) => `What you can build now: new buildings must touch a road until they are finished (${d}), and only then do they give diplomacy and population. The houses with a yellow border are temporary` },
+  insPassoDopoUltimaTitle: { it: (d: string) => `Quando gli edifici nuovi sono pronti (${d}): via le case provvisorie, si spostano al loro posto e si completa la soluzione`, en: (d: string) => `When the new buildings are ready (${d}): remove the temporary houses, move them to their place and complete the solution` },
   insPassiNo: { it: (d: string) => `Non si può fare: la popolazione delle case nuove arriva solo dopo ${d}, e nel frattempo non basta in nessun modo`, en: (d: string) => `It cannot be done: the new houses give population only after ${d}, and meanwhile there is never enough` },
   insPassiDemolisci: { it: (n: number) => `Scomoda: la popolazione non basta, bisogna demolire per un po' ${n === 1 ? "un edificio che hai già" : `${n} edifici che hai già`}`, en: (n: number) => `Awkward: not enough population, you have to demolish ${n === 1 ? "a building you already have" : `${n} buildings you already have`} for a while` },
   insPassiRicostruisci: { it: (n: number) => (n === 1 ? "Fra i nuovi c'è l'edificio demolito nel primo passo, da ricostruire" : `Fra i nuovi ci sono i ${n} edifici demoliti nel primo passo, da ricostruire`), en: (n: number) => (n === 1 ? "The new ones include the building demolished in the first step, to rebuild" : `The new ones include the ${n} buildings demolished in the first step, to rebuild`) },
@@ -975,12 +977,17 @@ const UI_STRINGS = {
   insTempoSubito: { it: "subito", en: "now" },
   insTempoSubitoTitle: { it: "Niente da costruire: solo spostamenti", en: "Nothing to build: only moves" },
   insTempoProdTitle: { it: (tot: string, attesa: string) => `${tot} per finire tutto, in due passi: dopo ${attesa} le case nuove danno la popolazione per completare la soluzione`, en: (tot: string, attesa: string) => `${tot} to finish everything, in two steps: after ${attesa} the new houses give the population to complete the solution` },
+  insTempoUltimaTitle: { it: (tot: string, attesa: string) => `${tot} per finire tutto, in due passi: dopo ${attesa} gli edifici nuovi sono pronti, si spostano al loro posto e si completa la soluzione`, en: (tot: string, attesa: string) => `${tot} to finish everything, in two steps: after ${attesa} the new buildings are ready, you move them to their place and complete the solution` },
   insRicostruzione: { it: "Ricostruzione dopo", en: "Rebuild afterwards" },
   insRicostruzioneTitle: { it: "Quanto ci vorrà, raggiunta la tappa, a ricostruire quello che la soluzione toglie: prima le residenze, poi produttori e manifatture", en: "How long it will take, once the stage is reached, to rebuild what the solution removes: residences first, then producers and factories" },
   insUltimaTitolo: { it: (n: string) => `Ultima missione · ${n} di diplomazia`, en: (n: string) => `Last mission · ${n} diplomacy` },
   insUltimaNessuna: {
     it: "Nessuna soluzione: l'Ambasciata non entra da nessuna parte nello spazio di adesso.",
     en: "No solution: the Embassy doesn't fit anywhere in the current space.",
+  },
+  insUltimaNonCostruibile: {
+    it: "Nessuna soluzione si riesce a costruire partendo dalla città di adesso, nemmeno in due passi.",
+    en: "No solution can be built starting from the current city, not even in two steps.",
   },
   insUltimaSotto: {
     it: (n: string) => `Con lo spazio di adesso non si arriva a ${n}: questa è la diplomazia più alta trovata. Servono altre espansioni o meno ostacoli.`,

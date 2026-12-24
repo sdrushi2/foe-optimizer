@@ -32,6 +32,7 @@
  *
  * Modulo puro (nessun React): gira nel worker e nel banco di prova (node).
  */
+import type { Passi } from "../passi";
 import { diplomaziaDisposizione, posizioniAmbasciataDipl, type CatenaDipl, type Lavori } from "./diplomazia";
 
 export interface TipoUltima {
@@ -91,6 +92,9 @@ export interface SoluzioneUltima {
    *  (la costruzione più lunga fra i tipi che aumentano) e lavori (tolti, nuovi, spostati) */
   attesa?: number;
   lavori?: Lavori;
+  /** (24/12/2026, utente) come si costruisce partendo dalla città (passiUltima.ts, dal worker): null = tutto
+   *  subito, `subito` null = non si riesce; assente senza una città importata */
+  passi?: Passi | null;
 }
 
 const NODI_RIEMPITIVI = 3000;
@@ -461,16 +465,18 @@ function nucleoUltima(req: RichiestaUltima, progresso?: (s: SoluzioneUltima[]) =
 /** (20/12/2026) Unisce le soluzioni di più worker (ognuno con una parte delle posizioni): per ogni
  *  numero di primi grandi quella con meno secondi grandi (a parità, più diplomazia), la soluzione con
  *  l'attesa più corta (la più corta fra quelle trovate) e, se nessuno arriva alla soglia, quella con
- *  più diplomazia. Come `ultimaMissione` per un worker solo. */
+ *  più diplomazia. (24/12/2026) Prima di tutto quelle che si riescono a costruire. Come `ultimaMissione` per un worker solo. */
 export function unisciUltima(liste: SoluzioneUltima[][], soglia: number): SoluzioneUltima[] {
   let breve: SoluzioneUltima | null = null, massima: SoluzioneUltima | null = null;
   const perK = new Map<string, SoluzioneUltima>();
   const secondiDi = (s: SoluzioneUltima) => Number(s.chiave.slice(1));
+  const fattibile = (s: SoluzioneUltima) => !s.passi || !!s.passi.subito;
   for (const l of liste) for (const s of l) {
     if (s.chiave.startsWith("t")) {
       if (!breve || secondiDi(s) < secondiDi(breve) || (secondiDi(s) === secondiDi(breve) && s.diplomazia > breve.diplomazia)) breve = s;
     } else if (s.diplomazia >= soglia) {
       const p = perK.get(s.chiave);
+      if (p && fattibile(p) !== fattibile(s)) { if (fattibile(s)) perK.set(s.chiave, s); continue; }
       if (!p || s.secondi < p.secondi || (s.secondi === p.secondi && s.diplomazia > p.diplomazia)) perK.set(s.chiave, s);
     } else if (!massima || s.diplomazia > massima.diplomazia) massima = s;
   }

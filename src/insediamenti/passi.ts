@@ -6,6 +6,10 @@
  * vuote) case provvisorie, prima quelle vecchie e poi quelle che si costruiscono in pochi secondi. Se
  * serve spazio, anche le strade che portano solo agli edifici rimandati si mettono da parte. Se non basta
  * nemmeno rimandando tutto il nuovo, si demolisce per un po' qualche edificio che c'è già.
+ * (24/12/2026, utente) Regola del gioco: un edificio si costruisce solo se tocca una strada collegata per tutto il
+ * tempo; una volta finito, la casa dà popolazione anche staccata. Le case lunghe nuove che nella soluzione sono
+ * staccate stanno quindi su strada nel primo passo e si spostano nel secondo. Quelle da pochi secondi non contano:
+ * si costruiscono su una strada e si spostano subito.
  * Modulo puro (nessun React).
  */
 import { mulberry32 } from "./motori/comuni";
@@ -15,6 +19,10 @@ import type { Tentativo } from "./motori/produzione";
 export const SUBITO = 60;
 /** Combinazioni di edifici provate al massimo per ogni numero di rimandati, e incastri per ognuna. */
 const MAX_COMBINAZIONI = 250, INCASTRI = 16;
+/** Disposizioni provate per le case lunghe da tenere su strada. */
+const PROVE_SU_STRADA = 6;
+/** Ordini a caso provati per demolire meno possibile. */
+const ORDINI_A_CASO = 3;
 
 /** `strada`: per funzionare deve toccare una strada collegata; `valuta`: produce valuta. */
 export interface TipoPasso { id: string; w: number; h: number; pop: number; tempo: number; strada: boolean; valuta: boolean }
@@ -26,7 +34,8 @@ export interface Passi {
   /** (24/12/2026, utente) Secondi per finire tutto: attesa più l'edificio più lungo del secondo passo, o il
    *  più lungo del primo se dura di più. */
   totale: number;
-  /** Cosa costruire subito: i pezzi della soluzione (senza i rimandati) e le case provvisorie. null se
+  /** Cosa costruire subito: i pezzi della soluzione (senza i rimandati; le case lunghe nuove sempre su strada,
+   *  anche se poi vanno altrove) e le case provvisorie. null se
    *  non ci si arriva in nessun modo. */
   subito: { pezzi: PezzoPasso[]; provvisorie: PezzoPasso[] } | null;
   /** Edifici che ci sono già da demolire nel primo passo e ricostruire nel secondo (con `veloce` basta
@@ -128,18 +137,47 @@ export function calcolaPassi(prima: ReadonlyArray<{ id: string; row: number; col
     for (let j = 0; j < p.w; j++) { if (p.row > 0) out.push((p.row - 1) * colonne + p.col + j); if (p.row + p.h < righe) out.push((p.row + p.h) * colonne + p.col + j); }
     return out;
   };
+  const amb = dopo.find((p) => p.id === idAmbasciata), perCasella = new Map(strade.map((q) => [q.row * colonne + q.col, q]));
+  const rete = (senza_: ReadonlySet<PezzoPasso>) => {
+    const viste = new Set<number>(), coda = amb ? intorno(amb) : [];
+    while (coda.length) { const k = coda.pop()!, q = perCasella.get(k); if (!q || viste.has(k) || senza_.has(q)) continue; viste.add(k); coda.push(...intorno(q)); }
+    return viste;
+  };
+  const tutta = rete(new Set());
+  const collegato = (p: PezzoPasso) => intorno(p).some((k) => tutta.has(k));
+  // case lunghe nuove che nella soluzione sono staccate: quelle già costruite possono cedere il posto su strada
+  const daCostruire: PezzoPasso[] = [];
+  if (idStrada) for (const t of lente) {
+    if (!t.strada) continue;
+    const sue = dopo.filter((p) => p.id === t.id), staccate = sue.filter((p) => !collegato(p)).sort((a, b) => Number(qui.has(`${a.id}:${a.row}:${a.col}`)) - Number(qui.has(`${b.id}:${b.row}:${b.col}`)));
+    daCostruire.push(...staccate.slice(0, Math.max(0, nuovi(t.id) - (sue.length - staccate.length))));
+  }
+  daCostruire.sort((a, b) => b.w * b.h - a.w * a.h);
+  /** Mette le case da costruire nelle caselle libere di `g` che toccano una strada (segnandole); null se non ci stanno. */
+  const suStrada = (g: Uint8Array, prova: number): PezzoPasso[] | null => {
+    const messe: PezzoPasso[] = [];
+    for (const casa of daCostruire) {
+      let scelta: PezzoPasso | null = null, voto = -Infinity;
+      for (let row = 0; row + casa.h <= righe; row++) for (let col = 0; col + casa.w <= colonne; col++) {
+        const p = { ...casa, row, col };
+        let vuoto = true;
+        for (let i = 0; i < p.h && vuoto; i++) for (let j = 0; j < p.w; j++) if (g[(row + i) * colonne + col + j]) { vuoto = false; break; }
+        if (!vuoto || !collegato(p)) continue;
+        // il posto più chiuso; dalla seconda prova anche a caso
+        const v = intorno(p).reduce((n, k) => n + (g[k] === 0 ? 0 : 1), 0) + (prova ? rnd() * 6 : 0);
+        if (v > voto) { voto = v; scelta = p; }
+      }
+      if (!scelta) return null;
+      segna(g, scelta, 1);
+      messe.push(scelta);
+    }
+    return messe;
+  };
   /** Le strade senza le quali gli altri edifici restano tutti collegati come nella soluzione. */
-  const inutili = (via: ReadonlySet<PezzoPasso>): PezzoPasso[] => {
-    const amb = dopo.find((p) => p.id === idAmbasciata);
+  const inutili = (via: ReadonlySet<PezzoPasso>, inCorso: readonly PezzoPasso[]): PezzoPasso[] => {
     if (!amb || !strade.length) return [];
-    const perCasella = new Map(strade.map((q) => [q.row * colonne + q.col, q]));
-    const rete = (senza_: ReadonlySet<PezzoPasso>) => {
-      const viste = new Set<number>(), coda = intorno(amb);
-      while (coda.length) { const k = coda.pop()!, q = perCasella.get(k); if (!q || viste.has(k) || senza_.has(q)) continue; viste.add(k); coda.push(...intorno(q)); }
-      return viste;
-    };
-    const tolte = new Set<PezzoPasso>(), tutta = rete(tolte);
-    const collegati = dopo.filter((p) => tipi.get(p.id)?.strada && !via.has(p)).map(intorno).filter((l) => l.some((k) => tutta.has(k)));
+    const tolte = new Set<PezzoPasso>();
+    const collegati = [...dopo.filter((p) => tipi.get(p.id)?.strada && !via.has(p)), ...inCorso].map(intorno).filter((l) => l.some((k) => tutta.has(k)));
     for (let cambia = true; cambia;) {
       cambia = false;
       for (const q of strade) {
@@ -157,8 +195,9 @@ export function calcolaPassi(prima: ReadonlyArray<{ id: string; row: number; col
   // meno edifici rimandati possibile; a parità meno lavori per le case provvisorie
   type Primo = { pezzi: PezzoPasso[]; provvisorie: PezzoPasso[]; lavori: number };
   /** Il miglior primo passo rimandando `n` pezzi di `lista` più quelli `sempre`. `costo`: quanto pesa
-   *  rimandare un pezzo (vince prima il costo più basso, poi meno lavori). */
-  const conRimandati = (lista: readonly PezzoPasso[], n: number, sempre: readonly PezzoPasso[], costo: (p: PezzoPasso) => number): (Primo & { via: PezzoPasso[] }) | null => {
+   *  rimandare un pezzo (vince prima il costo più basso, poi meno lavori). `cantieri`: false se le case lunghe
+   *  staccate non si costruiranno (basta un passo). */
+  const conRimandati = (lista: readonly PezzoPasso[], n: number, sempre: readonly PezzoPasso[], costo: (p: PezzoPasso) => number, cantieri = true): (Primo & { via: PezzoPasso[] }) | null => {
     let scelto: (Primo & { via: PezzoPasso[]; costo: number }) | null = null, provate = 0;
     const tieni = (x: Primo, via: PezzoPasso[]) => {
       const k = via.reduce((t, p) => t + costo(p), 0);
@@ -166,31 +205,37 @@ export function calcolaPassi(prima: ReadonlyArray<{ id: string; row: number; col
     };
     const prova = (scelti: PezzoPasso[]) => {
       provate++;
-      const via = new Set([...sempre, ...scelti]);
+      const via = new Set([...sempre, ...scelti]), daSpostare = cantieri ? daCostruire : [];
       let serve = -senza, spazio = vuoteBase;
       for (const p of via) { serve += tipi.get(p.id)!.pop; spazio += p.w * p.h; }
-      const restanti = dopo.filter((p) => !via.has(p));
-      if (serve <= 0) { tieni({ pezzi: restanti, provvisorie: [], lavori: 0 }, scelti); return; }
-      const g = base.slice();
-      for (const p of via) segna(g, p, 0);
-      if (spazio * densita >= serve) {
-        const r1 = incastra(g, serve);
-        if (r1) { tieni({ pezzi: restanti, provvisorie: r1.pezzi, lavori: r1.lavori }, scelti); return; }
+      const restanti = dopo.filter((p) => !via.has(p) && !daSpostare.includes(p));
+      for (let prova = 0; prova < (daSpostare.length ? PROVE_SU_STRADA : 1); prova++) {
+        const g = base.slice();
+        for (const p of [...via, ...daSpostare]) segna(g, p, 0);
+        const inCorso = daSpostare.length ? suStrada(g, prova) : [];
+        if (!inCorso) return;
+        const pezziOra = [...restanti, ...inCorso];
+        if (serve <= 0) { tieni({ pezzi: pezziOra, provvisorie: [], lavori: 0 }, scelti); return; }
+        if (spazio * densita >= serve) {
+          const r1 = incastra(g, serve);
+          if (r1) { tieni({ pezzi: pezziOra, provvisorie: r1.pezzi, lavori: r1.lavori }, scelti); return; }
+        }
+        // con le strade inutili da parte: poi tornano al loro posto se è rimasto libero, altrimenti nelle caselle vuote
+        const sciolte = inutili(new Set([...via, ...daSpostare]), inCorso);
+        if (!sciolte.length || (spazio + sciolte.length) * densita < serve) continue;
+        for (const q of sciolte) segna(g, q, 0);
+        const r2 = incastra(g, serve);
+        if (!r2) continue;
+        for (const p of r2.pezzi) segna(g, p, 1);
+        const spostate = new Set(sciolte.filter((q) => g[q.row * colonne + q.col]));
+        for (const q of sciolte) if (!spostate.has(q)) segna(g, q, 1);
+        let daPosare = stradePrima - (strade.length - spostate.size);
+        const pezzi = pezziOra.filter((p) => !spostate.has(p));
+        for (let k = 0; k < g.length && daPosare > 0; k++) if (!g[k]) { g[k] = 1; pezzi.push({ id: idStrada!, row: Math.floor(k / colonne), col: k % colonne, w: 1, h: 1 }); daPosare--; }
+        if (daPosare > 0) continue;
+        tieni({ pezzi, provvisorie: r2.pezzi, lavori: r2.lavori + spostate.size }, scelti);
+        return;
       }
-      // con le strade inutili da parte: poi tornano al loro posto se è rimasto libero, altrimenti nelle caselle vuote
-      const sciolte = inutili(via);
-      if (!sciolte.length || (spazio + sciolte.length) * densita < serve) return;
-      for (const q of sciolte) segna(g, q, 0);
-      const r2 = incastra(g, serve);
-      if (!r2) return;
-      for (const p of r2.pezzi) segna(g, p, 1);
-      const spostate = new Set(sciolte.filter((q) => g[q.row * colonne + q.col]));
-      for (const q of sciolte) if (!spostate.has(q)) segna(g, q, 1);
-      let daPosare = stradePrima - (strade.length - spostate.size);
-      const pezzi = restanti.filter((p) => !spostate.has(p));
-      for (let k = 0; k < g.length && daPosare > 0; k++) if (!g[k]) { g[k] = 1; pezzi.push({ id: idStrada!, row: Math.floor(k / colonne), col: k % colonne, w: 1, h: 1 }); daPosare--; }
-      if (daPosare > 0) return;
-      tieni({ pezzi, provvisorie: r2.pezzi, lavori: r2.lavori + spostate.size }, scelti);
     };
     const combina = (da: number, via: PezzoPasso[]) => {
       if (via.length === n) { prova(via); return; }
@@ -215,7 +260,7 @@ export function calcolaPassi(prima: ReadonlyArray<{ id: string; row: number; col
     for (const soglia of [-1, ...new Set(candidati.map(tempo).sort((a, b) => a - b))]) {
       const rapidi = candidati.filter((p) => tempo(p) <= soglia);
       // se non basta rimandarli tutti è inutile provare con meno
-      const tutti = conRimandati(rapidi, rapidi.length, sempre, zero);
+      const tutti = conRimandati(rapidi, rapidi.length, sempre, zero, soglia >= 0 || sempre.length > 0);
       if (!tutti) continue;
       const totale = totaleCon([...sempre, ...rapidi]);
       const passi = (x: Primo, via: readonly PezzoPasso[]): Passi => ({ attesa, totale: totaleCon([...sempre, ...via]), subito: { pezzi: x.pezzi, provvisorie: x.provvisorie }, demoliti: sempre.length, rimandati: via.length });
@@ -236,41 +281,56 @@ export function calcolaPassi(prima: ReadonlyArray<{ id: string; row: number; col
   // produce valuta per ultimo), poi i più rapidi da ricostruire
   const nuovo = new Set(candidati), costo = (p: PezzoPasso) => { const t = tipi.get(p.id)!; return t.tempo + (t.valuta ? 1e7 : 0); };
   const esistenti = dopo.filter((p) => (tipi.get(p.id)?.pop ?? 0) < 0 && !nuovo.has(p)).sort((a, b) => costo(a) - costo(b));
-  // (24/12/2026) dal gruppo che si ricostruisce prima: il primo che basta, e fra quelli il meno possibile
-  for (let fine = 1; fine <= esistenti.length; fine++) {
-    if (fine < esistenti.length && costo(esistenti[fine]!) === costo(esistenti[fine - 1]!)) continue;
-    const gruppo = esistenti.slice(0, fine), tutto = conRimandati(gruppo, fine, candidati, costo);
-    if (!tutto) continue;
-    const insieme = rimanda(tutto.via);
-    if (!veloce && insieme) for (let n = 1; n < fine; n++) {
-      const x = conRimandati(gruppo, n, candidati, costo), passi = x && rimanda(x.via);
-      if (passi && passi.totale <= insieme.totale) return passi;
+  // (anche con `veloce`: il numero di demolizioni cambia il tempo, e tabella e mappa devono dire lo stesso).
+  // Si parte da tutti demoliti e si rimette a posto ogni edificio che può restare, in più ordini
+  const basta = (via: readonly PezzoPasso[]) => !!conRimandati(via, via.length, candidati, zero);
+  if (esistenti.length && basta(esistenti)) {
+    const area = (p: PezzoPasso) => p.w * p.h, somma = (l: readonly PezzoPasso[]) => l.reduce((n, p) => n + costo(p), 0);
+    const ordini = [[...esistenti].reverse(), [...esistenti].sort((a, b) => area(a) - area(b)), ...Array.from({ length: ORDINI_A_CASO }, () => esistenti.map((p) => ({ p, k: rnd() })).sort((a, b) => a.k - b.k).map(({ p }) => p))];
+    let meno = esistenti;
+    for (const ordine of ordini) {
+      let via = esistenti;
+      for (const p of ordine) { const senzaP = via.filter((q) => q !== p); if (basta(senzaP)) via = senzaP; }
+      if (via.length < meno.length || (via.length === meno.length && somma(via) < somma(meno))) meno = via;
     }
-    return insieme;
+    const passi = rimanda(meno) ?? rimanda(esistenti);
+    if (passi) return passi;
   }
   return { attesa, totale: totaleCon(candidati), subito: null, demoliti: 0, rimandati: candidati.length };
+}
+
+/** Produzione vera di una disposizione: anche le strade che avanzano, messe in caselle vuote, possono collegare
+ *  una casa che il motore contava come staccata. Senza strade (`conStrade` false) conta tutto. `valutaOra(id)`: valuta all'ora di un tipo. */
+export function conProduzioneVera(tt: Tentativo, ambasciata: { w: number; h: number }, colonne: number, conStrade: boolean, valutaOra: (id: string) => number): Tentativo {
+  const intorno = (p: { row: number; col: number; w: number; h: number }) => {
+    const out: number[] = [];
+    for (let i = 0; i < p.h; i++) { if (p.col > 0) out.push((p.row + i) * colonne + p.col - 1); if (p.col + p.w < colonne) out.push((p.row + i) * colonne + p.col + p.w); }
+    for (let j = 0; j < p.w; j++) out.push((p.row - 1) * colonne + p.col + j, (p.row + p.h) * colonne + p.col + j);
+    return out;
+  };
+  const perCasella = new Map([...tt.celleStrada, ...tt.parcheggiate].map((q) => [q.row * colonne + q.col, q]));
+  const rete = new Set<number>(), coda = intorno({ ...tt.ambasciata, ...ambasciata });
+  while (coda.length) { const k = coda.pop()!, q = perCasella.get(k); if (!q || rete.has(k)) continue; rete.add(k); coda.push(...intorno({ ...q, w: 1, h: 1 })); }
+  const collegate: Record<string, number> = {};
+  let ora = 0;
+  const edifici = tt.edifici.map((e) => {
+    const collegato = !conStrade || intorno(e).some((k) => rete.has(k)), v = collegato ? valutaOra(e.id) : 0;
+    if (v > 0) { ora += v; collegate[e.id] = (collegate[e.id] ?? 0) + 1; }
+    return { ...e, collegato };
+  });
+  const strade = [...perCasella].map(([k, q]) => ({ q, su: rete.has(k) }));
+  return { ...tt, edifici, collegate, valutaOra: ora, celleStrada: strade.filter((x) => x.su).map((x) => x.q), parcheggiate: strade.filter((x) => !x.su).map((x) => x.q) };
 }
 
 /**
  * (24/12/2026, utente) Se nel secondo passo resterebbero solo le case provvisorie da togliere, quel passo
  * non serve: le case restano dove sono e la soluzione si fa tutta subito. Con loro la popolazione basta
  * anche senza le case lunghe nuove, quindi quelle che non toccano una strada (non producono) non si
- * costruiscono nemmeno. null se il secondo passo serve davvero. `valutaOra(id)`: valuta all'ora di un tipo.
+ * costruiscono nemmeno. null se il secondo passo serve davvero.
  */
-export function inUnPasso(tt: Tentativo, passi: Passi, prima: ReadonlyArray<{ id: string }>, tipi: ReadonlyMap<string, TipoPasso>, colonne: number,
-  idAmbasciata: string, idStrada: string | undefined, valutaOra: (id: string) => number): Tentativo | null {
+export function inUnPasso(tt: Tentativo, passi: Passi, prima: ReadonlyArray<{ id: string }>, tipi: ReadonlyMap<string, TipoPasso>, idStrada: string | undefined): Tentativo | null {
   if (!passi.subito || passi.rimandati || passi.demoliti) return null;
   const { pezzi, provvisorie } = passi.subito;
-  const intorno = (p: PezzoPasso) => {
-    const out: number[] = [];
-    for (let i = 0; i < p.h; i++) { if (p.col > 0) out.push((p.row + i) * colonne + p.col - 1); if (p.col + p.w < colonne) out.push((p.row + i) * colonne + p.col + p.w); }
-    for (let j = 0; j < p.w; j++) out.push((p.row - 1) * colonne + p.col + j, (p.row + p.h) * colonne + p.col + j);
-    return out;
-  };
-  const strade = pezzi.filter((p) => p.id === idStrada), perCasella = new Map(strade.map((q) => [q.row * colonne + q.col, q]));
-  const rete = new Set<number>(), coda = pezzi.filter((p) => p.id === idAmbasciata).flatMap(intorno);
-  while (coda.length) { const k = coda.pop()!, q = perCasella.get(k); if (!q || rete.has(k)) continue; rete.add(k); coda.push(...intorno(q)); }
-
   const inPiu = new Map<string, number>();
   for (const x of tt.edifici) inPiu.set(x.id, (inPiu.get(x.id) ?? 0) + 1);
   for (const x of prima) if (inPiu.has(x.id)) inPiu.set(x.id, inPiu.get(x.id)! - 1);
@@ -280,14 +340,7 @@ export function inUnPasso(tt: Tentativo, passi: Passi, prima: ReadonlyArray<{ id
     inPiu.set(x.id, inPiu.get(x.id)! - 1);
     return false;
   });
-  const collegate = { ...tt.collegate };
-  let ora = tt.valutaOra;
-  for (const p of provvisorie) {
-    const collegato = !idStrada || intorno(p).some((k) => rete.has(k));
-    edifici.push({ ...p, collegato });
-    if (collegato && valutaOra(p.id) > 0) { ora += valutaOra(p.id); collegate[p.id] = (collegate[p.id] ?? 0) + 1; }
-  }
-  const casella = (q: PezzoPasso) => ({ row: q.row, col: q.col }), nellaRete = (q: PezzoPasso) => rete.has(q.row * colonne + q.col);
-  return { ...tt, edifici, collegate, valutaOra: ora, popolazione: edifici.reduce((n, x) => n + (tipi.get(x.id)?.pop ?? 0), 0),
-    celleStrada: strade.filter(nellaRete).map(casella), parcheggiate: strade.filter((q) => !nellaRete(q)).map(casella) };
+  edifici.push(...provvisorie.map((p) => ({ ...p, collegato: !idStrada })));
+  return { ...tt, edifici, popolazione: edifici.reduce((n, x) => n + (tipi.get(x.id)?.pop ?? 0), 0),
+    celleStrada: pezzi.filter((p) => p.id === idStrada).map((q) => ({ row: q.row, col: q.col })), parcheggiate: [] };
 }

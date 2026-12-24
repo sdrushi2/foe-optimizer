@@ -1,12 +1,13 @@
 // Ottimizzatori dell'insediamento (rupie e diplomazia): stato, worker, pausa e ripresa, soluzioni (28/11/2026, tolto da PlannerInsediamento.tsx)
 import LavoratoreDiplomazia from "../../motori/lavoratoreDiplomazia?worker&inline";
 import { type Baseline, type EditMode, type BuildingType, type Placement, cellKey, storageCell } from "../../griglia";
-import { accoppiaOstacoli } from "../ConfrontoMappe";
+import { accoppiaOstacoli, confrontaDisposizioni } from "../ConfrontoMappe";
 import { ID_MUNICIPIO, nonCollegati, valutaOraDi } from "../../disposizione";
 import LavoratoreProduzione from "../../motori/lavoratoreProduzione?worker&inline";
 import LavoratoreUltima from "../../motori/lavoratoreUltima?worker&inline";
 import { type RichiestaUltima, type SoluzioneUltima, type TipoUltima, unisciUltima } from "../../motori/ultimaMissione";
-import { type Passi, SUBITO, calcolaPassi, inUnPasso } from "../../passi";
+import type { CittaUltima } from "../../motori/lavoratoreUltima";
+import { type Passi, SUBITO, calcolaPassi, conProduzioneVera, inUnPasso } from "../../passi";
 import type { ConfigInsediamento } from "../../registro";
 import { type Dispatch, type SetStateAction, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { t, type UiLang } from "../../../data/ui-strings";
@@ -319,8 +320,9 @@ export function useOttimizzatori({ cfg, sbloccato, escluso, tenuto, buildings, g
     const tolto = new Set(tt.ostacolo?.map(chiaveCasella));
     const libera = (r: number, col: number) => { const k = cellKey(storageCell(r, col)); return !!gridMask[r]?.[col] && (!ostacoliVeri.has(k) || tolto.has(k)); };
     const passi = calcolaPassi(prima, dopo, tipi, gridRows, gridCols, libera, rapide, ID_MUNICIPIO, opt.strada, veloce);
-    const unico = passi && inUnPasso(tt, passi, prima, tipi, gridCols, ID_MUNICIPIO, opt.strada, (id) => { const b = buildings.find((x) => x.id === id); return b ? valutaOraDi(b) : 0; });
-    return unico ? { tt: unico, passi: null } : { tt, passi };
+    const unico = passi && inUnPasso(tt, passi, prima, tipi, opt.strada), finale = unico ?? tt;
+    const valuta = new Map(buildings.map((b) => [b.id, valutaOraDi(b)]));
+    return { tt: conProduzioneVera(finale, { w: MUNICIPIO.width, h: MUNICIPIO.height }, gridCols, !!opt.strada, (id) => valuta.get(id) ?? 0), passi: unico ? null : passi };
   };
   // per la tabella: i conti di una soluzione già vista non si rifanno (arrivano copie nuove a ogni avviso)
   const attese = useMemo(() => new Map<string, { tt: Tentativo; passi: Passi | null }>(), [baseline, cfg, sbloccato, escluso, ostacoliVeri, gridMask]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -330,6 +332,25 @@ export function useOttimizzatori({ cfg, sbloccato, escluso, tenuto, buildings, g
     let a = attese.get(k);
     if (a === undefined) attese.set(k, (a = passiDi(tt, true)));
     return a;
+  };
+  /** Tipi che non si costruiscono in pochi secondi. */
+  const lunghi = useMemo(() => new Set(buildings.filter((b) => (b.tempo ?? 0) >= SUBITO).map((b) => b.id)), [buildings]);
+  /** (24/12/2026, utente) Spostamenti in più per demolire edifici staccati al posto di quelli che producono:
+   *  si aggiungono ai lavori contati dai motori, che non li distinguono. */
+  const scambiFatti = useMemo(() => new Map<string, number>(), [baseline, cfg, gridMask]); // eslint-disable-line react-hooks/exhaustive-deps
+  const scambiDi = (s: { ambasciata: { row: number; col: number }; edifici: ReadonlyArray<{ id: string; row: number; col: number; w: number; h: number }>; strade: ReadonlyArray<{ row: number; col: number }> }): number => {
+    const opt = cfg.ottimizzatore;
+    if (!opt?.strada || !hasImportedCity) return 0;
+    const pl: Placement[] = [{ buildingId: ID_MUNICIPIO, ...s.ambasciata, w: MUNICIPIO.width, h: MUNICIPIO.height }, ...s.strade.map((q) => ({ buildingId: opt.strada!, row: q.row, col: q.col, w: 1, h: 1 })),
+      ...s.edifici.map((e) => ({ buildingId: e.id, row: e.row, col: e.col, w: e.w, h: e.h }))];
+    const k = pl.map((p) => p.buildingId + p.row + "," + p.col).join(";");
+    let n = scambiFatti.get(k);
+    if (n === undefined) {
+      const prima = baseline.placements;
+      n = confrontaDisposizioni(prima.map((p) => ({ p, r: p.row + scartoGioco.row, c: p.col + scartoGioco.col })), pl.map((p) => ({ p, r: p.row, c: p.col })), nonCollegati(prima, opt), nonCollegati(pl, opt), lunghi).scambi;
+      scambiFatti.set(k, n);
+    }
+    return n;
   };
   /** Mostra un tentativo sulla mappa (come un Risolvi: Annulla torna all'import). */
   const applicaTentativo = (tt: Tentativo) => {
@@ -555,6 +576,11 @@ export function useOttimizzatori({ cfg, sbloccato, escluso, tenuto, buildings, g
     const contiOra: Record<string, number> = {};
     for (const p of ora) contiOra[p.id] = (contiOra[p.id] ?? 0) + 1;
     const tempoDi = new Map(buildings.map((b) => [b.id, b.tempo ?? 0]));
+    // (24/12/2026, utente) gli edifici nuovi lunghi si costruiscono su strada: i due passi li calcola il worker
+    const citta: CittaUltima | undefined = hasImportedCity ? {
+      prima: baseline.placements.filter((p) => p.buildingId !== ID_MUNICIPIO).map((p) => ({ id: p.buildingId, row: p.row + scartoGioco.row, col: p.col + scartoGioco.col })),
+      rapide: buildings.filter((b) => opt.residenze.includes(b.id) && (b.tempo ?? 0) < SUBITO).map((b) => b.id), idAmbasciata: ID_MUNICIPIO, idStrada: opt.strada,
+    } : undefined;
     const conAttesa = (s: SoluzioneUltima): SoluzioneUltima => {
       let attesa = 0;
       for (const [id, n] of Object.entries(s.conti)) if (id !== opt.strada && n > (contiOra[id] ?? 0)) attesa = Math.max(attesa, tempoDi.get(id) ?? 0);
@@ -580,7 +606,7 @@ export function useOttimizzatori({ cfg, sbloccato, escluso, tenuto, buildings, g
         if (e.data.tipo === "fine" && ++finiti === quanti) fermaOttimizzatore();
       };
       w.onerror = () => { if (++finiti === quanti) fermaOttimizzatore(); };
-      w.postMessage({ ...req, posizioni: posizioni.filter((_, j) => j % quanti === i) });
+      w.postMessage({ ...req, citta, posizioni: posizioni.filter((_, j) => j % quanti === i) });
       return w;
     });
   };
@@ -596,6 +622,7 @@ export function useOttimizzatori({ cfg, sbloccato, escluso, tenuto, buildings, g
     const nb = buildings.map((b) => ({ ...b, count: conti.get(b.id) ?? 0 }));
     setBuildings(nb);
     setPlacements(pl);
+    setPassiScelti({ finale: pl, passi: sol.passi ?? null });
     setUltima((u) => (u ? { ...u, scelta: sol.chiave } : u));
   };
 
@@ -632,6 +659,7 @@ export function useOttimizzatori({ cfg, sbloccato, escluso, tenuto, buildings, g
     cambiaTogliOstacolo: () => setTogliOstacolo((v) => !v),
     conOstacoli: pezziOstacolo.length > 0,
     versioneDi,
+    scambiDi,
     passiScelti: passiScelti?.finale === placements ? passiScelti.passi : null,
     avviaDiplomazia,
     puoRiprendereDipl,

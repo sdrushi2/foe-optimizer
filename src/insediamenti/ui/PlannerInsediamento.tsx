@@ -278,7 +278,7 @@ const PlannerInsediamento = forwardRef<PlannerInsediamentoHandle, PlannerInsedia
     const pos = Array.from(buildUnlockedBlockSet(baseline.expansions)).map(parseBlockKey);
     return { row: (Math.min(...pos.map((b) => b.row)) - minUnlockedBlockRow) * BLOCK_SIZE, col: (Math.min(...pos.map((b) => b.col)) - minUnlockedBlockCol) * BLOCK_SIZE };
   }, [baseline, buildUnlockedBlockSet, minUnlockedBlockRow, minUnlockedBlockCol]);
-  const { togliOstacolo, cambiaTogliOstacolo, conOstacoli, versioneDi, passiScelti, ottimizzatoreUsato, tentativi, tentativoScelto, ottimizzando, secondiOtt, partenzaOtt, modoOtt, ambasciataBloccata, cambiaSpostaAmbasciata, tentativiDipl, sceltoDipl, partenzaDipl, livelliDipl, soglieDipl, livelliSbloccati, sogliaDipl, fermaOttimizzatore, avviaOttimizzatore, puoContinuare, applicaTentativo, avviaDiplomazia, puoRiprendereDipl, azzeraOttimizzatori, applicaDiplomazia, cambiaSogliaDipl, avviaUltima, ultima, applicaUltima } = useOttimizzatori({ cfg, sbloccato, escluso, tenuto, buildings, gridRows, gridCols, gridMask, obstacles, MUNICIPIO, baseline, scartoGioco, placements, saldoValuta, costiValuta, editMode, scollegati, setBuildings, setPlacements, setObstacles, totalDiplomazia, hasImportedCity, setImportMessage, uiLang });
+  const { togliOstacolo, cambiaTogliOstacolo, conOstacoli, scambiDi, versioneDi, passiScelti, ottimizzatoreUsato, tentativi, tentativoScelto, ottimizzando, secondiOtt, partenzaOtt, modoOtt, ambasciataBloccata, cambiaSpostaAmbasciata, tentativiDipl, sceltoDipl, partenzaDipl, livelliDipl, soglieDipl, livelliSbloccati, sogliaDipl, fermaOttimizzatore, avviaOttimizzatore, puoContinuare, applicaTentativo, avviaDiplomazia, puoRiprendereDipl, azzeraOttimizzatori, applicaDiplomazia, cambiaSogliaDipl, avviaUltima, ultima, applicaUltima } = useOttimizzatori({ cfg, sbloccato, escluso, tenuto, buildings, gridRows, gridCols, gridMask, obstacles, MUNICIPIO, baseline, scartoGioco, placements, saldoValuta, costiValuta, editMode, scollegati, setBuildings, setPlacements, setObstacles, totalDiplomazia, hasImportedCity, setImportMessage, uiLang });
   const { annulla, reset } = useImport({ uiLang, setImportMessage, cfg, buildings, MUNICIPIO, MUNICIPIO_INITIAL_PLACEMENT, setBuildings, setExpansions, setObstacles, setPlacements, setEditMode, setImportedExpansions, setImportedObstacleCells, setBaseline, setHasImportedCity, azzeraOttimizzatori, setMondo, setSaldoValuta, INITIAL_BUILDINGS, setCostiValuta, setSblocchi, ref, hasChangesFromBaseline, mondo, ottimizzando, saldoValuta, costiValuta, sblocchi, placements, obstacles, expansions, importedExpansions, importedObstacleCells, baseline, hasImportedCity, importMessage, INITIAL_PLACEMENTS });
   // (23/12/2026, utente) soluzione in due passi: "1. Subito" e "2. Dopo 5h" sopra la mappa nuova
   const [passo, setPasso] = useState<1 | 2>(1);
@@ -296,7 +296,7 @@ const PlannerInsediamento = forwardRef<PlannerInsediamentoHandle, PlannerInsedia
     if (appenaScelta.current) appenaScelta.current = false;
     else setMappaDellaRiga(false);
   }, [placements]);
-  const riquadro = riquadroSoluzioni({ applicaDiplomazia, applicaTentativo, applicaUltima, versioneDi, baseline, buildings, cfg, costiValuta, modoOtt, ottimizzando, partenzaDipl, partenzaOtt, puoContinuare, puoRiprendereDipl, saldoValuta, sceltoDipl, sogliaDipl, tentativi, tentativiDipl, tentativoScelto, uiLang, ultima });
+  const riquadro = riquadroSoluzioni({ applicaDiplomazia, applicaTentativo, applicaUltima, scambiDi, versioneDi, baseline, buildings, cfg, costiValuta, modoOtt, ottimizzando, partenzaDipl, partenzaOtt, puoContinuare, puoRiprendereDipl, saldoValuta, sceltoDipl, sogliaDipl, tentativi, tentativiDipl, tentativoScelto, uiLang, ultima });
   const rigaScelta = (mappaDellaRiga && riquadro?.righe.find((r) => r.scelta)) || null;
   const { confronto } = useConfronto({ expansions, passi, cfg, hasImportedCity, disposizioneCambiata, editMode, buildUnlockedBlockSet, baseline, BASE_BLOCK_ROWS, BASE_BLOCK_COLS, placements, minUnlockedBlockRow, minUnlockedBlockCol, INITIAL_BUILDINGS, uiLang, obstacles, costiValuta });
 
@@ -367,7 +367,7 @@ const PlannerInsediamento = forwardRef<PlannerInsediamentoHandle, PlannerInsedia
           {confronto && (passi && passiScelti ? (
             <div className="mb-1 flex h-5 items-center justify-center gap-1 text-[11px] font-bold leading-none">
               {([1, 2] as const).map((n) => (
-                <button key={n} type="button" onClick={() => setPasso(n)} aria-pressed={passo === n} title={t(n === 1 ? "insPassoSubitoTitle" : "insPassoDopoTitle", uiLang, durata(passiScelti.attesa)) as string}
+                <button key={n} type="button" onClick={() => setPasso(n)} aria-pressed={passo === n} title={t(modoOtt === "ultima" ? (n === 1 ? "insPassoSubitoUltimaTitle" : "insPassoDopoUltimaTitle") : n === 1 ? "insPassoSubitoTitle" : "insPassoDopoTitle", uiLang, durata(passiScelti.attesa)) as string}
                   className={cx("rounded border px-2 py-[3px]", passo === n ? "border-violet-400 bg-violet-500/30 text-violet-100" : "border-slate-600 text-slate-400 hover:text-slate-200")}>
                   {n === 1 ? t("insPassoSubito", uiLang) : t("insPassoDopo", uiLang, durata(passiScelti.attesa))}
                 </button>

@@ -55,7 +55,8 @@ export function useConfronto({ cfg, hasImportedCity, disposizioneCambiata, editM
     const aGioco = area(baseline.expansions), aOra = area(expansions), aPrima = daSubito ? aOra : aGioco;
     const { minR: bMinR, minC: bMinC, righe, colonne } = aGioco;
     const assolute = (l: Placement[], a: { minR: number; minC: number }) => l.map((p) => ({ p, r: p.row + a.minR * BLOCK_SIZE, c: p.col + a.minC * BLOCK_SIZE }));
-    const { statoPrima, statoDopo } = confrontaDisposizioni(assolute(pPrima, aPrima), assolute(pDopo, aOra));
+    const fermiPrima = nonCollegati(pPrima, opt), fermiDopo = nonCollegati(pDopo, opt);
+    const { statoPrima, statoDopo } = confrontaDisposizioni(assolute(pPrima, aPrima), assolute(pDopo, aOra), fermiPrima, fermiDopo, new Set(INITIAL_BUILDINGS.filter((b) => (b.tempo ?? 0) >= SUBITO).map((b) => b.id)));
     // riepilogo
     const conta = (l: Placement[]) => { const m = new Map<string, number>(); for (const p of l) m.set(p.buildingId, (m.get(p.buildingId) ?? 0) + 1); return m; };
     const cP = conta(pPrima), cD = conta(pDopo);
@@ -92,9 +93,9 @@ export function useConfronto({ cfg, hasImportedCity, disposizioneCambiata, editM
     };
     // (28/11/2026, utente) anche nella mappa del gioco gli edifici staccati dalla strada si vedono
     return {
-      sinistra: { righe: aPrima.righe, colonne: aPrima.colonne, maschera: aPrima.maschera, ostacoli: daSubito ? obstacles : baseline.obstacles, piazzamenti: pPrima, stato: statoPrima, staccati: nonCollegati(pPrima, opt), ostacoliTolti },
+      sinistra: { righe: aPrima.righe, colonne: aPrima.colonne, maschera: aPrima.maschera, ostacoli: daSubito ? obstacles : baseline.obstacles, piazzamenti: pPrima, stato: statoPrima, staccati: fermiPrima, ostacoliTolti },
       // passo 1: la mappa di destra non è quella del planner (che tiene la soluzione finale)
-      destra: primoPasso ? { righe: aOra.righe, colonne: aOra.colonne, maschera: aOra.maschera, ostacoli: obstacles, piazzamenti: pDopo, stato: statoDopo, staccati: nonCollegati(pDopo, opt), provvisorie: primoPasso.provvisorie } : null,
+      destra: primoPasso ? { righe: aOra.righe, colonne: aOra.colonne, maschera: aOra.maschera, ostacoli: obstacles, piazzamenti: pDopo, stato: statoDopo, staccati: fermiDopo, provvisorie: primoPasso.provvisorie } : null,
       statoDopo, riepilogo,
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps

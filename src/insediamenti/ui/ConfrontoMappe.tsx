@@ -25,32 +25,63 @@ export type StatoConfronto = "uguale" | "spostato" | "tolto" | "nuovo";
 /** Piazzamento con l'origine assoluta (per confrontare mappe con espansioni diverse). */
 export interface PiazzamentoAssoluto { p: Placement; r: number; c: number }
 
-export function confrontaDisposizioni(prima: PiazzamentoAssoluto[], dopo: PiazzamentoAssoluto[]) {
+/**
+ * `fermiPrima` / `fermiDopo`: edifici staccati dalla strada (non producono). (24/12/2026, utente) Se fra quelli
+ * dello stesso tipo qualcuno va demolito, si demolisce uno staccato: quelli che stanno producendo si spostano nei
+ * posti su strada, anche al posto di uno staccato che sarebbe rimasto fermo (uno spostamento in più, `scambi`).
+ * `lunghi`: tipi che non si costruiscono in pochi secondi. Se ne servono altri, i nuovi vanno nei posti su strada
+ * (staccati non si costruiscono) e in quelli staccati si sposta chi c'è già.
+ */
+export function confrontaDisposizioni(prima: PiazzamentoAssoluto[], dopo: PiazzamentoAssoluto[], fermiPrima: ReadonlySet<Placement>, fermiDopo: ReadonlySet<Placement>, lunghi: ReadonlySet<string>) {
   const statoPrima = new Map<Placement, StatoConfronto>();
   const statoDopo = new Map<Placement, StatoConfronto>();
-  const chiave = (x: PiazzamentoAssoluto) => `${x.p.buildingId}@${x.r},${x.c}`;
-  const restiPrima = new Map<string, PiazzamentoAssoluto[]>();
-  const posPrima = new Map<string, PiazzamentoAssoluto[]>();
-  for (const x of prima) { const k = chiave(x); posPrima.set(k, [...(posPrima.get(k) ?? []), x]); }
-  // 1. stessi edifici nello stesso posto
-  for (const x of dopo) {
-    const l = posPrima.get(chiave(x));
-    if (l && l.length) { statoPrima.set(l.pop()!.p, "uguale"); statoDopo.set(x.p, "uguale"); }
+  let scambi = 0;
+  const perTipo = (l: PiazzamentoAssoluto[]) => { const m = new Map<string, PiazzamentoAssoluto[]>(); for (const x of l) { const q = m.get(x.p.buildingId); if (q) q.push(x); else m.set(x.p.buildingId, [x]); } return m; };
+  const primaDi = perTipo(prima), dopoDi = perTipo(dopo);
+  for (const id of new Set([...primaDi.keys(), ...dopoDi.keys()])) {
+    // 1. stessi edifici nello stesso posto
+    const restano = [...(primaDi.get(id) ?? [])], posti: PiazzamentoAssoluto[] = [], uguali: Array<{ x: PiazzamentoAssoluto; y: PiazzamentoAssoluto }> = [];
+    for (const x of dopoDi.get(id) ?? []) {
+      const i = restano.findIndex((y) => y.r === x.r && y.c === x.c);
+      if (i >= 0) uguali.push({ x, y: restano.splice(i, 1)[0]! }); else posti.push(x);
+    }
+    // 2. chi produce prima, e nei posti su strada; poi gli altri. Sempre il più vicino
+    const sposta = (chi: (y: PiazzamentoAssoluto) => boolean, dove: (x: PiazzamentoAssoluto) => boolean) => {
+      for (const x of posti.filter(dove)) {
+        let y: PiazzamentoAssoluto | null = null, bd = Infinity;
+        for (const z of restano) { const d = Math.abs(z.r - x.r) + Math.abs(z.c - x.c); if (chi(z) && d < bd) { bd = d; y = z; } }
+        if (!y) continue;
+        restano.splice(restano.indexOf(y), 1); posti.splice(posti.indexOf(x), 1);
+        statoPrima.set(y.p, "spostato"); statoDopo.set(x.p, "spostato");
+      }
+    };
+    const produce = (y: PiazzamentoAssoluto) => !fermiPrima.has(y.p), suStrada = (x: PiazzamentoAssoluto) => !fermiDopo.has(x.p), tutti = () => true;
+    if (posti.length > restano.length && lunghi.has(id)) {
+      sposta(tutti, (x) => !suStrada(x)); sposta(tutti, tutti);
+      for (const x of posti.filter((q) => !suStrada(q))) {
+        const i = uguali.findIndex((u) => suStrada(u.x));
+        if (i < 0) break;
+        const [u] = uguali.splice(i, 1);
+        scambi++;
+        posti[posti.indexOf(x)] = u!.x;
+        statoPrima.set(u!.y.p, "spostato"); statoDopo.set(x.p, "spostato");
+      }
+    }
+    sposta(produce, suStrada); sposta(produce, tutti); sposta(tutti, tutti);
+    // 3. al posto di uno staccato che resterebbe fermo su strada: si demolisce lui
+    for (const y of restano.filter(produce)) {
+      const i = uguali.findIndex((u) => !produce(u.y) && suStrada(u.x));
+      if (i < 0) break;
+      const [u] = uguali.splice(i, 1);
+      scambi++;
+      restano[restano.indexOf(y)] = u!.y;
+      statoPrima.set(y.p, "spostato"); statoDopo.set(u!.x.p, "spostato");
+    }
+    for (const { x, y } of uguali) { statoPrima.set(y.p, "uguale"); statoDopo.set(x.p, "uguale"); }
+    for (const y of restano) statoPrima.set(y.p, "tolto");
+    for (const x of posti) statoDopo.set(x.p, "nuovo");
   }
-  for (const x of prima) if (!statoPrima.has(x.p)) restiPrima.set(x.p.buildingId, [...(restiPrima.get(x.p.buildingId) ?? []), x]);
-  // 2. per tipo: coppie spostate (la più vicina), il resto tolto o nuovo
-  for (const x of dopo) {
-    if (statoDopo.has(x.p)) continue;
-    const l = restiPrima.get(x.p.buildingId);
-    if (l && l.length) {
-      let bi = 0, bd = Infinity;
-      l.forEach((y, i) => { const d = Math.abs(y.r - x.r) + Math.abs(y.c - x.c); if (d < bd) { bd = d; bi = i; } });
-      const y = l.splice(bi, 1)[0]!;
-      statoPrima.set(y.p, "spostato"); statoDopo.set(x.p, "spostato");
-    } else statoDopo.set(x.p, "nuovo");
-  }
-  for (const l of restiPrima.values()) for (const y of l) statoPrima.set(y.p, "tolto");
-  return { statoPrima, statoDopo };
+  return { statoPrima, statoDopo, scambi };
 }
 
 /**

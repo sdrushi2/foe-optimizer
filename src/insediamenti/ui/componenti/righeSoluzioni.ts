@@ -51,7 +51,11 @@ function semaforo(tempi: number[]) {
 }
 
 type Conti = Record<string, number>;
-interface Comuni { buildings: BuildingType[]; cfg: ConfigInsediamento; uiLang: UiLang }
+interface Comuni {
+  buildings: BuildingType[]; cfg: ConfigInsediamento; uiLang: UiLang;
+  /** Spostamenti in più per demolire edifici staccati e non quelli che producono. */
+  scambiDi: (s: Pick<TentativoDipl, "ambasciata" | "edifici" | "strade">) => number;
+}
 
 const conSegno = (n: number) => (n > 0 ? "+" : "−") + formatInt(Math.abs(n));
 const minore = (a: number[], b: number[]) => { const i = a.findIndex((v, j) => v !== b[j]); return i >= 0 && a[i]! < b[i]!; };
@@ -120,6 +124,7 @@ function righeProduzione(d: DatiProduzione): RigaSoluzione[] {
       l.nuovi += Math.max(0, b.size - a.size);
       l.tolti += Math.max(0, a.size - b.size);
     }
+    l.spostati += d.scambiDi({ ambasciata: tt.ambasciata, edifici: tt.edifici, strade: [...tt.celleStrada, ...tt.parcheggiate] });
     return l;
   };
   // (24/12/2026, utente) tempo per finire tutto, non solo l'attesa delle case: se si costruisce tutto insieme è
@@ -199,15 +204,16 @@ function righeDiplomazia(d: DatiDiplomazia): RigaSoluzione[] {
   const soloDipl = opt.soloDiplomazia.filter((id) => !opt.produttori.includes(id));
   const variazioni = (tt: TentativoDipl, ids: string[]) => ids.map((id) => ({ id, n: conta(tt.conti, id) - conta(ora, id) })).filter((x) => x.n);
   const tolti = (tt: TentativoDipl, id: string) => Math.max(0, conta(ora, id) - conta(tt.conti, id));
+  const lavori = (tt: TentativoDipl): Lavori => ({ ...tt.lavori, spostati: tt.lavori.spostati + d.scambiDi(tt) });
   const tempo = (tt: TentativoDipl) => (tt.attesa ?? 0) + (tt.ricostr ?? 0);
   const scelta = (tt: TentativoDipl) => d.sceltoDipl === chiaveTentativoDipl(tt);
   // la diplomazia in più della soglia non serve: non conta
-  const lista = senzaDoppioni(d.tentativiDipl, (tt) => [tt.attesa ?? 0, tt.ricostr ?? 0, totaleLavori(tt.lavori), ...tipi.map((id) => tolti(tt, id))], scelta);
+  const lista = senzaDoppioni(d.tentativiDipl, (tt) => [tt.attesa ?? 0, tt.ricostr ?? 0, totaleLavori(lavori(tt)), ...tipi.map((id) => tolti(tt, id))], scelta);
   // (05/12/2026, utente) ★ = Attesa + Ricostruzione più bassa, poi meno residenze grandi, meno manifatture e
   // meno lavori. (23/12/2026, utente) la ★ sempre in cima, poi per Attesa, Ricostruzione e Lavori
-  const criteri = (tt: TentativoDipl) => [tempo(tt), tt.pesantiTolti, tt.mediTolti, tolti(tt, "manif"), totaleLavori(tt.lavori)];
+  const criteri = (tt: TentativoDipl) => [tempo(tt), tt.pesantiTolti, tt.mediTolti, tolti(tt, "manif"), totaleLavori(lavori(tt))];
   const migliore = lista.reduce<TentativoDipl | null>((m, tt) => (!m || minore(criteri(tt), criteri(m)) ? tt : m), null);
-  const ordine = (tt: TentativoDipl) => [tt === migliore ? 0 : 1, tt.attesa ?? 0, tt.ricostr ?? 0, totaleLavori(tt.lavori), tt.pesantiTolti, tt.mediTolti, tolti(tt, "manif")];
+  const ordine = (tt: TentativoDipl) => [tt === migliore ? 0 : 1, tt.attesa ?? 0, tt.ricostr ?? 0, totaleLavori(lavori(tt)), tt.pesantiTolti, tt.mediTolti, tolti(tt, "manif")];
   const coloreAttesa = semaforo(lista.map((tt) => tt.attesa ?? 0)), coloreRicostr = semaforo(lista.map((tt) => tt.ricostr ?? 0));
   return lista.sort((x, y) => confronta(ordine(x), ordine(y))).map((tt) => ({
     chiave: chiaveTentativoDipl(tt),
@@ -219,8 +225,8 @@ function righeDiplomazia(d: DatiDiplomazia): RigaSoluzione[] {
     tempoTitolo: t("insColAttesaTitle", uiLang) as string,
     coloreTempo: coloreAttesa(tt.attesa ?? 0),
     ...(tt.ricostr ? { ricostruzione: { testo: durata(tt.ricostr), titolo: t("insRicostruzioneTitle", uiLang) as string, colore: coloreRicostr(tt.ricostr) } } : {}),
-    lavori: totaleLavori(tt.lavori),
-    lavoriTitolo: dettaglioLavori(tt.lavori, uiLang),
+    lavori: totaleLavori(lavori(tt)),
+    lavoriTitolo: dettaglioLavori(lavori(tt), uiLang),
     migliore: tt === migliore,
     miglioreTitolo: t("mughalDiplMigliore", uiLang) as string,
     scelta: scelta(tt),
@@ -243,21 +249,25 @@ function righeUltima(d: DatiUltima): RigaSoluzione[] {
   const ora = ultima.ora ?? {};
   const tipi = [...new Set([...um.grandi, ...opt.produttori, ...opt.residenze, ...opt.soloDiplomazia])];
   // (08/12/2026, utente) la migliore: meno Attesa, poi meno lavori, poi meno edifici grandi
-  const criteri = (s: SoluzioneUltima) => [s.attesa ?? 0, s.lavori ? totaleLavori(s.lavori) : 0, s.primi, s.secondi];
+  const lavori = (s: SoluzioneUltima, l: Lavori): Lavori => ({ ...l, spostati: l.spostati + d.scambiDi(s) });
+  // (24/12/2026, utente) non quelle che non si riescono a costruire; il tempo è quello dei due passi, se servono
+  const lista = ultima.soluzioni.filter((s) => !s.passi || s.passi.subito || ultima.scelta === s.chiave);
+  const tempo = (s: SoluzioneUltima) => (s.passi ? s.passi.totale : s.attesa ?? 0);
+  const criteri = (s: SoluzioneUltima) => [tempo(s), s.lavori ? totaleLavori(lavori(s, s.lavori)) : 0, s.primi, s.secondi];
   const arriva = (s: SoluzioneUltima) => s.diplomazia >= ultima.soglia;
-  const migliore = ultima.soluzioni.filter(arriva).reduce<SoluzioneUltima | null>((m, s) => (!m || minore(criteri(s), criteri(m)) ? s : m), null);
-  const colore = semaforo(ultima.soluzioni.map((s) => s.attesa ?? 0));
-  return [...ultima.soluzioni].sort((a, b) => Number(b === migliore) - Number(a === migliore)).map((s) => ({
+  const migliore = lista.filter(arriva).reduce<SoluzioneUltima | null>((m, s) => (!m || minore(criteri(s), criteri(m)) ? s : m), null);
+  const colore = semaforo(lista.map(tempo));
+  return lista.sort((a, b) => Number(b === migliore) - Number(a === migliore)).map((s) => ({
     chiave: s.chiave,
     valore: s.diplomazia,
     insufficiente: !arriva(s),
     ...margine(s.diplomazia, ultima.soglia, uiLang),
     cambi: tipi.map((id) => ({ id, n: (s.conti[id] ?? 0) - (ora[id] ?? 0) })).filter((x) => x.n).map((x) => cambio(x.id, x.n)),
-    coloreTempo: colore(s.attesa ?? 0),
-    tempoTesto: durata(s.attesa ?? 0),
-    tempoTitolo: t("insColAttesaTitle", uiLang) as string,
-    lavori: s.lavori ? totaleLavori(s.lavori) : null,
-    ...(s.lavori ? { lavoriTitolo: dettaglioLavori(s.lavori, uiLang) } : {}),
+    coloreTempo: colore(tempo(s)),
+    tempoTesto: durata(tempo(s)),
+    tempoTitolo: (s.passi ? t("insTempoUltimaTitle", uiLang, durata(tempo(s)), durata(s.passi.attesa)) : t("insColAttesaTitle", uiLang)) as string,
+    lavori: s.lavori ? totaleLavori(lavori(s, s.lavori)) : null,
+    ...(s.lavori ? { lavoriTitolo: dettaglioLavori(lavori(s, s.lavori), uiLang) } : {}),
     migliore: s === migliore,
     miglioreTitolo: t("insUltimaMigliore", uiLang) as string,
     scelta: ultima.scelta === s.chiave,
@@ -284,7 +294,7 @@ export function riquadroSoluzioni(p: DatiRiquadro): Riquadro | null {
   if (modoOtt === "ultima") {
     if (!p.ultima || !cfg.ottimizzatore.diplomazia.ultimaMissione) return null;
     const { soglia, soluzioni } = p.ultima;
-    return { titolo: t("insUltimaTitolo", uiLang, formatInt(soglia)) as string, righe: righeUltima(p), vuoto: t("insUltimaNessuna", uiLang) as string, riprende: null, valoreTitolo: t("mughalColDiplTitle", uiLang) as string,
+    return { titolo: t("insUltimaTitolo", uiLang, formatInt(soglia)) as string, righe: righeUltima(p), vuoto: t(soluzioni.length ? "insUltimaNonCostruibile" : "insUltimaNessuna", uiLang) as string, riprende: null, valoreTitolo: t("mughalColDiplTitle", uiLang) as string,
       avviso: !ottimizzando && soluzioni.length > 0 && !soluzioni.some((s) => s.diplomazia >= soglia) ? t("insUltimaSotto", uiLang, formatInt(soglia)) : null };
   }
   if (modoOtt === "diplomazia") {

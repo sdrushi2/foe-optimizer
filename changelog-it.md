@@ -1,5 +1,11 @@
 # Novità di FoE Optimizer
 
+## Versione 2.057 (24/12/2026)
+### Correzioni
+- Insediamenti: Ultima missione in due passi quando gli edifici nuovi vanno prima costruiti su strada
+
+---
+
 ## Versione 2.056 (23/12/2026)
 ### Aggiornamenti
 - Insediamenti: Ottimizza valuta e Ottimizza diplomazia rifatti, soluzioni migliori e più veloci

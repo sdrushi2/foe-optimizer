@@ -1,5 +1,11 @@
 # FoE Optimizer Changelog
 
+## Version 2.057 (24/12/2026)
+### Bug Fixes
+- Settlements: Last mission in two steps when new buildings must first be built on a road
+
+---
+
 ## Version 2.056 (23/12/2026)
 ### Update
 - Settlements: Optimize currency and Optimize diplomacy rebuilt, better and faster solutions
