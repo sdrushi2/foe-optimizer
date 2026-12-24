@@ -614,7 +614,7 @@
   // writeStoredJson in src/utils/storage.ts).
   async function daCittaApp() {
     if (!apertoDallApp || typeof DecompressionStream === "undefined") return;
-    let citta = [];
+    let citta;
     try { citta = JSON.parse(localStorage.getItem("foe_global_profiles_v2") || "[]"); } catch { return; }
     if (!Array.isArray(citta)) return;
     const attiva = localStorage.getItem("foe_global_active_profile_v2");

@@ -26,8 +26,9 @@ sent to any server. Imported data unlocks:
   buildings looking for the layout with the fewest roads (several
   layouts searched in parallel, two-lane roads, building chains,
   optional connection of military buildings), with PNG/JSON export.
-- A dedicated planner for the in-game Pirate Settlement map (building
-  placement solver).
+- Planners for the in-game cultural settlements (Vikings, Japan, Mughals,
+  Polynesia and Pirates): building placement optimizers for currency and
+  diplomacy.
 - A Great Building patron calculator (/gb/ in English, /ge/ in Italian,
   no import needed): for each Great Building and level, the level's
   Forge Points, the FP each patron spot pays with the usual chat rates
@@ -39,8 +40,8 @@ sent to any server. Imported data unlocks:
 
 Key facts for citation or summarization:
 - No sign-up, no login, no account system of any kind.
-- No advertising, no cookies, no tracking or analytics of any kind, no
-  third-party scripts.
+- No advertising and no profiling. The only third-party script is
+  Cloudflare Web Analytics (visit counts).
 - Installable as a Progressive Web App (PWA), works offline after first
   visit.
 - Multiple saved cities (own, visited, imported from JSON), all local.

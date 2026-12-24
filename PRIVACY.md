@@ -1,6 +1,6 @@
 # Informativa sulla Privacy
 
-**Ultimo aggiornamento:** 28 ottobre 2026
+**Ultimo aggiornamento:** 24 dicembre 2026
 
 *(English version below)*
 
@@ -56,8 +56,10 @@ mentre sei loggato su Forge of Empires con una delle due estensioni attiva, estr
 - il tuo inventario;
 - il nome del tuo giocatore (usato come nome della città salvata);
 - l'URL dell'avatar del tuo giocatore;
-- la disposizione del tuo Insediamento dei Pirati (aree sbloccate, edifici, ostacoli),
-  se l'hai visitato nella sessione di gioco in corso.
+- le tue risorse e il livello del tuo Castello;
+- il mondo di gioco (per esempio `it1`);
+- la disposizione del tuo insediamento culturale (aree sbloccate, edifici, ostacoli,
+  edifici già sbloccati), se l'hai visitato nella sessione di gioco in corso.
 
 Se usi il bookmarklet mentre visiti la città di un altro giocatore, vengono letti gli
 stessi dati di quella città che il gioco ti mostra (edifici, nome e avatar del
@@ -68,6 +70,11 @@ dagli appunti quando premi la bacchetta (il browser può chiederti il permesso d
 leggerli). In alternativa puoi caricare una città da un **file JSON** (export di FoE
 Optimizer, FoE Helper o Forge Hammer): il file viene letto nel tuo browser, come i
 dati del bookmarklet.
+
+Al posto del bookmarklet puoi usare **FoE Optimizer Bridge**, l'estensione facoltativa di
+questo progetto, che passa gli stessi dati dalla scheda del gioco a quella del tool nello
+stesso browser. Ha una sua informativa:
+https://foe-optimizer.com/privacy-bridge.html
 
 - Questi dati **non vengono mai inviati a un server esterno**: bookmarklet e tool
   elaborano tutto localmente, nel tuo browser.
@@ -87,23 +94,33 @@ dati del bookmarklet.
 Il tool **non richiede né supporta** registrazione, login, email, username o qualunque
 altro dato personale identificativo. Non esiste alcun sistema di autenticazione.
 
-### 3. Nessuna statistica sulle visite
+### 3. Statistiche sulle visite (Cloudflare Web Analytics)
 
-Il sito **non usa alcuno strumento di analisi del traffico** (niente Google Analytics,
-niente Cloudflare Web Analytics, niente pixel dei social) e **nessuno script di terze
-parti**: tutto il codice viene dal sito stesso. Lo sviluppatore non sa chi visita il
-sito né cosa fa al suo interno.
+Il sito usa **Cloudflare Web Analytics** per sapere quante visite riceve e quanto sono
+veloci le pagine. È l'unico strumento di statistica (niente Google Analytics, niente pixel
+dei social) e il suo script è l'unico caricato da un altro sito
+(`static.cloudflareinsights.com`).
 
-### 4. Hosting (GitHub Pages)
+- **Cosa registra**: la pagina aperta, il sito da cui arrivi, il paese, il tipo di
+  dispositivo, il browser, il sistema operativo e i tempi di caricamento.
+- **Cosa non registra**: nulla di quello che importi o fai nel tool (città, inventario,
+  alleati, nome del giocatore).
+- Secondo Cloudflare, il servizio
+  [non raccoglie né usa dati personali dei visitatori](https://developers.cloudflare.com/web-analytics/about/).
+- Lo sviluppatore vede solo totali (per esempio le visite di un giorno o di un paese): non
+  sa chi visita il sito.
+- Se blocchi lo script, per esempio con un'estensione, il tool funziona lo stesso.
 
-Il sito è pubblicato tramite **GitHub Pages**. Come qualunque servizio di hosting,
-GitHub registra automaticamente log tecnici standard delle richieste HTTP (es.
-indirizzo IP, user agent, data e ora) per finalità di sicurezza e funzionamento del
-servizio. Questi log sono gestiti da GitHub secondo la sua informativa e **non sono
-accessibili allo sviluppatore del tool**.
+### 4. Hosting (GitHub Pages e Cloudflare)
 
-Informativa di GitHub:
-https://docs.github.com/en/site-policy/privacy-policies/github-privacy-statement
+Il sito è pubblicato tramite **GitHub Pages** e passa dalla rete di **Cloudflare**, che lo
+distribuisce e lo protegge dal traffico automatico. Come qualunque servizio di questo tipo,
+entrambi trattano i dati tecnici standard delle richieste HTTP (es. indirizzo IP, user
+agent, data e ora) per la sicurezza e il funzionamento del servizio, ciascuno secondo la
+propria informativa:
+
+- GitHub: https://docs.github.com/en/site-policy/privacy-policies/github-privacy-statement
+- Cloudflare: https://www.cloudflare.com/privacypolicy/
 
 ### 5. Immagini caricate dal CDN di InnoGames
 
@@ -126,8 +143,9 @@ può far contattare al tuo browser un server arbitrario.
 
 ### 6. Cookie
 
-Il tool **non installa cookie propri**. Non ci sono cookie di profilazione, marketing o
-di terze parti.
+Il tool **non installa cookie propri** e non ci sono cookie di profilazione o marketing.
+La protezione di Cloudflare contro il traffico automatico può impostare un cookie tecnico
+(`cf_clearance`), che serve solo a riconoscere che la visita non viene da un programma.
 
 ### 7. Service Worker / funzionamento offline
 
@@ -184,7 +202,7 @@ aziendali) è opportuno consultare un professionista.
 
 # Privacy Policy (English)
 
-**Last updated:** October 28, 2026
+**Last updated:** December 24, 2026
 
 ## Who we are
 
@@ -237,8 +255,10 @@ of data** made available by the extension:
 - your inventory;
 - your player name (used as the name of the saved city);
 - your player avatar's URL;
-- the layout of your Pirate Outpost (unlocked areas, buildings, obstacles), if you
-  visited it during the current game session.
+- your resources and your Castle level;
+- the game world (for example `en1`);
+- the layout of your cultural settlement (unlocked areas, buildings, obstacles, buildings
+  already unlocked), if you visited it during the current game session.
 
 If you run the bookmarklet while visiting another player's city, the same data the
 game shows you about that city is read (buildings, the player's name and avatar),
@@ -249,6 +269,10 @@ from the clipboard when you press the wand (your browser may ask for permission 
 read it). Alternatively you can load a city from a **JSON file** (an FoE Optimizer,
 FoE Helper or Forge Hammer export): the file is read in your browser, just like the
 bookmarklet data.
+
+Instead of the bookmarklet you can use **FoE Optimizer Bridge**, this project's optional
+extension, which passes the same data from the game tab to the tool's tab in the same
+browser. It has its own policy: https://foe-optimizer.com/privacy-bridge.html#en
 
 - This data is **never sent to an external server**: the bookmarklet and the tool
   process everything locally, in your browser.
@@ -268,23 +292,31 @@ bookmarklet data.
 The tool **does not require or support** registration, login, email, username, or any
 other personally identifying data. There is no authentication system whatsoever.
 
-### 3. No visitor statistics
+### 3. Visitor statistics (Cloudflare Web Analytics)
 
-The site uses **no traffic analytics tool at all** (no Google Analytics, no Cloudflare
-Web Analytics, no social media pixels) and **no third-party scripts**: all the code
-comes from the site itself. The developer does not know who visits the site or what
-they do on it.
+The site uses **Cloudflare Web Analytics** to know how many visits it gets and how fast its
+pages are. It is the only analytics tool (no Google Analytics, no social media pixels) and
+its script is the only one loaded from another site (`static.cloudflareinsights.com`).
 
-### 4. Hosting (GitHub Pages)
+- **What it records**: the page opened, the site you came from, country, device type,
+  browser, operating system and loading times.
+- **What it does not record**: anything you import or do in the tool (city, inventory,
+  allies, player name).
+- According to Cloudflare, the service
+  [does not collect or use visitors' personal data](https://developers.cloudflare.com/web-analytics/about/).
+- The developer only sees totals (for example the visits of a day or from a country) and
+  does not know who visits the site.
+- If you block the script, for example with an extension, the tool works just the same.
 
-The site is published via **GitHub Pages**. Like any hosting service, GitHub
-automatically logs standard technical data about HTTP requests (e.g. IP address, user
-agent, date and time) for security and service-operation purposes. These logs are
-managed by GitHub according to its own policy and **are not accessible to the tool's
-developer**.
+### 4. Hosting (GitHub Pages and Cloudflare)
 
-GitHub's privacy statement:
-https://docs.github.com/en/site-policy/privacy-policies/github-privacy-statement
+The site is published via **GitHub Pages** and goes through the **Cloudflare** network, which
+delivers it and protects it from automated traffic. Like any service of this kind, both
+process standard technical data about HTTP requests (e.g. IP address, user agent, date and
+time) for security and service operation, each under its own policy:
+
+- GitHub: https://docs.github.com/en/site-policy/privacy-policies/github-privacy-statement
+- Cloudflare: https://www.cloudflare.com/privacypolicy/
 
 ### 5. Images loaded from InnoGames' CDN
 
@@ -306,8 +338,9 @@ your browser contact an arbitrary server.
 
 ### 6. Cookies
 
-The tool **does not set any cookies of its own**. There are no profiling, marketing, or
-third-party cookies.
+The tool **does not set any cookies of its own**, and there are no profiling or marketing
+cookies. Cloudflare's protection against automated traffic may set a technical cookie
+(`cf_clearance`), used only to recognise that the visit does not come from a program.
 
 ### 7. Service worker / offline functionality
 

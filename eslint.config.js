@@ -1,4 +1,4 @@
-// eslint.config.js — Flat config per ESLint 9+ (testato con ESLint 10).
+// eslint.config.js — Flat config per ESLint 10.
 // Stack: TypeScript + Preact/React (JSX) + Vite, build a più file (2.0).
 //
 // Filosofia di questa config: rispecchia lo stesso standard già seguito a
@@ -10,13 +10,14 @@
 // Uso: npm run lint (= eslint src, il gate della GitHub Action). Anche
 // "npx eslint ." passa: copre in più gli script Node in scripts/.
 
+import { defineConfig } from "eslint/config";
 import js from "@eslint/js";
 import tseslint from "typescript-eslint";
 import reactHooks from "eslint-plugin-react-hooks";
 import security from "eslint-plugin-security";
 import globals from "globals";
 
-export default tseslint.config(
+export default defineConfig(
   // Cartelle da ignorare del tutto.
   {
     // planner-test/: città di prova locali (non in repo). sw-template.js ha
