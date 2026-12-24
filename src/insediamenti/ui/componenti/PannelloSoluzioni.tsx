@@ -4,7 +4,7 @@
 // i tempi sono a semaforo. I dati li prepara righeSoluzioni.ts.
 import { type UiLang, t } from "../../../data/ui-strings";
 import { formatInt } from "../../../utils/format";
-import { Pastiglia, cx } from "../comuni";
+import { Pastiglia, cx, durata } from "../comuni";
 import type { Riquadro } from "./righeSoluzioni";
 
 export interface PropsPannelloSoluzioni {
@@ -24,7 +24,7 @@ export default function PannelloSoluzioni({ riquadro: c, ottimizzando, secondiOt
   const { righe } = c;
   const maxValore = ilMigliore(righe.map((r) => r.valore), Math.max);
   const minLavori = ilMigliore(righe.map((r) => r.lavori ?? Infinity), Math.min);
-  const stato = ottimizzando ? t("insStatoCerca", uiLang, secondiOtt) : c.riprende ? t("insStatoPausa", uiLang) : "";
+  const stato = ottimizzando ? t("insStatoCerca", uiLang, durata(secondiOtt < 60 ? secondiOtt : secondiOtt - secondiOtt % 60)) : c.riprende ? t("insStatoPausa", uiLang) : "";
   const aiuto = ottimizzando ? t("insStatoCercaTitle", uiLang) : c.riprende ? t("insStatoPausaTitle", uiLang, c.riprende) : t("mughalTentativiClicca", uiLang);
   return (
     <section className="mb-2 flex shrink-0 flex-col rounded border border-slate-700 bg-slate-900/60 p-2 text-xs sm:max-h-[50%] sm:min-h-0">

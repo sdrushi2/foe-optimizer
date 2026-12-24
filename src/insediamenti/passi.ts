@@ -20,8 +20,11 @@ export interface TipoPasso { id: string; w: number; h: number; pop: number; temp
 export interface PezzoPasso { id: string; row: number; col: number; w: number; h: number }
 
 export interface Passi {
-  /** Secondi da aspettare prima di completare la soluzione. */
+  /** Secondi da aspettare prima del secondo passo (le case nuove). */
   attesa: number;
+  /** (24/12/2026, utente) Secondi per finire tutto: attesa più l'edificio più lungo del secondo passo, o il
+   *  più lungo del primo se dura di più. */
+  totale: number;
   /** Cosa costruire subito: i pezzi della soluzione (senza i rimandati) e le case provvisorie. null se
    *  non ci si arriva in nessun modo. */
   subito: { pezzi: PezzoPasso[]; provvisorie: PezzoPasso[] } | null;
@@ -194,13 +197,33 @@ export function calcolaPassi(prima: ReadonlyArray<{ id: string; row: number; col
     return scelto;
   };
   const zero = () => 0;
+  /** Tempo per finire tutto costruendo `dopoAttesa` nel secondo passo. */
+  const totaleCon = (dopoAttesa: readonly PezzoPasso[]) => {
+    const rimandati = conta(dopoAttesa);
+    let primo = 0;
+    for (const t of tipi.values()) if (nuovi(t.id) - (rimandati.get(t.id) ?? 0) > 0) primo = Math.max(primo, t.tempo);
+    return Math.max(primo, attesa + Math.max(0, ...dopoAttesa.map((p) => tipi.get(p.id)!.tempo)));
+  };
   /** Meno rimandati possibile fra i nuovi, con `sempre` demoliti. */
   const rimanda = (sempre: readonly PezzoPasso[]): Passi | null => {
-    // se non basta rimandarli tutti è inutile provare con meno
-    if (!conRimandati(candidati, candidati.length, sempre, zero)) return null;
-    for (let n = veloce ? candidati.length : 0; n <= candidati.length; n++) {
-      const x = conRimandati(candidati, n, sempre, zero);
-      if (x) return { attesa, subito: { pezzi: x.pezzi, provvisorie: x.provvisorie }, demoliti: sempre.length };
+    // (24/12/2026) prima si finisce, meglio è: si rimandano solo i più rapidi da costruire, se bastano
+    const tempo = (p: PezzoPasso) => tipi.get(p.id)!.tempo;
+    // -1: niente da rimandare, basta il posto per le case provvisorie
+    for (const soglia of [-1, ...new Set(candidati.map(tempo).sort((a, b) => a - b))]) {
+      const rapidi = candidati.filter((p) => tempo(p) <= soglia);
+      // se non basta rimandarli tutti è inutile provare con meno
+      const tutti = conRimandati(rapidi, rapidi.length, sempre, zero);
+      if (!tutti) continue;
+      const totale = totaleCon([...sempre, ...rapidi]);
+      const passi = (x: Primo, via: readonly PezzoPasso[]): Passi => ({ attesa, totale: totaleCon([...sempre, ...via]), subito: { pezzi: x.pezzi, provvisorie: x.provvisorie }, demoliti: sempre.length });
+      if (veloce || !rapidi.length) return passi(tutti, rapidi);
+      // meno rimandati possibile fra quelli che non allungano il tempo
+      const lista = candidati.filter((p) => attesa + tempo(p) <= totale);
+      for (let n = 0; n <= lista.length; n++) {
+        const x = conRimandati(lista, n, sempre, zero);
+        if (x) return passi(x, x.via);
+      }
+      return passi(tutti, rapidi);
     }
     return null;
   };
@@ -210,9 +233,17 @@ export function calcolaPassi(prima: ReadonlyArray<{ id: string; row: number; col
   // produce valuta per ultimo), poi i più rapidi da ricostruire
   const nuovo = new Set(candidati), costo = (p: PezzoPasso) => { const t = tipi.get(p.id)!; return t.tempo + (t.valuta ? 1e7 : 0); };
   const esistenti = dopo.filter((p) => (tipi.get(p.id)?.pop ?? 0) < 0 && !nuovo.has(p)).sort((a, b) => costo(a) - costo(b));
-  for (let n = veloce ? esistenti.length : 1; n <= esistenti.length; n++) {
-    const x = conRimandati(esistenti, n, candidati, costo);
-    if (x) return rimanda(x.via);
+  // (24/12/2026) dal gruppo che si ricostruisce prima: il primo che basta, e fra quelli il meno possibile
+  for (let fine = 1; fine <= esistenti.length; fine++) {
+    if (fine < esistenti.length && costo(esistenti[fine]!) === costo(esistenti[fine - 1]!)) continue;
+    const gruppo = esistenti.slice(0, fine), tutto = conRimandati(gruppo, fine, candidati, costo);
+    if (!tutto) continue;
+    const insieme = rimanda(tutto.via);
+    if (!veloce && insieme) for (let n = 1; n < fine; n++) {
+      const x = conRimandati(gruppo, n, candidati, costo), passi = x && rimanda(x.via);
+      if (passi && passi.totale <= insieme.totale) return passi;
+    }
+    return insieme;
   }
-  return { attesa, subito: null, demoliti: 0 };
+  return { attesa, totale: totaleCon(candidati), subito: null, demoliti: 0 };
 }

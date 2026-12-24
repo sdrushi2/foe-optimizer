@@ -122,20 +122,28 @@ function righeProduzione(d: DatiProduzione): RigaSoluzione[] {
     }
     return l;
   };
+  // (24/12/2026, utente) tempo per finire tutto, non solo l'attesa delle case: se si costruisce tutto insieme è
+  // l'edificio nuovo più lungo
+  const secondi = new Map(buildings.map((b) => [b.id, b.tempo ?? 0]));
+  const piuLungo = (tt: Tentativo) => {
+    const n: Conti = {};
+    for (const x of tt.edifici) n[x.id] = (n[x.id] ?? 0) + 1;
+    return Math.max(0, ...Object.keys(n).filter((id) => n[id]! > (prima.get(id)?.size ?? 0)).map((id) => secondi.get(id) ?? 0));
+  };
   // (28/11/2026, utente) mai quelle che costano più di quanto c'è, né (se la mappa di adesso è
   // confrontabile) quelle che non producono di più
   const tutte = d.tentativi
     .filter((tt) => (saldo === null || saldo - nuove(tt) * costo >= 0) && (!partenza?.confrontabile || prod5(tt.valutaOra) > prod5(partenza.valutaOra)))
     .map((tt) => {
       const passi = d.attesaDi?.(tt) ?? null;
-      return { tt, passi, demolire: !!passi && (!passi.subito || passi.demoliti > 0), spesa: nuove(tt) * costo, lavori: lavoriDi(tt), scelta: d.tentativoScelto === (tt.lavori ?? tt.strade) };
+      return { tt, passi, tempo: passi ? passi.totale : piuLungo(tt), demolire: !!passi && (!passi.subito || passi.demoliti > 0), spesa: nuove(tt) * costo, lavori: lavoriDi(tt), scelta: d.tentativoScelto === (tt.lavori ?? tt.strade) };
     });
   // (08/12/2026, utente) ★ = più valuta, a parità meno strade e meno lavori: è sempre la prima
-  const righe = senzaDoppioni(tutte, (x) => [-prod5(x.tt.valutaOra), x.spesa, x.passi?.attesa ?? 0, x.demolire ? 1 : 0, partenza ? totaleLavori(x.lavori) : 0, x.tt.ostacolo ? 1 : 0], (x) => x.scelta)
+  const righe = senzaDoppioni(tutte, (x) => [-prod5(x.tt.valutaOra), x.spesa, x.tempo, x.demolire ? 1 : 0, partenza ? totaleLavori(x.lavori) : 0, x.tt.ostacolo ? 1 : 0], (x) => x.scelta)
     .sort((x, y) => y.tt.valutaOra - x.tt.valutaOra || x.tt.strade - y.tt.strade || (x.tt.lavori ?? 0) - (y.tt.lavori ?? 0));
   const tipi = [...opt.residenze, ...opt.produttori];
-  const colore = semaforo(righe.map((x) => x.passi?.attesa ?? 0));
-  return righe.map(({ tt, passi, demolire, spesa, lavori, scelta }, i) => {
+  const colore = semaforo(righe.map((x) => x.tempo));
+  return righe.map(({ tt, passi, tempo, demolire, spesa, lavori, scelta }, i) => {
     const conti: Conti = {};
     for (const e of tt.edifici) conti[e.id] = (conti[e.id] ?? 0) + 1;
     const daFare = opt.strada ? nuove(tt) : 0;
@@ -151,9 +159,10 @@ function righeProduzione(d: DatiProduzione): RigaSoluzione[] {
         testo: t("insNotaStrade", uiLang, daFare, spesa ? `${formatInt(spesa)} ${valuta.toLowerCase()}` : null) as string,
         titolo: t("mughalCostoStrade", uiLang, daFare, formatInt(costo), valuta.toLowerCase(), saldo === null ? null : formatInt(saldo - spesa)) as string,
       } } : {}),
-      coloreTempo: colore(passi?.attesa ?? 0),
-      tempoTesto: passi ? durata(passi.attesa) + (demolire ? "+" : "") : t("insTempoSubito", uiLang) as string,
-      tempoTitolo: demolire ? t("insAttesaPiuTitle", uiLang, durata(passi!.attesa)) as string : t(passi ? "insTempoProdTitle" : "insTempoSubitoTitle", uiLang) as string,
+      coloreTempo: colore(tempo),
+      tempoTesto: tempo ? durata(tempo) + (demolire ? "+" : "") : t("insTempoSubito", uiLang) as string,
+      tempoTitolo: [passi ? t("insTempoProdTitle", uiLang, durata(tempo), durata(passi.attesa)) : t(tempo ? "insColAttesaTitle" : "insTempoSubitoTitle", uiLang),
+        demolire ? t("insAttesaPiuTitle", uiLang) : ""].filter(Boolean).join("\n"),
       lavori: partenza ? totaleLavori(lavori) : null,
       lavoriTitolo: dettaglioLavori(lavori, uiLang),
       migliore: i === 0,
