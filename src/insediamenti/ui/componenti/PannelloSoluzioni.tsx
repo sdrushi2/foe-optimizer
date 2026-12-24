@@ -54,7 +54,13 @@ export default function PannelloSoluzioni({ riquadro: c, ottimizzando, secondiOt
                   {!r.cambi.length && <span className="text-[11px] leading-[17px] text-slate-400">{t("insStessiEdifici", uiLang)}</span>}
                 </span>
                 {r.ricostruzione && <span className="text-[11px] leading-[15px] text-slate-400" title={r.ricostruzione.titolo}>{t("insRicostruzione", uiLang)}: <span className={cx("font-semibold", r.ricostruzione.colore)}>{r.ricostruzione.testo}</span></span>}
-                {r.nota && <span className="text-[11px] leading-[15px] text-slate-400" title={r.notaTitolo}>{r.nota}</span>}
+                {(r.strade || r.nota) && (
+                  <span className="text-[11px] leading-[15px] text-slate-400">
+                    {r.strade && <span title={r.strade.titolo}><span className="font-semibold text-red-300">{r.strade.quante}</span> {r.strade.testo}</span>}
+                    {r.strade && r.nota && ", "}
+                    {r.nota}
+                  </span>
+                )}
               </span>
               <span className="flex w-[54px] shrink-0 flex-col text-right">
                 <span className={cx("whitespace-nowrap text-[15px] font-bold leading-5", r.coloreTempo)} title={r.tempoTitolo}>{r.tempoTesto}</span>

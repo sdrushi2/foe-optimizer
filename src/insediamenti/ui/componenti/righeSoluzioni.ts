@@ -23,9 +23,10 @@ export interface RigaSoluzione {
   insufficiente?: boolean;
   /** Edifici in più e in meno, col colore che hanno sulla mappa. */
   cambi: Array<{ id: string; testo: string; nome: string; colore: string }>;
-  /** Seconda riga: strade, costo, ostacolo. */
+  /** Seconda riga. (24/12/2026, utente) Strade solo se ce ne sono da costruire: quante ("+2", in rosso) e il resto. */
+  strade?: { quante: string; testo: string; titolo: string };
+  /** Seconda riga: ostacolo da togliere. */
   nota?: string;
-  notaTitolo?: string;
   /** Quanto ci vuole a completare la soluzione. */
   tempoTesto: string;
   tempoTitolo: string;
@@ -137,18 +138,19 @@ function righeProduzione(d: DatiProduzione): RigaSoluzione[] {
   return righe.map(({ tt, passi, demolire, spesa, lavori, scelta }, i) => {
     const conti: Conti = {};
     for (const e of tt.edifici) conti[e.id] = (conti[e.id] ?? 0) + 1;
-    const note = [
-      opt.strada ? t("insNotaStrade", uiLang, tt.strade, spesa ? `${formatInt(spesa)} ${valuta.toLowerCase()}` : null) as string : "",
-      tt.ostacolo ? t("insNotaOstacolo", uiLang) as string : "",
-    ].filter(Boolean);
+    const daFare = opt.strada ? nuove(tt) : 0;
     return {
       chiave: tt.strade + ":" + (tt.lavori ?? ""),
       valore: prod5(tt.valutaOra),
       // partendo da zero sarebbe lo stesso numero ripetuto
       ...(partenza?.valutaOra ? { piu: prod5(tt.valutaOra) - prod5(partenza.valutaOra) } : {}),
       cambi: tipi.map((id) => ({ id, n: (conti[id] ?? 0) - (partenza?.perTipo[id] ?? 0) })).filter((x) => x.n).map((x) => cambio(x.id, x.n)),
-      nota: note.join(", "),
-      ...(opt.strada ? { notaTitolo: t("mughalCostoStrade", uiLang, nuove(tt), formatInt(costo), valuta.toLowerCase(), saldo === null ? null : formatInt(saldo - spesa)) as string } : {}),
+      ...(tt.ostacolo ? { nota: t("insNotaOstacolo", uiLang) as string } : {}),
+      ...(daFare ? { strade: {
+        quante: conSegno(daFare),
+        testo: t("insNotaStrade", uiLang, daFare, spesa ? `${formatInt(spesa)} ${valuta.toLowerCase()}` : null) as string,
+        titolo: t("mughalCostoStrade", uiLang, daFare, formatInt(costo), valuta.toLowerCase(), saldo === null ? null : formatInt(saldo - spesa)) as string,
+      } } : {}),
       coloreTempo: colore(passi?.attesa ?? 0),
       tempoTesto: passi ? durata(passi.attesa) + (demolire ? "+" : "") : t("insTempoSubito", uiLang) as string,
       tempoTitolo: demolire ? t("insAttesaPiuTitle", uiLang, durata(passi!.attesa)) as string : t(passi ? "insTempoProdTitle" : "insTempoSubitoTitle", uiLang) as string,

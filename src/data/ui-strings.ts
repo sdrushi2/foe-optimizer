@@ -965,8 +965,8 @@ const UI_STRINGS = {
   insStatoPausaTitle: { it: (c: string) => `Clicca una soluzione per vederla sulla mappa. ${c} riprende la ricerca`, en: (c: string) => `Click a solution to see it on the map. ${c} resumes the search` },
   insStessiEdifici: { it: "Stessi edifici", en: "Same buildings" },
   insNotaStrade: {
-    it: (n: number, costo: string | null) => `${n} ${n === 1 ? "strada" : "strade"} (${costo ?? "gratis"})`,
-    en: (n: number, costo: string | null) => `${n} ${n === 1 ? "road" : "roads"} (${costo ?? "free"})`,
+    it: (n: number, costo: string | null) => (n === 1 ? "strada" : "strade") + (costo ? ` (${costo})` : ""),
+    en: (n: number, costo: string | null) => (n === 1 ? "road" : "roads") + (costo ? ` (${costo})` : ""),
   },
   insNotaOstacolo: { it: "−1 ostacolo", en: "−1 obstacle" },
   insLavoriN: { it: (n: number) => (n === 1 ? "1 lavoro" : `${n} lavori`), en: (n: number) => (n === 1 ? "1 job" : `${n} jobs`) },
