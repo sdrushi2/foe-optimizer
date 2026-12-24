@@ -86,8 +86,8 @@ interface DatiProduzione extends Comuni {
   baseline: Baseline;
   costiValuta: Conti;
   saldoValuta: number | null;
-  /** Attesa di una soluzione (null = si fa tutta subito); assente senza import. */
-  attesaDi: ((tt: Tentativo) => Passi | null) | null;
+  /** La soluzione da mostrare e i suoi passi (null = si fa tutta subito). */
+  versioneDi: (tt: Tentativo) => { tt: Tentativo; passi: Passi | null };
   partenzaOtt: { strade: number; valutaOra: number; perTipo: Conti; confrontabile: boolean; posizioni: Array<{ id: string; row: number; col: number }> } | null;
   tentativoScelto: number | null;
   applicaTentativo: (tt: Tentativo) => void;
@@ -134,8 +134,8 @@ function righeProduzione(d: DatiProduzione): RigaSoluzione[] {
   // confrontabile) quelle che non producono di più
   const tutte = d.tentativi
     .filter((tt) => (saldo === null || saldo - nuove(tt) * costo >= 0) && (!partenza?.confrontabile || prod5(tt.valutaOra) > prod5(partenza.valutaOra)))
-    .map((tt) => {
-      const passi = d.attesaDi?.(tt) ?? null;
+    .map((originale) => {
+      const { tt, passi } = d.versioneDi(originale);
       return { tt, passi, tempo: passi ? passi.totale : piuLungo(tt), demolire: !!passi && (!passi.subito || passi.demoliti > 0), spesa: nuove(tt) * costo, lavori: lavoriDi(tt), scelta: d.tentativoScelto === (tt.lavori ?? tt.strade) };
     });
   // (08/12/2026, utente) ★ = più valuta, a parità meno strade e meno lavori: è sempre la prima

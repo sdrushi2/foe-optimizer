@@ -9,6 +9,7 @@
  * Modulo puro (nessun React).
  */
 import { mulberry32 } from "./motori/comuni";
+import type { Tentativo } from "./motori/produzione";
 
 /** Sotto questi secondi un edificio conta come pronto subito. */
 export const SUBITO = 60;
@@ -31,6 +32,8 @@ export interface Passi {
   /** Edifici che ci sono già da demolire nel primo passo e ricostruire nel secondo (con `veloce` basta
    *  sapere se ce ne sono: tutti). */
   demoliti: number;
+  /** Edifici nuovi che si costruiscono solo nel secondo passo. */
+  rimandati: number;
 }
 
 /**
@@ -215,7 +218,7 @@ export function calcolaPassi(prima: ReadonlyArray<{ id: string; row: number; col
       const tutti = conRimandati(rapidi, rapidi.length, sempre, zero);
       if (!tutti) continue;
       const totale = totaleCon([...sempre, ...rapidi]);
-      const passi = (x: Primo, via: readonly PezzoPasso[]): Passi => ({ attesa, totale: totaleCon([...sempre, ...via]), subito: { pezzi: x.pezzi, provvisorie: x.provvisorie }, demoliti: sempre.length });
+      const passi = (x: Primo, via: readonly PezzoPasso[]): Passi => ({ attesa, totale: totaleCon([...sempre, ...via]), subito: { pezzi: x.pezzi, provvisorie: x.provvisorie }, demoliti: sempre.length, rimandati: via.length });
       if (veloce || !rapidi.length) return passi(tutti, rapidi);
       // meno rimandati possibile fra quelli che non allungano il tempo
       const lista = candidati.filter((p) => attesa + tempo(p) <= totale);
@@ -245,5 +248,46 @@ export function calcolaPassi(prima: ReadonlyArray<{ id: string; row: number; col
     }
     return insieme;
   }
-  return { attesa, totale: totaleCon(candidati), subito: null, demoliti: 0 };
+  return { attesa, totale: totaleCon(candidati), subito: null, demoliti: 0, rimandati: candidati.length };
+}
+
+/**
+ * (24/12/2026, utente) Se nel secondo passo resterebbero solo le case provvisorie da togliere, quel passo
+ * non serve: le case restano dove sono e la soluzione si fa tutta subito. Con loro la popolazione basta
+ * anche senza le case lunghe nuove, quindi quelle che non toccano una strada (non producono) non si
+ * costruiscono nemmeno. null se il secondo passo serve davvero. `valutaOra(id)`: valuta all'ora di un tipo.
+ */
+export function inUnPasso(tt: Tentativo, passi: Passi, prima: ReadonlyArray<{ id: string }>, tipi: ReadonlyMap<string, TipoPasso>, colonne: number,
+  idAmbasciata: string, idStrada: string | undefined, valutaOra: (id: string) => number): Tentativo | null {
+  if (!passi.subito || passi.rimandati || passi.demoliti) return null;
+  const { pezzi, provvisorie } = passi.subito;
+  const intorno = (p: PezzoPasso) => {
+    const out: number[] = [];
+    for (let i = 0; i < p.h; i++) { if (p.col > 0) out.push((p.row + i) * colonne + p.col - 1); if (p.col + p.w < colonne) out.push((p.row + i) * colonne + p.col + p.w); }
+    for (let j = 0; j < p.w; j++) out.push((p.row - 1) * colonne + p.col + j, (p.row + p.h) * colonne + p.col + j);
+    return out;
+  };
+  const strade = pezzi.filter((p) => p.id === idStrada), perCasella = new Map(strade.map((q) => [q.row * colonne + q.col, q]));
+  const rete = new Set<number>(), coda = pezzi.filter((p) => p.id === idAmbasciata).flatMap(intorno);
+  while (coda.length) { const k = coda.pop()!, q = perCasella.get(k); if (!q || rete.has(k)) continue; rete.add(k); coda.push(...intorno(q)); }
+
+  const inPiu = new Map<string, number>();
+  for (const x of tt.edifici) inPiu.set(x.id, (inPiu.get(x.id) ?? 0) + 1);
+  for (const x of prima) if (inPiu.has(x.id)) inPiu.set(x.id, inPiu.get(x.id)! - 1);
+  const edifici = tt.edifici.filter((x) => {
+    const tipo = tipi.get(x.id);
+    if (x.collegato || !tipo || tipo.pop <= 0 || tipo.tempo < SUBITO || !((inPiu.get(x.id) ?? 0) > 0)) return true;
+    inPiu.set(x.id, inPiu.get(x.id)! - 1);
+    return false;
+  });
+  const collegate = { ...tt.collegate };
+  let ora = tt.valutaOra;
+  for (const p of provvisorie) {
+    const collegato = !idStrada || intorno(p).some((k) => rete.has(k));
+    edifici.push({ ...p, collegato });
+    if (collegato && valutaOra(p.id) > 0) { ora += valutaOra(p.id); collegate[p.id] = (collegate[p.id] ?? 0) + 1; }
+  }
+  const casella = (q: PezzoPasso) => ({ row: q.row, col: q.col }), nellaRete = (q: PezzoPasso) => rete.has(q.row * colonne + q.col);
+  return { ...tt, edifici, collegate, valutaOra: ora, popolazione: edifici.reduce((n, x) => n + (tipi.get(x.id)?.pop ?? 0), 0),
+    celleStrada: strade.filter(nellaRete).map(casella), parcheggiate: strade.filter((q) => !nellaRete(q)).map(casella) };
 }

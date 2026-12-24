@@ -6,7 +6,7 @@ import { ID_MUNICIPIO, nonCollegati, valutaOraDi } from "../../disposizione";
 import LavoratoreProduzione from "../../motori/lavoratoreProduzione?worker&inline";
 import LavoratoreUltima from "../../motori/lavoratoreUltima?worker&inline";
 import { type RichiestaUltima, type SoluzioneUltima, type TipoUltima, unisciUltima } from "../../motori/ultimaMissione";
-import { type Passi, SUBITO, calcolaPassi } from "../../passi";
+import { type Passi, SUBITO, calcolaPassi, inUnPasso } from "../../passi";
 import type { ConfigInsediamento } from "../../registro";
 import { type Dispatch, type SetStateAction, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { t, type UiLang } from "../../../data/ui-strings";
@@ -308,9 +308,9 @@ export function useOttimizzatori({ cfg, sbloccato, escluso, tenuto, buildings, g
   const puoContinuare = modoOtt === "produzione" && !!reqAttuale && !!ultimaRichiestaRef.current && firmaRichiesta(reqAttuale) === ultimaRichiestaRef.current.firma;
   /** (23/12/2026, utente) Le case nuove lunghe da costruire danno popolazione solo alla fine: quanto si
    *  aspetta e cosa si può fare subito (passi.ts). Solo rispetto a una città importata. */
-  const passiDi = (tt: Tentativo, veloce: boolean): Passi | null => {
+  const passiDi = (tt: Tentativo, veloce: boolean): { tt: Tentativo; passi: Passi | null } => {
     const opt = cfg.ottimizzatore;
-    if (!opt || !hasImportedCity) return null;
+    if (!opt || !hasImportedCity) return { tt, passi: null };
     const tipi = new Map(buildings.map((b) => [b.id, { id: b.id, w: b.width, h: b.height, pop: b.pop, tempo: b.tempo ?? 0, strada: !!opt.strada && b.id !== opt.strada && !opt.senzaStrada.includes(b.id), valuta: valutaOraDi(b) > 0 }]));
     const dopo = [{ id: ID_MUNICIPIO, ...tt.ambasciata, w: MUNICIPIO.width, h: MUNICIPIO.height }, ...tt.edifici,
       ...(opt.strada ? [...tt.celleStrada, ...tt.parcheggiate].map((q) => ({ id: opt.strada!, row: q.row, col: q.col, w: 1, h: 1 })) : [])];
@@ -318,11 +318,14 @@ export function useOttimizzatori({ cfg, sbloccato, escluso, tenuto, buildings, g
     const rapide = buildings.filter((b) => opt.residenze.includes(b.id) && (b.tempo ?? 0) < SUBITO && sbloccato(b.cityentityId) && !escluso(b.cityentityId)).map((b) => b.id);
     const tolto = new Set(tt.ostacolo?.map(chiaveCasella));
     const libera = (r: number, col: number) => { const k = cellKey(storageCell(r, col)); return !!gridMask[r]?.[col] && (!ostacoliVeri.has(k) || tolto.has(k)); };
-    return calcolaPassi(prima, dopo, tipi, gridRows, gridCols, libera, rapide, ID_MUNICIPIO, opt.strada, veloce);
+    const passi = calcolaPassi(prima, dopo, tipi, gridRows, gridCols, libera, rapide, ID_MUNICIPIO, opt.strada, veloce);
+    const unico = passi && inUnPasso(tt, passi, prima, tipi, gridCols, ID_MUNICIPIO, opt.strada, (id) => { const b = buildings.find((x) => x.id === id); return b ? valutaOraDi(b) : 0; });
+    return unico ? { tt: unico, passi: null } : { tt, passi };
   };
   // per la tabella: i conti di una soluzione già vista non si rifanno (arrivano copie nuove a ogni avviso)
-  const attese = useMemo(() => new Map<string, Passi | null>(), [baseline, cfg, sbloccato, escluso, ostacoliVeri, gridMask]); // eslint-disable-line react-hooks/exhaustive-deps
-  const attesaDi = (tt: Tentativo): Passi | null => {
+  const attese = useMemo(() => new Map<string, { tt: Tentativo; passi: Passi | null }>(), [baseline, cfg, sbloccato, escluso, ostacoliVeri, gridMask]); // eslint-disable-line react-hooks/exhaustive-deps
+  /** La soluzione da mostrare (senza il secondo passo, se è inutile) e i suoi passi. */
+  const versioneDi = (tt: Tentativo): { tt: Tentativo; passi: Passi | null } => {
     const k = [{ id: "", ...tt.ambasciata }, ...tt.edifici, ...tt.celleStrada.map((q) => ({ id: "", ...q }))].map((p) => p.id + p.row + "," + p.col).join(";");
     let a = attese.get(k);
     if (a === undefined) attese.set(k, (a = passiDi(tt, true)));
@@ -345,7 +348,7 @@ export function useOttimizzatori({ cfg, sbloccato, escluso, tenuto, buildings, g
     const nb = buildings.map((b) => ({ ...b, count: conti.get(b.id) ?? 0 }));
     setBuildings(nb);
     setPlacements(pl);
-    setPassiScelti({ finale: pl, passi: passiDi(tt, false) });
+    setPassiScelti({ finale: pl, passi: passiDi(tt, false).passi });
     setTentativoScelto(tt.lavori ?? tt.strade);
   };
 
@@ -628,7 +631,7 @@ export function useOttimizzatori({ cfg, sbloccato, escluso, tenuto, buildings, g
     togliOstacolo,
     cambiaTogliOstacolo: () => setTogliOstacolo((v) => !v),
     conOstacoli: pezziOstacolo.length > 0,
-    attesaDi: hasImportedCity ? attesaDi : null,
+    versioneDi,
     passiScelti: passiScelti?.finale === placements ? passiScelti.passi : null,
     avviaDiplomazia,
     puoRiprendereDipl,
