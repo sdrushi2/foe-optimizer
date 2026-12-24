@@ -268,7 +268,12 @@ export function useGriglia({ buildUnlockedBlockSet, expansions, ALLOWED_BLOCK_KE
     }
 
     setExpansions(nextExpansions);
-    setEditMode("obstacle");
+    // Si resta in "Aggiungi" per sbloccarne altre: si esce a mano dal pulsante del nastro. Da soli solo
+    // quando non c'è più niente da sbloccare, perché lì il pulsante si spegne e non si potrebbe più uscire.
+    const restano = ALLOWED_BLOCK_KEYS.map(parseBlockKey).some(({ row, col }) =>
+      !nextUnlockedBlocks.has(blockKey(row, col)) &&
+      DIRECTIONS.some((direction) => nextUnlockedBlocks.has(blockKey(row + direction.row, col + direction.col))));
+    if (!restano) setEditMode("obstacle");
   };
 
   const removeExpansion = (blockRow: number, blockCol: number) => {
@@ -358,7 +363,11 @@ export function useGriglia({ buildUnlockedBlockSet, expansions, ALLOWED_BLOCK_KE
           : { kind: "success", text: t("piratiExpansionRemovedRelocated", uiLang, displaced) }
       );
     }
-    setEditMode("obstacle");
+    // Come in addExpansion: si resta in "Rimuovi" finché c'è qualcosa da richiudere (stesse regole di
+    // removableExpansionKeys; i blocchi dell'Ambasciata non cambiano, perché lei non si sposta).
+    const restano = Array.from(nextExpansions).some((k) =>
+      !importedExpansions.has(k) && !municipioBlockKeys.has(k) && isRemovableExpansion(nextExpansions, k));
+    if (!restano) setEditMode("obstacle");
   };
 
   return {

@@ -16,18 +16,18 @@ chiave. Se si contraddicono vince il codice, poi `docs/V2.md`, poi la skill.
 - **Mai commit né push**: li fa l'utente con GitHub Desktop. Non eliminare file senza chiedere.
 - Prima di modificare guarda `git status`: ci possono essere modifiche dell'utente non ancora salvate.
 
-## Verifica dopo ogni modifica
+## Verifica, in proporzione alla modifica
 
-```
-node node_modules/typescript/bin/tsc --noEmit -p .
-node node_modules/eslint/bin/eslint.js src
-node node_modules/vite/bin/vite.js build
-```
+Una volta sola a fine richiesta, non dopo ogni ritocco.
 
-- Con file o import nuovi anche `npx -y madge@8 --circular --extensions ts,tsx --ts-config tsconfig.json src` e
-  `npm run knip`.
+- **Niente** per changelog, `docs/V2.md`, guide, o sole classi CSS (colori, spaziature).
+- **Testi in `ui-strings.ts`**: `node node_modules/typescript/bin/tsc --noEmit -p .`
+- **Codice `.ts` / `.tsx`**, anche una riga: `tsc` come sopra e `node node_modules/eslint/bin/eslint.js src`
+- **Dati, configurazione, service worker, icone, file o import nuovi**: anche `node node_modules/vite/bin/vite.js build`.
+  Con file o import nuovi anche `npx -y madge@8 --circular --extensions ts,tsx --ts-config tsconfig.json src` e `npm run knip`.
+- **Prova nella pagina** se cambia qualcosa di visibile o un comando. Per i ritocchi grafici basta che guardi l'utente.
+- **Prova in inglese** solo con testi nuovi o cambiati in spazi stretti, o con un pannello nuovo quando è finito.
 - `check-all.bat` lo lancia l'utente prima del commit: ha delle pause e rifà `npm ci`.
-- Le modifiche visibili si provano nella pagina, in italiano e in inglese.
 
 ## Nello stesso giro
 

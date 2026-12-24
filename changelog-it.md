@@ -1,6 +1,8 @@
 # Novità di FoE Optimizer
 
 ## Versione 2.057 (24/12/2026)
+### Aggiornamenti
+- Insediamenti: Aggiungi e Rimuovi espansioni restano aperti, per farne più di una di seguito
 ### Correzioni
 - Insediamenti: Ultima missione in due passi quando gli edifici nuovi vanno prima costruiti su strada
 

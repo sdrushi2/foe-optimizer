@@ -3086,12 +3086,12 @@ const UI_STRINGS = {
       : `Expansion removed: ${n} buildings inside it no longer fit and left the map (their counts are kept). Press Solve to rearrange everything.`,
   },
   piratiAddExpansionHint: {
-    it: "Seleziona col mouse uno slot 4x4 verde per sbloccarlo. Le ❌ semitrasparenti mostrano gli ostacoli già presenti in quell'area (da un import).",
-    en: "Click a green 4x4 slot to unlock it. The semi-transparent ❌ show obstacles already present in that area (from an import).",
+    it: "Seleziona col mouse gli slot 4x4 verdi da sbloccare, anche più di uno; per finire premi di nuovo Aggiungi. Le ❌ semitrasparenti mostrano gli ostacoli già presenti in quell'area (da un import).",
+    en: "Click the green 4x4 slots to unlock, as many as you need; press Add again when done. The semi-transparent ❌ show obstacles already present in that area (from an import).",
   },
   piratiRemoveExpansionHint: {
-    it: "Seleziona col mouse un'espansione rossa per rimuoverla.",
-    en: "Click a red expansion to remove it.",
+    it: "Seleziona col mouse le espansioni rosse da rimuovere, anche più di una; per finire premi di nuovo Rimuovi.",
+    en: "Click the red expansions to remove, as many as you need; press Remove again when done.",
   },
 
   // ── Tab Pirati: pannello edifici (categorie) ──────────────────────────

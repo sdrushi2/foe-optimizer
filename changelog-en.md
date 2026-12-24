@@ -1,6 +1,8 @@
 # FoE Optimizer Changelog
 
 ## Version 2.057 (24/12/2026)
+### Update
+- Settlements: Add and Remove expansions stay open, so you can do several in a row
 ### Bug Fixes
 - Settlements: Last mission in two steps when new buildings must first be built on a road
 
