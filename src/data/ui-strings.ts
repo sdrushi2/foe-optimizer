@@ -1085,10 +1085,6 @@ const UI_STRINGS = {
     it: "Cerca come arrivare alla diplomazia scelta togliendo meno edifici grandi possibile (prima le Case Shoin-zukuri, poi le Tenute Shinden-zukuri). Toglie manifatture e Case Minka se serve, non aggiunge residenze, tiene tutte le strade e può spostare tutto (l'Ambasciata solo con Blocca l'Ambasciata spento). Costruisce prima quello che si fa subito (Lanterne tōrō), poi Portali torii (30 min) e Giardini Zen (5 ore); niente Santuari, Sale da tè o Dojo nuovi, ma tiene o sposta quelli che ci sono",
     en: "Looks for a way to reach the chosen diplomacy removing as few large buildings as possible (Shoin-zukuri Houses first, then Shinden-zukuri Estates). It removes goods buildings and Minka Houses if needed, adds no residences, keeps all roads and can move everything (the Embassy only with Lock the Embassy off). It builds the quickest first (Tōrō Lanterns), then Torii Gates (30 min) and Zen Gardens (5 hours); no new Shinto Shrines, Tea Houses or Dojos, but it keeps or moves the existing ones",
   },
-  insediamentoInSviluppoGiappone: {
-    it: "Il planner del Giappone è appena nato: segnalaci quello che non torna.",
-    en: "The Japan planner is brand new: let us know anything that looks wrong.",
-  },
   giapponeBuildingEmbassyShort: { it: "Ambasciata", en: "Embassy" },
   giapponeBuildingMinkaShort: { it: "Minka", en: "Minka" },
   giapponeBuildingShoinShort: { it: "Shoin", en: "Shoin" },

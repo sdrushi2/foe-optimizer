@@ -526,7 +526,7 @@ const GIAPPONE: DefInsediamento = {
     visitaPrima: "giapponeImportVisitOutpostFirst",
     helperNonSupportato: "mughalImportHelperUnsupported",
     nessunMunicipio: "giapponeImportNoTownhall",
-    inSviluppo: "insediamentoInSviluppoGiappone",
+    // (26/12/2026, utente) planner del Giappone completo: niente avviso "in sviluppo"
   },
 };
 
