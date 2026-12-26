@@ -144,7 +144,7 @@ function connect() {
     else if (m.type === "log") log("· " + m.text);
     else if (m.type === "stored") { stored = m.list; drawStored(); }
     else if (m.type === "definitions") {
-      log(`· definitions part ${m.part + 1}/${m.parts} (${m.source || "game"})`);
+      log(`· definitions part ${m.part + 1}/${m.parts}`);
       let e = definitions.get(m.signature);
       if (!e || !e.parts || e.parts.length !== m.parts) { e = { parts: new Array(m.parts).fill(null), arrived: 0 }; definitions.set(m.signature, e); }
       if (e.parts[m.part] == null) { e.parts[m.part] = m.text; e.arrived++; }
@@ -155,7 +155,7 @@ function connect() {
         try { obj = JSON.parse(text); } catch { log("Unreadable definitions"); definitions.delete(m.signature); return; }
         e.count = Object.keys(obj).length; e.mb = (text.length / 1e6).toFixed(1);
         e.names = new Map(Object.entries(obj).map(([id, v]) => [id, (v && v.name) || id]));
-        log(`Definitions received ${m.source === "extension" ? "from the extension" : "from the game"}: ${m.parts} parts, ${(text.length / 1e6).toFixed(1)} MB, ${e.count} building types (joined in ${Math.round(performance.now() - t0)} ms)`);
+        log(`Definitions received from the extension: ${m.parts} parts, ${(text.length / 1e6).toFixed(1)} MB, ${e.count} building types (joined in ${Math.round(performance.now() - t0)} ms)`);
         draw();
       }
     }

@@ -6,7 +6,10 @@
 ### Update
 - Settlements: much smoother page while Optimize is running
 - GB Calculator and report: spots with no reward are taken with 1 FP
+- Extension 1.0.3: settlement, Castle and expansions update by themselves, with Forge Hammer too
 ### Bug Fixes
+- With several tabs open the cities stay in step and are not lost
+- When the browser storage is full a notice says so, and the city stays as it was
 - Settlements: in some cases the expansions still to be unlocked appeared shifted by one block
 
 ---

@@ -84,6 +84,7 @@ def controlla(m, nome):
 def make(flavour, manifest):
     controlla(manifest, flavour)
     d = os.path.join(OUT, flavour)
+    shutil.rmtree(d, ignore_errors=True)   # rimasta da una build interrotta
     shutil.copytree(SRC, d)
     with open(os.path.join(d, "manifest.json"), "w", encoding="utf-8", newline="\n") as f:
         json.dump(manifest, f, ensure_ascii=False, indent=2)
@@ -105,8 +106,8 @@ def senza_localhost(m):
 
 
 def main():
-    shutil.rmtree(OUT, ignore_errors=True)
-    os.makedirs(OUT)
+    # gli zip delle versioni precedenti restano: servono per confrontare o tornare indietro
+    os.makedirs(OUT, exist_ok=True)
     with open(os.path.join(SRC, "manifest.json"), encoding="utf-8") as f:
         m = senza_localhost(json.load(f))
 

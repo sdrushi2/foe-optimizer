@@ -146,8 +146,16 @@
           if (snapshotDue && wanted === null) askSnapshot();
         }
       }
-      else if (m.type === "forgotten") toSite({ event: "forgotten", server: m.server, player: m.player, kind: m.kind });
-      else if (m.type === "status") toSite({ event: "status", status: m.status });
+      else if (m.type === "no-definitions") {
+        // (1.0.3) not stored and no open game has them: the site stops waiting
+        if (wanted === m.signature) wanted = null;
+        toSite({ event: "no-definitions", signature: m.signature });
+        if (snapshotDue && wanted === null) askSnapshot();
+      }
+      else if (m.type === "forgotten") {
+        if (m.kind === "visited" && m.playerId != null) delete visits[m.server + "|" + m.playerId];
+        toSite({ event: "forgotten", server: m.server, player: m.player, playerId: m.playerId, kind: m.kind });
+      }
       else if (m.type === "game-tabs") toSite({ event: "game-tabs", n: m.n });
       else if (m.type === "pong") toSite({ event: "presence", gameTabs: m.gameTabs });
     });

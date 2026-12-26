@@ -371,12 +371,9 @@ export interface RawAlly {
   [key: string]: unknown;
 }
 
-/**
- * Forma del JSON prodotto dal bookmarklet e poi importato dall'app.
- *
- * I 5 blocchi sono tutti obbligatori per considerare un import valido —
- * vedi {@link validateBookmarkletData}.
- */
+/** Voci che stanno fuori dalle espansioni anche nella città vera (municipio a parte, che è dentro):
+ *  hub delle ere future, taverna, navi degli avamposti, edifici fuori griglia (Castello, Gilda…). */
+const FUORI_MAPPA_OK = new Set(["main_building", "hub_main", "hub_part", "off_grid", "outpost_ship", "friends_tavern"]);
 /**
  * (07/12/2026, utente) Solo gli edifici della città principale. FoE Helper mette in
  * MainParser.CityMapData anche gli edifici costruiti o aggiornati in altre mappe che non conosce
@@ -384,9 +381,6 @@ export interface RawAlly {
  * ricarica: si tengono solo quelli con l'angolo dentro le espansioni sbloccate. Senza espansioni nel
  * pacchetto non si scarta niente. `fuori` = scartati (id del pacchetto → voce), per il Debug.
  */
-/** Voci che stanno fuori dalle espansioni anche nella città vera (municipio a parte, che è dentro):
- *  hub delle ere future, taverna, navi degli avamposti, edifici fuori griglia (Castello, Gilda…). */
-const FUORI_MAPPA_OK = new Set(["main_building", "hub_main", "hub_part", "off_grid", "outpost_ship", "friends_tavern"]);
 export function soloCittaPrincipale<T extends { CityMapData: Record<string, CityMapEntry>; UnlockedAreas?: UnlockedArea[] }>(d: T): { dati: T; fuori: Array<[string, CityMapEntry]> } {
   const aree = Array.isArray(d.UnlockedAreas) ? d.UnlockedAreas : [];
   if (!aree.length || !d.CityMapData || typeof d.CityMapData !== "object") return { dati: d, fuori: [] };
@@ -405,6 +399,12 @@ export function soloCittaPrincipale<T extends { CityMapData: Record<string, City
   return fuori.length ? { dati: { ...d, CityMapData: dentro }, fuori } : { dati: d, fuori };
 }
 
+/**
+ * Forma del JSON prodotto dal bookmarklet e poi importato dall'app.
+ *
+ * I 5 blocchi sono tutti obbligatori per considerare un import valido —
+ * vedi {@link validateBookmarkletData}.
+ */
 export interface BookmarkletData {
   /** Versione del bookmarklet. Assente nei payload generati prima dell'introduzione del versionamento. */
   _v?: number;
@@ -525,13 +525,6 @@ export function isLegacyBookmarkletPayload(value: unknown): boolean {
 }
 
 /**
- * Valida un payload dell'Insediamento dei Pirati. Solo le AREE devono essere
- * tutte ben formate: sono l'ancora dell'offset assoluto→relativo, una
- * malformata renderebbe inaffidabile tutto l'import. Le singole ENTITÀ no:
- * dati reali di gioco possono avere un impediment senza 'y' — vengono
- * filtrate a valle (import Pirati), qui si verifica solo che sia un array.
- */
-/**
  * Host consentiti per l'avatar del giocatore (`portraitUrl`). Il campo arriva
  * dal payload del bookmarklet — cioè da `srcLinks.GetPortrait()` nel gioco —
  * ed è l'UNICO URL esterno che l'app carica su indicazione di dati importati.
@@ -567,6 +560,13 @@ export function sanitizePortraitUrl(value: unknown): string {
   }
 }
 
+/**
+ * Valida un payload dell'Insediamento dei Pirati. Solo le AREE devono essere
+ * tutte ben formate: sono l'ancora dell'offset assoluto→relativo, una
+ * malformata renderebbe inaffidabile tutto l'import. Le singole ENTITÀ no:
+ * dati reali di gioco possono avere un impediment senza 'y' — vengono
+ * filtrate a valle (import Pirati), qui si verifica solo che sia un array.
+ */
 export function validateBookmarkletPirateOutpostData(value: unknown): value is BookmarkletPirateOutpostData {
   if (!value || typeof value !== "object") return false;
   const payload = value as Record<string, unknown>;

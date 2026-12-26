@@ -45,8 +45,8 @@ const UI_STRINGS = {
     en: (g: string, s: string, ora: string) => `LIVE: connected to the game. ${g}'s city (${s}) comes from the game at every change (last at ${ora})`,
   },
   r2PonteWaitTitle: {
-    it: "LIVE: estensione FoE Optimizer Bridge attiva, in attesa del gioco. Apri il gioco con FoE Helper o Forge Hammer attivo e aspetta che la città sia caricata (se avevi appena attivato l'estensione, ricarica il gioco)",
-    en: "LIVE: FoE Optimizer Bridge extension active, waiting for the game. Open the game with FoE Helper or Forge Hammer active and wait for the city to load (if you just enabled the extension, reload the game)",
+    it: "LIVE: estensione FoE Optimizer Bridge attiva, in attesa del gioco. Apri il gioco con FoE Helper o Forge Hammer attivo e aspetta che la città sia caricata",
+    en: "LIVE: FoE Optimizer Bridge extension active, waiting for the game. Open the game with FoE Helper or Forge Hammer active and wait for the city to load",
   },
   r2PontePausaTitle: {
     it: "IN PAUSA: il ponte riceve ancora la città dal gioco ma non aggiorna né crea città nel tool. Clic per riprendere: si reimporta tutto dal gioco (città, inventario, alleati e insediamenti), come un aggiornamento completo",
@@ -101,8 +101,8 @@ const UI_STRINGS = {
     en: "It needs FoE Helper or Forge Hammer, as the wand does. It works on a computer.",
   },
   r2PonteInfoGia: {
-    it: "Già installata? Controlla che sia attiva, poi ricarica il gioco e questa pagina.",
-    en: "Already installed? Check that it is enabled, then reload the game and this page.",
+    it: "Già installata? Controlla che sia attiva: le schede già aperte si collegano da sole in pochi secondi. Se non succede, ricarica il gioco e questa pagina.",
+    en: "Already installed? Check that it is enabled: tabs already open connect by themselves in a few seconds. If they don't, reload the game and this page.",
   },
   r2PonteInfoPrivacy: { it: "Informativa privacy", en: "Privacy policy" },
   // (28/11/2026) avviso di Chrome con la Navigazione sicura avanzata per gli sviluppatori nuovi:
@@ -123,6 +123,8 @@ const UI_STRINGS = {
 
   // ── Tab di navigazione ────────────────────────────────────────────────
   // ── FoE Optimizer 2.0: schede e nastro (ui/Testata.tsx, ui/nastri.tsx) ──
+  r2StorageFull: { it: "La memoria del browser è piena: elimina qualche città che non ti serve.", en: "The browser storage is full: delete a city you don't need." },
+  r2BridgeImportErr: { it: (n: string) => `Città di ${n} non aggiornata: è rimasta com'era.`, en: (n: string) => `${n}'s city not updated: it stays as it was.` },
   r2CityUpdated: { it: (n: string) => `Aggiornata ${n}`, en: (n: string) => `${n} updated` },
   r2CityAdded: { it: (n: string) => `Aggiunta la tua città ${n}`, en: (n: string) => `Your city ${n} added` },
   r2CityAddedVisited: { it: (n: string) => `Aggiunta la città di ${n}`, en: (n: string) => `${n}'s city added` },
@@ -167,8 +169,8 @@ const UI_STRINGS = {
   },
   r2DeleteAsk: { it: (n: string) => `Eliminare ${n}?`, en: (n: string) => `Delete ${n}?` },
   r2DeleteMine: {
-    it: "Verranno tolti mappa, inventario, alleati e insediamenti di questa città. Fai prima un backup da Opzioni se vuoi conservarli.",
-    en: "Map, inventory, allies and settlements of this city will be removed. Make a backup from Options first if you want to keep them.",
+    it: "Verranno tolti mappa, inventario, alleati e insediamenti di questa città. Fai prima un backup da Opzioni se vuoi conservarli. Con l'estensione attiva e il gioco aperto la città torna subito.",
+    en: "Map, inventory, allies and settlements of this city will be removed. Make a backup from Options first if you want to keep them. With the extension on and the game open, the city comes back at once.",
   },
   r2DeleteVisited: {
     it: "Verrà tolta la mappa di questa città visitata. Potrai reimportarla quando vuoi. Se nell'estensione FoE Optimizer Bridge è accesa, torna alla prossima visita: per fermarla spegnila nel menu dell'estensione.",
@@ -2679,8 +2681,8 @@ const UI_STRINGS = {
     en: (helper: string) => `${helper} doesn't have the city data yet: the clipboard contains no buildings (not even the town hall). The city was not created or updated.\n\nReload the game, open the city again (or visit the player again) and try the wand again.`,
   },
   importErrorAlert: {
-    it: (detail: string) => `Errore durante l'importazione dei dati. Il profilo non è stato creato.\n\nDettaglio: ${detail}`,
-    en: (detail: string) => `Error while importing data. The profile was not created.\n\nDetail: ${detail}`,
+    it: (detail: string) => `Errore durante l'importazione dei dati: non è cambiato nulla.\n\nDettaglio: ${detail}`,
+    en: (detail: string) => `Error while importing data: nothing was changed.\n\nDetail: ${detail}`,
   },
   // ── Consigliere Gettoni Valore (tab Alleati, bacchetta v6) ──────────────
   allyMatrixSortTitle: { it: (r: string) => `Ordina per EFF ${r}`, en: (r: string) => `Sort by ${r} EFF` },

@@ -6,7 +6,10 @@
 ### Aggiornamenti
 - Insediamenti: pagina molto più fluida durante Ottimizza
 - Calcolatore e report GE: i posti senza premio si prendono con 1 PF
+- Estensione 1.0.3: insediamento, Castello ed espansioni si aggiornano da soli, anche con Forge Hammer
 ### Correzioni
+- Con più schede aperte le città restano allineate e non si perdono
+- Se la memoria del browser è piena un avviso lo dice, e la città resta com'era
 - Insediamenti: in alcuni casi le espansioni ancora da aprire comparivano spostate di un blocco
 
 ---

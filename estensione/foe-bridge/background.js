@@ -35,8 +35,9 @@
 const VERSION = chrome.runtime.getManifest().version;
 const PART = 8 * 1024 * 1024;
 const KEEP = 3;                  // stored definitions (most recent)
+const KEEP_USED = 6;             // (1.0.3) at most, with the older ones a remembered city still needs
 const GAME = ["https://*.forgeofempires.com/game*"];
-/** Connected pages: port → { kind: "tool" | "monitor" | "?", ext, known, noDefinitions, only, visits, sending } */
+/** Connected pages: port → { kind: "tool" | "monitor" | "?", known, noDefinitions, only, visits, sending } */
 const ports = new Map();
 
 // ── IndexedDB: "definitions" (signature → text) and "index" (signature → ts, MB) ──
@@ -51,6 +52,8 @@ function db() {
   return dbP;
 }
 const req = (r) => new Promise((ok, ko) => { r.onsuccess = () => ok(r.result); r.onerror = () => ko(r.error); });
+/** End of a transaction, whatever it is (an abort, e.g. disk full, fires no "error"). */
+const ended = (t) => new Promise((ok) => { t.oncomplete = t.onerror = t.onabort = ok; });
 const withTimeout = (p, ms, what) => Promise.race([p, new Promise((_, ko) => setTimeout(() => ko(new Error(what + ": no answer in " + ms + " ms")), ms))]);
 const short = (s) => String(s).slice(0, 48);
 const str = (v, max) => typeof v === "string" && v.length <= max;
@@ -110,27 +113,63 @@ async function storeDefinitions(signature, text, gameVersion) {
   t.objectStore("definitions").put({ signature, text });
   t.objectStore("index").put({ signature, ts: Date.now(), mb: +(text.length / 1e6).toFixed(1), gameVersion: gameVersion || null, gameVersions: gameVersion ? [gameVersion] : [] });
   await new Promise((ok, ko) => { t.oncomplete = ok; t.onerror = () => ko(t.error); t.onabort = () => ko(t.error || new Error("transaction aborted")); });
-  const old = (await storedList()).slice(KEEP);
+  // (1.0.3) the older ones a remembered city still needs stay too: without them it could never
+  // be imported again
+  const inUse = await signaturesInUse().catch(() => new Set());
+  const old = (await storedList()).filter((v, i) => i >= KEEP_USED || (i >= KEEP && !inUse.has(v.signature)));
   if (old.length) {
-    const t2 = d.transaction(["definitions", "index"], "readwrite");
-    for (const v of old) { t2.objectStore("definitions").delete(v.signature); t2.objectStore("index").delete(v.signature); }
-    await new Promise((ok) => { t2.oncomplete = ok; t2.onerror = ok; });
-    unhold(old.map(v => v.signature));
+    await deleteDefinitions(old.map(v => v.signature));
     log(`old definitions removed: ${old.map(v => short(v.signature)).join(", ")}`);
     await storedList();
   }
 }
+async function deleteDefinitions(signatures) {
+  const t = (await db()).transaction(["definitions", "index"], "readwrite");
+  for (const s of signatures) { t.objectStore("definitions").delete(s); t.objectStore("index").delete(s); }
+  await ended(t);
+  unhold(signatures);
+}
+/** Definitions needed by a remembered world, by a stored visited city or by an open game. */
+async function signaturesInUse() {
+  const used = new Set(Object.values(await worldsGet()).map(w => w.signature).filter(Boolean));
+  const visited = await syncEdit(async (sync) => {
+    // rows of 0.10.x have no signature: read from their package once, and written in the row
+    const sigs = new Set(), old = [];
+    for (const [s, x] of Object.entries(sync)) for (const v of x.visited || []) { if (v.sig) sigs.add(v.sig); else old.push([s, v]); }
+    let changed = false;
+    if (old.length) {
+      const got = await chrome.storage.local.get(old.map(([s, v]) => pkgKey(s, v.id)));
+      for (const [s, v] of old) { const p = got[pkgKey(s, v.id)]; if (p && typeof p.signature === "string") { v.sig = p.signature; sigs.add(v.sig); changed = true; } }
+    }
+    return [sigs, changed];
+  });
+  for (const s of visited) used.add(s);
+  const open = new Set((await gameTabs()).map(t => t.id));
+  for (const [id, st] of gameState) if (open.has(id) && st.signature) used.add(st.signature);
+  return used;
+}
+/** Deletes the stored definitions nothing uses (after a city was forgotten). Worlds remembered
+ *  by the early prototypes have no signature: while one remains nothing is deleted (they could
+ *  be its). Always in worldsQueue. */
+async function cleanDefinitions() {
+  if (Object.values(await worldsGet()).some(w => !w.signature)) return [];
+  const used = await signaturesInUse();
+  const removed = (await storedList()).map(v => v.signature).filter(s => !used.has(s));
+  if (removed.length) await deleteDefinitions(removed);
+  toMonitors({ type: "stored", list: await storedList() });
+  return removed;
+}
 async function clearStored() {
   const t = (await db()).transaction(["definitions", "index"], "readwrite");
   t.objectStore("definitions").clear(); t.objectStore("index").clear();
-  await new Promise((ok) => { t.oncomplete = ok; t.onerror = ok; });
+  await ended(t);
   storedSigs = new Set();
   unhold();
   incoming.clear();
 }
 
 // ── Game tabs ──
-/** tabId → { server, url, helper, version, gameVersion, status, statusTs, lastCity, signature, map, player, visiting, last } (in memory: rebuilt after a restart) */
+/** tabId → { page, server, url, helper, version, gameVersion, status, statusTs, lastCity, signature, map, player, playerId, stale, visiting, last } (in memory: rebuilt after a restart) */
 const gameState = new Map();
 async function gameTabs() { return chrome.tabs.query({ url: GAME }); }
 
@@ -157,8 +196,13 @@ const tabsRestored = (async () => {
     const open = new Set((await gameTabs()).map(t => t.id));
     for (const [id, st] of Object.entries(o)) {
       const n = Number(id);
-      // a message from the tab arrived first: its state is newer
-      if (open.has(n) && !gameState.has(n) && st && typeof st === "object") gameState.set(n, st);
+      if (!open.has(n) || !st || typeof st !== "object") continue;
+      // a message from the tab arrived first: its values are newer, the others stay (1.0.3:
+      // before they were lost, and the menu said "waiting for FoE Helper" on a working game).
+      // Unless the page was reloaded meanwhile
+      const now = gameState.get(n);
+      if (!now) gameState.set(n, st);
+      else if (now.page === st.page) for (const k of Object.keys(st)) if (!(k in now)) now[k] = st[k];
     }
   } catch { /* not important: the tabs send their state again at the next change */ }
 })();
@@ -186,7 +230,9 @@ async function requestSnapshot({ port = null, force = false } = {}) {
   return tabs.length;
 }
 function tabInfo(tab, m) {
-  const st = gameState.get(tab.id) || {};
+  let st = gameState.get(tab.id) || {};
+  // (1.0.3) another load of the page (reload, other world, helper turned off): start over
+  if (str(m.page, 40) && st.page !== m.page) st = { page: m.page };
   st.url = tab.url || st.url;
   if (str(m.server, 20)) st.server = m.server;
   if (str(m.version, 40)) st.version = m.version;
@@ -194,7 +240,7 @@ function tabInfo(tab, m) {
   if (str(m.gameVersion, 40)) st.gameVersion = m.gameVersion;
   const map = str(m.map, 40) || m.map === null ? m.map : undefined;
   if (m.type === "city" && m.kind === "visited") { st.visiting = { id: cityKey(m), name: m.player || "" }; st.map = "OtherPlayer"; st.conflict = false; }
-  else if (m.type === "city") { st.lastCity = m.ts || Date.now(); st.noSignature = !m.signature; st.signature = m.signature || st.signature; st.map = map ?? st.map; st.player = m.player || st.player; st.reason = m.reason; st.prepMs = Number.isFinite(m.prepMs) ? m.prepMs : null; st.conflict = false; if ("outpost" in m) st.outpost = m.outpost; }
+  else if (m.type === "city") { st.stale = !newest(m); st.playerId = cityKey(m); st.lastCity = m.ts || Date.now(); st.noSignature = !m.signature; st.signature = m.signature || st.signature; st.map = map ?? st.map; st.player = m.player || st.player; st.reason = m.reason; st.prepMs = Number.isFinite(m.prepMs) ? m.prepMs : null; st.conflict = false; }
   if (m.type === "map") { st.map = map ?? st.map; if (m.map !== "OtherPlayer") st.visiting = null; }
   if (m.type === "status") { st.status = String(m.status).slice(0, 500); st.statusTs = Date.now(); st.conflict = !!m.conflict; }
   gameState.set(tab.id, st);
@@ -202,6 +248,24 @@ function tabInfo(tab, m) {
   sendTabs();
   if (st.signature && st.gameVersion) noteGameVersion(st.signature, st.gameVersion);
   return st;
+}
+
+/** (1.0.3) Two tabs of the same city: the one where the game moved last is right, the other keeps
+ *  the city of when it was loaded and sent it back over the new one at every request.
+ *  "server|player id" → time of the last signal of the game seen (kept in storage.session). */
+let lastMove = {}, lastMoveTimer = null;
+const lastMoveRead = chrome.storage.session.get("lastMove").then(({ lastMove: o }) => { if (o && typeof o === "object") for (const k of Object.keys(o)) lastMove[k] = Math.max(lastMove[k] || 0, Number(o[k]) || 0); }).catch(() => {});
+/** Is this own city as new as the newest seen? (Without the time, old script: yes.) */
+function newest(m) {
+  if (!Number.isFinite(m.gameTs)) return true;
+  const k = m.server + "|" + cityKey(m);
+  if (m.gameTs < (lastMove[k] || 0)) return false;
+  if (m.gameTs > (lastMove[k] || 0)) {
+    lastMove[k] = m.gameTs;
+    clearTimeout(lastMoveTimer);
+    lastMoveTimer = setTimeout(() => lastMoveRead.then(() => chrome.storage.session.set({ lastMove })).catch(() => {}), 300);
+  }
+  return true;
 }
 
 /**
@@ -226,7 +290,7 @@ async function noteGameVersion(signature, version) {
     v.gameVersion = version;
     const t = d.transaction("index", "readwrite");
     t.objectStore("index").put(v);
-    await new Promise((ok) => { t.oncomplete = ok; t.onerror = ok; });
+    await ended(t);
     const stored = await storedList();
     toMonitors({ type: "stored", list: stored });
   } catch (e) { notedVersions.delete(key); log("could not note the game version: " + (e && e.message)); }
@@ -279,7 +343,7 @@ function sendDefinitions(port, signature, text) {
   const pieces = cut(text);
   log(`sending the definitions to a page (${ports.get(port)?.kind || "?"}): ${pieces.length} parts`);
   for (let i = 0; i < pieces.length; i++)
-    if (!send(port, { type: "definitions", source: "extension", signature, part: i, parts: pieces.length, text: pieces[i] })) return false;
+    if (!send(port, { type: "definitions", signature, part: i, parts: pieces.length, text: pieces[i] })) return false;
   return true;
 }
 /** (0.11.0) The definitions to one page, once: a send already on its way to that page is
@@ -313,7 +377,7 @@ function askGame(signature, tab, { again = false } = {}) {
   if (tab == null) for (const [id, s] of gameState) if (s.signature === signature) { tab = id; break; }
   if (tab == null || (!again && Date.now() - a.askedAt < ASK_AGAIN_MS)) return a;
   a.askedAt = Date.now(); a.tab = tab;
-  chrome.tabs.sendMessage(tab, { type: "request-definitions", signature }).catch((e) => log("asking the game for definitions failed: " + (e && e.message)));
+  chrome.tabs.sendMessage(tab, { type: "request-definitions" }).catch((e) => log("asking the game for definitions failed: " + (e && e.message)));
   // remembered in storage.session: a worker restarted while the parts arrive still takes them
   chrome.storage.session.get("asked").then(({ asked: s = {} }) => {
     for (const [k, t] of Object.entries(s)) if (Date.now() - t > PARTS_IDLE_MS) delete s[k];
@@ -372,8 +436,12 @@ async function deliver(msg, { tool = true, only = null } = {}) {
     else if (ports.has(port)) { waiting = true; wait(S, msg.tab, port, msg); }
   }));
   // get them ready anyway (once per game version), even if no page wants them now
-  if (!waiting && !(await hasDefinitions(S))) askGame(S, msg.tab);
+  // (1.0.3) not again and again when they could not be saved (disk full): the game would send
+  // 63 MB at every change
+  if (!waiting && !(await hasDefinitions(S)) && !(await notSavedLately(S))) askGame(S, msg.tab);
 }
+const NOT_SAVED_MS = 30 * 60000;
+const notSavedLately = async (signature) => { const { notSaved } = await chrome.storage.session.get("notSaved").catch(() => ({})); return !!notSaved && notSaved.signature === signature && Date.now() - notSaved.at < NOT_SAVED_MS; };
 
 const MAX_PARTS = 512;              // 0.11.0: parts of 512 K characters (game-main.js): ~120 today, room for four times that
 const MAX_PART_CHARS = 16 * 1024 * 1024;
@@ -438,11 +506,22 @@ async function partFromGame(m, tab) {
   try {
     await storeDefinitions(m.signature, text, a.gameVersion);
     status(`definitions stored in the extension (${(text.length / 1e6).toFixed(1)} MB)`);
-  } catch (e) { status("definitions NOT stored (the pages get them anyway): " + (e && e.message)); }
+  } catch (e) {
+    status("definitions NOT stored (the pages get them anyway): " + (e && e.message));
+    chrome.storage.session.set({ notSaved: { signature: m.signature, at: Date.now() } }).catch(() => {});
+  }
   await Promise.all([...a.waiting].map(async ([port, w]) => {
     const st = ports.get(port);
     if (st && await giveDefinitions(port, st, m.signature)) for (const msg of w.values()) if (st.kind === "monitor" || allowed(msg, msg.toTool !== false)) send(port, msg);
   }));
+}
+
+/** (1.0.3) Can these definitions still arrive from an open game? (Yes also while it is not known
+ *  which ones a game has: just opened, or the worker has just started.) */
+async function canCome(signature) {
+  const a = incoming.get(signature);
+  if (a && a.askedAt && Date.now() - a.askedAt < PARTS_IDLE_MS) return true;
+  return (await tabsReport()).some(t => !t.asleep && (!t.signature || t.signature === signature));
 }
 
 /** A message from one of the extension's own pages (menu, monitor), not from a web page. */
@@ -453,7 +532,7 @@ chrome.runtime.onConnect.addListener((port) => {
   // the monitor (an extension page) gets more than FoE Optimizer (cities switched off, the
   // log): a web page never becomes one
   const ext = fromExtension(port.sender);
-  ports.set(port, { kind: "?", ext, known: null, noDefinitions: false, only: null, visits: {}, sending: null });
+  ports.set(port, { kind: "?", known: null, noDefinitions: false, only: null, visits: {}, sending: null });
   // (0.11.1) a page put in the back/forward cache closes its port with an error: read it, or
   // Chrome lists it as "Unchecked runtime.lastError" in the extension's errors
   port.onDisconnect.addListener(() => { void chrome.runtime.lastError; ports.delete(port); sendTabs(); });
@@ -486,7 +565,12 @@ chrome.runtime.onConnect.addListener((port) => {
         // (0.10.2) the page asks for definitions for an import: from the store at once, also with
         // no game open (before, they went out only together with a city from an open game, so a
         // stored city could never be imported with the game closed)
-        if (!st.noDefinitions && st.only && st.known !== st.only) await giveDefinitions(port, st, st.only);
+        const wanted = !st.noDefinitions && st.only && st.known !== st.only ? st.only : null;
+        if (wanted && !(await giveDefinitions(port, st, wanted)) && ports.has(port) && !(await canCome(wanted))) {
+          // (1.0.3) not stored and no open game has them: the import stops now, not after a minute
+          if (st.only === wanted) { st.only = null; st.noDefinitions = true; }
+          send(port, { type: "no-definitions", signature: wanted });
+        }
         // own cities (last copy) and visited cities switched on are not in the games when they
         // are closed: they come from the store
         sendOwn([port]); sendVisits([port]);
@@ -548,7 +632,7 @@ const ownKey = (server, id) => "own:" + server + ":" + id;
  *  stored with it): a package equal to the stored copy is not written again. ~2 ms for 1 MB,
  *  against a 1 MB write to disk (and its change event to every open extension page). */
 function fingerprint(pkg) {
-  const s = pkg.json + "\u0000" + [pkg.outpost || "", pkg.outpostKnown === true, (Array.isArray(pkg.outpostGone) ? pkg.outpostGone : []).join(","), pkg.player || "", pkg.playerId ?? "", pkg.avatar || "", pkg.signature || "", pkg.kind || ""].join("|");
+  const s = pkg.json + "\u0000" + [pkg.outpost || "", (Array.isArray(pkg.outpostGone) ? pkg.outpostGone : []).join(","), pkg.player || "", pkg.playerId ?? "", pkg.avatar || "", pkg.signature || "", pkg.kind || ""].join("|");
   let a = 0x811c9dc5, b = 5381;
   for (let i = 0; i < s.length; i++) { const c = s.charCodeAt(i); a = Math.imul(a ^ c, 0x01000193); b = (Math.imul(b, 33) + c) | 0; }
   return s.length + "-" + (a >>> 0).toString(36) + "-" + (b >>> 0).toString(36);
@@ -570,15 +654,18 @@ async function fpsDrop(keys) { const f = await fpsGet(); let n = 0; for (const k
  *  One write at a time per city. key → { timer, running, pkg, fp, last (arrival), since (first change not stored) } */
 const OWN_QUIET_MS = 5000, OWN_MAX_MS = 60000;
 const ownPending = new Map();
-/** Settlement of the stored copy, read once (key → { pirateOutpost, outpost, ts } | null). */
+/** Last settlement read of an own city (key → { json | pirateOutpost, outpost, ts } | null = none):
+ *  from the last city that had it, or read once from the stored copy. */
 const ownSettlement = new Map();
 /** (1.0.2) The game says that this settlement is over (its resources are all 0). Without the list
  *  (game script of an older version, resources not read yet) it is not known: false. */
 const settlementGone = (m, outpost) => !m.outpost && !!outpost && Array.isArray(m.outpostGone) && m.outpostGone.includes(outpost);
 function storeOwn(m, id) {
   const k = ownKey(m.server, id);
-  const pkg = { ...m }; delete pkg.tab; delete pkg.from; delete pkg.toTool;
-  if (pkg.outpost) pkg.outpostTs = pkg.ts;   // (1.0.2) when the settlement was read in the game
+  const pkg = { ...m }; delete pkg.tab; delete pkg.from; delete pkg.toTool; delete pkg.page;
+  // (1.0.2) when the settlement was read in the game. (1.0.3) Remembered at once, not from the
+  // stored copy: a game reloaded within 5 s (copy not written yet) lost it
+  if (pkg.outpost) { pkg.outpostTs = pkg.ts; ownSettlement.set(k, { json: pkg.json, outpost: pkg.outpost, ts: pkg.ts }); }
   const fp = fingerprint(pkg);
   const c = ownPending.get(k) || { timer: null, running: false, pkg: null, fp: null, last: 0, since: 0 };
   ownPending.set(k, c);
@@ -594,35 +681,35 @@ function scheduleOwn(k, c, now = false) {
   const at = now ? Date.now() : Math.min(c.last + OWN_QUIET_MS, c.since + OWN_MAX_MS);
   c.timer = setTimeout(() => writeOwn(k, c), Math.max(0, at - Date.now()));
 }
+/** (1.0.3, from writeOwn) The city with the last settlement read, when it comes without one: game
+ *  reloaded and settlement not opened yet (0.10.5). (1.0.2) It is dropped only when its
+ *  resources are all 0 (settlementGone); before, reloading the game was enough. */
+async function withSettlement(pkg, k) {
+  if (pkg.outpost) return pkg;
+  if (!ownSettlement.has(k)) {
+    const old = (await chrome.storage.local.get(k))[k];
+    // (a newer one may have arrived while reading)
+    if (!ownSettlement.has(k)) ownSettlement.set(k, old && old.outpost && typeof old.json === "string" ? { json: old.json, outpost: old.outpost, ts: old.outpostTs || old.ts || null } : null);
+  }
+  const s = ownSettlement.get(k);
+  if (!s) return pkg;
+  if (settlementGone(pkg, s.outpost)) { ownSettlement.set(k, null); return pkg; }
+  if (s.json) { try { s.pirateOutpost = JSON.parse(s.json).pirateOutpost || null; } catch { s.pirateOutpost = null; } delete s.json; }
+  if (!s.pirateOutpost) return pkg;
+  const d = JSON.parse(pkg.json);
+  d.pirateOutpost = s.pirateOutpost;
+  if (Array.isArray(d.warn)) d.warn = d.warn.filter(x => x !== "outpost");
+  return { ...pkg, json: JSON.stringify(d), outpost: s.outpost, ...(s.ts ? { outpostTs: s.ts } : {}) };
+}
 async function writeOwn(k, c) {
-  const pkg = c.pkg, fp = c.fp;
+  let pkg = c.pkg; const fp = c.fp;
   c.timer = null; c.pkg = null;
   if (!pkg || ownPending.get(k) !== c) return;
   c.running = true;
   try {
     const f = await fpsGet();
     if (f[k] === fp) return;   // same as the stored copy
-    // (0.10.5) settlement not read in this game session (game reloaded, settlement not opened
-    // yet): the one stored before stays in the copy, so it is not lost. (1.0.2) It is dropped only
-    // when its resources are all 0 (settlementGone); before, reloading the game was enough.
-    if (!pkg.outpost) {
-      if (!ownSettlement.has(k)) {
-        const old = (await chrome.storage.local.get(k))[k];
-        let prima = null;
-        if (old && typeof old.json === "string" && old.json.includes('"pirateOutpost"')) prima = JSON.parse(old.json).pirateOutpost || null;
-        ownSettlement.set(k, prima ? { pirateOutpost: prima, outpost: old.outpost || null, ts: old.outpostTs || old.ts || null } : null);
-      }
-      let s = ownSettlement.get(k);
-      if (s && settlementGone(pkg, s.outpost)) ownSettlement.set(k, s = null);
-      if (s) {
-        const d = JSON.parse(pkg.json);
-        d.pirateOutpost = s.pirateOutpost;
-        if (Array.isArray(d.warn)) d.warn = d.warn.filter(x => x !== "outpost");
-        pkg.json = JSON.stringify(d);
-        pkg.outpost = s.outpost;
-        if (s.ts) pkg.outpostTs = s.ts;
-      }
-    } else ownSettlement.delete(k);   // read again from the copy (just replaced) when needed
+    pkg = await withSettlement(pkg, k);
     if (ownPending.get(k) !== c) return;   // forgotten meanwhile
     await chrome.storage.local.set({ [k]: pkg });
     f[k] = fp; fpsSave();
@@ -681,15 +768,16 @@ function noteCity(m) {
       const prev = i >= 0 ? w.visited.splice(i, 1)[0] : null;
       const v = { id, name: m.player || (prev && prev.name) || "?", avatar: m.avatar || (prev && prev.avatar) || null, ts: m.ts || Date.now(), on: prev ? !!prev.on : false, sig: m.signature || null };
       w.visited.unshift(v);
-      const pkg = { ...m }; delete pkg.tab; delete pkg.from; delete pkg.toTool;
+      const pkg = { ...m }; delete pkg.tab; delete pkg.from; delete pkg.toTool; delete pkg.page;
       // the same city visited again unchanged: its package is not written again
       const k = pkgKey(m.server, id), fp = fingerprint(pkg), f = await fpsGet();
       if (f[k] !== fp) { await chrome.storage.local.set({ [k]: pkg }); f[k] = fp; fpsSave(); }
       // over the limit: the oldest switched-off cities go, with their package (those on stay)
       const gone = [];
+      // (1.0.3) never the one just visited: with ten switched on it disappeared at once
       while (w.visited.length > MAX_VISITED) {
         let j = -1;
-        for (let x = w.visited.length - 1; x >= 0; x--) if (!w.visited[x].on) { j = x; break; }
+        for (let x = w.visited.length - 1; x >= 1; x--) if (!w.visited[x].on) { j = x; break; }
         if (j < 0) break;
         gone.push(w.visited.splice(j, 1)[0]);
       }
@@ -723,16 +811,17 @@ function noteCity(m) {
   });
 }
 
-/** (0.10.1) Stored own cities switched on (game of that world NOT open: an open game sends a
- *  fresh one anyway) → FoE Optimizer pages (`targets`: those pages; null = all). */
+/** (0.10.1) Stored own cities switched on (not those an open game is sending) → FoE Optimizer pages (`targets`: those pages; null = all). */
 async function sendOwn(targets, server = null) {
   try {
     const sync = await syncRead();
-    const open = new Set((await gameTabs()).map(t => { try { return new URL(t.url).hostname.split(".")[0]; } catch { return ""; } }));
+    // (1.0.3) an open game counts only if it is awake and has sent THIS city: asleep, without a
+    // helper, or with another account, the page got neither its city nor the stored copy
+    const live = new Set((await tabsReport()).filter(t => !t.asleep && t.lastCity && !t.stale).map(t => t.server + "|" + t.playerId));
     const keys = [];
     for (const [s, w] of Object.entries(sync)) {
-      if ((server && s !== server) || open.has(s)) continue;
-      for (const [id, o] of Object.entries(w.own || {})) if (o.on) keys.push(ownKey(s, id));
+      if (server && s !== server) continue;
+      for (const [id, o] of Object.entries(w.own || {})) if (o.on && !live.has(s + "|" + id)) keys.push(ownKey(s, id));
     }
     const pages = targets || [...ports].filter(([, st]) => st.kind !== "monitor").map(([p]) => p);
     if (!keys.length || !pages.length) return;
@@ -782,7 +871,7 @@ async function setSwitch(m) {
       // "Delete all" in the menu: every visited city of every world (the own ones stay)
       const gone = [];
       for (const [srv, w] of Object.entries(sync)) {
-        tellForgotten((w.visited || []).map(v => ({ server: srv, player: v.name, kind: "visited" })));
+        tellForgotten((w.visited || []).map(v => ({ server: srv, player: v.name, playerId: v.id, kind: "visited" })));
         for (const v of w.visited || []) gone.push(pkgKey(srv, v.id));
         w.visited = [];
       }
@@ -803,7 +892,7 @@ async function setSwitch(m) {
     }
     if (m.type === "sync-forget") {
       const i = w.visited.findIndex(x => x.id === m.id); if (i < 0) return [null, false];
-      tellForgotten([{ server: m.server, player: w.visited[i].name, kind: "visited" }]);
+      tellForgotten([{ server: m.server, player: w.visited[i].name, playerId: m.id, kind: "visited" }]);
       w.visited.splice(i, 1);
       const k = pkgKey(m.server, m.id);
       await chrome.storage.local.remove(k); await fpsDrop([k]);
@@ -812,6 +901,8 @@ async function setSwitch(m) {
     return [null, false];
   });
   log(`menu: ${m.type} ${m.server || ""}${m.id ? " " + m.id : ""}${"on" in m ? " → " + (m.on ? "on" : "off") : ""}`);
+  // (1.0.3) and the definitions only they used (before, up to 190 MB stayed with an empty menu)
+  if (m.type.startsWith("sync-forget")) worldsQueue = worldsQueue.then(cleanDefinitions).catch((e) => log("definitions not cleaned: " + (e && e.message)));
   // back on: the own city is asked to the game, the visited ones come from the store
   if (what === "own") { requestSnapshot({ force: true }); sendOwn(null, m.server); }
   if (what === "visit") sendVisits(null, m.server, m.id);
@@ -848,9 +939,8 @@ async function storedKeys(prefix) {
  * The visited cities of that world stay (28/11/2026: they are in their own group of the menu,
  * with their own ✕ and "Delete all"). The definitions are per game version, not per world:
  * those still used by another remembered world, by an open game tab or by a stored visited
- * city (needed to bring it to FoE Optimizer) stay. With the last world gone, every stored definition not in use goes, so
- * the extension is clean as just installed. Worlds remembered by the early prototypes have no
- * signature: while one of them remains, no definitions are deleted (they could be its).
+ * city (needed to bring it to FoE Optimizer) stay (cleanDefinitions). With the last city gone
+ * every definition goes, so the extension is clean as just installed.
  * (0.11.0) No more reading of the whole storage (every copy, ~1 MB each) twice: the keys are
  * listed without their values, the signatures of the visited cities are in "sync".
  */
@@ -861,45 +951,19 @@ function forgetWorld(server) {
     await worldsSet(worlds);
     // its own city, with its stored package (also a copy waiting to be written: dropped in the
     // queue, after the cities that arrived before); the visited cities stay
-    const visitSigs = await syncEdit(async (sync) => {
+    await syncEdit(async (sync) => {
       dropOwnWorld(server);
       const w = sync[server];
       const mine = new Set(Object.keys((w && w.own) || {}).map(id => ownKey(server, id)));
       for (const k of await storedKeys("own:" + server + ":")) mine.add(k);
       if (mine.size) { await chrome.storage.local.remove([...mine]); await fpsDrop([...mine]); }
-      let changed = false;
-      if (w) {
-        tellForgotten(Object.values(w.own || {}).map(o => ({ server, player: o.name, kind: "own" })));
-        if ((w.visited || []).length) { w.own = {}; w.paused = false; } else delete sync[server];
-        changed = true;
-      }
-      // the definitions of the stored visited cities (any world) stay too. Rows of 0.10.x have
-      // no signature: read from their package once, and written in the row
-      const sigs = new Set(), old = [];
-      for (const [s, x] of Object.entries(sync)) for (const v of x.visited || []) { if (v.sig) sigs.add(v.sig); else old.push([s, v]); }
-      if (old.length) {
-        const got = await chrome.storage.local.get(old.map(([s, v]) => pkgKey(s, v.id)));
-        for (const [s, v] of old) { const p = got[pkgKey(s, v.id)]; if (p && typeof p.signature === "string") { v.sig = p.signature; sigs.add(v.sig); changed = true; } }
-      }
-      return [sigs, changed];
+      if (!w) return [null, false];
+      tellForgotten(Object.entries(w.own || {}).map(([id, o]) => ({ server, player: o.name, playerId: id, kind: "own" })));
+      if ((w.visited || []).length) { w.own = {}; w.paused = false; } else delete sync[server];
+      return [null, true];
     });
-    const rest = Object.values(worlds);
-    const inUse = new Set([...rest.map(w => w.signature).filter(Boolean), ...visitSigs]);
-    const open = new Set((await gameTabs()).map(t => t.id));
-    for (const [id, st] of gameState) if (open.has(id) && st.signature) inUse.add(st.signature);
-    let removed = [];
-    if (!rest.some(w => !w.signature)) {
-      removed = (await storedList()).map(v => v.signature).filter(s => !inUse.has(s));
-      if (removed.length) {
-        const t = (await db()).transaction(["definitions", "index"], "readwrite");
-        for (const s of removed) { t.objectStore("definitions").delete(s); t.objectStore("index").delete(s); }
-        await new Promise((ok) => { t.oncomplete = ok; t.onerror = ok; });
-        unhold(removed);
-      }
-    }
-    const list = await storedList();
-    log(`world ${server} forgotten from the menu` + (removed.length ? `, definitions removed: ${removed.map(short).join(", ")}` : ", no definitions removed") + ` (${rest.length} worlds and ${list.length} definitions left)`);
-    toMonitors({ type: "stored", list });
+    const removed = await cleanDefinitions();
+    log(`world ${server} forgotten from the menu` + (removed.length ? `, definitions removed: ${removed.map(short).join(", ")}` : ", no definitions removed") + ` (${Object.keys(worlds).length} worlds left)`);
     return { removed: removed.length };
   });
   worldsQueue = done.catch(() => { worldsMem = null; });
@@ -923,10 +987,13 @@ function validCity(m, tab) {
   if (m.outpost != null && !str(m.outpost, 40)) return bad("settlement");
   if (m.outpostGone != null && !(Array.isArray(m.outpostGone) && m.outpostGone.length <= 20 && m.outpostGone.every((x) => str(x, 40)))) return bad("settlements over");
   if (m.ts != null && !Number.isFinite(m.ts)) return bad("time");
+  if (m.gameTs != null && !Number.isFinite(m.gameTs)) return bad("time of the game");
   if (m.reason != null && !str(m.reason, 40)) return bad("reason");
   return true;
 }
 
+/** Cities from the games, one after the other (each may wait for the storage). */
+let prepare = Promise.resolve();
 chrome.runtime.onMessage.addListener((m, sender, reply) => {
   if (!m) return;
   // switches in the menu
@@ -942,14 +1009,14 @@ chrome.runtime.onMessage.addListener((m, sender, reply) => {
     forgetWorld(m.server).then((r) => { requestSnapshot({ force: true }); reply(r); }, (e) => { log("could not forget the world: " + (e && e.message)); reply({ error: true }); });
     return true;
   }
-  // the menu asks for the state of the game tabs
+  // the menu asks for the state of the game tabs (`quiet`: again, while it stays open)
   if (m.type === "popup-status" && fromExtension(sender)) {
     (async () => {
       let list = await tabsReport();
       // after a restart of the service worker the state is empty: ask the games and wait a moment
-      if (list.some(t => !t.server)) { await requestSnapshot(); await new Promise(r => setTimeout(r, 700)); list = await tabsReport(); }
-      reply({ version: VERSION, list, pages: pagesReport() });
-    })();
+      if (!m.quiet && list.some(t => !t.server || !t.helper || !t.lastCity)) { await requestSnapshot(); await new Promise(r => setTimeout(r, 700)); list = await tabsReport(); }
+      reply({ list });
+    })().catch((e) => { log("menu without an answer: " + (e && e.message)); reply(null); });
     return true;   // answer asynchronously
   }
   // from the bridge's script in a game page only (top frame of a *.forgeofempires.com tab)
@@ -959,15 +1026,22 @@ chrome.runtime.onMessage.addListener((m, sender, reply) => {
   // page could send messages, and the visited cities are stored (unlimitedStorage)
   if (m.type === "city" && !validCity(m, sender.tab)) { log("city refused: " + validCity.why); return; }
   if (m.type === "city") {
-    const st = tabInfo(sender.tab, m);
-    if (m.kind !== "visited") rememberWorld(m, sender.tab);
-    // FoE Optimizer gets it only with its switch on (the monitor always)
-    noteCity(m).catch(() => m.kind !== "visited").then((toTool) => {
-      const msg = { ...m, tab, toTool };
+    const own = m.kind !== "visited";
+    prepare = prepare.then(() => (own ? lastMoveRead : null)).then(async () => {
+      const st = tabInfo(sender.tab, m);
+      // (1.0.3) an old tab of a city another tab has moved on: only for the monitor
+      if (own && st.stale) { log(`city from ${m.server} NOT used: another tab of the same city is newer`); deliver({ ...m, tab, toTool: false }, { tool: false }); return; }
+      if (own) rememberWorld(m, sender.tab);
+      // FoE Optimizer gets it only with its switch on (the monitor always)
+      const toTool = await noteCity(m).catch(() => own);
+      let msg = { ...m, tab, toTool };
+      // (1.0.3) with the settlement remembered, if the game has not read it yet: it reached FoE
+      // Optimizer only from the stored copy, that is with the game closed
+      if (own && toTool) msg = await withSettlement(msg, ownKey(m.server, cityKey(m)));
       // the last own city of the tab: a page asking a moment later gets it from memory
-      if (m.kind !== "visited") st.last = { msg, toTool, at: Date.now() };
-      return deliver(msg, { tool: toTool });
-    });
+      if (own) st.last = { msg, toTool, at: Date.now() };
+      deliver(msg, { tool: toTool }).catch((e) => log("city not delivered: " + (e && e.message)));
+    }).catch((e) => log("city not handled: " + (e && e.message)));
   }
   else if (m.type === "map") tabInfo(sender.tab, m);
   else if (m.type === "definitions") partFromGame(m, tab);

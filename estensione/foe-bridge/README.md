@@ -22,7 +22,7 @@ espansioni, nome e avatar; niente inventario né alleati). L'estensione ricorda 
 10 città visitate di ogni mondo; in FoE Optimizer vanno solo quelle che accendi nel menu.
 
 **Le tue città anche a gioco chiuso**: l'estensione conserva l'ultima copia di ogni tua
-città (salvata 5 secondi dopo l'ultima modifica), con il suo insediamento. Aprendo FoE
+città (salvata al massimo 5 secondi dopo una modifica), con il suo insediamento. Aprendo FoE
 Optimizer con il gioco chiuso arriva quella copia, come le città visitate accese; il tool
 la usa solo per creare una città che non ha ancora (una che ha già aspetta il gioco
 aperto). Con il gioco aperto arriva sempre la città fresca. La ✕ del mondo nel menu toglie
@@ -32,15 +32,15 @@ anche la copia.
 
 Chrome e gli altri browser basati su Chromium (**Edge, Opera, Brave, Vivaldi**), dal
 [Chrome Web Store](https://chromewebstore.google.com/detail/eedhjnglkiejoklcpnmgdbklblojhmgn).
-**Firefox 140 o più recente**: stesso codice, cambia solo il manifest (pagina di eventi al
-posto del service worker, id per Firefox); finché non è pubblicata su addons.mozilla.org si
-carica solo come estensione temporanea (vedi `istruzioni.txt`). **Safari no**: richiederebbe
-una conversione con gli strumenti Apple. Dal telefono non funziona. FoE Helper o Forge Hammer
+**Firefox 140 o più recente**, da [addons.mozilla.org](https://addons.mozilla.org/firefox/addon/foe-optimizer-bridge/):
+stesso codice, cambia solo il manifest (pagina di eventi al posto del service worker, id per
+Firefox). **Safari no**: richiederebbe una conversione con gli strumenti Apple. Dal telefono
+non è supportata. FoE Helper o Forge Hammer
 devono essere installati nello stesso browser.
 
 ## Installazione
 
-Dal **Chrome Web Store**: "Aggiungi" e basta. Le schede del gioco e di FoE Optimizer già
+Dal **Chrome Web Store** o da **addons.mozilla.org**: "Aggiungi" e basta. Le schede del gioco e di FoE Optimizer già
 aperte si collegano da sole (non serve ricaricarle); gli aggiornamenti arrivano da soli.
 
 **A mano** (versioni di prova, sviluppo):
@@ -65,12 +65,13 @@ si ricollegano da sole, in pochi istanti.
 - **Niente doppioni.** Se un segnale del gioco non cambia nulla (pacchetto identico) la
   città non viene rimandata.
 - **Le definizioni degli edifici** (`CityEntities`, ~63 MB, troppe per un solo messaggio
-  di Chrome) le conserva l'estensione (IndexedDB, ultime 3 versioni). La loro firma è il
+  di Chrome) le conserva l'estensione (IndexedDB, ultime 3 versioni, fino a 6 se servono
+  ancora a una città ricordata). La loro firma è il
   codice di versione del file dei metadati del gioco. Il gioco le manda solo quando
   l'estensione non le ha per quella versione: di solito **una volta per aggiornamento del
   gioco**, pochi secondi dopo il caricamento. Le prepara a piccoli pezzi (pochi millisecondi
   l'uno, meno di un fotogramma) nei momenti in cui il browser è libero e le manda in parti
-  da 2 MB: nessun blocco percepibile, ci vuole solo qualche secondo in sottofondo.
+  da mezzo MB: nessun blocco percepibile, ci vuole solo qualche secondo in sottofondo.
 - **FoE Optimizer** mostra accanto alla bacchetta **LIVE** (verde: collegato; giallo: in
   attesa del gioco), **PAUSA** (l'hai messo in pausa cliccando l'indicatore del tool; un
   altro clic lo riprende) oppure **OFF** (estensione assente, disattivata o che non
@@ -187,8 +188,7 @@ definizioni salvate, mondi, interruttori, città, log) da incollare in una segna
 ## Casi particolari
 
 - **FoE Helper e Forge Hammer attivi insieme**: non possono mai funzionare insieme
-  (installano entrambi un proprio proxy sulle richieste del gioco; Forge Hammer avvisa e
-  si ferma). Il bridge allora non manda nulla e il menu e il monitor lo dicono: disattivane
+  (installano entrambi un proprio proxy sulle richieste del gioco). Il bridge allora non manda nulla e il menu e il monitor lo dicono: disattivane
   uno in `chrome://extensions` e ricarica il gioco.
 - **Cambio di helper** durante una sessione (ne disattivi uno, attivi l'altro, ricarichi
   il gioco): il bridge si aggancia a quello attivo; le definizioni salvate restano valide.
@@ -196,6 +196,8 @@ definizioni salvate, mondi, interruttori, città, log) da incollare in una segna
   suo insediamento) e le città che visiti; le altre mappe non passano da lì.
 - **Più account sullo stesso mondo**: ognuno ha la sua riga in "Le tue città",
   riconosciuta dall'id del giocatore.
+- **Lo stesso mondo aperto in due schede**: vale la scheda dove hai giocato per ultima; l'altra
+  ha la città di quando è stata caricata e viene ignorata.
 - **Più mondi aperti** (per esempio Beta e live): ogni scheda manda la sua città; FoE
   Optimizer le tiene separate.
 - **Estensione aggiornata, disattivata o riattivata**: FoE Optimizer mostra subito OFF
@@ -208,7 +210,8 @@ definizioni salvate, mondi, interruttori, città, log) da incollare in una segna
 - **Finestre in incognito**: l'estensione funziona lì solo se lo permetti
   (`chrome://extensions` → Dettagli → Consenti in modalità in incognito).
 - **Aggiornamento del gioco**: le definizioni degli edifici hanno una nuova firma e si
-  chiedono di nuovo al gioco, in sottofondo; si tengono le ultime 3 versioni.
+  chiedono di nuovo al gioco, in sottofondo; si tengono le ultime 3 versioni (fino a 6 se
+  servono ancora a una città ricordata).
 
 ## Permessi
 
@@ -241,6 +244,12 @@ definizioni salvate, mondi, interruttori, città, log) da incollare in una segna
 
 ## Versioni
 
+- **1.0.3** – la città si aggiorna anche per le modifiche nell'insediamento e il livello del
+  Castello; l'insediamento memorizzato arriva nel tool anche dal gioco appena aperto, e quello
+  finito sparisce subito; con Forge Hammer le espansioni comprate arrivano senza ricaricare il
+  gioco; una seconda scheda dello stesso mondo non rimette la città vecchia; import che non si
+  bloccano più su una città senza definizioni; il menu si aggiorna mentre è aperto e scrive per
+  intero cosa manca; eliminando le città si tolgono anche le definizioni che non servono più.
 - **1.0.2** – ricaricando il gioco (F5) l'insediamento memorizzato non si perde più: resta
   finché non lo riapri, e si toglie solo quando è finito (valuta, popolazione e beni a zero).
 - **1.0.1** – il menu non dice più "Bridge non attivo qui · ricarica il gioco" per un gioco

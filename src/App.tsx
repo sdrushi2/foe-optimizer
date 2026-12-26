@@ -51,7 +51,7 @@ import { messaggioErroreJson } from "./data/erroriJson";
 import { senzaEstensioni } from "./utils/dispositivo";
 import { insediamentoCitta, salvaInsediamentoCitta, statoInsediamento, type InsediamentoSalvato } from "./data/insediamentoCitta";
 import { FAZIONE_DI, ID_INSEDIAMENTI, idDaFazione, idDaTestoBacchetta, type IdInsediamento } from "./insediamenti/ids";
-import { definizioniDalPonte, dimenticaVisitateTolte, improntaDati, improntaInsediamento, pacchettiPonte, pacchettoPonte, chiavePonteUltimo, risincronizzaPonte, segnaVisitataTolta, usePaginaVisibile, usePonte, visitataTolta, type PacchettoPonte } from "./data/ponte";
+import { definizioniDalPonte, dimenticaVisitateTolte, improntaDati, improntaInsediamento, pacchettiPonte, pacchettoPonte, chiavePonteUltimo, ponteAttivo, risincronizzaPonte, segnaVisitataTolta, usePaginaVisibile, usePonte, visitataTolta, type PacchettoPonte } from "./data/ponte";
 
 /** Nessun edificio evidenziato (Mappa della città da JSON nel Planner). */
 const NESSUN_ID = new Set<string>();
@@ -2432,6 +2432,12 @@ export default function App() {
     getActiveProfileId(loadProfiles())
   );
 
+  /** (26/12/2026) L'elenco delle città com'è ADESSO nella memoria del browser: chi lo cambia parte
+   *  da qui e non dallo stato di React, che può essere vecchio (un'altra scheda dell'app aperta, o
+   *  un import dal ponte che ha aspettato le definizioni). Prima una città aggiunta o rinominata
+   *  nel frattempo spariva dall'elenco, e alla riapertura si cancellavano i suoi dati. */
+  const elencoOra = () => (localStorage.getItem(PROFILES_KEY) === null ? profiles : loadProfiles());
+
   // ── Backup (Opzioni › Backup, 27/11/2026: pannello ui/PannelloBackup.tsx) ──
   const [pannelloBackup, setPannelloBackup] = useState<"esporta" | "ripristina" | null>(null);
 
@@ -2499,7 +2505,7 @@ export default function App() {
   const rinominaCitta = (profileId: string, nome: string) => {
     const n = nome.trim();
     if (!n) return;
-    const updated = profiles.map(p => (p.id === profileId ? { ...p, name: n, nomeUtente: true as const } : p));
+    const updated = elencoOra().map(p => (p.id === profileId ? { ...p, name: n, nomeUtente: true as const } : p));
     setProfiles(updated);
     writeStoredJson(PROFILES_KEY, updated);
   };
@@ -2511,6 +2517,7 @@ export default function App() {
   const eliminaTutteLeCitta = () => {
     Object.keys(localStorage).filter((k) => k.startsWith("foe_p_")).forEach((k) => localStorage.removeItem(k));
     writeStoredJson(PROFILES_KEY, []);
+    ponteFalliti.current.clear();
     localStorage.removeItem(ACTIVE_PROFILE_KEY);
     setProfiles([]);
     setActiveProfileId("");
@@ -2533,13 +2540,14 @@ export default function App() {
     if (profile && profile.origine !== "json" && profile.mondo && profile.playerId !== undefined
         && tipoCitta(profile, (pid) => !!localStorage.getItem(profileStorageKey(pid, "inventory"))) === "visitata")
       segnaVisitataTolta(profile.mondo, String(profile.playerId));
-    const updated = profiles.filter(p => p.id !== profileId);
+    const updated = elencoOra().filter(p => p.id !== profileId);
     writeStoredJson(PROFILES_KEY, updated);
     clearStoredJson(profileStorageKey(profileId, "city"));
     clearStoredJson(profileStorageKey(profileId, "inventory"));
     clearStoredJson(profileStorageKey(profileId, "allies"));
     clearStoredJson(profileStorageKey(profileId, "resources"));
     clearStoredJson(profileStorageKey(profileId, "insediamento"));
+    ponteFalliti.current.clear();   // c'è di nuovo spazio: gli import non riusciti si riprovano
     setProfiles(updated);
     if (activeProfileId === profileId) {
       if (updated.length > 0) {
@@ -2808,6 +2816,9 @@ export default function App() {
   const [mostraPergamene, setMostraPergamene] = useState(false);
   /** Avviso dopo l'import ("Aggiornata …", "Aggiunta …"), mostrato dalla testata. */
   const [avvisoCitta, setAvvisoCitta] = useState<string | null>(null);
+  /** (26/12/2026) Avviso di un import dal ponte non riuscito: come avvisoCitta ma in rosso; non
+   *  un alert, che bloccherebbe la pagina a ogni pacchetto. */
+  const [avvisoErrore, setAvvisoErrore] = useState<string | null>(null);
   const [tema, setTema] = useTema();
   const [isProdSummaryOpen, setIsProdSummaryOpen] = useState(false);
   // Pannello Produzione: righe aperte nel dettaglio per edificio (clic sulla riga,
@@ -2905,6 +2916,22 @@ export default function App() {
   const greatBuildingIds = useMemo(() => {
     return Array.from(greatBuildingsJson.keys());
   }, [greatBuildingsJson]);
+
+  /** Scrittura di un import: se non riesce (memoria del browser piena) l'import FALLISCE e torna
+   *  tutto com'era. Prima l'app diceva "Aggiornata" e dopo F5 c'era la città vecchia (26/12/2026). */
+  const salvaOErrore = (chiave: string, valore: unknown) => {
+    if (!writeStoredJson(chiave, valore)) throw new Error(t("r2StorageFull", uiLang));
+  };
+
+  /** Dopo un import non riuscito rimette gli slot com'erano (null = non c'era). Tocca SOLO quelli
+   *  cambiati: prima si cancellavano tutti e si riscrivevano, e se la scrittura non riusciva di
+   *  nuovo la città andava persa (26/12/2026). */
+  const rimettiSlot = (slot: Array<[chiave: string, prima: string | null]>) => {
+    const cambiati = slot.filter(([k, v]) => localStorage.getItem(k) !== v);
+    // tolti tutti insieme prima di riscrivere: così c'è posto come prima
+    for (const [k] of cambiati) localStorage.removeItem(k);
+    for (const [k, v] of cambiati) if (v !== null) try { localStorage.setItem(k, v); } catch { /* best-effort */ }
+  };
 
   // (28/11/2026) mostra = false: salva solo la città nel suo slot, senza toccare la città mostrata
   // (import "di nascosto" delle città visitate dal ponte)
@@ -3383,7 +3410,7 @@ export default function App() {
       }
       if (mostra) setDeclassableBuildings(declassableMap);
 
-      writeStoredJson(cityKey, {
+      salvaOErrore(cityKey, {
         cityEntityIds: Array.from(ids.entries()),
         cityEntityDisconnected: Array.from(disconnected.entries()),
         istanzeScollegate: istanzeScollegateImp,
@@ -3411,7 +3438,7 @@ export default function App() {
         portraitUrl: sanitizePortraitUrl(preloadedData.portraitUrl) || undefined,
         bookmarkletVersion: typeof preloadedData._v === "number" ? preloadedData._v : 0,
         ...(sanitizeCastleLevel(preloadedData.castleLevel) ? { castleLevel: sanitizeCastleLevel(preloadedData.castleLevel)! } : {}),
-        // `satisfies CityStore`: writeStoredJson accetta `unknown`, quindi senza
+        // `satisfies CityStore`: salvaOErrore accetta `unknown`, quindi senza
         // questa verifica strutturale un campo dimenticato o con typo
         // compilerebbe e persisterebbe profili incompleti in silenzio (il
         // reader farebbe revive di un campo assente → dati persi al reload).
@@ -3448,13 +3475,26 @@ export default function App() {
     // città, se è una città mia, restano quelli che c'erano)
     if (soloCitta) { bumpStorage(); return; }
 
+    // (26/12/2026) Sezioni che l'helper non aveva ancora letto (gioco che si sta caricando): `warn`,
+    // o inventario vuoto con le estensioni prima della 1.0.3. Restano quelle salvate: prima
+    // l'inventario e gli alleati si svuotavano fino al pacchetto seguente.
+    const nonLette = new Set(readPayloadDiagnostics(parsed).warnings);
+    const inventarioLetto = !nonLette.has("inventory") && !!parsed.inventory?.length;
+    const tieni = (chiave: string, letto: boolean) => !letto && localStorage.getItem(chiave) !== null;
+    const tieniInventario = tieni(inventoryKey, inventarioLetto);
+    // gli alleati comprendono i frammenti, che stanno nell'inventario
+    const tieniAlleati = tieni(alliesKey, inventarioLetto && !nonLette.has("allies"));
+
     // ── Fase Alleati ────────────────────────────────────────────────────────
     const allImportedAllies: Allies.ImportedAlly[] = [];
     const alliesFromGame = Allies.parseAllyData(parsed.allies, RARITY_FROM_GAME, edificiCitta as Record<string, { cityentity_id?: unknown }>);
     allImportedAllies.push(...alliesFromGame);
 
     // ── Fase Inventario ─────────────────────────────────────────────────────
-    const items = parsed.inventory;
+    // Forge Hammer: di un oggetto finito toglie la quantità invece di metterla a 0, e nel JSON il
+    // campo sparisce (per parseInventory "senza quantità" vuol dire una copia): tornava 1.
+    const items = readPayloadDiagnostics(parsed).helperName === "Forge Hammer"
+      ? parsed.inventory.map(i => (i && i.inStock === undefined ? { ...i, inStock: 0 } : i)) : parsed.inventory;
     const { matched, unmatched, selectionKits, upgradeKits, specialKits: parsedSpecialKits } = parseInventory(
       items,
       CSV_ENTITY_IDS_SET,
@@ -3470,20 +3510,22 @@ export default function App() {
       e.statsEra = st;
     });
 
-    setInventoryMatched(matched);
-    setInventoryUnmatched(unmatched);
-    setInventorySelectionKits(selectionKits);
-    setInventoryUpgradeKits(upgradeKits);
-    setSpecialKits(parsedSpecialKits);
-    writeStoredJson(inventoryKey, {
-      inventoryMatched: Array.from(matched.entries()),
-      inventoryUnmatched: Array.from(unmatched.entries()),
-      inventorySelectionKits: Array.from(selectionKits.entries()),
-      inventoryUpgradeKits: Array.from(upgradeKits.entries()),
-      specialKits: parsedSpecialKits,
-      // Verifica strutturale: stesso razionale del `satisfies CityStore`
-      // nella scrittura della città (writeStoredJson accetta `unknown`).
-    } satisfies InventoryStore);
+    if (!tieniInventario) {
+      setInventoryMatched(matched);
+      setInventoryUnmatched(unmatched);
+      setInventorySelectionKits(selectionKits);
+      setInventoryUpgradeKits(upgradeKits);
+      setSpecialKits(parsedSpecialKits);
+      salvaOErrore(inventoryKey, {
+        inventoryMatched: Array.from(matched.entries()),
+        inventoryUnmatched: Array.from(unmatched.entries()),
+        inventorySelectionKits: Array.from(selectionKits.entries()),
+        inventoryUpgradeKits: Array.from(upgradeKits.entries()),
+        specialKits: parsedSpecialKits,
+        // Verifica strutturale: stesso razionale del `satisfies CityStore`
+        // nella scrittura della città (salvaOErrore accetta `unknown`).
+      } satisfies InventoryStore);
+    }
     setIsInventoryDebugOpen(false);
 
     // Estrai i frammenti di alleati che sono dentro l'inventario (richiede inventory già parsato)
@@ -3493,8 +3535,10 @@ export default function App() {
     // Aggiorna sempre, anche con array vuoto: se si re-importa un account senza
     // alleati né frammenti, i dati del vecchio import devono sparire da UI e
     // storage (coerente con come si comportano città e inventario qui sopra).
-    setImportedAllies(allImportedAllies);
-    writeStoredJson(alliesKey, allImportedAllies);
+    if (!tieniAlleati) {
+      setImportedAllies(allImportedAllies);
+      salvaOErrore(alliesKey, allImportedAllies);
+    }
 
     // ── Fase Risorse (bacchetta v6) ─────────────────────────────────────────
     // Salvate solo se presenti e valide; altrimenti lo slot viene cancellato,
@@ -3502,13 +3546,15 @@ export default function App() {
     // pannello consigliere invece di lasciare scorte ormai non aggiornate.
     const resources = sanitizeResources(parsed.resources);
     const resourcesKey = profileStorageKey(pid, "resources");
-    if (resources) writeStoredJson(resourcesKey, resources);
-    else clearStoredJson(resourcesKey);
-    setPlayerResources(resources);
+    if (resources || !nonLette.has("resources")) {   // non ancora lette: restano quelle di prima
+      if (resources) salvaOErrore(resourcesKey, resources);
+      else clearStoredJson(resourcesKey);
+      setPlayerResources(resources);
+    }
 
     // ── Fase Insediamento (29/11/2026) ──────────────────────────────────────
     // salvato con la città: va nel file della città completa e nel backup
-    salvaInsediamentoCitta(pid, parsed, tsInsediamento);
+    if (!salvaInsediamentoCitta(pid, parsed, tsInsediamento)) throw new Error(t("r2StorageFull", uiLang));
 
     bumpStorage();
   };
@@ -4328,6 +4374,12 @@ export default function App() {
     await importaPayload(parsed as BookmarkletData);
   };
 
+  /** (26/12/2026) Cosa è selezionato ADESSO, per gli import che hanno aspettato: i valori letti
+   *  all'inizio possono essere vecchi (città cambiata, Planner aperto). */
+  const ora = useRef({ attiva: activeProfileId, nelPlanner: false });
+  useEffect(() => { ora.current = { attiva: activeProfileId, nelPlanner: activeTab === "propria_citta" && showPlanner }; }, [activeProfileId, activeTab, showPlanner]);
+  const importandoPonte = useRef(false);
+
   /** Crea o aggiorna una città dal payload (bacchetta o, 2.0, file JSON:
    *  `daJson` = città "ridotta", vedi data/cittaDaJson.ts). */
   const importaPayload = async (data: BookmarkletData, daJson = false, opz: { daPonte?: boolean; tsInsediamento?: number } = {}) => {
@@ -4339,6 +4391,7 @@ export default function App() {
       const voci = Object.values(data.CityMapData ?? {}) as Array<{ cityentity_id?: unknown; type?: unknown } | null>;
       const municipio = voci.some(e => !!e && typeof e === "object" && (e.type === "main_building" || (typeof e.cityentity_id === "string" && e.cityentity_id.startsWith("H_"))));
       if (!municipio) {
+        if (opz.daPonte) throw new Error("pacchetto senza municipio");
         alert(t("bookmarkletNoBuildings", uiLang, readPayloadDiagnostics(data).helperName || "FoE Helper"));
         return;
       }
@@ -4365,7 +4418,8 @@ export default function App() {
     // 27/11/2026: un file JSON aggiorna solo città importate da JSON, bacchetta e ponte solo
     // le loro (prima la bacchetta poteva trasformare una città da JSON in una città sua:
     // con le città complete diventerebbe "tua" la città di un altro giocatore)
-    const esistente = trovaCitta(profiles.filter(p => (p.origine === "json") === daJson), info, somiglianza);
+    const citta = elencoOra();
+    const esistente = trovaCitta(citta.filter(p => (p.origine === "json") === daJson), info, somiglianza);
     const haInventario = (pid: string) => !!localStorage.getItem(profileStorageKey(pid, "inventory"));
     const tipoFinale: TipoCitta = !daJson && esistente && tipoCitta(esistente, haInventario) === "mia" ? "mia" : info.tipo;
     const soloCitta = info.tipo === "visitata";
@@ -4377,31 +4431,38 @@ export default function App() {
     if (esistente) name = esistente.nomeUtente ? esistente.name : nomeInfo ?? esistente.name;
     else if (nomeInfo) {
       // collisione col nome di un'altra città: "Nome 2", "Nome 3", ...
-      const existingNames = new Set(profiles.map(p => p.name));
+      const existingNames = new Set(citta.map(p => p.name));
       name = nomeInfo;
       for (let suffix = 2; existingNames.has(name); suffix++) name = `${nomeInfo} ${suffix}`;
-    } else name = t("defaultProfileName", uiLang, profiles.length + 1);
+    } else name = t("defaultProfileName", uiLang, citta.length + 1);
     const newProfile: Profile = { id, name, tipo: tipoFinale, ...(daJson ? { origine: "json" as const } : {}), ...(esistente?.nomeUtente ? { nomeUtente: true as const } : {}),
       ...(info.playerId !== null ? { playerId: info.playerId } : esistente?.playerId !== undefined ? { playerId: esistente.playerId } : {}),
       ...(info.mondo ? { mondo: info.mondo } : esistente?.mondo ? { mondo: esistente.mondo } : {}),
       ...(() => { const a = sanitizePortraitUrl(data.portraitUrl) || esistente?.avatar; return a ? { avatar: a } : {}; })() };
-    const updated = esistente ? profiles.map(p => (p.id === id ? newProfile : p)) : [...profiles, newProfile];
+    const updated = esistente ? citta.map(p => (p.id === id ? newProfile : p)) : [...citta, newProfile];
     // copia degli slot di una città esistente, per ripristinarla se l'import fallisce
     const slotPrima = esistente ? PROFILE_SLOTS.map(slot => [slot, localStorage.getItem(profileStorageKey(id, slot))] as const) : null;
-    // una città completa reimportata solo come città perde inventario, alleati e risorse
-    if (daJson && esistente?.completa) for (const slot of ["inventory", "allies", "resources", "insediamento"] as const) localStorage.removeItem(profileStorageKey(id, slot));
-    setProfiles(updated);
-    writeStoredJson(PROFILES_KEY, updated);
     // Ricorda il profilo precedente per il rollback in caso di errore.
-    const previousProfileId = activeProfileId;
-    setActiveProfileId(id);
-    localStorage.setItem(ACTIVE_PROFILE_KEY, id);
-    loadProfileData(id);
-
-    // 3) Importa nel nuovo profilo nell'ordine: città → alleati → inventario.
+    const previousProfileId = ora.current.attiva;
     try {
+      // una città completa reimportata solo come città perde inventario, alleati e risorse
+      if (daJson && esistente?.completa) for (const slot of ["inventory", "allies", "resources", "insediamento"] as const) localStorage.removeItem(profileStorageKey(id, slot));
+      setProfiles(updated);
+      salvaOErrore(PROFILES_KEY, updated);
+      setActiveProfileId(id);
+      localStorage.setItem(ACTIVE_PROFILE_KEY, id);
+      loadProfileData(id);
+
+      // 3) Importa nel nuovo profilo nell'ordine: città → alleati → inventario.
       await handleImportAll(data, id, soloCitta, opz.tsInsediamento);
+      setAvvisoErrore(null);
       setAvvisoCitta(esistente ? t("r2CityUpdated", uiLang, name) : t(tipoFinale === "visitata" ? "r2CityAddedVisited" : "r2CityAdded", uiLang, name));
+      // (26/12/2026) dopo una bacchetta l'ultima città importata non è più quella del ponte: con
+      // appunti vecchi il ponte non rimetteva quella attuale fino al cambio seguente nel gioco
+      if (!daJson && !opz.daPonte && info.mondo) {
+        const chiave = chiavePonteUltimo(info.mondo, String(info.playerId ?? info.nome ?? ""));
+        try { if (localStorage.getItem(chiave) !== null) localStorage.setItem(chiave, improntaDati(data)); } catch { /* al massimo si reimporta */ }
+      }
       // Import riuscito: se il bookmarklet usato è più vecchio di quello
       // attuale (_v assente = versione "pre-versionamento", trattata come 0),
       // mostriamo un modale (non un semplice alert, dalla v3 in poi: c'è
@@ -4434,14 +4495,11 @@ export default function App() {
       // inatteso). Facciamo rollback: rimuoviamo il profilo appena creato e
       // ripristiniamo quello precedente, così lo stato non resta a metà.
       console.error("[FOE] Errore durante l'import, rollback profilo:", err);
-      const rolledBack = profiles; // `profiles` è ancora quello pre-creazione (closure)
-      setProfiles(rolledBack);
-      writeStoredJson(PROFILES_KEY, rolledBack);
       // Città nuova: via le chiavi parziali. Città esistente: si rimettono i suoi dati di prima.
-      PROFILE_SLOTS.forEach(slot => {
-        try { localStorage.removeItem(profileStorageKey(id, slot)); } catch { /* ignorato: pulizia best-effort */ }
-      });
-      slotPrima?.forEach(([slot, v]) => { if (v !== null) try { localStorage.setItem(profileStorageKey(id, slot), v); } catch { /* best-effort */ } });
+      rimettiSlot(PROFILE_SLOTS.map((slot, i) => [profileStorageKey(id, slot), slotPrima ? slotPrima[i]![1] : null]));
+      // l'elenco dopo gli slot: se la memoria era piena, adesso c'è di nuovo posto
+      setProfiles(citta);
+      writeStoredJson(PROFILES_KEY, citta);
       // Ripristina il profilo precedente
       setActiveProfileId(previousProfileId);
       if (previousProfileId) {
@@ -4449,7 +4507,9 @@ export default function App() {
         loadProfileData(previousProfileId);
       } else {
         localStorage.removeItem(ACTIVE_PROFILE_KEY);
+        loadProfileData("");
       }
+      if (opz.daPonte) throw err;   // lo dice importaDalPonte, senza bloccare la pagina
       alert(t("importErrorAlert", uiLang, (err instanceof Error ? err.message : String(err))));
     }
   };
@@ -4460,14 +4520,15 @@ export default function App() {
    * voce nell'elenco e salva la mappa nel suo slot (handleImportCityMap con mostra = false), senza
    * cambiare la città selezionata né la scheda: funziona anche con il Planner aperto. Stesse regole
    * di importaPayload per riconoscere la città e darle il nome; se l'import fallisce la città
-   * torna com'era (o sparisce, se era nuova).
+   * torna com'era (o sparisce, se era nuova) e l'errore va a importaDalPonte.
    */
   const importaVisitataNascosta = async (data: BookmarkletData): Promise<boolean> => {
     const info = infoImport(data);
     if (info.tipo !== "visitata") return false;
     const voci = Object.values(data.CityMapData ?? {}) as Array<{ cityentity_id?: unknown; type?: unknown } | null>;
     if (!voci.some(e => !!e && typeof e === "object" && (e.type === "main_building" || (typeof e.cityentity_id === "string" && e.cityentity_id.startsWith("H_"))))) return false;
-    const esistente = trovaCitta(profiles.filter(p => p.origine !== "json"), info);
+    const prima = elencoOra();
+    const esistente = trovaCitta(prima.filter(p => p.origine !== "json"), info);
     // una città MIA vista da un altro: la si aggiorna con l'import normale, non qui
     if (esistente && tipoCitta(esistente, (pid) => !!localStorage.getItem(profileStorageKey(pid, "inventory"))) === "mia") return false;
     const id = esistente?.id ?? `p_${Date.now()}`;
@@ -4475,7 +4536,7 @@ export default function App() {
     let name: string;
     if (esistente) name = esistente.nomeUtente ? esistente.name : nomeInfo ?? esistente.name;
     else if (nomeInfo) {
-      const usati = new Set(profiles.map(p => p.name));
+      const usati = new Set(prima.map(p => p.name));
       name = nomeInfo;
       for (let n = 2; usati.has(name); n++) name = `${nomeInfo} ${n}`;
     } else return false;
@@ -4483,25 +4544,22 @@ export default function App() {
       ...(info.playerId !== null ? { playerId: info.playerId } : esistente?.playerId !== undefined ? { playerId: esistente.playerId } : {}),
       ...(info.mondo ? { mondo: info.mondo } : esistente?.mondo ? { mondo: esistente.mondo } : {}),
       ...(() => { const a = sanitizePortraitUrl(data.portraitUrl) || esistente?.avatar; return a ? { avatar: a } : {}; })() };
-    const prima = profiles;
     const cittaPrima = localStorage.getItem(profileStorageKey(id, "city"));
-    const aggiornate = esistente ? profiles.map(p => (p.id === id ? voce : p)) : [...profiles, voce];
+    const aggiornate = esistente ? prima.map(p => (p.id === id ? voce : p)) : [...prima, voce];
     try {
       await handleImportCityMap(data, id, false);
+      salvaOErrore(PROFILES_KEY, aggiornate);
       setProfiles(aggiornate);
-      writeStoredJson(PROFILES_KEY, aggiornate);
       bumpStorage();
       // (28/11/2026) tool senza città selezionata: si apre questa (prima arrivano le proprie)
-      if (!activeProfileId || !prima.some(x => x.id === activeProfileId)) switchProfile(id);
+      if (!ora.current.attiva || !prima.some(x => x.id === ora.current.attiva)) switchProfile(id);
       if (!esistente) setAvvisoCitta(t("r2CityAddedVisited", uiLang, name));
       return true;
     } catch (err) {
-      console.warn("[FOE] ponte: città visitata non importata", err);
+      rimettiSlot([[profileStorageKey(id, "city"), cittaPrima]]);
       setProfiles(prima);
       writeStoredJson(PROFILES_KEY, prima);
-      if (cittaPrima !== null) localStorage.setItem(profileStorageKey(id, "city"), cittaPrima);
-      else localStorage.removeItem(profileStorageKey(id, "city"));
-      return false;
+      throw err;
     }
   };
 
@@ -4512,7 +4570,44 @@ export default function App() {
   // storageVersion: il tipo legge localStorage (non reattivo)
   // eslint-disable-next-line react-hooks/exhaustive-deps
   [profiles, storageVersion]);
-  const chiudiAvviso = useCallback(() => setAvvisoCitta(null), []);
+  const chiudiAvviso = useCallback(() => { setAvvisoCitta(null); setAvvisoErrore(null); }, []);
+
+  // ── Più schede dell'app aperte (26/12/2026) ────────────────────────────────
+  // La memoria del browser è in comune, lo stato di React no: quando un'altra scheda cambia
+  // l'elenco delle città o i dati di quella mostrata, qui si rileggono (evento "storage", che
+  // arriva solo alle ALTRE schede). Prima una scheda restava vecchia: l'impronta dell'ultimo
+  // import è in comune, quindi il ponte la credeva già aggiornata. Con il Planner aperto i dati si
+  // rileggono quando lo si chiude (cambiarli sotto perderebbe la disposizione).
+  const daRileggere = useRef(false);
+  const [giroSchede, setGiroSchede] = useState(0);
+  useEffect(() => {
+    let tm: ReturnType<typeof setTimeout> | undefined, elenco = false, dati = false;
+    const f = (e: StorageEvent) => {
+      if (e.storageArea && e.storageArea !== localStorage) return;
+      if (e.key === null || e.key === PROFILES_KEY) elenco = true;
+      else if (ora.current.attiva && PROFILE_SLOTS.some(slot => e.key === profileStorageKey(ora.current.attiva, slot))) dati = true;
+      else return;
+      clearTimeout(tm);
+      // un import scrive più slot di fila: si rilegge una volta sola, alla fine
+      tm = setTimeout(() => {
+        if (elenco) {
+          const nuovo = loadProfiles();
+          setProfiles(nuovo);
+          if (!nuovo.some(p => p.id === ora.current.attiva)) { setActiveProfileId(nuovo[0]?.id ?? ""); dati = true; ora.current.attiva = nuovo[0]?.id ?? ""; }
+        }
+        if (dati) { daRileggere.current = true; setGiroSchede(n => n + 1); }
+        elenco = dati = false;
+      }, 400);
+    };
+    window.addEventListener("storage", f);
+    return () => { clearTimeout(tm); window.removeEventListener("storage", f); };
+  }, []);
+  useEffect(() => {
+    if (!daRileggere.current || (activeTab === "propria_citta" && showPlanner) || importandoPonte.current) return;
+    daRileggere.current = false;
+    loadProfileData(ora.current.attiva);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- loadProfileData cambia a ogni render
+  }, [giroSchede, activeTab, showPlanner, activeProfileId]);
 
   // ── Ponte (24/11/2026): la città PROPRIA dal gioco, via estensione ─────────
   // L'estensione facoltativa "FoE Optimizer – Ponte" manda la città quando
@@ -4543,7 +4638,6 @@ export default function App() {
   // momento dell'import (dalla sua copia salvata: il gioco non si ferma).
   const ponte = usePonte();
   const paginaVisibile = usePaginaVisibile();
-  const importandoPonte = useRef(false);
   /** Città selezionata cambiata nel gioco mentre il Planner è aperto: avviso con "Aggiorna". */
   const [pontePlanner, setPontePlanner] = useState<{ p: PacchettoPonte; chiave: string } | null>(null);
   /** Insediamento cambiato nel gioco mentre nel suo planner ci sono modifiche a mano: avviso con "Aggiorna". */
@@ -4554,43 +4648,77 @@ export default function App() {
   /** Cresce alla fine di ogni import dal ponte: i pacchetti arrivati DURANTE l'import (es.
    *  più città nuove dopo "Elimina tutte") si guardano di nuovo, senza aspettarne un altro. */
   const [ponteFatti, setPonteFatti] = useState(0);
-  /** Import di un pacchetto del ponte (stesso import della bacchetta). */
-  const importaDalPonte = async (p: PacchettoPonte, chiave: string, nascosto = false) => {
+  /** (26/12/2026) Pacchetti che non si sono potuti importare: chiave → impronta e fino a quando
+   *  non riprovare. Prima un pacchetto difettoso contava come importato, e una visitata senza
+   *  definizioni teneva ferme tutte le altre, un minuto alla volta. */
+  const ponteFalliti = useRef(new Map<string, { impronta: string; fino: number }>());
+  const nonRiprovare = (chiave: string, impronta: string, ms: number) => {
+    ponteFalliti.current.set(chiave, { impronta, fino: Date.now() + ms });
+    if (Number.isFinite(ms)) setTimeout(() => setPonteFatti(n => n + 1), ms + 100);
+  };
+  // ripresa dalla pausa: si riprova tutto (anche eliminando una città: deleteProfile)
+  useEffect(() => { ponteFalliti.current.clear(); }, [ponte.pausa]);
+  /** Import di un pacchetto del ponte (stesso import della bacchetta). true = importato. */
+  const importaDalPonte = async (p: PacchettoPonte, chiave: string, nascosto = false, daPlanner = false): Promise<boolean> => {
     importandoPonte.current = true;
+    let impronta = p.impronta;
     try {
-      const def = await definizioniDalPonte(p.entitaFirma);
+      let def: { firma: string; testo: string };
+      try { def = await definizioniDalPonte(p.entitaFirma); } catch (err) {
+        console.warn("[FOE] ponte: definizioni non arrivate", err);
+        // dal gioco aperto possono arrivare a momenti; per una copia conservata si aspetta di più
+        if (!daPlanner) nonRiprovare(chiave, impronta, p.salvato ? 600_000 : 30_000);
+        return false;
+      }
       // subito dopo le definizioni l'estensione manda una città fresca di quel mondo: si usa quella
       const ultimo = pacchettoPonte(p) ?? p;
-      if (ultimo.entitaFirma !== def.firma) return;
-      const senzaDef = JSON.parse(ultimo.json) as object;
-      const impronta = improntaDati(senzaDef);
-      const dati: unknown = { ...senzaDef, CityEntities: JSON.parse(def.testo) as unknown };
-      if (validateBookmarkletData(dati)) return;
+      impronta = ultimo.impronta;
+      if (ultimo.entitaFirma !== def.firma || !ultimo.leggero) { if (!daPlanner) nonRiprovare(chiave, impronta, 30_000); return false; }
+      // l'attesa può essere stata lunga: se nel frattempo è cambiato qualcosa si decide da capo
+      // (l'effetto qui sotto riparte da setPonteFatti)
+      if (!daPlanner) {
+        if (!ponteAttivo() || (!nascosto && ora.current.nelPlanner)) return false;
+        const info = infoImport(ultimo.leggero as unknown as BookmarkletData);
+        const tr = trovaCitta(elencoOra().filter(x => x.origine !== "json"), info);
+        if (nascosto ? !!tr && tr.id === ora.current.attiva : !!tr && tr.id !== ora.current.attiva) return false;
+        if (!tr && p.tipo === "visitata" && info.mondo && info.playerId !== null && visitataTolta(info.mondo, String(info.playerId), ultimo.ts)) return false;
+      }
+      const dati: unknown = { ...(JSON.parse(ultimo.json) as object), CityEntities: JSON.parse(def.testo) as unknown };
+      const errore = validateBookmarkletData(dati);
+      if (errore) throw new Error("pacchetto non valido");
       // città visitata non selezionata (nuova o no): di nascosto, la città mostrata non cambia
-      if (nascosto) { if (!(await importaVisitataNascosta(dati as BookmarkletData))) return; }
+      if (nascosto) { if (!(await importaVisitataNascosta(dati as BookmarkletData))) { nonRiprovare(chiave, impronta, Infinity); return false; } }
       else {
-        const prec = activeProfileId;
+        const prec = ora.current.attiva;
         await importaPayload(dati as BookmarkletData, false, { daPonte: true, tsInsediamento: ultimo.tsInsediamento ?? ultimo.ts });
         // (28/11/2026) una tua città nuova dalla copia dell'estensione (gioco chiuso) non toglie
         // la città già selezionata: si seleziona solo la prima che arriva in un tool vuoto
-        if (p.salvato && prec && profiles.some(x => x.id === prec)) switchProfile(prec);
+        if (p.salvato && prec && elencoOra().some(x => x.id === prec)) switchProfile(prec);
       }
+      ponteFalliti.current.delete(chiave);
       try { localStorage.setItem(chiave, impronta); } catch { /* storage pieno: si reimporterà */ }
-      // (solo dopo un import riuscito: uno che fallisce non si ripete in giro)
-      setPonteFatti(n => n + 1);
+      return true;
     } catch (err) {
       console.warn("[FOE] ponte: import non riuscito", err);
+      const pieno = err instanceof Error && err.message === t("r2StorageFull", uiLang);
+      setAvvisoErrore(t("r2BridgeImportErr", uiLang, p.giocatore) + (pieno ? " " + t("r2StorageFull", uiLang) : ""));
+      if (!daPlanner) nonRiprovare(chiave, impronta, Infinity);
+      return false;
     } finally {
       importandoPonte.current = false;
+      // anche se non è andato: tocca agli altri pacchetti (quello fallito aspetta, nonRiprovare)
+      setPonteFatti(n => n + 1);
     }
   };
   const aggiornaPlannerDalPonte = async () => {
     if (!pontePlanner || aggiornandoPlanner) return;
     setAggiornandoPlanner(true);
     try {
-      await importaDalPonte(pontePlanner.p, pontePlanner.chiave);
-      setPontePlanner(null);
-      setPlannerRev(r => r + 1);
+      // import non riuscito: il Planner resta com'è (prima ripartiva e la disposizione si perdeva)
+      if (await importaDalPonte(pontePlanner.p, pontePlanner.chiave, false, true)) {
+        setPontePlanner(null);
+        setPlannerRev(r => r + 1);
+      } else setAvvisoErrore(prec => prec ?? t("r2BridgeImportErr", uiLang, pontePlanner.p.giocatore));
     } finally {
       setAggiornandoPlanner(false);
     }
@@ -4607,16 +4735,23 @@ export default function App() {
     let scelta: Scelta | null = null, nascosta: Scelta | null = null;
     // prima le città proprie: fra le nuove si crea per prima la propria (che resta selezionata)
     const ordinati = [...pacchettiPonte()].sort((a, b) => (a.tipo === "mia" ? 0 : 1) - (b.tipo === "mia" ? 0 : 1));
+    // (26/12/2026) mai le città da un file JSON, come fa importaPayload: quella con il tuo
+    // giocatore e il tuo mondo passava per la città da aggiornare, e la tua non arrivava più
+    const dalGioco = profiles.filter(x => x.origine !== "json");
     for (const p of ordinati) {
       if (!p.leggero) continue;                 // illeggibile
       const info = infoImport(p.leggero as unknown as BookmarkletData);
       // il tipo dichiarato dall'estensione e quello del pacchetto devono coincidere
       if (info.tipo !== p.tipo) continue;
-      const trovata = trovaCitta(profiles, info);
+      // la tua città vista da un altro tuo account: con il pacchetto vero si alternavano senza fine
+      if (p.tipo === "visitata" && p.idGiocatore && ordinati.some(x => x.tipo === "mia" && x.server === p.server && x.idGiocatore === p.idGiocatore)) continue;
+      const trovata = trovaCitta(dalGioco, info);
       // visitata eliminata nel tool dopo questa visita: torna solo con una visita nuova
       if (!trovata && p.tipo === "visitata" && info.mondo && info.playerId !== null && visitataTolta(info.mondo, String(info.playerId), p.ts)) continue;
       const chiave = chiavePonteUltimo(info.mondo ?? "", String(info.playerId ?? info.nome ?? ""));
       if (trovata && localStorage.getItem(chiave) === p.impronta) continue;
+      const fallito = ponteFalliti.current.get(chiave);
+      if (fallito && fallito.impronta === p.impronta && Date.now() < fallito.fino) continue;
       // (28/11/2026) copia della tua città conservata dall'estensione (gioco chiuso): solo per
       // creare una città che il tool non ha; una che c'è già aspetta il gioco aperto (la copia
       // potrebbe essere più vecchia di un import fatto dopo, per esempio con la bacchetta)
@@ -4666,7 +4801,8 @@ export default function App() {
     // il ricordo di OGNI mondo arrivato, non solo di quello selezionato: l'insediamento si cattura
     // anche mentre è selezionata un'altra città, e il pacchetto dopo una ricarica del gioco non
     // l'ha più (prima la beta selezionata → la live passava senza lasciare ricordo)
-    const proprie = ponte.presente ? pacchettiPonte().filter(p => p.tipo === "mia" && p.leggero && p.server) : [];
+    // in pausa niente (26/12/2026: la città si fermava, l'insediamento no)
+    const proprie = ponte.presente && !ponte.pausa ? pacchettiPonte().filter(p => p.tipo === "mia" && p.leggero && p.server) : [];
     const mie = profiles.filter(x => x.origine !== "json" && x.tipo !== "visitata");
     for (const pac of proprie) {
       const ins = improntaInsediamento(pac.leggero);
@@ -4692,7 +4828,7 @@ export default function App() {
       return;
     }
     // mondo della città: quello salvato o, per una città salvata senza mondo, quello del suo pacchetto
-    const mondo = profilo?.mondo ?? proprie.find(p => trovaCitta(profiles, infoImport(p.leggero as unknown as BookmarkletData))?.id === activeProfileId)?.server;
+    const mondo = profilo?.mondo ?? proprie.find(p => trovaCitta(mie, infoImport(p.leggero as unknown as BookmarkletData))?.id === activeProfileId)?.server;
     if (!mondo) { setNelGioco(null); return; }
     const chiave = chiaveInsediamentoMondo(mondo);
     let fazione: string | null = null;
@@ -4700,7 +4836,7 @@ export default function App() {
     // senza ricordo del mondo (backup ripristinato, altro browser): quello salvato con la città
     if (fazione === null && profilo) fazione = insediamentoCitta(profilo.id)?.fazione ?? null;
     setNelGioco(prec => (prec && prec.mondo === mondo && prec.fazione === fazione ? prec : { mondo, fazione }));
-  }, [ponte.arrivi, ponte.presente, activeProfileId, profiles, storageVersion]);
+  }, [ponte.arrivi, ponte.presente, ponte.pausa, activeProfileId, profiles, storageVersion]);
   // il planner passa da solo all'insediamento della città quando cambia città o insediamento
   // (non a ogni pacchetto: se poi si apre a mano un altro tipo, resta quello)
   useEffect(() => {
@@ -4714,7 +4850,7 @@ export default function App() {
     const pacchetti = ponteVivo ? pacchettiPonte() : [];
     const della = (p: PacchettoPonte) => {
       const info = infoImport(p.leggero as unknown as BookmarkletData);
-      const tr = info.tipo === "mia" ? trovaCitta(profiles, info) : null;
+      const tr = info.tipo === "mia" ? trovaCitta(profiles.filter(x => x.origine !== "json"), info) : null;
       return { info, attiva: !!tr && tr.id === activeProfileId };
     };
     const tipoDi = idDaFazione;
@@ -4865,9 +5001,10 @@ export default function App() {
     if (!portraitUrl) return;
     const p = profiles.find(x => x.id === activeProfileId);
     if (!p || p.avatar === portraitUrl) return;
-    const updated = profiles.map(x => (x.id === p.id ? { ...x, avatar: portraitUrl } : x));
+    const updated = elencoOra().map(x => (x.id === p.id ? { ...x, avatar: portraitUrl } : x));
     setProfiles(updated);
     writeStoredJson(PROFILES_KEY, updated);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- elencoOra legge la memoria del browser: cambia a ogni render
   }, [portraitUrl, activeProfileId, profiles]);
 
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
@@ -7655,7 +7792,8 @@ export default function App() {
       alert(t("importErrorAlert", uiLang, err instanceof Error ? err.message : String(err)));
       return;
     }
-    const aggiornati = esistente ? profiles.map(p => (p.id === id ? nuovo : p)) : [...profiles, nuovo];
+    const elenco = elencoOra();
+    const aggiornati = esistente ? elenco.map(p => (p.id === id ? nuovo : p)) : [...elenco, nuovo];
     setProfiles(aggiornati);
     writeStoredJson(PROFILES_KEY, aggiornati);
     setActiveProfileId(id);
@@ -7934,7 +8072,7 @@ export default function App() {
         spente={spente}
         citta={vociCitta} cittaAttiva={activeProfileId} onSelezionaCitta={switchProfile}
         onEliminaCitta={(id) => deleteProfile(id, false)} onEliminaTutte={eliminaTutteLeCitta} onRinominaCitta={rinominaCitta} onImportaCittaJson={() => cittaJsonRef.current?.click()} onEsportaCitta={esportaCitta} onImporta={importaDaNastro}
-        avviso={avvisoCitta} onChiudiAvviso={chiudiAvviso}
+        avviso={avvisoErrore ?? avvisoCitta} avvisoErrore={!!avvisoErrore} onChiudiAvviso={chiudiAvviso}
         versione={__BUILD_VERSION__} onVersione={cliccaVersione} gruppi={gruppiNastro}
         uiLang={uiLang} onLingua={handleUiLangChange} avatar={portraitUrl || null} />
       <input ref={plannerFileRef} type="file" accept=".json,application/json" className="hidden"

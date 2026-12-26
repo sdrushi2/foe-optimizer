@@ -8,7 +8,8 @@ Sorgente dell'estensione in `foe-bridge/` (istruzioni d'uso: `foe-bridge/README.
 py estensione/build.py
 ```
 
-Gli zip finiscono in `estensione/build/` (non va in git):
+Gli zip finiscono in `estensione/build/` (non va in git); quelli delle versioni precedenti
+restano:
 
 - `foe-optimizer-bridge-<ver>-store.zip` → Chrome Web Store
 - `foe-optimizer-bridge-<ver>-amo.zip` → addons.mozilla.org (Firefox)
@@ -46,7 +47,7 @@ il pacchetto Firefox: `npx addons-linter build/foe-optimizer-bridge-<ver>-amo.zi
 - `storage`: interruttori del menu, mondi, copie delle città.
 - `unlimitedStorage`: copie delle città (~1 MB l'una, fino a 10 visitate per mondo più le
   proprie: oltre i 10 MB di `storage.local`) e definizioni degli edifici in IndexedDB
-  (~63 MB per versione del gioco, ultime 3).
+  (~63 MB per versione del gioco, ultime 3, fino a 6 se servono ancora a una città ricordata).
 - `scripting`: inietta gli script nelle schede del gioco e del sito già aperte quando
   l'estensione viene installata, aggiornata o riattivata (senza, restano scollegate finché
   non si ricaricano).

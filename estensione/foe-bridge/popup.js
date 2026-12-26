@@ -32,13 +32,14 @@ const TEXT = {
     asleep: "Scheda in pausa · aprila per aggiornare",
     oldScript: (v) => `Script del bridge vecchio (${v}) · ricarica il gioco`,
     conflictShort: "Due helper attivi: tienine uno",
-    conflictTip: "FoE Helper e Forge Hammer sono attivi insieme e non possono funzionare insieme. Disattivane uno in chrome://extensions e ricarica il gioco",
+    conflictTip: "FoE Helper e Forge Hammer sono attivi insieme e non possono funzionare insieme. Disattivane uno nella pagina delle estensioni del browser e ricarica il gioco",
     waitHelper: "In attesa di FoE Helper o Forge Hammer",
     notLoaded: (h) => `${h} · città non ancora caricata`,
     updated: (h, t) => `${h} · aggiornata ${t}`,
     lastPlayed: "Ultima partita", gameTab: "Scheda del gioco", world: (n) => `Mondo ${n}`,
     focusTab: "Porta in primo piano la scheda del gioco", openOn: (s) => `Apri il gioco su ${s}`,
     remove: "Elimina questa città dall'estensione",
+    removeAccounts: "Elimina dall'estensione le tue città di questo mondo (tutti gli account)",
     removeOpen: "Chiudi il gioco di questo mondo per eliminare la città dall'estensione",
     empty: "Le tue città compaiono qui dopo che hai giocato con FoE Helper o Forge Hammer attivo.",
     tool: "Apri FoE Optimizer ↗", monitor: "Monitor", langTitle: "Lingua del menu",
@@ -68,13 +69,14 @@ const TEXT = {
     asleep: "Tab paused · open it to update",
     oldScript: (v) => `Old bridge script (${v}) · reload the game`,
     conflictShort: "Two helpers on: keep only one",
-    conflictTip: "FoE Helper and Forge Hammer are both active and cannot work together. Disable one in chrome://extensions and reload the game",
+    conflictTip: "FoE Helper and Forge Hammer are both active and cannot work together. Disable one in the browser's extensions page and reload the game",
     waitHelper: "Waiting for FoE Helper or Forge Hammer",
     notLoaded: (h) => `${h} · city not loaded yet`,
     updated: (h, t) => `${h} · updated ${t}`,
     lastPlayed: "Last played", gameTab: "Game tab", world: (n) => `World ${n}`,
     focusTab: "Bring the game tab to the front", openOn: (s) => `Open the game on ${s}`,
     remove: "Delete this city from the extension",
+    removeAccounts: "Delete your cities of this world from the extension (every account)",
     removeOpen: "Close the game of this world to delete the city from the extension",
     empty: "Your cities appear here after you play with FoE Helper or Forge Hammer active.",
     tool: "Open FoE Optimizer ↗", monitor: "Monitor", langTitle: "Menu language",
@@ -102,11 +104,20 @@ let T = TEXT.it;
 function worldName(server) {
   if (server === "zz1") return "Beta";
   const m = /^([a-z]+)(\d+)$/.exec(server || "");
-  return m && +m[2] > 0 ? LETTERS[(+m[2] - 1) % LETTERS.length] : server;
+  if (!m || !(+m[2] > 0)) return server;
+  const l = LETTERS[(+m[2] - 1) % LETTERS.length];
+  // (1.0.3) the same letter in two countries (it1, en1): the code too, or the rows look the same
+  return twins.has(l) ? `${l} (${server})` : l;
+}
+/** Letters shared by worlds of different countries among those in the menu. */
+let twins = new Set();
+function findTwins(servers) {
+  const seen = new Map(); twins = new Set();
+  for (const s of servers) { if (s === "zz1") continue; const n = +(/\d+$/.exec(s) || [0])[0]; if (!(n > 0)) continue; const l = LETTERS[(n - 1) % LETTERS.length]; if (seen.has(l) && seen.get(l) !== s) twins.add(l); seen.set(l, s); }
 }
 const timeAgo = (ts) => {
   const s = Math.round((Date.now() - ts) / 1000);
-  return s < 60 ? T.justNow : s < 3600 ? T.minAgo(Math.round(s / 60)) : s < 86400 ? T.hAgo(Math.round(s / 3600)) : T.dAgo(Math.round(s / 86400));
+  return s < 60 ? T.justNow : s < 3600 ? T.minAgo(Math.floor(s / 60)) : s < 86400 ? T.hAgo(Math.floor(s / 3600)) : T.dAgo(Math.floor(s / 86400));
 };
 
 /** Focus the first tab matching `patterns` (optionally on `host`), or open `url`. */
@@ -120,11 +131,12 @@ async function focusOrOpen(patterns, url, host) {
   window.close();
 }
 
-/** State of the game tabs from the service worker (helper found, last snapshot…). */
-function tabsState() {
+/** State of the game tabs from the service worker (helper found, last snapshot…). `quiet`: only
+ *  the state, without asking the games for their city. */
+function tabsState(quiet = false) {
   return new Promise((ok) => {
     const tm = setTimeout(() => ok(null), 2000);
-    try { chrome.runtime.sendMessage({ type: "popup-status" }, (r) => { clearTimeout(tm); ok(chrome.runtime.lastError ? null : r); }); }
+    try { chrome.runtime.sendMessage({ type: "popup-status", quiet }, (r) => { clearTimeout(tm); ok(chrome.runtime.lastError ? null : r); }); }
     catch { clearTimeout(tm); ok(null); }
   });
 }
@@ -147,8 +159,24 @@ async function show() {
   const open = await chrome.tabs.query({ url: GAME });
   last = { worlds, sync, open, st: last && last.st, VERSION };
   draw(worlds, sync, open, last.st, VERSION);                         // at once with what is stored
-  if (open.length) { last.st = await tabsState(); draw(worlds, sync, open, last.st, VERSION); } // then with the live state of the game tabs
+  if (!open.length) return;
+  // then with the live state of the game tabs (asked again if the extension did not answer).
+  // (1.0.3) Drawn with the switches of now, not with those read before waiting
+  const st = await tabsState() || await tabsState();
+  if (st) last.st = st;
+  if (!confirming) redraw();
 }
+// (1.0.3) while the menu is open the state of the game tabs is read again: opened with the game
+// still loading, it stayed on "city not loaded yet"
+setInterval(async () => {
+  if (!last || confirming) return;
+  const open = await chrome.tabs.query({ url: GAME });
+  const st = open.length ? await tabsState(true) : last.st;
+  if (confirming || (open.length && !st)) return;
+  if (JSON.stringify([st, open.map(t => t.url)]) === JSON.stringify([last.st, last.open.map(t => t.url)])) return;
+  last.st = st; last.open = open;
+  redraw();
+}, 2000);
 // a new visit, a new world or a switch changed while the menu is open (the state is kept up
 // to date also during a confirmation, and drawn when it ends)
 chrome.storage.onChanged.addListener((ch, area) => {
@@ -168,7 +196,9 @@ async function toBackground(m) {
 function tabLine(t, VERSION) {
   if (!t) return { cls: "wait", l2: T.checking };
   // (1.0.1) a tab put to sleep by Chrome (discarded/frozen) answers only when it is opened
-  if (!t.version) return { cls: "wait", l2: t.asleep ? T.asleep : T.notRunning };
+  // (1.0.3: also when its state before the sleep is known, or it still looked LIVE)
+  if (t.asleep) return { cls: "wait", l2: T.asleep };
+  if (!t.version) return { cls: "wait", l2: T.notRunning };
   if (t.version !== VERSION) return { cls: "wait", l2: T.oldScript(t.version) };
   if (t.conflict) return { cls: "no", l2: T.conflictShort, tip: T.conflictTip };
   if (!t.helper) return { cls: "wait", l2: T.waitHelper };
@@ -181,6 +211,7 @@ function tabLine(t, VERSION) {
 function draw(worlds, sync, open, st, VERSION) {
   const tabs = (st && st.list) || [];
   const openByHost = new Map(open.map(t => [new URL(t.url).host, t]));
+  findTwins(new Set([...Object.keys(worlds), ...Object.keys(sync), ...[...openByHost.keys()].map(h => h.split(".")[0])]));
   const cards = [];
   const shown = new Set();
   for (const [server, w] of Object.entries(worlds)) {
@@ -196,7 +227,7 @@ function draw(worlds, sync, open, st, VERSION) {
     if (shown.has(host)) continue;
     const state = tabs.find(x => x.url && new URL(x.url).host === host);
     const server = (state && state.server) || host.split(".")[0];
-    cards.push({ server, player: state && state.player, url: tab.url, host, open: true, state, ts: Date.now(), line: tabLine(st ? state : null, VERSION), unknown: true });
+    cards.push({ server, player: state && state.player, url: tab.url, host, open: true, state, ts: Date.now(), line: tabLine(st ? state : null, VERSION) });
   }
   cards.sort((a, b) => (b.open - a.open) || (b.ts - a.ts));
 
@@ -315,7 +346,8 @@ function ownRows(c, sw) {
     }
     row.append(pic, info);
     // (0.10.3) LIVE = game open and city arriving: only a status, not a button
-    if (i === 0 && c.open && c.line.cls === "live" && o && o.on) {
+    // (1.0.3) on the row of the account that is playing, not always on the first
+    if ((c.state && c.state.playerId ? c.state.playerId === id : i === 0) && c.open && c.line.cls === "live" && o && o.on) {
       const pill = el("span", "pill", T.live);
       pill.title = T.liveTip;
       row.append(pill);
@@ -337,7 +369,7 @@ function ownRows(c, sw) {
       x.type = "button";
       x.disabled = c.open;
       x.dataset.k = "x|" + c.server;
-      x.title = c.open ? T.removeOpen : T.remove;
+      x.title = c.open ? T.removeOpen : own.length > 1 ? T.removeAccounts : T.remove;
       x.setAttribute("aria-label", x.title);
       x.addEventListener("click", async (e) => {
         e.stopPropagation();

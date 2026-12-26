@@ -1,4 +1,4 @@
-FoE Optimizer Bridge - versione 1.0.2
+FoE Optimizer Bridge - versione 1.0.3
 ======================================
 
 Grazie per provarla!
@@ -21,7 +21,7 @@ chiuso.
 COSA SERVE
 ----------
 - Chrome, oppure Edge, Opera, Brave o Vivaldi.
-- Oppure Firefox 140 o più recente, solo in prova (vedi sotto). Safari no.
+- Oppure Firefox 140 o più recente. Safari e telefono no.
 - FoE Helper OPPURE Forge Hammer installato nello stesso browser.
   Mai tutti e due attivi insieme: non possono funzionare insieme.
 
@@ -30,6 +30,8 @@ INSTALLAZIONE
 Il modo più semplice: dal Chrome Web Store
   https://chromewebstore.google.com/detail/eedhjnglkiejoklcpnmgdbklblojhmgn
 clicca "Aggiungi" (vale anche per Edge, Opera, Brave e Vivaldi).
+Per Firefox:
+  https://addons.mozilla.org/firefox/addon/foe-optimizer-bridge/
 
 Per provare una versione non ancora pubblicata (2 minuti):
 1. Scompatta lo zip in una cartella che non sposterai più, per esempio
@@ -50,10 +52,11 @@ In tutti e due i casi:
 - Non serve ricaricare niente: le schede del gioco e di FoE Optimizer già
   aperte si collegano da sole.
 
-FIREFOX (in prova, installazione temporanea)
---------------------------------------------
-Finché non è pubblicata su addons.mozilla.org, Firefox la accetta solo in
-modo temporaneo: sparisce quando chiudi Firefox e va ricaricata a ogni avvio.
+FIREFOX (versione non ancora pubblicata)
+----------------------------------------
+Quella pubblicata si installa da addons.mozilla.org (vedi sopra). Una versione
+di prova Firefox la accetta solo in modo temporaneo: sparisce quando chiudi
+Firefox e va ricaricata a ogni avvio.
 1. Scompatta lo zip per Firefox ("-amo") in una cartella.
 2. Scrivi about:debugging nella barra degli indirizzi, poi "Questo Firefox".
 3. "Carica componente aggiuntivo temporaneo..." e scegli il file

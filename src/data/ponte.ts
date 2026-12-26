@@ -1,7 +1,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 //  data/ponte.ts — Ascolto del "ponte" (estensione FoE Optimizer Bridge)
 //
-//  L'estensione (facoltativa, caricata a mano dall'utente) legge la città
+//  L'estensione (facoltativa, dagli store di Chrome e Firefox) legge la città
 //  PROPRIA da FoE Helper quando cambia nel gioco e la passa a questa pagina
 //  con window.postMessage ({ type: "foe-bridge", event, … }; l'estensione è
 //  tutta in inglese, protocollo compreso). Solo lettura:
@@ -21,6 +21,9 @@
 //     delle definizioni (`signature`, versione del gioco).
 //   - "definitions": le definizioni a pezzi (`signature`, `part`, `parts`,
 //     `text`), solo quando la pagina le chiede (definizioniDalPonte).
+//   - "no-definitions" (1.0.3): quelle chieste (`signature`) non ci sono e nessun gioco
+//     aperto le può dare: l'import si ferma subito invece di aspettare un minuto.
+//   - "forgotten": città tolta dall'estensione (`server`, `player`, `playerId`, `kind`).
 //  Richieste della pagina: { type: "foe-bridge-request", what: "presence" |
 //  "snapshot" | "definitions", signature? }.
 //
@@ -32,9 +35,9 @@
 
 import { useEffect, useState } from "react";
 import { chiaveGlobale } from "../utils/storage";
+import { soloCittaPrincipale, type BookmarkletData } from "./bookmarklet";
 
-/** Impronta dell'ultima città importata dal ponte, per mondo e giocatore (+ "<mondo>_<id>"). */
-/** Impronta dell'ultimo pacchetto importato, per mondo e giocatore. */
+/** Chiave dell'impronta dell'ultima città importata dal ponte, per mondo e giocatore. */
 export const chiavePonteUltimo = (mondo: string, giocatore: string) => chiaveGlobale("ponte_ultimo", mondo, giocatore);
 
 /** (27/11/2026) Pagine dell'estensione negli store. (02/12/2026) Approvata anche su Firefox
@@ -65,8 +68,6 @@ const PRESENZA_MS = 45_000;
 export interface StatoPonte {
   /** L'estensione c'è e risponde. */
   presente: boolean;
-  /** Versione dell'estensione (dall'ultimo segnale). */
-  versione: string | null;
   /** Schede del gioco aperte (-1 = non ancora noto). */
   schede: number;
   /** Ultima città ricevuta dal gioco (solo i dati per l'indicatore). */
@@ -85,6 +86,8 @@ export interface PacchettoPonte {
   json: string;
   server: string;
   giocatore: string;
+  /** Numero del giocatore: riconosce la città anche se cambia nome (null = non arrivato). */
+  idGiocatore: string | null;
   /** Firma delle definizioni degli edifici (versione del gioco). */
   entitaFirma: string;
   ts: number;
@@ -104,24 +107,24 @@ export interface PacchettoPonte {
 const PAUSA_KEY = chiaveGlobale("ponte_pausa");
 function leggiPausa(): boolean { try { return localStorage.getItem(PAUSA_KEY) === "1"; } catch { return false; } }
 
-const INIZIALE: StatoPonte = { presente: false, versione: null, schede: -1, ultima: null, arrivi: 0, pausa: false };
+const INIZIALE: StatoPonte = { presente: false, schede: -1, ultima: null, arrivi: 0, pausa: false };
 
 /** Messaggio dell'estensione (protocollo in inglese). */
 interface MessaggioPonte {
   type?: unknown; event?: unknown; version?: unknown; gameTabs?: unknown; n?: unknown; kind?: unknown; reason?: unknown;
-  player?: unknown; server?: unknown; ts?: unknown; outpostTs?: unknown; json?: unknown; signature?: unknown;
+  player?: unknown; playerId?: unknown; server?: unknown; ts?: unknown; outpostTs?: unknown; json?: unknown; signature?: unknown;
   part?: unknown; parts?: unknown; text?: unknown;
 }
 
 let stato: StatoPonte = { ...INIZIALE, pausa: leggiPausa() };
-/** Ultimo pacchetto per mondo, giocatore e tipo ("it6|Sdrushi|mia"). */
+/** Ultimo pacchetto per mondo, giocatore e tipo ("it6|<numero o nome>|mia"). */
 const pacchetti = new Map<string, PacchettoPonte>();
 const ascoltatori = new Set<() => void>();
 let ultimoSegnale = 0;
 let avviato = false;
 /** Definizioni in arrivo a pezzi (una firma alla volta) e chi le aspetta. */
 let pezzi: { firma: string; parti: (string | null)[]; arrivate: number } | null = null;
-let attese: Array<{ firma: string; ok: (d: { firma: string; testo: string }) => void }> = [];
+let attese: Array<{ firma: string; ok: (d: { firma: string; testo: string }) => void; ko: (e: Error) => void }> = [];
 /** Definizioni già ricevute, per firma (24/11/2026): finché la scheda del tool è aperta un
  *  nuovo import non se le fa ridare dall'estensione (63 MB letti, passati e ricomposti a
  *  ogni import). Cambiano solo con un aggiornamento del gioco; al massimo due versioni
@@ -135,6 +138,8 @@ function ricordaDefinizioni(firma: string, testo: string) {
   while (definizioniInMemoria.size > DEF_IN_MEMORIA) definizioniInMemoria.delete(definizioniInMemoria.keys().next().value!);
 }
 
+const testoId = (v: unknown): string | null => (typeof v === "number" || (typeof v === "string" && v) ? String(v) : null);
+
 function aggiorna(nuovo: StatoPonte) { stato = nuovo; ascoltatori.forEach(f => f()); }
 
 function ascolta(e: MessageEvent) {
@@ -144,30 +149,40 @@ function ascolta(e: MessageEvent) {
   if (m.event === "offline") {
     ultimoSegnale = 0;
     pacchetti.clear();
-    aggiorna({ ...INIZIALE, ultima: stato.ultima, arrivi: stato.arrivi, pausa: stato.pausa });
+    aggiorna({ ...INIZIALE, arrivi: stato.arrivi, pausa: stato.pausa });
     return;
   }
   ultimoSegnale = Date.now();
-  const versione = typeof m.version === "string" ? m.version : stato.versione;
-  if (m.event === "presence") aggiorna({ ...stato, presente: true, versione, ...(typeof m.gameTabs === "number" ? { schede: m.gameTabs } : {}) });
-  else if (m.event === "game-tabs" && typeof m.n === "number") aggiorna({ ...stato, presente: true, versione, schede: m.n });
+  if (m.event === "presence" || m.event === "game-tabs") {
+    // (26/12/2026) il segnale arriva ogni 15 s: se non cambia nulla App non si ridisegna
+    const n = m.event === "presence" ? m.gameTabs : m.n, schede = typeof n === "number" ? n : stato.schede;
+    if (!stato.presente || schede !== stato.schede) aggiorna({ ...stato, presente: true, schede });
+  }
   else if (m.event === "city" && typeof m.player === "string" && typeof m.server === "string" && typeof m.json === "string") {
     const ts = typeof m.ts === "number" ? m.ts : Date.now();
     let leggero: Record<string, unknown> | null = null, impronta = "";
     try { leggero = { ...(JSON.parse(m.json) as Record<string, unknown>), CityEntities: {} }; impronta = improntaDati(leggero); } catch { /* illeggibile: App lo salta */ }
     const tipo = m.kind === "visited" ? "visitata" : "mia";
     const salvato = m.reason === "stored";
-    const p: PacchettoPonte = { tipo, json: m.json, server: m.server, giocatore: m.player, entitaFirma: typeof m.signature === "string" ? m.signature : "", ts, leggero, impronta, ...(salvato ? { salvato } : {}), ...(typeof m.outpostTs === "number" ? { tsInsediamento: m.outpostTs } : {}) };
-    // una copia conservata non sostituisce quella del gioco aperto, se c'è già
+    const p: PacchettoPonte = { tipo, json: m.json, server: m.server, giocatore: m.player, idGiocatore: testoId(m.playerId), entitaFirma: typeof m.signature === "string" ? m.signature : "", ts, leggero, impronta, ...(salvato ? { salvato } : {}), ...(typeof m.outpostTs === "number" ? { tsInsediamento: m.outpostTs } : {}) };
+    // una copia conservata non sostituisce quella del gioco aperto, se c'è già. (26/12/2026)
+    // Una visitata sì, se la visita conservata è più recente: spenta nel menu, rivisitata e
+    // riaccesa restava alla visita di prima
     const prima = pacchetti.get(chiavePacchetto(p));
-    if (!(salvato && prima && !prima.salvato)) pacchetti.set(chiavePacchetto(p), p);
+    if (!(salvato && prima && !prima.salvato && (tipo === "mia" || prima.ts >= ts))) pacchetti.set(chiavePacchetto(p), p);
     // una città arrivata dal gioco vuol dire che almeno una sua scheda è aperta (non una copia
     // conservata dall'estensione); l'indicatore racconta solo la città propria
-    aggiorna({ ...stato, presente: true, versione, ...(salvato ? {} : { schede: Math.max(1, stato.schede) }), ...(tipo === "mia" && !salvato ? { ultima: { giocatore: m.player, server: m.server, ts } } : {}), arrivi: stato.arrivi + 1 });
+    aggiorna({ ...stato, presente: true, ...(salvato ? {} : { schede: Math.max(1, stato.schede) }), ...(tipo === "mia" && !salvato ? { ultima: { giocatore: m.player, server: m.server, ts } } : {}), arrivi: stato.arrivi + 1 });
   } else if (m.event === "forgotten" && typeof m.server === "string" && typeof m.player === "string") {
     // (29/11/2026, estensione 0.10.8) città tolta dall'estensione: via anche la sua ultima copia
     // qui, altrimenti eliminandola anche nel tool tornava da quella
-    pacchetti.delete(chiavePacchetto({ server: m.server, giocatore: m.player, tipo: m.kind === "visited" ? "visitata" : "mia" }));
+    // (il numero del giocatore arriva dall'estensione 1.0.3; prima solo il nome)
+    const tipo = m.kind === "visited" ? "visitata" : "mia", id = testoId(m.playerId);
+    for (const [k, p] of pacchetti) if (p.server === m.server && p.tipo === tipo && (id ? p.idGiocatore === id : p.giocatore === m.player)) pacchetti.delete(k);
+  } else if (m.event === "no-definitions" && typeof m.signature === "string") {
+    const chi = attese.filter(a => a.firma === m.signature);
+    attese = attese.filter(a => a.firma !== m.signature);
+    chi.forEach(a => a.ko(new Error("definizioni non più disponibili nell'estensione")));
   } else if (m.event === "definitions" && typeof m.signature === "string" && typeof m.part === "number" && typeof m.parts === "number" && typeof m.text === "string") {
     if (!pezzi || pezzi.firma !== m.signature || pezzi.parti.length !== m.parts) pezzi = { firma: m.signature, parti: new Array<string | null>(m.parts).fill(null), arrivate: 0 };
     if (pezzi.parti[m.part] == null) { pezzi.parti[m.part] = m.text; pezzi.arrivate++; }
@@ -179,7 +194,7 @@ function ascolta(e: MessageEvent) {
       attese = attese.filter(a => a.firma !== fatto.firma);
       chi.forEach(a => a.ok(fatto));
     }
-  } else if (!stato.presente) aggiorna({ ...stato, presente: true, versione });
+  } else if (!stato.presente) aggiorna({ ...stato, presente: true });
 }
 
 function avvia() {
@@ -209,7 +224,7 @@ function avvia() {
     if (document.hidden) return;
     if (ultimoSegnale && Date.now() - ultimoSegnale > PRESENZA_MS) {
       ultimoSegnale = 0;
-      aggiorna({ ...INIZIALE, ultima: stato.ultima, arrivi: stato.arrivi, pausa: stato.pausa });
+      aggiorna({ ...INIZIALE, arrivi: stato.arrivi, pausa: stato.pausa });
     }
   }, 5_000);
   document.addEventListener("visibilitychange", () => {
@@ -233,7 +248,9 @@ export function usePonte(): StatoPonte {
   return s;
 }
 
-/** Ultimo pacchetto di ogni città propria arrivata dal gioco (uno per mondo e giocatore). */
+/** Il ponte c'è e non è in pausa, adesso (per chi ha aspettato qualcosa e deve ricontrollare). */
+export const ponteAttivo = () => stato.presente && !stato.pausa;
+
 /** Mette in pausa o riprende il ponte (clic sull'indicatore). Riprendendo, App importa l'ultimo pacchetto se è cambiato. */
 export function impostaPausaPonte(pausa: boolean) {
   const riparte = stato.pausa && !pausa;
@@ -262,6 +279,7 @@ export function risincronizzaPonte() {
   if (!stato.pausa) window.postMessage({ type: "foe-bridge-request", what: "snapshot", fresh: true }, location.origin);
 }
 
+/** L'ultimo pacchetto di ogni città arrivata dall'estensione (uno per mondo, giocatore e tipo). */
 export function pacchettiPonte(): PacchettoPonte[] { return [...pacchetti.values()]; }
 
 // (27/11/2026) Città visitate eliminate nel tool: l'estensione rimanda la sua copia salvata
@@ -279,9 +297,12 @@ export function visitataTolta(mondo: string, id: string, ts: number): boolean {
 export function dimenticaVisitateTolte() {
   try { Object.keys(localStorage).filter((k) => k.startsWith("foe_global_ponte_tolta_")).forEach((k) => localStorage.removeItem(k)); } catch { /* niente */ }
 }
-const chiavePacchetto = (p: Pick<PacchettoPonte, "server" | "giocatore" | "tipo">) => p.server + "|" + p.giocatore + "|" + p.tipo;
+// (26/12/2026) il numero del giocatore, non il nome: cambiando nome restavano due pacchetti della
+// stessa città, e l'import passava dall'uno all'altro senza fine
+type ChiPacchetto = Pick<PacchettoPonte, "server" | "giocatore" | "idGiocatore" | "tipo">;
+const chiavePacchetto = (p: ChiPacchetto) => p.server + "|" + (p.idGiocatore ?? p.giocatore) + "|" + p.tipo;
 /** Ultimo pacchetto arrivato della stessa città (stesso mondo, giocatore e tipo). */
-export function pacchettoPonte(p: Pick<PacchettoPonte, "server" | "giocatore" | "tipo">): PacchettoPonte | null { return pacchetti.get(chiavePacchetto(p)) ?? null; }
+export function pacchettoPonte(p: ChiPacchetto): PacchettoPonte | null { return pacchetti.get(chiavePacchetto(p)) ?? null; }
 
 /** Chiede all'estensione le definizioni degli edifici con quella firma (dalla
  *  sua copia salvata: il gioco non si ferma) e le restituisce come testo JSON.
@@ -290,7 +311,7 @@ export function definizioniDalPonte(firma: string, attesaMs = 60_000): Promise<{
   const giaQui = definizioniInMemoria.get(firma);
   if (giaQui !== undefined) { ricordaDefinizioni(firma, giaQui); return Promise.resolve({ firma, testo: giaQui }); }
   return new Promise((ok, ko) => {
-    const voce = { firma, ok: (d: { firma: string; testo: string }) => { clearTimeout(tm); ok(d); } };
+    const voce = { firma, ok: (d: { firma: string; testo: string }) => { clearTimeout(tm); ok(d); }, ko: (e: Error) => { clearTimeout(tm); ko(e); } };
     const tm = setTimeout(() => { attese = attese.filter(a => a !== voce); ko(new Error("definizioni non arrivate dal ponte")); }, attesaMs);
     attese.push(voce);
     window.postMessage({ type: "foe-bridge-request", what: "definitions", signature: firma }, location.origin);
@@ -304,19 +325,35 @@ function improntaTesto(s: string): string {
   return s.length + "-" + (h >>> 0).toString(36);
 }
 
-/** Impronta di una città dal ponte con SOLO quello che conta per il tool, per
- *  non reimportarla quando cambia altro (24/11/2026, utente: "Aggiornata" di
- *  continuo senza toccare nulla). FoE Helper avvisa anche per produzioni che
- *  partono o finiscono, motivazioni, PF versati nei GE, e il magazzino cambia
- *  sempre: restano fuori `state` e `bonuses` degli edifici, `resources`,
- *  avatar e diagnostica. Dentro: edifici (tipo, posizione, era/livello,
- *  livello massimo, collegamento), espansioni, inventario (oggetto e quantità),
- *  alleati (quale, livello, dove), livello del Castello. */
+/** Risorse di ogni insediamento: valuta, popolazione totale e beni. Il gioco le azzera quando
+ *  l'insediamento finisce, e l'helper le legge all'avvio, senza aprire l'insediamento. Appena
+ *  fondato (26/12/2026, utente) popolazione e beni sono a 0 ma la valuta è SEMPRE maggiore di 0:
+ *  "tutto a zero" vuol dire finito. Tenere uguale a SETTLEMENT_RESOURCES in game-main.js. */
+const RISORSE: Record<string, readonly string[]> = {
+  Vikings: ["copper_coins", "total_vikings", "axes", "mead", "horns", "wool"],
+  Japanese: ["koban_coins", "total_japanese", "soy", "paintings", "armor", "instruments"],
+  Egyptians: ["deben", "total_egyptians", "barley", "pottery", "flowers", "sacrificial_offerings"],
+  Aztecs: ["cocoa_beans", "total_aztecs", "maize", "vegetables", "headdress", "stone_figures"],
+  Mughals: ["rupees", "total_mughals", "basmati", "spices", "saree", "lotus"],
+  Polynesia: ["shells", "total_polynesians", "fresh_fish", "coconuts", "kava", "catamarans"],
+  Pirates: ["doubloons", "total_pirates", "pirate_fish", "pirate_spice", "pirate_rum", "pirate_cannons"],
+};
+/** Le risorse dicono che l'insediamento `fazione` è finito? `conMappa`: il pacchetto ne porta
+ *  ancora la mappa (l'helper non la svuota fino a F5), quindi serve proprio la valuta a 0. */
+export function insediamentoFinito(risorse: unknown, fazione: string | null | undefined, conMappa = false): boolean {
+  const chiavi = fazione ? RISORSE[fazione] : undefined;
+  if (!chiavi || !risorse || typeof risorse !== "object" || Array.isArray(risorse)) return false;
+  const r = risorse as Record<string, unknown>;
+  if (conMappa && typeof r[chiavi[0]!] !== "number") return false;
+  const valori = chiavi.map((k) => r[k]).filter((v): v is number => typeof v === "number");
+  return valori.length > 0 && valori.every((v) => v <= 0);
+}
+
 /**
  * Impronta dell'insediamento (25/11/2026) dentro un pacchetto del ponte: civiltà (dal
  * municipio), aree, edifici con posizione e le valute degli insediamenti (rupie, dobloni; dal
  * 22/12/2026 anche koban, conchiglie e monete di rame; 26/12/2026 cacao, in fondo e solo se c'è: le impronte degli altri non cambiano).
- * null se nel pacchetto non c'è un insediamento visitato.
+ * null se nel pacchetto non c'è un insediamento visitato, o se è finito (insediamentoFinito).
  */
 export function improntaInsediamento(d: unknown): { fazione: string; impronta: string } | null {
   const o = (d ?? {}) as Record<string, unknown>;
@@ -327,7 +364,7 @@ export function improntaInsediamento(d: unknown): { fazione: string; impronta: s
     const m = typeof e.cityentity_id === "string" ? /^H_([A-Za-z]+)_Townhall$/.exec(e.cityentity_id) : null;
     if (m) { fazione = m[1]!; break; }
   }
-  if (!fazione) return null;
+  if (!fazione || insediamentoFinito(o.resources, fazione, true)) return null;
   const aree = po.areas.map(a => [a.x ?? 0, a.y ?? 0]).sort((a, b) => Number(a[0]) - Number(b[0]) || Number(a[1]) - Number(b[1]));
   const edifici = po.entities.map(e => [e.cityentity_id, e.x ?? 0, e.y ?? 0].join(",")).sort();
   const r = (o.resources ?? {}) as Record<string, unknown>;
@@ -336,12 +373,22 @@ export function improntaInsediamento(d: unknown): { fazione: string; impronta: s
   return { fazione, impronta: improntaTesto(JSON.stringify([fazione, aree, edifici, r.rupees ?? null, r.doubloons ?? null, r.koban_coins ?? null, r.shells ?? null, r.copper_coins ?? null, sbloccati, ...(r.cocoa_beans === undefined ? [] : [r.cocoa_beans])])) };
 }
 
+/** Impronta di una città dal ponte con SOLO quello che conta per il tool, per
+ *  non reimportarla quando cambia altro (24/11/2026, utente: "Aggiornata" di
+ *  continuo senza toccare nulla). FoE Helper avvisa anche per produzioni che
+ *  partono o finiscono, motivazioni, PF versati nei GE, e il magazzino cambia
+ *  sempre: restano fuori `state` e `bonuses` degli edifici, `resources`,
+ *  avatar e diagnostica. Dentro: edifici (tipo, posizione, era/livello,
+ *  livello massimo, collegamento), espansioni, inventario (oggetto e quantità),
+ *  alleati (quale, livello, dove), livello del Castello. (26/12/2026) Fuori anche gli edifici
+ *  della colonia, che FoE Helper mescola alla città e l'import scarta: la reimportavano. */
 export function improntaDati(d: unknown): string {
   const o = (d ?? {}) as Record<string, unknown>;
-  const edifici = Object.values((o.CityMapData ?? {}) as Record<string, Record<string, unknown>>)
+  const { dati } = soloCittaPrincipale({ CityMapData: (o.CityMapData ?? {}) as BookmarkletData["CityMapData"], UnlockedAreas: o.UnlockedAreas as BookmarkletData["UnlockedAreas"] });
+  const edifici = (Object.values(dati.CityMapData) as unknown as Array<Record<string, unknown> | null>).filter(e => !!e)
     .map(e => [e.id, e.cityentity_id, e.type, e.x ?? 0, e.y ?? 0, e.level ?? null, e.max_level ?? null, e.connected ?? null, e.decayedFromCityEntityId ?? null])
     .sort((a, b) => Number(a[0]) - Number(b[0]));
-  const inventario = (Array.isArray(o.inventory) ? o.inventory as Array<Record<string, unknown>> : [])
+  const inventario = (Array.isArray(o.inventory) ? o.inventory as Array<Record<string, unknown> | null> : []).filter(i => !!i)
     .map(i => [i.id, i.inStock ?? null]).sort((a, b) => Number(a[0]) - Number(b[0]));
   const alleati: unknown[] = [];
   // allyList: id → alleato (o liste di alleati, per sicurezza)
@@ -349,7 +396,8 @@ export function improntaDati(d: unknown): string {
     for (const a of (Array.isArray(v) ? v : [v]) as Array<Record<string, unknown> | null>)
       if (a && typeof a === "object") alleati.push([a.id, a.allyId, a.level, a.mapEntityId ?? null]);
   alleati.sort((a, b) => Number((a as unknown[])[0]) - Number((b as unknown[])[0]));
-  return improntaTesto(JSON.stringify([o.server, edifici, o.UnlockedAreas ?? [], inventario, alleati, o.castleLevel ?? null]));
+  return improntaTesto(JSON.stringify([o.server, edifici, o.UnlockedAreas ?? [], inventario, alleati, o.castleLevel ?? null,
+    ...(o.resources || o.activeMap === "OtherPlayer" ? [] : ["senza risorse"])]));   // quando arrivano, la città si reimporta
 }
 
 /** La pagina è visibile (scheda in primo piano)? */

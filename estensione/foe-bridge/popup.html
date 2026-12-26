@@ -2,8 +2,9 @@
 <html lang="it">
 <head>
 <meta charset="utf-8">
+<title>FoE Optimizer Bridge</title>
 <style>
-  :root { color-scheme: dark; --bg:#0f172a; --card:#151e30; --border:#263043; --text:#e2e8f0; --dim:#8391a7; --faint:#64748b;
+  :root { color-scheme: dark; --bg:#0f172a; --card:#151e30; --border:#263043; --text:#e2e8f0; --dim:#94a3b8; --faint:#8794a8;
           --green:#34d399; --green-bg:#0f3b2f; --green-line:#2f6f5a; --amber:#fbbf24; --amber-bg:#3a2c0c; --red:#f87171; --red-bg:#3b1717; }
   body { margin:0; width:340px; background:var(--bg); color:var(--text); font:12px/1.35 system-ui, sans-serif; }
   header { display:flex; align-items:center; gap:8px; padding:9px 12px; border-bottom:1px solid var(--border); }
@@ -48,6 +49,8 @@
   .l1 .srv { flex:none; color:var(--dim); font-weight:400; white-space:pre; }
   .l1 .now { flex:none; }
   .l2 { font-size:11px; }
+  /* a problem of the game tab says what to do: whole, on two lines if needed */
+  .wait .l2, .no .l2 { white-space:normal; }
   .wait .l2 { color:var(--amber); } .no .l2 { color:var(--red); }
   .l2.ins-ok { color:#6ee7b7; } .l2.ins-no { color:#94a3b8; }
   /* LIVE: game of that world open and the city arriving (only a status, not a button) */

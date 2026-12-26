@@ -15,10 +15,11 @@
 //   - its response handlers for InventoryService and AllyService
 //     (FoEproxy.addHandler / FH.proxy.addHandler): buying a building in the
 //     shop, assembling an ally or selling a building from the inventory do
-//     not change the map.
+//     not change the map. (1.0.3) Also the services of the settlement and of the Castle:
+//     there FoE Helper updates its data without any signal.
 //  One second after the last signal it reads the city data (FoE Helper:
 //  MainParser; Forge Hammer: FH.Main) and builds the same package as the FoE
-//  Optimizer magic wand (v8, same fields), for the player's OWN city (kind "own").
+//  Optimizer magic wand (v9, same fields), for the player's OWN city (kind "own").
 //
 //  Visited cities (0.10.0): the response to OtherPlayerService.visitPlayer (the
 //  same data FoE Helper and Forge Hammer read for their city map) becomes the
@@ -74,8 +75,11 @@
    *  travels after the JSON of the rest, as it is: no escaping into JSON here, no parsing in
    *  the relay. In the JSON the field keeps its place (value 0), so the relay rebuilds the
    *  same object, with the same keys in the same order. */
-  const emit = (obj, big) => {
+  const emit = (o0, big) => {
     if (!active()) return;
+    // (1.0.3) `page`: this load of the game page. The extension forgets what it knew of the tab
+    // when it changes (reload, other world, helper turned off)
+    const obj = { ...o0, page: ME };
     // every status says which helper we are hooked to (the menu and the monitor show it)
     if (obj.type === "status" && !obj.helper && hookedName) { const src = source(); obj.helper = { n: hookedName, v: src ? src.version() : null }; }
     let detail;
@@ -89,7 +93,13 @@
    *  yet); once seen, no answer means the extension was disabled or removed with the game
    *  open: then nothing is read or turned into text, for nobody would get it. */
   let relaySeen = false, pong = false;
-  document.addEventListener(EVENT_PONG, () => { pong = true; relaySeen = true; });
+  document.addEventListener(EVENT_PONG, () => {
+    pong = true;
+    if (relaySeen) return;
+    relaySeen = true;
+    // (1.0.3) first sign of the relay: a new page of the game, also without any helper
+    setTimeout(() => emit({ type: "status", status: "bridge script started", server: serverId() }), 0);
+  });
   function relayAlive() {
     pong = false;
     document.dispatchEvent(new CustomEvent(EVENT_PING));
@@ -113,7 +123,9 @@
     })();
   }
   /** (1.0.2) Resources of each settlement: currency, total population, goods. The game sets them
-   *  to 0 when the settlement ends and the helpers read them at the start, without opening it. */
+   *  to 0 when the settlement ends and the helpers read them at the start, without opening it.
+   *  A settlement just founded has population and goods at 0 but always some currency (the
+   *  first of each list): all at 0 = over. Same table as RISORSE in the tool (data/ponte.ts). */
   const SETTLEMENT_RESOURCES = {
     Vikings: ["copper_coins", "total_vikings", "axes", "mead", "horns", "wool"],
     Japanese: ["koban_coins", "total_japanese", "soy", "paintings", "armor", "instruments"],
@@ -128,6 +140,14 @@
     const v = SETTLEMENT_RESOURCES[f].map((k) => r[k]).filter((x) => typeof x === "number");
     return v.length > 0 && v.every((x) => x <= 0);
   }));
+  /** (1.0.3) Is the settlement still in the helper's memory over? (Its currency must be there:
+   *  a map is never dropped on a guess.) */
+  const settlementOver = (civ, r) => !!civ && !!SETTLEMENT_RESOURCES[civ] && !!r && typeof r[SETTLEMENT_RESOURCES[civ][0]] === "number" && settlementsOver(r).includes(civ);
+  /** Civilization of a settlement ("Mughals"…) from its town hall, or null. */
+  const civilization = (entities) => {
+    for (const e of entities || []) { const m = /^H_([A-Za-z]+)_Townhall$/.exec((e && e.cityentity_id) || ""); if (m) return m[1]; }
+    return null;
+  };
   /** Own object with at least one key (without listing 63 MB of definitions to count them). */
   const hasKeys = (o) => { for (const k in o) if (Object.prototype.hasOwnProperty.call(o, k)) return true; return false; };
 
@@ -192,7 +212,7 @@
   /** FoE Helper and Forge Hammer both in the page? (Raw signs, not their data:
    *  Forge Hammer stops before loading its data when it finds FoE Helper.) */
   function conflict() {
-    const foe = !!(g("FoEproxy") || g("MainParser") || window.ExtbaseData);
+    const foe = !!(g("FoEproxy") || g("MainParser"));
     const FH = g("FH");
     const hammer = !!(FH && (FH.proxy || FH.BaseData));
     return foe && hammer;
@@ -201,9 +221,10 @@
   /** Report the conflict (at most once a minute) and say whether there is one. */
   function blockedByConflict() {
     if (!conflict()) return false;
-    if (Date.now() - conflictReported > 60000) {
+    // (1.0.3) only once the relay listens: the first notice was lost and the menu said nothing for a minute
+    if (relayAlive() && relaySeen && Date.now() - conflictReported > 60000) {
       conflictReported = Date.now();
-      emit({ type: "status", status: "conflict: FoE Helper and Forge Hammer are both active, they cannot work together. Disable one in chrome://extensions and reload the game", conflict: true, server: serverId() });
+      emit({ type: "status", status: "conflict: FoE Helper and Forge Hammer are both active, they cannot work together. Disable one in the browser's extensions page and reload the game", conflict: true, server: serverId() });
     }
     return true;
   }
@@ -217,7 +238,13 @@
     return helperFoE() || helperHammer();
   }
 
-  /** Same package as the wand v8, without CityEntities, always for the OWN city. */
+  /** (1.0.3) Areas bought in this session (Forge Hammer does not add them to its list until the
+   *  game is reloaded: the expansion was missing and the buildings on it were left out). */
+  const boughtAreas = [];
+  /** Settlements whose resources were all 0 in the last package. */
+  let overSent = null;
+
+  /** Same package as the wand v9, without CityEntities, always for the OWN city. */
   function collect() {
     const src = source();
     if (!src) return { error: "no helper found (FoE Helper or Forge Hammer)" };
@@ -225,15 +252,18 @@
     const N = serverId();
     if (!N) return { error: "unknown game server: " + location.hostname };
     const CM = S.CityMapData || {};
-    if (!hasKeys(CM) || !hasKeys(S.CityEntities || {})) return { error: "city data not loaded yet in the helper", retry: true };
+    // (1.0.3) also without the player: it was stored as a second city, named "?"
+    if (!hasKeys(CM) || !hasKeys(S.CityEntities || {}) || (!src.playerId() && !src.playerName())) return { error: "city data not loaded yet in the helper", retry: true };
     const W = [];
     const C = g("CityMap") || null;
     const M = (C && C.Main) || {};
     const AO = src.allies();
     let A = null;
     try { const sl = g("srcLinks"); if (sl) A = sl.GetPortrait(src.avatar()); } catch { A = null; }
-    if (!AO) W.push("allies");
-    if (!S.Inventory) W.push("inventory");
+    // (1.0.3) "not read yet" also while the game loads: FoE Helper starts with an empty
+    // inventory and a null list of allies, and the tool emptied them (it keeps its own now)
+    if (!AO || !AO.allyList) W.push("allies");
+    if (!hasKeys(S.Inventory || {})) W.push("inventory");
     if (!M.unlockedAreas) W.push("areas");
     if (!A) W.push("avatar");
     const d = {
@@ -244,15 +274,17 @@
       inventory: Object.values(S.Inventory || {}),
       allies: (AO || {}).allyList || {},
       CityMapData: CM,
-      UnlockedAreas: (M.unlockedAreas || []).map(o => {
-        const x = o.x || 0, y = o.y || 0;
-        return o.width == 4 && o.length == 4 ? { x, y } : { x, y, width: o.width, length: o.length };
-      }),
+      UnlockedAreas: areas([...(M.unlockedAreas || []), ...boughtAreas.filter(b => !(M.unlockedAreas || []).some(o => (o.x || 0) === b.x && (o.y || 0) === b.y))]),
       portraitUrl: A,
       playerName: src.playerName() || null,
     };
+    const R = src.resources();
     const o = C && (C.cultural_outpost || C.CulturalOutpost);
-    if (o && o.areas && o.areas.length) {
+    const civ = o && o.areas && o.areas.length ? civilization(Object.values(o.data || {})) : null;
+    // (1.0.3) the helper keeps the map of a settlement that is over until the game is reloaded
+    const over = settlementOver(civ, R);
+    overSent = String(settlementsOver(R));
+    if (o && o.areas && o.areas.length && !over) {
       d.pirateOutpost = {
         _v: WAND_VERSION,
         areas: o.areas.map(a => ({ x: a.x || 0, y: a.y || 0, width: a.width, length: a.length })),
@@ -268,7 +300,6 @@
         });
       }
     } else W.push("outpost");   // (1.0.2) an empty map too: FoE Helper creates it empty at every start, it does not mean "none"
-    const R = src.resources();
     if (!R || typeof R !== "object" || Array.isArray(R) || !Object.keys(R).length) W.push("resources"); else d.resources = R;
     const Q = (g("Castle") || {}).curLevel || 0;
     if (Q > 0) d.castleLevel = Q; else W.push("castle");
@@ -278,10 +309,10 @@
 
   /** Definitions signature: the version code of the game's entity metadata file
    *  (the new client has "building_entity_lookup", the old one "city_entities")
-   *  plus the number of definitions. Fallback without that URL: number of
-   *  definitions + two samples, without turning all 63 MB into text. */
+   *  plus the number of definitions; null without them or without that address. */
   function definitionsSignature(S) {
     const ent = S.CityEntities || {}, k = Object.keys(ent);
+    if (!k.length) return null;   // not loaded yet
     const mu = S.MetaUrls || {};
     const url = mu.city_entities || mu.building_entity_lookup;
     if (url) { const m = String(url).match(/[?&]id=([^&]+)/); return "url:" + (m ? m[1] : String(url).split("/").pop()) + ":" + k.length; }
@@ -291,10 +322,13 @@
     return null;
   }
 
-  /** Light snapshot: the wand package WITHOUT the definitions, with their signature. */
   /** Last city sent: a game signal that changed nothing (same package, to the last
    *  character) is not sent again. A request (tool or monitor just opened) always is. */
   let lastJson = null, retries = 0;
+  /** (1.0.3) Time of the last signal of the game in this tab (at first, when the page was
+   *  loaded): with two tabs of the same world the extension trusts the one that moved last. */
+  let gameTs = Math.round(performance.timeOrigin || Date.now());
+  /** Light snapshot: the wand package WITHOUT the definitions, with their signature. */
   function send(reason) {
     if (!active() || !relayAlive() || blockedByConflict()) return;
     const t0 = performance.now();
@@ -303,8 +337,9 @@
       if (r.error) {
         emit({ type: "status", status: r.error, server: serverId() });
         // the helper is still loading (the city is there but not its data yet): try again by
-        // itself, every 2 s for half a minute, instead of waiting for the next game signal
-        if (r.retry && retries < 15) { retries++; later(reason, 2000); }
+        // itself, every 2 s for half a minute, then every 10 s (1.0.3: it stopped there, and a
+        // slow start left the city out until the next move in the game)
+        if (r.retry) { retries++; later(reason, retries <= 15 ? 2000 : 10000); }
         return;
       }
       retries = 0;
@@ -313,17 +348,13 @@
       lastJson = json;
       // settlement read by the helper (0.10.1): its civilization ("Mughals"…), null = not read yet
       // (the helpers read it only once the player opens it in the game) or none
-      let outpost = null;
-      for (const e of (r.data.pirateOutpost && r.data.pirateOutpost.entities) || []) {
-        const m = /^H_([A-Za-z]+)_Townhall$/.exec(e.cityentity_id || "");
-        if (m) { outpost = m[1]; break; }
-      }
+      const outpost = r.data.pirateOutpost ? civilization(r.data.pirateOutpost.entities) : null;
       // handed over in the next idle moment: reading and handing over are two short pieces of work
       post({
-        // outpostKnown (0.10.5): the settlement was read in this game session. (1.0.2) An empty map
-        // no longer means "none" (it is empty after every reload of the game): outpostGone lists the
-        // civilizations whose resources are all 0, the only sign that a settlement is over
-        type: "city", kind: "own", reason, ts: Date.now(), outpost, outpostKnown: !!outpost,
+        // (1.0.2) An empty map does not mean "none" (it is empty after every reload of the game):
+        // outpostGone lists the civilizations whose resources are all 0, the only sign that a
+        // settlement is over
+        type: "city", kind: "own", reason, ts: Date.now(), gameTs, outpost,
         ...(outpost ? {} : { outpostGone: settlementsOver(r.data.resources) }),
         server: r.data.server, player: r.data.playerName || "", playerId: r.playerId, avatar: r.data.portraitUrl || null,
         helper: r.helper, map: r.map, ...(clientVerKnown ? { gameVersion: clientVerKnown } : {}),
@@ -340,14 +371,14 @@
    * cache "force-cache": the browser gives the copy it has just loaded; if that copy is gone
    * it downloads the same file again from InnoGames' CDN (static files), never from the
    * game server. Once per script (its name changes with every client update); null if the
-   * text (form 1.NNN.hash, as tested on 1.348.aac04d6: one match in 26 MB) is not found or
+   * text (form 1.NNN.hash: 1.348.aac04d6, since 1.351 with 11 digits, 1.351.d1ddc2ff83f) is not found or
    * found more than once. Only information for the monitor and the stored definitions.
    * (0.11.0) The ~26 MB are read as a stream and searched piece by piece in idle moments:
    * read whole, they cost one block of ~150 ms (the text) plus ~15 ms (the search), and the
    * whole text stayed in memory meanwhile.
    */
   let clientSrc = null, clientVer = Promise.resolve(null);
-  const VERSION_RE = /\b1\.\d{3,4}\.[0-9a-f]{7}\b/g;
+  const VERSION_RE = /\b1\.\d{3,4}\.[0-9a-f]{7,16}\b/g;
   /** The distinct matches of VERSION_RE in the response body, as the same search on the
    *  whole text would find them. Each piece is searched together with the end of the one
    *  before (TAIL characters, longer than a match): a match cut by the end of a piece is
@@ -502,7 +533,7 @@
    * Every visit is sent (also the same city twice): the extension keeps the list of the
    * last visits and decides what goes to FoE Optimizer.
    */
-  function visited(data) {
+  function visited(data, at = Date.now(), tries = 0) {
     if (!active() || !relayAlive() || blockedByConflict()) return;
     const t0 = performance.now();
     try {
@@ -511,6 +542,9 @@
       const op = rd && rd.other_player, cm = rd && rd.city_map;
       const N = serverId();
       if (!src || !op || !cm || !Array.isArray(cm.entities) || !N) return;
+      // (1.0.3) visit during the start of the helper, without definitions yet: a package without
+      // their signature could never be imported. Wait for them (at most two minutes)
+      if (!hasKeys(src.S.CityEntities || {}) && tries < 60) { setTimeout(() => visited(data, at, tries + 1), 2000); return; }
       const signature = definitionsSignature(src.S);
       let A = null;
       try { const sl = g("srcLinks"); if (sl && op.avatar) A = sl.GetPortrait(op.avatar); } catch { A = null; }
@@ -533,11 +567,13 @@
       // the text now (the game's answer as it is now), handed over in the next idle moment
       const json = JSON.stringify(d);
       post({
-        type: "city", kind: "visited", reason: "visit", ts: Date.now(),
+        type: "city", kind: "visited", reason: "visit", ts: at,
         server: N, player: op.name || "", playerId: op.player_id ?? null, avatar: A,
         helper: d.helper, map: "OtherPlayer", ...(clientVerKnown ? { gameVersion: clientVerKnown } : {}),
         signature, prepMs: Math.round(performance.now() - t0), json,
       }, "json");
+      // sent late: the player may have left meanwhile
+      if (tries && src.map() !== "OtherPlayer") post({ type: "map", map: src.map(), server: N });
     } catch (e) {
       emit({ type: "status", status: "error while reading the visited city: " + (e && e.message), server: serverId() });
     }
@@ -551,7 +587,37 @@
     const w = ++waiting;
     timer = setTimeout(() => idle(timeout).then(() => { if (w === waiting) send(reason); }), ms);
   }
-  const schedule = (reason) => { if (!active()) return; later(reason, DELAY_MS); };
+  /** A signal of the game: a second after the last one, but at most 10 s after the first of a
+   *  series (1.0.3: moving without a pause, nothing was sent until the end). */
+  const DELAY_MAX_MS = 10000;
+  let seriesFrom = 0;
+  const schedule = (reason) => {
+    if (!active()) return;
+    const now = gameTs = Date.now();
+    if (now - seriesFrom > DELAY_MAX_MS + DELAY_MS) seriesFrom = now;
+    later(reason, Math.max(0, Math.min(DELAY_MS, seriesFrom + DELAY_MAX_MS - now)));
+  };
+  /** (1.0.3) Resources change at every action: they matter here only when they say that the
+   *  settlement is over (in memory, or only in the stored copy), or that a new one has started. */
+  let resTimer = null;
+  const checkSettlement = () => {
+    if (!active() || overSent === null || resTimer) return;
+    resTimer = setTimeout(() => {
+      resTimer = null;
+      const src = source();
+      if (src && String(settlementsOver(src.resources())) !== overSent) schedule("settlement");
+    }, 1000);
+  };
+  /** (1.0.3, Forge Hammer) A bought expansion of the city: its place is in the request. */
+  const expansion = (data, postData) => {
+    const src = source();
+    if (!src || src.name !== "Forge Hammer" || (src.map() ?? "main") !== "main") return;
+    const p = (Array.isArray(postData) ? postData : [postData]).find(r => r && r.requestMethod === "placeExpansion");
+    const a = p && p.requestData && p.requestData[0] && p.requestData[0].expansion;
+    if (!a || typeof a !== "object") return;
+    const [b] = areas([{ width: 4, length: 4, ...a }]);
+    if (!boughtAreas.some(o => o.x === b.x && o.y === b.y)) boughtAreas.push(b);
+  };
 
   document.addEventListener(EVENT_IN, (e) => {
     if (!active()) return;
@@ -586,6 +652,12 @@
     if (src.onResponse) {
       src.onResponse("InventoryService", () => schedule("InventoryService"));
       src.onResponse("AllyService", () => schedule("AllyService"));
+      // (1.0.3) the settlement (built, sold, collected, obstacles removed, buildings unlocked)
+      // and the level of the Castle: no signal from FoE Helper. A package equal to the last one
+      // is not sent, so a signal too many costs nothing
+      for (const s of ["CityMapService", "CityProductionService", "ImpedimentRemovalService", "AdvancementService", "CastleSystemService"]) src.onResponse(s, () => schedule(s));
+      src.onResponse("ResourceService", checkSettlement);
+      src.onResponse("CityMapService", expansion, "placeExpansion");
       src.onResponse("OtherPlayerService", (data) => visited(data), "visitPlayer");
     }
     // which map the game shows (main, OtherPlayer, settlements…): the menu marks the city being visited

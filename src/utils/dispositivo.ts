@@ -8,7 +8,7 @@
 //     gioco con FoE Helper o Forge Hammer: su Android e iOS FoE si gioca con
 //     l'app, e quei due helper non esistono per i browser da telefono.
 //   - Il ponte è un'estensione desktop (Chrome/Edge/Opera/Brave/Vivaldi,
-//     Firefox in prova).
+//     Firefox).
 //  Contano il SISTEMA OPERATIVO, non lo schermo né il touch: un PC Windows
 //  touch, un Surface senza tastiera o un Chromebook restano computer (Chrome con
 //  estensioni) e vedono tutto. Se un giorno il ponte rispondesse anche da un

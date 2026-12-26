@@ -24,7 +24,7 @@ avatar; no inventory or allies). The extension remembers the last 10 visited cit
 world; only those you switch on in the menu go to FoE Optimizer.
 
 **Your cities with the game closed too**: the extension keeps the last copy of each of your
-cities (saved 5 seconds after the last change), with its settlement. Opening FoE Optimizer
+cities (saved at most 5 seconds after a change), with its settlement. Opening FoE Optimizer
 with the game closed, that copy arrives, like the visited cities switched on; the tool uses
 it only to create a city it does not have yet (one it has waits for the game to be open).
 With the game open the fresh city always arrives. The ✕ of the world in the menu removes the
@@ -34,15 +34,14 @@ copy too.
 
 Chrome and the other Chromium-based browsers (**Edge, Opera, Brave, Vivaldi**), from the
 [Chrome Web Store](https://chromewebstore.google.com/detail/eedhjnglkiejoklcpnmgdbklblojhmgn).
-**Firefox 140 or later**: same code, only the manifest changes (an event page instead of the
-service worker, the Firefox id); until it is published on addons.mozilla.org it loads only as
-a temporary extension (see `istruzioni.txt`). **Not Safari**: it would need a conversion with
-Apple's tools. Phones are not supported. FoE Helper or Forge Hammer must be installed in the
+**Firefox 140 or later**, from [addons.mozilla.org](https://addons.mozilla.org/firefox/addon/foe-optimizer-bridge/):
+same code, only the manifest changes (an event page instead of the service worker, the Firefox
+id). **Not Safari**: it would need a conversion with Apple's tools. Phones are not supported. FoE Helper or Forge Hammer must be installed in the
 same browser.
 
 ## Installation
 
-From the **Chrome Web Store**: "Add" and that's it. Game and FoE Optimizer tabs that are
+From the **Chrome Web Store** or **addons.mozilla.org**: "Add" and that's it. Game and FoE Optimizer tabs that are
 already open are connected automatically (no reload needed); updates arrive by themselves.
 
 **By hand** (test versions, development):
@@ -66,11 +65,12 @@ a few moments.
 - **No duplicates.** When a game signal changes nothing (identical package) the city is
   not sent again.
 - **Building definitions** (`CityEntities`, ~63 MB, too big for one Chrome message) are
-  stored by the extension (IndexedDB, last 3 versions). Their signature is the version
+  stored by the extension (IndexedDB, last 3 versions, up to 6 when a remembered city still
+  needs them). Their signature is the version
   code of the game's metadata file. The game sends them only when the extension does not
   have them for that version: normally **once per game update**, a few seconds after the
   game loads. They are prepared in small slices (a few milliseconds each, less than a
-  frame) when the browser is idle and sent in 2 MB parts: no noticeable freeze, it just
+  frame) when the browser is idle and sent in half-MB parts: no noticeable freeze, it just
   takes a few seconds in the background.
 - **FoE Optimizer** shows **LIVE** (green: connected; amber: waiting for the game),
   **PAUSED** (you paused it by clicking the tool's indicator; click again to resume) or
@@ -185,8 +185,7 @@ definitions, worlds, switches, cities, log) to paste into a bug report.
 ## Special cases
 
 - **FoE Helper and Forge Hammer active together**: they can never work together (both
-  install their own proxy on the game's requests; Forge Hammer warns and stops). The
-  bridge then sends nothing and the menu and the monitor say so: disable one in
+  install their own proxy on the game's requests). The bridge then sends nothing and the menu and the monitor say so: disable one in
   `chrome://extensions` and reload the game.
 - **Switching helper** during a session (disable one, enable the other, reload the
   game): the bridge hooks to the active one; the stored definitions stay valid.
@@ -194,6 +193,8 @@ definitions, worlds, switches, cities, log) to paste into a bug report.
   settlement) and the cities you visit; the other maps do not go through it.
 - **Several accounts on the same world**: each has its own row under "Your cities",
   recognised by the player id.
+- **The same world open in two tabs**: the tab you played in last counts; the other one has the
+  city of when it was loaded and is ignored.
 - **Several worlds open** (for example Beta and live): each tab sends its own city;
   FoE Optimizer keeps them apart.
 - **Extension updated, disabled or enabled again**: FoE Optimizer shows OFF at once when
@@ -206,7 +207,8 @@ definitions, worlds, switches, cities, log) to paste into a bug report.
 - **Incognito windows**: the extension works there only if you allow it
   (`chrome://extensions` → Details → Allow in Incognito).
 - **Game update**: the building definitions get a new signature and are asked to the
-  game once more, in the background; the last 3 versions are kept.
+  game once more, in the background; the last 3 versions are kept (up to 6 when a remembered
+  city still needs them).
 
 ## Permissions
 
@@ -237,6 +239,12 @@ definitions, worlds, switches, cities, log) to paste into a bug report.
 
 ## Versions
 
+- **1.0.3** – the city also updates for changes in the settlement and the Castle level; the
+  stored settlement reaches the tool from a game just opened too, and one that is over goes at
+  once; with Forge Hammer bought expansions arrive without reloading the game; a second tab of
+  the same world no longer puts the old city back; imports no longer get stuck on a city without
+  definitions; the menu updates while it is open and says in full what is missing; deleting
+  cities also removes the definitions nothing needs any more.
 - **1.0.2** – reloading the game (F5) no longer loses the stored settlement: it stays until you
   open it again, and goes only when it is over (currency, population and goods at zero).
 - **1.0.1** – the menu no longer says "Bridge not running here · reload the game" for a game

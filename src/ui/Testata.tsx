@@ -53,6 +53,8 @@ interface Props {
   onImporta: () => void;
   /** Avviso breve dopo l'import ("Aggiornata …"), sparisce da solo. */
   avviso: string | null;
+  /** L'avviso dice che qualcosa non è riuscito (rosso, resta di più). */
+  avvisoErrore?: boolean;
   onChiudiAvviso: () => void;
   versione: string;
   /** Clic sul numero di versione: Guida › Novità (19/11/2026). */
@@ -64,13 +66,13 @@ interface Props {
   onLingua: (l: UiLang) => void;
 }
 
-export default function Testata({ scheda, onScheda, spente, citta, cittaAttiva, onSelezionaCitta, onEliminaCitta, onEliminaTutte, onRinominaCitta, onImportaCittaJson, onEsportaCitta, onImporta, avviso, onChiudiAvviso, versione, onVersione, gruppi, uiLang, onLingua, avatar }: Props) {
+export default function Testata({ scheda, onScheda, spente, citta, cittaAttiva, onSelezionaCitta, onEliminaCitta, onEliminaTutte, onRinominaCitta, onImportaCittaJson, onEsportaCitta, onImporta, avviso, avvisoErrore = false, onChiudiAvviso, versione, onVersione, gruppi, uiLang, onLingua, avatar }: Props) {
   const nomeCitta = citta.find(c => c.id === cittaAttiva)?.nome ?? null;
   useEffect(() => {
     if (!avviso) return;
-    const tm = setTimeout(onChiudiAvviso, 5000);
+    const tm = setTimeout(onChiudiAvviso, avvisoErrore ? 10000 : 5000);
     return () => clearTimeout(tm);
-  }, [avviso, onChiudiAvviso]);
+  }, [avviso, avvisoErrore, onChiudiAvviso]);
   // Compattazione della riga delle schede, come il nastro: si stringe un
   // passo alla volta finché non sta:
   //   0 tutto; 1 schede più strette; 2 senza titolo (restano
@@ -174,9 +176,9 @@ export default function Testata({ scheda, onScheda, spente, citta, cittaAttiva, 
       </div>
       <Ribbon groups={gruppi} />
       {avviso && (
-        <div role="status" className="fixed right-4 bottom-4 z-[70] flex items-center gap-2 rounded-lg border border-emerald-600 bg-emerald-950 px-3 py-2 text-[13px] text-emerald-100 shadow-xl">
-          <Check size={15} className="text-emerald-400" aria-hidden="true" />{avviso}
-          <button type="button" onClick={onChiudiAvviso} aria-label="OK" className="ml-1 rounded p-0.5 text-emerald-300 hover:bg-emerald-900"><X size={13} /></button>
+        <div role="status" className={`fixed right-4 bottom-4 z-[70] flex max-w-md items-center gap-2 rounded-lg border px-3 py-2 text-[13px] shadow-xl ${avvisoErrore ? "border-red-500 bg-red-950 text-red-100" : "border-emerald-600 bg-emerald-950 text-emerald-100"}`}>
+          {avvisoErrore ? <X size={15} className="shrink-0 text-red-400" aria-hidden="true" /> : <Check size={15} className="text-emerald-400" aria-hidden="true" />}{avviso}
+          <button type="button" onClick={onChiudiAvviso} aria-label="OK" className={`ml-1 rounded p-0.5 ${avvisoErrore ? "text-red-300 hover:bg-red-900" : "text-emerald-300 hover:bg-emerald-900"}`}><X size={13} /></button>
         </div>
       )}
     </div>

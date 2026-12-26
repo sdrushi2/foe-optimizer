@@ -14,7 +14,7 @@
 //  non ancora riaperto dopo una ricarica del gioco → resta quello di prima.
 // ─────────────────────────────────────────────────────────────────────────────
 
-import { improntaInsediamento } from "./ponte";
+import { improntaInsediamento, insediamentoFinito } from "./ponte";
 import { clearStoredJson, profileStorageKey, readStoredJson, writeStoredJson } from "../utils/storage";
 
 /** Insediamento salvato di una città, pronto per il planner. */
@@ -30,21 +30,9 @@ export interface InsediamentoSalvato {
   ts: number | null;
 }
 
-/** Risorse di ogni insediamento: valuta, popolazione totale e beni. Il gioco le azzera quando
- *  l'insediamento finisce, e l'helper le legge all'avvio, senza aprire l'insediamento. */
-const RISORSE: Record<string, readonly string[]> = {
-  Vikings: ["copper_coins", "total_vikings", "axes", "mead", "horns", "wool"],
-  Japanese: ["koban_coins", "total_japanese", "soy", "paintings", "armor", "instruments"],
-  Egyptians: ["deben", "total_egyptians", "barley", "pottery", "flowers", "sacrificial_offerings"],
-  Aztecs: ["cocoa_beans", "total_aztecs", "maize", "vegetables", "headdress", "stone_figures"],
-  Mughals: ["rupees", "total_mughals", "basmati", "spices", "saree", "lotus"],
-  Polynesia: ["shells", "total_polynesians", "fresh_fish", "coconuts", "kava", "catamarans"],
-  Pirates: ["doubloons", "total_pirates", "pirate_fish", "pirate_spice", "pirate_rum", "pirate_cannons"],
-};
-
 /** (22/12/2026) Cosa dice un pacchetto del gioco sull'insediamento `fazione` ("Vikings"…):
  *  - "letto": il pacchetto contiene un insediamento;
- *  - "finito": non lo contiene e le sue risorse sono tutte a zero;
+ *  - "finito": le sue risorse sono tutte a zero (anche se l'helper ne ha ancora la mappa);
  *  - "ignoto": non lo contiene ma le risorse ci sono ancora (non riaperto dopo una ricarica del
  *    gioco), o non si può sapere (risorse non arrivate, civiltà sconosciuta).
  *  Prima "mappa presente ma vuota" valeva "non c'è": FoE Helper la crea vuota a ogni avvio
@@ -52,10 +40,7 @@ const RISORSE: Record<string, readonly string[]> = {
 export function statoInsediamento(d: unknown, fazione: string | null | undefined): "letto" | "finito" | "ignoto" {
   if (improntaInsediamento(d)) return "letto";
   const r = (d as { resources?: unknown } | null | undefined)?.resources;
-  const chiavi = fazione ? RISORSE[fazione] : undefined;
-  if (!chiavi || !r || typeof r !== "object" || Array.isArray(r)) return "ignoto";
-  const valori = chiavi.map((k) => (r as Record<string, unknown>)[k]).filter((v): v is number => typeof v === "number");
-  return valori.length > 0 && valori.every((v) => v <= 0) ? "finito" : "ignoto";
+  return insediamentoFinito(r, fazione) ? "finito" : "ignoto";
 }
 
 interface Slot { v: 1; server?: unknown; resources?: unknown; pirateOutpost?: unknown; ts?: unknown }
@@ -73,16 +58,19 @@ export function insediamentoCitta(pid: string): InsediamentoSalvato | null {
 }
 
 /** Aggiorna l'insediamento della città da un pacchetto del gioco (bacchetta o estensione).
- *  Scrive solo se è cambiato, o se l'ultima lettura (`ts`) è più recente di oltre un minuto. */
-export function salvaInsediamentoCitta(pid: string, d: unknown, ts: number = Date.now()): void {
+ *  Scrive solo se è cambiato, o se l'ultima lettura (`ts`) è più recente di oltre un minuto.
+ *  (26/12/2026) Un pacchetto letto prima di quello salvato (copia dell'estensione dopo un backup o
+ *  una bacchetta più recenti) non tocca nulla. false = memoria del browser piena. */
+export function salvaInsediamentoCitta(pid: string, d: unknown, ts: number = Date.now()): boolean {
   const o = (d ?? {}) as Record<string, unknown>;
   const ins = improntaInsediamento(o);
   const prima = insediamentoCitta(pid);
+  if (prima?.ts && ts < prima.ts) return true;
   if (!ins) {
     if (prima && statoInsediamento(o, prima.fazione) === "finito") clearStoredJson(chiave(pid));
-    return;
+    return true;
   }
-  if (prima?.impronta === ins.impronta && ts - (prima.ts ?? 0) < 60_000) return;
+  if (prima?.impronta === ins.impronta && ts - (prima.ts ?? 0) < 60_000) return true;
   const r = o.resources && typeof o.resources === "object" && !Array.isArray(o.resources) ? o.resources : undefined;
-  writeStoredJson(chiave(pid), { v: 1, server: o.server, resources: r, pirateOutpost: o.pirateOutpost, ts } satisfies Slot);
+  return writeStoredJson(chiave(pid), { v: 1, server: o.server, resources: r, pirateOutpost: o.pirateOutpost, ts } satisfies Slot);
 }
