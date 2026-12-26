@@ -307,6 +307,8 @@ export function useOttimizzatori({ cfg, sbloccato, escluso, tenuto, buildings, g
   // bloccata) è la stessa dell'ultima ricerca; altrimenti Ottimizza riparte da capo
   const reqAttuale = cfg.ottimizzatore && tentativi.length > 0 && !ottimizzando ? richiestaOttimizzatore() : null;
   const puoContinuare = modoOtt === "produzione" && !!reqAttuale && !!ultimaRichiestaRef.current && firmaRichiesta(reqAttuale) === ultimaRichiestaRef.current.firma;
+  // case che si costruiscono in pochi secondi, sbloccate e non escluse dalla legenda
+  const rapide = buildings.filter((b) => cfg.ottimizzatore?.residenze.includes(b.id) && (b.tempo ?? 0) < SUBITO && sbloccato(b.cityentityId) && !escluso(b.cityentityId)).map((b) => b.id);
   /** (23/12/2026, utente) Le case nuove lunghe da costruire danno popolazione solo alla fine: quanto si
    *  aspetta e cosa si può fare subito (passi.ts). Solo rispetto a una città importata. */
   const passiDi = (tt: Tentativo, veloce: boolean): { tt: Tentativo; passi: Passi | null } => {
@@ -316,7 +318,6 @@ export function useOttimizzatori({ cfg, sbloccato, escluso, tenuto, buildings, g
     const dopo = [{ id: ID_MUNICIPIO, ...tt.ambasciata, w: MUNICIPIO.width, h: MUNICIPIO.height }, ...tt.edifici,
       ...(opt.strada ? [...tt.celleStrada, ...tt.parcheggiate].map((q) => ({ id: opt.strada!, row: q.row, col: q.col, w: 1, h: 1 })) : [])];
     const prima = baseline.placements.map((p) => ({ id: p.buildingId, row: p.row + scartoGioco.row, col: p.col + scartoGioco.col }));
-    const rapide = buildings.filter((b) => opt.residenze.includes(b.id) && (b.tempo ?? 0) < SUBITO && sbloccato(b.cityentityId) && !escluso(b.cityentityId)).map((b) => b.id);
     const tolto = new Set(tt.ostacolo?.map(chiaveCasella));
     const libera = (r: number, col: number) => { const k = cellKey(storageCell(r, col)); return !!gridMask[r]?.[col] && (!ostacoliVeri.has(k) || tolto.has(k)); };
     const passi = calcolaPassi(prima, dopo, tipi, gridRows, gridCols, libera, rapide, ID_MUNICIPIO, opt.strada, veloce);
@@ -324,11 +325,15 @@ export function useOttimizzatori({ cfg, sbloccato, escluso, tenuto, buildings, g
     const valuta = new Map(buildings.map((b) => [b.id, valutaOraDi(b)]));
     return { tt: conProduzioneVera(finale, { w: MUNICIPIO.width, h: MUNICIPIO.height }, gridCols, !!opt.strada, (id) => valuta.get(id) ?? 0), passi: unico ? null : passi };
   };
-  // per la tabella: i conti di una soluzione già vista non si rifanno (arrivano copie nuove a ogni avviso)
-  const attese = useMemo(() => new Map<string, { tt: Tentativo; passi: Passi | null }>(), [baseline, cfg, sbloccato, escluso, ostacoliVeri, gridMask]); // eslint-disable-line react-hooks/exhaustive-deps
+  // per la tabella: i conti di una soluzione già vista non si rifanno (arrivano copie nuove a ogni avviso).
+  // (26/12/2026) Dipende dall'elenco `rapide`, non da `sbloccato` ed `escluso`: sono funzioni nuove a ogni disegno e
+  // la memoria si svuotava sempre (pagina occupata al 97% coi Mughal)
+  const attese = useMemo(() => new Map<string, { tt: Tentativo; passi: Passi | null }>(), [baseline, cfg, rapide.join(), ostacoliVeri, gridMask]); // eslint-disable-line react-hooks/exhaustive-deps
   /** La soluzione da mostrare (senza il secondo passo, se è inutile) e i suoi passi. */
   const versioneDi = (tt: Tentativo): { tt: Tentativo; passi: Passi | null } => {
-    const k = [{ id: "", ...tt.ambasciata }, ...tt.edifici, ...tt.celleStrada.map((q) => ({ id: "", ...q }))].map((p) => p.id + p.row + "," + p.col).join(";");
+    // tutto quello che entra nel risultato; parcheggiate e ostacolo in ordine fisso
+    const caselle = (l: ReadonlyArray<{ row: number; col: number }>) => l.map((q) => q.row + "," + q.col);
+    const k = [caselle([tt.ambasciata]), tt.edifici.map((p) => p.id + p.row + "," + p.col), caselle(tt.celleStrada), caselle(tt.parcheggiate).sort(), caselle(tt.ostacolo ?? []).sort(), [tt.lavori ?? ""]].map((l) => l.join(";")).join("|");
     let a = attese.get(k);
     if (a === undefined) attese.set(k, (a = passiDi(tt, true)));
     return a;

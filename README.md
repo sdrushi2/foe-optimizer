@@ -74,9 +74,8 @@ publishes it to GitHub Pages automatically — no manual build step required.
 
 ## Documentation
 
-Both in Italian: [docs/V2.md](docs/V2.md) is the technical diary of version 2 (every
-change, up to date); [docs/DOCUMENTATION.md](docs/DOCUMENTATION.md) describes version 1.x
-in depth and is still useful for the data model.
+[docs/V2.md](docs/V2.md), in Italian, is the technical diary of version 2 (every change,
+up to date).
 
 ## Privacy
 

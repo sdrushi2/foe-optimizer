@@ -6,6 +6,9 @@ dist/
 
 # Documentazione privata della skill (non va in repo)
 docs/SKILL.md
+docs/*.skill
+docs/DOCUMENTATION.md
+CLAUDE.md
 
 # Script locale di controllo pre-commit/deploy (non parte del bundle)
 check-all.bat

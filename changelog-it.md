@@ -3,6 +3,8 @@
 ## Versione 2.059 (26/12/2026)
 ### Novità
 - Insediamenti: planner degli Aztechi
+### Aggiornamenti
+- Insediamenti: pagina molto più fluida durante Ottimizza
 ### Correzioni
 - Insediamenti: in alcuni casi le espansioni ancora da aprire comparivano spostate di un blocco
 

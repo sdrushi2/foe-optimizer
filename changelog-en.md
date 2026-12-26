@@ -3,6 +3,8 @@
 ## Version 2.059 (26/12/2026)
 ### New
 - Settlements: Aztecs planner
+### Update
+- Settlements: much smoother page while Optimize is running
 ### Bug Fixes
 - Settlements: in some cases the expansions still to be unlocked appeared shifted by one block
 

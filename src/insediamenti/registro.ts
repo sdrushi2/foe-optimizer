@@ -698,6 +698,14 @@ const AZTECHI: DefInsediamento = {
     prefisso: "_Aztecs_",
     senzaCasella: ["S_Aztecs_Street1"],
   },
+  // (26/12/2026, utente) dallo screenshot: riempie i blocchi di partenza e arriva ai 55 di diplomazia del primo sblocco
+  partenzaConsigliata: [
+    { id: ID_MUNICIPIO, row: 4, col: 0 },
+    ...[[1, 3], [4, 6], [6, 5], [8, 6], [9, 2], [9, 4], [10, 0]].map(([row, col]) => ({ id: "capanna", row: row!, col: col! })),
+    { id: "ortaggi", row: 0, col: 0 }, { id: "ortaggi", row: 0, col: 5 },
+    ...[[0, 3], [0, 4], [7, 7], [10, 6], [10, 7], [11, 2], [11, 3], [11, 4], [11, 5], [11, 6], [11, 7]].map(([row, col]) => ({ id: "scultura", row: row!, col: col! })),
+    ...[[3, 3], [4, 5], [8, 5], [9, 1]].map(([row, col]) => ({ id: "percorso", row: row!, col: col! })),
+  ],
   // cacao di partenza: 5.000 (utente e cattura). Nel gioco solo i Percorsi semplici costano cacao (200)
   valuta: { etichetta: "aztechiCocoaLabel", titolo: "aztechiCocoaTitle", iniziale: 5000, titoloIniziale: "aztechiCocoaStartTitle" },
   testi: {
