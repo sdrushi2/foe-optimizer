@@ -169,14 +169,18 @@ html, body { overflow-x: clip; }
        sticky, vedi commento .row-goods/.row-inactive sotto). Cambiare SOLO
        questo valore per tarare l'intensità su tutte le 7 categorie insieme. */
     --row-even-lighten: 5%;
+    /* Riga sotto il mouse: percentuale della tinta 500 della categoria (uguale
+       nei due temi) mescolata sopra il colore di base, stesso risultato per
+       righe pari e dispari. UNICO parametro di taratura (26/12/2026: i colori
+       di prima differivano di 2-3 punti dalle righe pari, invisibili). */
+    --row-hover-tint: 12%;
   }
 
   /* Righe dell'header (riga 1 = titoli sezione/Export, riga 2 = colonne).
      OPACHE per costruzione: prima erano bg-slate-900/80 e /60
      (semi-trasparenti) e le celle sticky dovevano replicare la pila di
      strati per conto loro (due strategie diverse thead/tbody, e una serie
-     di bug: ghosting, tono diverso, gradient persi nel repaint — vedi
-     storia in docs/SKILL.md). Con le righe header opache (stesso colore
+     di bug: ghosting, tono diverso, gradient persi nel repaint). Con le righe header opache (stesso colore
      precomposto, identico al pixel: niente scorre mai VERTICALMENTE sotto
      l'header, quindi la trasparenza non serviva a nulla) le celle sticky
      usano `background-color: inherit` OVUNQUE, un'unica strategia
@@ -210,19 +214,19 @@ html, body { overflow-x: clip; }
     background-color: color-mix(in srgb, var(--color-sky-950) 40%, var(--bt-ambient-solid));
   }
   .row-goods:hover {
-    background-color: color-mix(in srgb, var(--color-sky-950) 60%, var(--bt-ambient-solid));
+    background-color: color-mix(in srgb, var(--color-sky-500) var(--row-hover-tint), color-mix(in srgb, var(--color-sky-950) 40%, var(--bt-ambient-solid)));
   }
   .row-inactive {
     background-color: color-mix(in srgb, var(--color-violet-950) 30%, var(--bt-ambient-solid));
   }
   .row-inactive:hover {
-    background-color: color-mix(in srgb, var(--color-violet-950) 50%, var(--bt-ambient-solid));
+    background-color: color-mix(in srgb, var(--color-violet-500) var(--row-hover-tint), color-mix(in srgb, var(--color-violet-950) 30%, var(--bt-ambient-solid)));
   }
   .row-fallback {
     background-color: color-mix(in srgb, var(--color-slate-800) 60%, var(--bt-ambient-solid));
   }
   .row-fallback:hover {
-    background-color: color-mix(in srgb, var(--color-slate-800) 80%, var(--bt-ambient-solid));
+    background-color: color-mix(in srgb, var(--color-slate-500) var(--row-hover-tint), color-mix(in srgb, var(--color-slate-800) 60%, var(--bt-ambient-solid)));
   }
   /* Anche "normal" vive qui per lo STESSO motivo, ma solo per l'hover: il
      colore a riposo (slate-950) era già opaco, l'hover però era
@@ -232,7 +236,7 @@ html, body { overflow-x: clip; }
     background-color: var(--color-slate-950);
   }
   .row-normal:hover {
-    background-color: color-mix(in srgb, var(--color-slate-900) 40%, var(--bt-ambient-solid));
+    background-color: color-mix(in srgb, var(--color-slate-500) var(--row-hover-tint), var(--color-slate-950));
   }
   /* Riga selezionata/evidenziata nella tab Città (sostituisce il colore di
      categoria; era bg-amber-500/10, semi-trasparente — stesso ghosting). */
@@ -249,14 +253,15 @@ html, body { overflow-x: clip; }
     background-color: color-mix(in srgb, var(--color-emerald-950) 55%, var(--bt-ambient-solid));
   }
   .row-merged-inventory:hover {
-    background-color: color-mix(in srgb, var(--color-emerald-950) 75%, var(--bt-ambient-solid));
+    background-color: color-mix(in srgb, var(--color-emerald-500) var(--row-hover-tint), color-mix(in srgb, var(--color-emerald-950) 55%, var(--bt-ambient-solid)));
   }
   /* great/military: stessi hex già usati come utility Tailwind arbitraria
      (bg-[#191900]/bg-[#190F05]) in BUILDING_ROW_COLORS, spostati qui come
-     classi .row-* per poter combinarsi con .row-even sotto (Tailwind non
+     classi .row-* per poter combinarsi con :nth-child(even) sotto (Tailwind non
      genera una variante utility per una combinazione arbitraria di due
-     classi custom). Stesso colore, stesso hover — nessun cambio visivo
-     per le righe dispari. */
+     classi custom). .row-great e .row-copper oggi NON si usano (GE senza
+     sfondo colorato, novembre 2026): restano per poterlo riattivare, vedi
+     il commento su "great" in App.tsx (BuildingRow). */
   .row-great {
     background-color: var(--row-great-bg);
   }
@@ -267,7 +272,7 @@ html, body { overflow-x: clip; }
     background-color: var(--row-military-bg);
   }
   .row-military:hover {
-    filter: brightness(1.25);
+    background-color: color-mix(in srgb, var(--color-orange-500) var(--row-hover-tint), var(--row-military-bg));
   }
 
   /* Zebra striping (righe pari più chiare, richiesto settembre 2026).
@@ -276,8 +281,7 @@ html, body { overflow-x: clip; }
      .row-even in base all'indice, e ogni ordinamento cambiava la classe a
      metà delle righe costringendo a ridisegnarle. Stessa specificità di
      prima (classe + pseudo-classe = due classi), quindi stesse regole
-     di precedenza con l'hover. Nei commenti qui sotto ".row-even" vuol
-     dire "riga pari". Ogni regola mescola, SOPRA il colore già risolto della
+     di precedenza con l'hover. Ogni regola mescola, SOPRA il colore già risolto della
      categoria, un tono più chiaro DELLA STESSA FAMIGLIA cromatica (es.
      sky.700 per la categoria goods/sky, non un bianco/grigio neutro
      uguale per tutte): il bianco desatura la tinta di base facendola
@@ -289,45 +293,45 @@ html, body { overflow-x: clip; }
      taratura per tutte le 7 categorie insieme. Resta opaco per
      costruzione (color-mix tra due colori opachi è opaco), quindi non
      riapre il bug ghosting delle colonne sticky. Serve una regola per
-     categoria perché ogni "row-even" deve schiarire IL PROPRIO colore
+     categoria perché ogni riga pari deve schiarire IL PROPRIO colore
      base (altrimenti categorie diverse diventerebbero indistinguibili
      una volta schiarite). Ogni riga even ridichiara anche l'hover della
      propria classe base (vedi commento sotto sul perché è necessario). */
   .row-goods:nth-child(even) {
     background-color: color-mix(in srgb, var(--color-sky-700) var(--row-even-lighten), color-mix(in srgb, var(--color-sky-950) 40%, var(--bt-ambient-solid)));
   }
-  /* ⚠️ .row-even ha la STESSA specificità di .row-*:hover (due classi vs
-     una classe + una pseudo-classe) — a parità di specificità vince chi
+  /* ⚠️ .row-*:nth-child(even) ha la STESSA specificità di .row-*:hover (una
+     classe + una pseudo-classe) — a parità di specificità vince chi
      viene dopo nel foglio, quindi senza queste regole l'hover spariva
      sulle righe pari (bug segnalato subito dopo l'introduzione dello zebra
      striping, settembre 2026). Ogni riga even ridichiara esplicitamente lo
      STESSO colore hover della classe base, così l'ordine non conta più. */
   .row-goods:nth-child(even):hover {
-    background-color: color-mix(in srgb, var(--color-sky-950) 60%, var(--bt-ambient-solid));
+    background-color: color-mix(in srgb, var(--color-sky-500) var(--row-hover-tint), color-mix(in srgb, var(--color-sky-950) 40%, var(--bt-ambient-solid)));
   }
   .row-inactive:nth-child(even) {
     background-color: color-mix(in srgb, var(--color-violet-700) var(--row-even-lighten), color-mix(in srgb, var(--color-violet-950) 30%, var(--bt-ambient-solid)));
   }
   .row-inactive:nth-child(even):hover {
-    background-color: color-mix(in srgb, var(--color-violet-950) 50%, var(--bt-ambient-solid));
+    background-color: color-mix(in srgb, var(--color-violet-500) var(--row-hover-tint), color-mix(in srgb, var(--color-violet-950) 30%, var(--bt-ambient-solid)));
   }
   .row-fallback:nth-child(even) {
     background-color: color-mix(in srgb, var(--color-slate-500) var(--row-even-lighten), color-mix(in srgb, var(--color-slate-800) 60%, var(--bt-ambient-solid)));
   }
   .row-fallback:nth-child(even):hover {
-    background-color: color-mix(in srgb, var(--color-slate-800) 80%, var(--bt-ambient-solid));
+    background-color: color-mix(in srgb, var(--color-slate-500) var(--row-hover-tint), color-mix(in srgb, var(--color-slate-800) 60%, var(--bt-ambient-solid)));
   }
   .row-normal:nth-child(even) {
     background-color: color-mix(in srgb, var(--color-slate-500) var(--row-even-lighten), var(--color-slate-950));
   }
   .row-normal:nth-child(even):hover {
-    background-color: color-mix(in srgb, var(--color-slate-900) 40%, var(--bt-ambient-solid));
+    background-color: color-mix(in srgb, var(--color-slate-500) var(--row-hover-tint), var(--color-slate-950));
   }
   .row-merged-inventory:nth-child(even) {
     background-color: color-mix(in srgb, var(--color-emerald-700) var(--row-even-lighten), color-mix(in srgb, var(--color-emerald-950) 55%, var(--bt-ambient-solid)));
   }
   .row-merged-inventory:nth-child(even):hover {
-    background-color: color-mix(in srgb, var(--color-emerald-950) 75%, var(--bt-ambient-solid));
+    background-color: color-mix(in srgb, var(--color-emerald-500) var(--row-hover-tint), color-mix(in srgb, var(--color-emerald-950) 55%, var(--bt-ambient-solid)));
   }
   .row-great:nth-child(even) {
     background-color: color-mix(in srgb, var(--color-amber-700) var(--row-even-lighten), var(--row-great-bg));
@@ -354,7 +358,7 @@ html, body { overflow-x: clip; }
     background-color: color-mix(in srgb, var(--color-red-700) var(--row-even-lighten), var(--row-military-bg));
   }
   .row-military:nth-child(even):hover {
-    filter: brightness(1.25);
+    background-color: color-mix(in srgb, var(--color-orange-500) var(--row-hover-tint), var(--row-military-bg));
   }
 
   /* ----------------------------------------------------------
@@ -418,7 +422,7 @@ html, body { overflow-x: clip; }
   }
 
   /* Cella nome edificio: testo a sinistra con troncatura. Nessuna larghezza
-     qui: le larghezze (fissa 260px in modalità sticky, elastica min 260
+     qui: le larghezze (fissa 320px in modalità sticky, elastica min 320
      altrimenti) vivono nei <colgroup> delle singole tabelle (tabella
      principale e tabelle Alleati), con table-fixed. Base condivisa (usata
      anche dalle tabelle Alleati, che NON hanno .has-name-divider): resta
@@ -459,7 +463,7 @@ html, body { overflow-x: clip; }
      arrivava fino in fondo (bug segnalato luglio 2026).
      ⚠️ flex, non più `truncate` diretto sul <td>: prima `truncate` (overflow
      hidden + ellipsis) era sull'intera cella, quindi con un nome lungo che
-     da solo saturava i 260px, i badge successivi nel flusso (es. 🧩
+     da solo saturava la colonna, i badge successivi nel flusso (es. 🧩
      frammenti, che va SEMPRE dopo il testo) finivano oltre il bordo e
      venivano tagliati via insieme all'ellissi — bug segnalato luglio 2026
      su "Centro di Riabilitazione Elefanti - Livello 9". Con la cella come
@@ -487,16 +491,16 @@ html, body { overflow-x: clip; }
      le colonne checkbox/occhio che lì non esistono). Terza (e ultima)
      colonna sticky del blocco fisso: shadow a destra per marcare
      visivamente dove finisce il blocco fisso e inizia lo scroll dati.
-     ⚠️ width FISSA (260px, non w-full/elastica come nella variante non
+     ⚠️ width FISSA (320px, non w-full/elastica come nella variante non
      sticky sopra): con w-full su una tabella table-fixed più larga del
      viewport, il browser calcola per questa colonna una larghezza pari a
      TUTTO lo spazio libero residuo (spesso centinaia di px oltre la parte
      visibile), e una cella sticky con quella larghezza reale si estende
      ben oltre il bordo visivo atteso, sovrapponendosi alle colonne che
      scorrono sotto (bug corretto luglio 2026 — per la stessa ragione il
-     colgroup della tabella principale usa <col className="w-[260px]">
+     colgroup della tabella principale usa <col className="w-[320px]">
      QUANDO lo sticky è attivo; nel ramo elastico senza scroll resta
-     "w-full min-w-[260px]", vedi buildingTableNeedsScroll in App.tsx). */
+     "w-full min-w-[320px]", vedi buildingTableNeedsScroll in App.tsx). */
   /* Separatore verticale sulla colonna nome: prima il separatore tra
      "nome" e la colonna successiva (⏱ se visibile, altrimenti ❔) era un
      border-left su QUELLA colonna (currentFilters.showTimeColumn
@@ -639,6 +643,9 @@ html, body { overflow-x: clip; }
 
   /* Produzioni (FP, beni, truppe, ecc.) quando il valore è > 0 */
   .cell-prod { @apply text-orange-500; }
+  /* tema chiaro: la tinta 500 non si inverte e su bianco era a 2,8:1. `:where`
+     non alza la specificità: le varianti qui sotto continuano a vincere. */
+  :where(:root[data-theme="light"]) .cell-prod { color: #c2410c; }
   /* Boost % delle produzioni (monete, materiali, PF, medaglie, beni): più chiaro, verso l'oro */
   .cell-prod-b { @apply text-amber-400; }
   /* GE: produzione che viene solo dal tier Oro (stesso giallo dei moltiplicativi) */
@@ -790,9 +797,13 @@ html, body { overflow-x: clip; }
 }
 
 /* Barra di scorrimento orizzontale "flottante" sotto la tabella edifici
-   (App.tsx): colori del tema e altezza un po' più comoda da afferrare. */
-.building-floating-scrollbar {
-  scrollbar-color: var(--color-slate-600) var(--color-slate-900);
+   (App.tsx): colori del tema e altezza un po' più comoda da afferrare.
+   scrollbar-color solo dove manca ::-webkit-scrollbar (Firefox): negli altri
+   browser farebbe ignorare le regole ::-webkit-scrollbar, altezza compresa. */
+@supports not selector(::-webkit-scrollbar) {
+  .building-floating-scrollbar {
+    scrollbar-color: var(--color-slate-600) var(--color-slate-900);
+  }
 }
 
 .building-floating-scrollbar::-webkit-scrollbar {
@@ -800,7 +811,8 @@ html, body { overflow-x: clip; }
 }
 
 /* Planner: fase preparatoria di uno scenario (messaggio sotto il nome che
-   lampeggia morbidamente, 21/11/2026). Fermo con "riduci animazioni". */
+   lampeggia morbidamente, 21/11/2026). Fermo con "riduci animazioni", come la
+   rotella di avvio. */
 @keyframes planner-fase {
   0%, 100% { opacity: 1; }
   50% { opacity: 0.4; }
@@ -809,5 +821,5 @@ html, body { overflow-x: clip; }
   animation: planner-fase 2s ease-in-out infinite;
 }
 @media (prefers-reduced-motion: reduce) {
-  .planner-fase { animation: none; }
+  .planner-fase, .avvio-rotella { animation: none; }
 }
