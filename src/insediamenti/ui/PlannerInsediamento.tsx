@@ -311,7 +311,7 @@ const PlannerInsediamento = forwardRef<PlannerInsediamentoHandle, PlannerInsedia
 
   return (
     <div className="h-full min-h-0 flex flex-col font-sans">
-      <Pillole lettoAlle={hasImportedCity ? lettoAlle : null} baseline={baseline} buildings={buildings} cfg={cfg} costiValuta={costiValuta} hasImportedCity={hasImportedCity} importMessage={importMessage} maxArea={maxArea} obstacleArea={obstacleArea} saldoValuta={saldoValuta} produzione5h={produzione5h} totalArea={totalArea} totalDiplomazia={totalDiplomazia} totalPopProvided={totalPopProvided} totalPopRequired={totalPopRequired} nonPiazzati={nonPiazzati} uiLang={uiLang} onPartenza={cfg.partenzaConsigliata && !partenzaAperta ? () => setPartenzaAperta(true) : undefined} />
+      <Pillole lettoAlle={hasImportedCity ? lettoAlle : null} baseline={baseline} buildings={buildings} cfg={cfg} costiValuta={costiValuta} hasImportedCity={hasImportedCity} importMessage={importMessage} maxArea={maxArea} obstacleArea={obstacleArea} saldoValuta={saldoValuta} produzione5h={produzione5h} totalArea={totalArea} totalDiplomazia={totalDiplomazia} totalPopProvided={totalPopProvided} totalPopRequired={totalPopRequired} nonPiazzati={nonPiazzati} uiLang={uiLang} />
 
       {/* Layout affiancato (colonna edifici + planner) da 'sm' in su.
           h-full/min-h-0 propagano il vincolo di altezza REALE di App.tsx

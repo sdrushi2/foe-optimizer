@@ -1,7 +1,7 @@
 // Riga delle pillole (AREA, POP, DIPL, valuta) e degli avvisi sopra la mappa (28/11/2026, tolta da PlannerInsediamento.tsx)
 import type { Baseline, BuildingType } from "../../griglia";
 import type { ConfigInsediamento } from "../../registro";
-import { Construction, Lightbulb } from "lucide-react";
+import { Construction } from "lucide-react";
 import { IconAlertCircle, IconCheckCircle, cx } from "../comuni";
 import { type UiLang, t } from "../../../data/ui-strings";
 import { formatInt } from "../../../utils/format";
@@ -25,14 +25,11 @@ export interface PropsPillole {
   /** (30/11/2026) Nomi degli edifici contati ma senza posto sulla mappa (solo con gli ottimizzatori). */
   nonPiazzati: string[];
   uiLang: UiLang;
-  /** (30/11/2026) Apre la partenza consigliata; assente = niente suggerimento (pannello già aperto
-   *  o insediamento senza partenza consigliata). */
-  onPartenza?: () => void;
   /** (22/12/2026, utente) Ultima lettura dell'insediamento nel gioco (ms); null = niente scritta. */
   lettoAlle: number | null;
 }
 
-export default function Pillole({ baseline, buildings, cfg, costiValuta, hasImportedCity, importMessage, maxArea, obstacleArea, saldoValuta, produzione5h, totalArea, totalDiplomazia, totalPopProvided, totalPopRequired, nonPiazzati, uiLang, onPartenza, lettoAlle }: PropsPillole) {
+export default function Pillole({ baseline, buildings, cfg, costiValuta, hasImportedCity, importMessage, maxArea, obstacleArea, saldoValuta, produzione5h, totalArea, totalDiplomazia, totalPopProvided, totalPopRequired, nonPiazzati, uiLang, lettoAlle }: PropsPillole) {
   const ottValuta = cfg.ottimizzatore && cfg.valuta
     ? t("r2PiOttimizza", uiLang, t(cfg.valuta.etichetta, uiLang) as string) as string : null;
   return (
@@ -126,16 +123,6 @@ export default function Pillole({ baseline, buildings, cfg, costiValuta, hasImpo
             <Construction size={14} className="shrink-0 text-violet-300" aria-hidden="true" />
             <span>{t(cfg.testi.inSviluppo, uiLang)}</span>
           </div>
-        )}
-
-        {/* (30/11/2026, utente) planner vuoto (niente import, o insediamento importato ma non ancora
-            iniziato: solo l'Ambasciata): suggerimento della partenza consigliata */}
-        {onPartenza && buildings.every((b) => b.count === 0) && (
-          <button type="button" onClick={onPartenza}
-            className="flex min-h-7 items-center gap-1.5 rounded border border-emerald-400/50 bg-emerald-500/15 px-2.5 py-0.5 text-[12px] text-emerald-100 hover:bg-emerald-500/25">
-            <Lightbulb size={14} className="shrink-0 text-emerald-300" aria-hidden="true" />
-            <span>{t("insPartenzaSuggerimento", uiLang)}</span>
-          </button>
         )}
 
         {/* 2.0: +EXP / −EXP sono nel nastro (gruppo Espansioni). */}

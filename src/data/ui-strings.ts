@@ -952,7 +952,6 @@ const UI_STRINGS = {
   insPartenzaPasso1: { it: "Fai le prime missioni (costruire una casa, una manifattura…).", en: "Do the first quests (build a house, a goods building…)." },
   insPartenzaPasso2: { it: "Costruisci e disponi gli edifici come nella figura:", en: "Build and arrange the buildings as in the picture:" },
   insPartenzaPasso3: { it: "Avvia nelle manifatture la prima produzione di beni da 5 ore.", en: "Start the first 5-hour goods production in the goods buildings." },
-  insPartenzaSuggerimento: { it: "Hai appena iniziato? Guarda la partenza consigliata", en: "Just started? See the recommended start" },
   insDiplImpossibile: {
     it: (soglia: string, max: string) => `Impossibile arrivare a ${soglia} di diplomazia: anche togliendo tutto e riempiendo lo spazio libero con gli edifici che si possono costruire, si arriva al massimo a ${max}. Servono altre espansioni o altri edifici sbloccati.`,
     en: (soglia: string, max: string) => `${soglia} diplomacy can't be reached: even removing everything and filling the free space with the buildings that can be built, the most you get is ${max}. More expansions or more unlocked buildings are needed.`,
