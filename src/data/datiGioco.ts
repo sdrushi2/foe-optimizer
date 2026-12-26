@@ -19,9 +19,9 @@
 //  del caricamento e `datiGioco()` lancerebbe un errore.
 // ─────────────────────────────────────────────────────────────────────────────
 
-/** File di public/data/ (stessi nomi di src/assets/ della 1.x). */
-const FILE_DATI = ["ages.csv", "buildings.csv", "allies.csv", "events.csv", "unique.csv", "kit.json", "catene.json", "pergamene.csv", "limiti.json"] as const;
-type FileDati = typeof FILE_DATI[number];
+import type { FILE_AVVIO } from "./fileAvvio";
+
+type FileDati = typeof FILE_AVVIO[number];
 
 export interface DatiGioco {
   ages: string;

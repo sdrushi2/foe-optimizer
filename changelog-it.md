@@ -3,6 +3,8 @@
 ## Versione 2.060 (27/12/2026)
 ### Aggiornamenti
 - Una nuova versione del tool aspetta che tu finisca con Planner e Insediamenti prima di ricaricare la pagina
+### Correzioni
+- L'editor usa sempre il codice dell'ultima versione, anche subito dopo un aggiornamento
 
 ---
 

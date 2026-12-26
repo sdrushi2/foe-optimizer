@@ -15,11 +15,6 @@
     "noEmit": true,
     "jsx": "react-jsx",
 
-    /* Path mapping */
-    "paths": {
-      "@/*": ["./src/*"]
-    },
-
     /* Linting */
     "strict": true,
     "noUnusedLocals": true,

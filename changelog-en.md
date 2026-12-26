@@ -3,6 +3,8 @@
 ## Version 2.060 (27/12/2026)
 ### Update
 - A new version of the tool waits until you finish with Planner and Settlements before reloading the page
+### Bug Fixes
+- The editor always uses the latest version of the code, even right after an update
 
 ---
 

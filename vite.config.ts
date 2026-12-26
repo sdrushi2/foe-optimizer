@@ -6,7 +6,8 @@ import { fileURLToPath } from "url";
 import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import { build, defineConfig, minify, type HtmlTagDescriptor, type Plugin } from "vite";
-import { FILE_AVVIO, manifestDati, verificaDati } from "./scripts/dati-pubblici.ts";
+import { manifestDati, verificaDati } from "./scripts/dati-pubblici.ts";
+import { FILE_AVVIO } from "./src/data/fileAvvio.ts";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -116,10 +117,14 @@ function sitemapPlugin(): Plugin {
 //   come nella 1.x quando i dati erano nel bundle); alla fine scrive
 //   dist/data/manifest.json con l'hash di ogni file;
 // - dev: /data/manifest.json calcolato al volo a ogni richiesta.
+// true solo in "vite build": closeBundle scatta anche quando si chiude il server di
+// sviluppo, e lì non deve scrivere in dist/ (27/12/2026).
+let inBuild = false;
 const DIR_DATI = path.resolve(__dirname, "public", "data");
 function datiPlugin(): Plugin {
   return {
     name: "foe-dati",
+    configResolved(config) { inBuild = config.command === "build"; },
     buildStart() {
       if (process.env.FOE_EDITOR_BUILD) return;
       const errori = verificaDati(DIR_DATI);
@@ -154,7 +159,7 @@ function datiPlugin(): Plugin {
       },
     },
     closeBundle() {
-      if (process.env.FOE_EDITOR_BUILD) return;
+      if (!inBuild || process.env.FOE_EDITOR_BUILD) return;
       const out = path.resolve(__dirname, "dist", "data", "manifest.json");
       fs.mkdirSync(path.dirname(out), { recursive: true });
       fs.writeFileSync(out, JSON.stringify(manifestDati(DIR_DATI)), "utf-8");
@@ -225,7 +230,7 @@ function editorCondivisoPlugin(): Plugin {
       });
     },
     async closeBundle() {
-      if (process.env.FOE_EDITOR_BUILD) return; // nessuna ricorsione
+      if (!inBuild || process.env.FOE_EDITOR_BUILD) return; // nessuna ricorsione
       process.env.FOE_EDITOR_BUILD = "1";
       try {
         await build({
@@ -244,6 +249,14 @@ function editorCondivisoPlugin(): Plugin {
       } finally {
         delete process.env.FOE_EDITOR_BUILD;
       }
+      // (27/12/2026) ?v=<hash> in dist/editor.html: senza, dopo una pubblicazione la cache HTTP
+      // (10 minuti) dava il codice vecchio e il service worker lo teneva fino alla versione
+      // dopo. L'hash cambia anche se cambia solo la parte a richiesta: il suo nome è nel file.
+      const pagina = path.join(outDir, "editor.html");
+      const hash = crypto.createHash("sha256").update(fs.readFileSync(path.join(outDir, "editor-condiviso.js"))).digest("hex").slice(0, 10);
+      const html = fs.readFileSync(pagina, "utf-8"), nuovo = html.replace('src="/editor-condiviso.js"', `src="/editor-condiviso.js?v=${hash}"`);
+      if (nuovo === html) this.error("editor.html: script /editor-condiviso.js non trovato");
+      fs.writeFileSync(pagina, nuovo, "utf-8");
     },
   };
 }
@@ -268,7 +281,7 @@ function calcolatoreGePlugin(): Plugin {
     // un mecenati-dati.js rigenerato dalla pipeline con lo stesso ?v restava in cache
     // (service worker cache-first e cache HTTP) con i costi vecchi.
     async closeBundle() {
-      if (process.env.FOE_EDITOR_BUILD) return;
+      if (!inBuild || process.env.FOE_EDITOR_BUILD) return;
       const dist = path.resolve(__dirname, "dist");
       // (11/11/2026, PageSpeed) codice del calcolatore compresso nella build (in public/
       // resta leggibile, con i commenti), PRIMA di calcolarne l'hash
@@ -319,7 +332,6 @@ export default defineConfig({
   build: { chunkSizeWarningLimit: 1200, rolldownOptions: { optimization: { inlineConst: false } } },
   resolve: {
     alias: {
-      "@": path.resolve(__dirname, "src"),
       // Preact come drop-in replacement di React (~4 kB contro ~45 kB, compressi).
       // Per tornare a React, rimuovi le tre righe seguenti e npm uninstall preact.
       "react": "preact/compat",
