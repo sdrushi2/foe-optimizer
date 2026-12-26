@@ -314,7 +314,9 @@ export default defineConfig({
   // 2.0: il codice principale (avvio + App) è circa 1 MB minificato (440 kB compresso,
   // 13/11/2026); Planner e report dei GE sono già pezzi a parte. Soglia dell'avviso
   // alzata di conseguenza: l'avviso torna utile se il pezzo principale cresce ancora.
-  build: { chunkSizeWarningLimit: 1200 },
+  // inlineConst: false (26/12/2026): rolldown ricopiava le costanti in ogni punto che le usa,
+  // anche le icone incorporate (218 copie di 128 icone): pacchetto di avvio da 437 a 353 kB compressi.
+  build: { chunkSizeWarningLimit: 1200, rolldownOptions: { optimization: { inlineConst: false } } },
   resolve: {
     alias: {
       "@": path.resolve(__dirname, "src"),

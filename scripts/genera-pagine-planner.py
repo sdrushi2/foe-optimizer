@@ -78,8 +78,8 @@ def pagina(L):
        "description":L['appdesc'],"featureList":L['features_ld'],"inLanguage":["en","it"],
        "creator":{"@type":"Person","name":"Sdrushi"}},
       {"@type":"VideoObject","name":L['video_name'],"description":L['video_desc'],
-       "thumbnailUrl":"https://foe-optimizer.com/planner-ita.jpg","contentUrl":"https://foe-optimizer.com/video/planner-ita.mp4",
-       "uploadDate":"2026-10-28","inLanguage":"it"},
+       "thumbnailUrl":"https://foe-optimizer.com/planner-ita.jpg","contentUrl":"https://foe-optimizer.com"+L['video'],
+       "uploadDate":L['video_data'],"inLanguage":L['lang']},
       faq_ld]}
     feats=''.join(f'''
           <div class="tabcard">
@@ -190,7 +190,7 @@ def pagina(L):
         <h2>{L['video_h']}</h2>
         <p class="lede">{L['video_lede']}</p>
         <video controls preload="none" poster="/planner-ita.jpg" width="1920" height="1080">
-          <source src="/video/planner-ita.mp4" type="video/mp4">
+          <source src="{L['video']}" type="video/mp4">
         </video>
       </section>
 
@@ -204,7 +204,7 @@ def pagina(L):
       </div>
 
       <footer>
-        <p><a href="/">{L['foot_back']}</a> · <a href="{L['guide']}">{L['foot_guide']}</a> · <a href="{altro}">{L['foot_other']}</a></p>
+        <p><a href="/">{L['foot_back']}</a> · <a href="{L['guide']}">{L['foot_guide']}</a> · <a href="{L['calc']}">{L['foot_calc']}</a> · <a href="{altro}">{L['foot_other']}</a></p>
         <p>{L['foot_tm']}</p>
       </footer>
 
@@ -220,7 +220,7 @@ EN=dict(file='planner.html',lang='en',locale='en_US',crumb='City Planner',
  appname='FoE Optimizer City Planner',
  appdesc='Free automatic city planner for Forge of Empires: rearranges the buildings of an imported city looking for the layout with the fewest roads.',
  features_ld=['Automatic city layout with the fewest roads','Several scenarios searched in parallel','Two-lane road support','Building chains kept together','Optional connection of military buildings','Built-in city editor','PNG and JSON export','Runs in the browser, no sign-up'],
- video_name='How to use the FoE Optimizer City Planner (Italian)',video_desc='Video tutorial of the Forge of Empires city planner in FoE Optimizer.',
+ video_name='How to use the FoE Optimizer City Planner',video_desc='Video tutorial of the Forge of Empires city planner in FoE Optimizer.',
  langsw='<span class="lang-switch active">🇬🇧 English</span>\n          <span class="lang-sep">/</span>\n          <a class="lang-switch" href="/planner-it.html">🇮🇹 Italiano</a>',
  back='Open the tool →',
  h1='Forge of Empires City Planner',
@@ -247,7 +247,7 @@ EN=dict(file='planner.html',lang='en',locale='en_US',crumb='City Planner',
   ('Rebuild in the game','Pick the layout you like, adjust it in the editor if needed, download the PNG and rearrange your city in Forge of Empires.'),
  ],
  how_note='<strong>Tip:</strong> MIN / MED / MAX choose how much of your computer\'s power the Planner uses. The full step-by-step explanation is in the <a href="/guide.html#tab-planner">guide</a>.',
- video_h='🎬 Video tutorial',video_lede='The Planner explained step by step (video in Italian).',
+ video_h='🎬 Video tutorial',video_lede='The Planner explained step by step.',
  faq_h='❓ Frequently asked questions',
  faq=[
   ('Is the Forge of Empires city planner free?','Yes, completely: no account, no subscription, no limits, no ads.'),
@@ -266,6 +266,8 @@ EN.update(ba_h='📐 Before and after',
  ba=[('Example 1','Before: <strong>406</strong> road tiles','After: <strong>93</strong> road tiles (−77%)'),
      ('Example 2','Before: <strong>124</strong> road tiles','After: <strong>71</strong> road tiles (−43%)')])
 EN['other']='/planner-it.html'; EN['foot_other']='Italiano'
+# video: data di pubblicazione con ora e fuso (li chiede Search Console)
+EN.update(video='/video/planner-eng.mp4',video_data='2026-11-23T19:21:49+01:00',calc='/gb/',foot_calc='GB Calculator')
 
 IT=dict(file='planner-it.html',lang='it',locale='it_IT',crumb='Planner della città',
  title='Planner città Forge of Empires – Layout automatico gratuito | FoE Optimizer',
@@ -319,6 +321,7 @@ IT.update(ba_h='📐 Prima e dopo',
  ba=[('Esempio 1','Prima: <strong>406</strong> caselle di strada','Dopo: <strong>93</strong> caselle di strada (−77%)'),
      ('Esempio 2','Prima: <strong>124</strong> caselle di strada','Dopo: <strong>71</strong> caselle di strada (−43%)')])
 IT['other']='/planner.html'; IT['foot_other']='English'
+IT.update(video='/video/planner-ita.mp4',video_data='2026-10-28T08:56:58+01:00',calc='/ge/',foot_calc='Calcolatore GE')
 
 for L in (EN,IT):
     open(APP+'/public/'+L['file'],'w',encoding='utf-8',newline='\n').write(pagina(L))
