@@ -22,6 +22,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { forwardRef, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useLavoroAperto } from "../../utils/lavoroAperto";
 
 // Unica eccezione all'autocontenimento (icone SVG proprie, vedi commento in testa al
 // file): Wand2 è importata da lucide-react per riusare l'IDENTICA immagine della
@@ -279,6 +280,7 @@ const PlannerInsediamento = forwardRef<PlannerInsediamentoHandle, PlannerInsedia
     return { row: (Math.min(...pos.map((b) => b.row)) - minUnlockedBlockRow) * BLOCK_SIZE, col: (Math.min(...pos.map((b) => b.col)) - minUnlockedBlockCol) * BLOCK_SIZE };
   }, [baseline, buildUnlockedBlockSet, minUnlockedBlockRow, minUnlockedBlockCol]);
   const { togliOstacolo, cambiaTogliOstacolo, conOstacoli, scambiDi, versioneDi, passiScelti, ottimizzatoreUsato, tentativi, tentativoScelto, ottimizzando, secondiOtt, partenzaOtt, modoOtt, ambasciataBloccata, cambiaSpostaAmbasciata, tentativiDipl, sceltoDipl, partenzaDipl, livelliDipl, soglieDipl, livelliSbloccati, sogliaDipl, fermaOttimizzatore, avviaOttimizzatore, puoContinuare, applicaTentativo, avviaDiplomazia, puoRiprendereDipl, azzeraOttimizzatori, applicaDiplomazia, cambiaSogliaDipl, avviaUltima, ultima, applicaUltima } = useOttimizzatori({ cfg, sbloccato, escluso, tenuto, buildings, gridRows, gridCols, gridMask, obstacles, MUNICIPIO, baseline, scartoGioco, placements, saldoValuta, costiValuta, editMode, scollegati, setBuildings, setPlacements, setObstacles, totalDiplomazia, hasImportedCity, setImportMessage, uiLang });
+  useLavoroAperto(`insediamento-${insediamento}`, ottimizzando || tentativi.length > 0 || tentativiDipl.length > 0 || !!ultima || hasChangesFromBaseline);
   const { annulla, reset } = useImport({ uiLang, setImportMessage, cfg, buildings, MUNICIPIO, MUNICIPIO_INITIAL_PLACEMENT, setBuildings, setExpansions, setObstacles, setPlacements, setEditMode, setImportedExpansions, setImportedObstacleCells, setBaseline, setHasImportedCity, azzeraOttimizzatori, setMondo, setSaldoValuta, INITIAL_BUILDINGS, setCostiValuta, setSblocchi, ref, hasChangesFromBaseline, mondo, ottimizzando, saldoValuta, costiValuta, sblocchi, placements, obstacles, expansions, importedExpansions, importedObstacleCells, baseline, hasImportedCity, importMessage, INITIAL_PLACEMENTS });
   // (23/12/2026, utente) soluzione in due passi: "1. Subito" e "2. Dopo 5h" sopra la mappa nuova
   const [passo, setPasso] = useState<1 | 2>(1);

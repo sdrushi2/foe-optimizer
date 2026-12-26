@@ -2977,6 +2977,10 @@ const UI_STRINGS = {
     it: "Nuova versione disponibile — aggiornamento in corso…",
     en: "New version available — updating…",
   },
+  swUpdateWaiting: {
+    it: "Nuova versione pronta: si installa quando finisci con Planner e Insediamenti, o se ricarichi la pagina.",
+    en: "New version ready: it installs when you finish with Planner and Settlements, or if you reload the page.",
+  },
 
   // ── Tab Pirati: toolbar (insediamenti/ui/PlannerInsediamento.tsx) ──────────────────
   piratiUndoTitle: {

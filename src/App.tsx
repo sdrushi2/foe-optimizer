@@ -21,6 +21,7 @@ import type { CityStore } from "./data/cityStore";
 import { CURRENT_BOOKMARKLET_VERSION, diagnosiClipboard, soloCittaPrincipale, validateBookmarkletData, readPayloadDiagnostics, sanitizeCastleLevel, sanitizePortraitUrl, sanitizeResources, type BookmarkletData, type CityEntityDefinition, type CityMapEntry, type UnlockedArea } from "./data/bookmarklet";
 import type {
   Profile} from "./utils/storage";
+import { linguaIniziale } from "./utils/lingua";
 import { PROFILES_KEY, ACTIVE_PROFILE_KEY, DEFENSE_KEY, SPED_ENABLED_KEY, SPED_ATTACK_KEY, SPED_COLUMNS_KEY, SIGMA_KEY, SOMMA_BENI_KEY, ALLEATI_MIL_KEY, ALLEATI_PROD_KEY, BONUS_GE_KEY, POP_COLUMN_KEY, TIPO_EFF_KEY, FEL_COLUMN_KEY, IQ_PROD_COLUMNS_KEY, PROD_COLUMNS_KEY, SHOW_CITY_MAP_KEY, UI_LANG_KEY,
   profileStorageKey, readStoredJson, writeStoredJson, clearStoredJson, reviveMap, reviveSet,
   initCityStore, initInventoryStore, initAlliesStore, cleanupOrphanedKeys,
@@ -259,20 +260,6 @@ function reviveDeclassableMap(raw: unknown): Map<string, { popCurr: number; popB
     return reviveMap<{ popCurr: number; popBronze: number; statsBronze: EraStats }>(raw as Array<[string, { popCurr: number; popBronze: number; statsBronze: EraStats }]>);
   } catch { return new Map(); }
 }
-
-// Lingua di default della GUI quando l'utente non ha mai scelto esplicitamente
-// (nessuna chiave in localStorage): italiano se il browser è in italiano
-// (qualsiasi variante, es. "it-IT"), altrimenti inglese. Solo it/en sono
-// lingue GUI supportate (vedi UI_LANGUAGES in ui-strings.ts), quindi non ha
-// senso rilevare altre lingue del browser: per chiunque non sia italiano,
-// l'inglese è il fallback più universale.
-const detectBrowserUiLang = (): UiLang => {
-  const langs = navigator.languages && navigator.languages.length > 0
-    ? navigator.languages
-    : [navigator.language];
-  const isItalian = langs.some((l) => l?.toLowerCase().startsWith("it"));
-  return isItalian ? "it" : "en";
-};
 
 // ── Confronto statistiche per "se aggiorni all'era corrente" ────────────────
 // Una voce di differenza tra l'era vecchia e quella corrente di un edificio.
@@ -3627,11 +3614,7 @@ export default function App() {
   // localStorage), il default segue la lingua del browser: italiano se il
   // browser è in italiano, altrimenti inglese. Una volta che l'utente
   // sceglie (handleUiLangChange), quella scelta sovrasta sempre il default.
-  const [uiLang] = useState<UiLang>(() => {
-    const stored = localStorage.getItem(UI_LANG_KEY);
-    if (stored === "en" || stored === "it") return stored;
-    return detectBrowserUiLang();
-  });
+  const [uiLang] = useState<UiLang>(linguaIniziale);
   const handleUiLangChange = (lang: UiLang) => {
     if (lang === uiLang) return;
     localStorage.setItem(UI_LANG_KEY, lang);

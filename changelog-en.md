@@ -1,5 +1,11 @@
 # FoE Optimizer Changelog
 
+## Version 2.060 (27/12/2026)
+### Update
+- A new version of the tool waits until you finish with Planner and Settlements before reloading the page
+
+---
+
 ## Version 2.059 (26/12/2026)
 ### New
 - Settlements: Aztecs planner

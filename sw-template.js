@@ -14,9 +14,9 @@
 //   (__SW_PRECACHE__, plugin serviceWorkerPlugin in vite.config.ts).
 // - Visite successive: l'app viene servita ISTANTANEAMENTE dalla cache, mentre in
 //   background si controlla se c'e' una versione nuova. Se c'e', il nuovo SW si
-//   installa e si attiva subito (skipWaiting + clients.claim); la pagina se ne
-//   accorge da sola (updatefound / controllerchange in src/registerSW.ts), mostra
-//   l'avviso "nuova versione" e ricarica.
+//   installa e si attiva (skipWaiting + clients.claim), subito o quando non c'e'
+//   piu' lavoro aperto in Planner e Insediamenti; la pagina se ne accorge da sola
+//   (controllerchange in src/registerSW.ts), mostra l'avviso e ricarica.
 // - Offline: l'app funziona comunque (e' tutto client-side).
 //
 // IL NOME DELLA CACHE INCLUDE LA VERSIONE DI BUILD (__SW_VERSION__, iniettata dal
@@ -89,9 +89,19 @@ self.addEventListener("install", (event) => {
           }
         })
       );
-      await self.skipWaiting();
+      // (27/12/2026) Attiva subito, tranne se una scheda ha lavoro aperto in Planner o
+      // Insediamenti (lock di src/utils/lavoroAperto.ts): attivarsi cancella i file della
+      // versione in uso e fa ricaricare le pagine. In quel caso resta in attesa.
+      const locks = self.navigator.locks;
+      const libero = !locks || await locks.request("foe-lavoro", { ifAvailable: true }, (l) => !!l);
+      if (libero) await self.skipWaiting();
     })()
   );
+});
+
+// Le pagine (src/registerSW.ts) lo chiedono quando il lavoro aperto e' finito.
+self.addEventListener("message", (event) => {
+  if (event.data === "attiva") self.skipWaiting();
 });
 
 // ── ACTIVATE ─────────────────────────────────────────────────────────────────

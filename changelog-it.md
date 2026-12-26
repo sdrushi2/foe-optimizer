@@ -1,5 +1,11 @@
 # Novità di FoE Optimizer
 
+## Versione 2.060 (27/12/2026)
+### Aggiornamenti
+- Una nuova versione del tool aspetta che tu finisca con Planner e Insediamenti prima di ricaricare la pagina
+
+---
+
 ## Versione 2.059 (26/12/2026)
 ### Novità
 - Insediamenti: planner degli Aztechi

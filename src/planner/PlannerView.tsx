@@ -11,6 +11,7 @@
 
 import { ageName } from "../data/ages";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { segnaLavoro, useLavoroAperto } from "../utils/lavoroAperto";
 import type { CityMapBuilding } from "../data/cityMap";
 import { buildPlannerProblem, eMilitare, GE_RIFORNIMENTO_MILITARE, runPlaceholderPlanner, tipiMilitari, toccaStradaZona, type PlannerBuilding, type PlannerFrame, type PlannerProblem } from "./engine";
 import { runBuilder, type BuilderVariant } from "./builder";
@@ -310,6 +311,7 @@ export default function PlannerView({ cityMapBuildings: cittaProfilo, cityMapUnl
   useEffect(() => {
     if (!chiaveModifiche) return;
     if (contaModifiche(modifiche)) MODIFICHE_RICORDATE.set(chiaveModifiche, modifiche); else MODIFICHE_RICORDATE.delete(chiaveModifiche);
+    segnaLavoro("modifiche", MODIFICHE_RICORDATE.size > 0);
   }, [chiaveModifiche, modifiche]);
   const [pannelloModifica, setPannelloModifica] = useState(false);
   /** (02/12/2026) "Massimizza produzioni": pannello alternativo a Modifica città, con le sue scelte
@@ -410,6 +412,7 @@ export default function PlannerView({ cityMapBuildings: cittaProfilo, cityMapUnl
   }, [cityMapBuildings, catene]);
   const [frames, setFrames] = useState<Record<VName, PlannerFrame | null>>(tutte(null));
   const [running, setRunning] = useState(false);
+  useLavoroAperto("planner", running || contaModifiche(modifiche) > 0 || Object.values(frames).some(Boolean));
   const stopRef = useRef(false);
   /** Blocchi 2×2 a due corsie (angolo in alto a sinistra) di ogni scenario: fissi per la corsa. */
   const dueRef = useRef<Record<VName, string[]>>(tutte([]));

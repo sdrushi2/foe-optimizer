@@ -12,7 +12,7 @@
 import "./index.css";
 import { applicaTemaSalvato } from "./ui/theme";
 import { caricaDatiGioco } from "./data/datiGioco";
-import { UI_LANG_KEY } from "./utils/storage";
+import { linguaIniziale } from "./utils/lingua";
 
 applicaTemaSalvato();
 
@@ -36,15 +36,6 @@ window.addEventListener("vite:preloadError", (e) => {
   else window.location.reload();
 });
 
-/** Lingua dei messaggi di avvio: quella scelta nell'app, altrimenti quella del browser. */
-function inItaliano(): boolean {
-  try {
-    const scelta = localStorage.getItem(UI_LANG_KEY);
-    if (scelta === "it" || scelta === "en") return scelta === "it";
-  } catch { /* storage non disponibile: lingua del browser */ }
-  return !!navigator.language?.toLowerCase().startsWith("it");
-}
-
 function pulsanteRiprova(it: boolean): HTMLButtonElement {
   const riprova = document.createElement("button");
   riprova.type = "button";
@@ -62,7 +53,7 @@ function mostraErrore(err: unknown): void {
   if (ricaricaInCorso) return; // la pagina sta per ricaricarsi: niente lampo rosso
   // Se index.html non ricarica entro 3 s, l'errore si mostra dopo.
   if (finestra.foeRipristino) { setTimeout(() => { finestra.foeRipristino = false; mostraErrore(err); }, 3000); return; }
-  const it = inItaliano();
+  const it = linguaIniziale() === "it";
   const root = document.getElementById("root")!;
   root.replaceChildren();
   const box = document.createElement("div");
@@ -91,7 +82,7 @@ function avvioRiuscito(): void {
 // Rete lenta o bloccata: dopo 15 s un avviso con Riprova sotto la rotella. Il caricamento
 // continua: se arriva, l'app parte lo stesso.
 const attesaLunga = setTimeout(() => {
-  const it = inItaliano(), nota = document.createElement("p");
+  const it = linguaIniziale() === "it", nota = document.createElement("p");
   nota.className = "avvio-dettaglio";
   nota.textContent = it ? "La connessione è lenta o bloccata." : "The connection is slow or stuck.";
   document.querySelector(".avvio")?.append(nota, pulsanteRiprova(it));
