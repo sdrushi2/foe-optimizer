@@ -7,6 +7,7 @@
 //  Regole: quota mecenati per fascia di livello, divisione fra i posti (5 Rame,
 //  7 per i GE Oro dal livello 101), montepremi NON arrotondato prima della
 //  divisione (come il gioco e FoE Helper), da versare = ricompensa × (1 + %).
+//  (26/12/2026) I posti senza ricompensa si prendono con 1 PF, con qualunque percentuale.
 //  (09/11/2026) PF versati dal proprietario e PF già messi da altri giocatori ("Esterni"):
 //  posti già presi, pericoli e PF mancanti con lo stesso calcolo di FoE Helper.
 // ─────────────────────────────────────────────────────────────────────────────
@@ -309,7 +310,9 @@
       // sulla Galassia blu 199, posto 7 = 4 e non 3; stessa correzione di Linnun)
       let base = Math.round(costo * quota / 100 * (PESI[n][i] / SOMMA_PESI[n]));
       if (base === 1 || base === 3) base += 1;
-      righe.push({ base, versa: Math.max(0, arrotonda(base * (1 + perc / 100))) });
+      // (26/12/2026, utente) posto senza ricompensa: si prende con 1 PF, come si usa nel gioco e
+      // come FoE Helper sul livello in corso
+      righe.push({ base, versa: base === 0 ? 1 : Math.max(0, arrotonda(base * (1 + perc / 100))) });
     }
     // PF del proprietario e PF degli altri giocatori: stesso calcolo del calcolatore di
     // FoE Helper, con le sue opzioni predefinite ("sicuro" sì, "fiducia" no) (utente 09/11, Arca 85: chi ha versato 1.440 si è preso P1 anche se il posto
@@ -336,8 +339,6 @@
         Object.assign(r, { stato: "esterno", esterno: m, assicura: eig, tuoi: (propri += eig) });
         return;
       }
-      // (posto senza ricompensa, ai livelli bassi: nessuno ci versa)
-      if (r.versa <= 0) { Object.assign(r, { stato: "libero", paga: 0, chiude: false, pericolo: 0, assicura: 0, tuoi: propri }); return; }
       if (resto <= 0) { Object.assign(r, { stato: "pieno", assicura: 0, tuoi: propri }); return; }
       let eig = Math.ceil(resto + m - 2 * r.versa), pericolo = 0;
       if (eig < 0) { pericolo = Math.floor(-eig / 2); eig = 0; }
@@ -401,7 +402,7 @@
       tr.hidden = i >= r.n;
       if (i >= r.n) return;
       const o = r.righe[i];
-      tr.className = o.stato === "esterno" ? "preso" : o.base > 0 ? "" : "vuoto";
+      tr.className = o.stato === "esterno" ? "preso" : "";
       tr.querySelector(".b").textContent = fmt(o.base);
       const c = tr.querySelector(".c"), a = tr.querySelector(".a"), t = tr.querySelector(".t");
       a.className = "a"; c.title = a.title = "";
@@ -435,7 +436,7 @@
     // (solo i posti che vanno ai mecenati, con quanto versare; quelli già presi no)
     // (23/11/2026) con dei posti spuntati solo quelli; nessuno spuntato = tutti. Si
     // spuntano solo i posti che vanno nel testo (liberi, con qualcosa da versare)
-    const nelTesto = i => r.righe[i].stato === "libero" && r.righe[i].base > 0 && r.righe[i].paga > 0;
+    const nelTesto = i => r.righe[i].stato === "libero" && r.righe[i].paga > 0;
     [...corpo.children].forEach((tr, i) => { if (i < r.n) tr.querySelector("input.scelta").disabled = !nelTesto(i); });
     const spuntati = r.righe.some((_, i) => nelTesto(i) && S.scelti[i]);
     for (let i = r.n - 1; i >= 0; i--) if (nelTesto(i) && (!spuntati || S.scelti[i])) parti.push((S.conP ? "P" : "") + (i + 1) + "(" + r.righe[i].paga + ")");

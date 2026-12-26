@@ -167,8 +167,6 @@ th:first-child, td:first-child { text-align: left; }
 td { padding: 4px; text-align: right; border-bottom: 1px solid rgba(51, 65, 85, .5); }
 tr:last-child td { border-bottom: 0; }
 td.pos { font-weight: 800; font-size: 1.05rem; color: var(--amber); }
-tr.vuoto td { color: var(--text-faint); }
-tr.vuoto td.pos { color: var(--text-faint); }
 /* (23/11/2026) casella a sinistra del posto: quali posti mettere nel testo da copiare */
 td.pos label { display: inline-flex; align-items: center; gap: 10px; cursor: pointer; }
 /* "POS." sopra il numero: rientro = padding della cella + casella (15) + spazio (10) */

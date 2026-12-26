@@ -80,21 +80,32 @@ function colonnaGe(chiave: string, lang: UiLang): ColonnaGe {
 }
 
 // ── quota del proprietario (come il Calcolatore GE) ──
-const FASCE: Array<[number, number]> = [[9, .25], [39, .30], [69, .40], [100, .25], [200, .15], [300, .10], [400, .07], [500, .05]];
-const QUOTE: Record<5 | 7, number[]> = { 5: [120, 60, 20, 5, 1].map(x => x / 206), 7: [5040, 2520, 840, 210, 42, 7, 1].map(x => x / 8660) };
+// (26/12/2026) Posto per posto come calcola() del Calcolatore, senza esterni né PF già versati: stesso ordine
+// dei conti (quota in punti percentuali, pesi interi) e stesso arrotondamento. Che i due diano lo stesso
+// numero su tutti i livelli lo controlla scripts/confronta-calcolatore-ge.cjs.
+const FASCE: Array<[number, number]> = [[9, 25], [39, 30], [69, 40], [100, 25], [200, 15], [300, 10], [400, 7], [500, 5]];
+const PESI: Record<5 | 7, number[]> = { 5: [120, 60, 20, 5, 1], 7: [5040, 2520, 840, 210, 42, 7, 1] };
+const SOMMA_PESI: Record<5 | 7, number> = { 5: 206, 7: 8660 };
 /** PF a carico del proprietario per completare il livello `lvl` (costo `costo`)
  *  con la chat: Rame 100% sui livelli Rame, Oro 20% sui livelli Oro (GE Oro: 7 posti dal 101,
  *  ma il 101 si fa ancora a tariffa Rame perché il GE è al 100, ancora Rame; utente 09/11). */
 function pfProprietario(costo: number, lvl: number, oro: boolean): number {
   const quota = (FASCE.find(f => lvl <= f[0]) ?? FASCE[FASCE.length - 1]!)[1];
   const n: 5 | 7 = oro && lvl >= 101 ? 7 : 5, perc = n === 7 && lvl > 101 ? 20 : 100;
-  let somma = 0;
-  for (const q of QUOTE[n]) {
-    let base = Math.round(costo * quota * q);
+  let resto = costo, propri = 0;
+  for (const peso of PESI[n]) {
+    if (resto <= 0) break;
+    let base = Math.round(costo * quota / 100 * (peso / SOMMA_PESI[n]));
     if (base === 1 || base === 3) base += 1; // (ricompense piccole pari, come il gioco)
-    somma += Math.round(base * (1 + perc / 100));
+    // (posto senza ricompensa: si prende con 1 PF)
+    const versa = base === 0 ? 1 : Math.round(base * (1 + perc / 100) + 1e-6);
+    // il proprietario copre il posto, poi il mecenate versa (al massimo quello che manca)
+    const copre = Math.max(0, resto - 2 * versa);
+    propri += copre;
+    resto -= copre;
+    resto -= Math.min(versa, resto);
   }
-  return costo - Math.min(costo, somma);
+  return propri + resto; // quello che resta dopo l'ultimo posto è del proprietario
 }
 
 interface LivelloReport { lvl: number; costo: number; tuoi: number; cumTot: number; cumTuoi: number; v: number[] }

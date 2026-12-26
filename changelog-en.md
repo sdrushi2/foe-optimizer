@@ -5,6 +5,7 @@
 - Settlements: Aztecs planner
 ### Update
 - Settlements: much smoother page while Optimize is running
+- GB Calculator and report: spots with no reward are taken with 1 FP
 ### Bug Fixes
 - Settlements: in some cases the expansions still to be unlocked appeared shifted by one block
 

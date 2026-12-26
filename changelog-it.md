@@ -5,6 +5,7 @@
 - Insediamenti: planner degli Aztechi
 ### Aggiornamenti
 - Insediamenti: pagina molto più fluida durante Ottimizza
+- Calcolatore e report GE: i posti senza premio si prendono con 1 PF
 ### Correzioni
 - Insediamenti: in alcuni casi le espansioni ancora da aprire comparivano spostate di un blocco
 
