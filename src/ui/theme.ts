@@ -7,31 +7,47 @@
 //  index.css): qui solo la scelta, salvata nel browser.
 // ─────────────────────────────────────────────────────────────────────────────
 
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { TEMA_KEY } from "../utils/storage";
 
 export type Tema = "dark" | "light";
-const CHIAVE = TEMA_KEY;
 
 function leggiTema(): Tema {
   try {
-    return localStorage.getItem(CHIAVE) === "light" ? "light" : "dark";
+    return localStorage.getItem(TEMA_KEY) === "light" ? "light" : "dark";
   } catch {
     return "dark"; // storage non disponibile
   }
 }
 
-/** Applica il tema a <html>: da chiamare prima del primo render (niente lampo scuro→chiaro). */
+/** Tema su <html> e colore della barra del browser (telefono, app installata). */
+function applica(t: Tema): void {
+  document.documentElement.dataset.theme = t;
+  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", t === "light" ? "#f1f5f9" : "#1a1a2e");
+}
+
+/** Tema salvato, all'avvio (main.tsx). I colori prima dello stile li mette già index.html. */
 export function applicaTemaSalvato(): void {
-  document.documentElement.dataset.theme = leggiTema();
+  applica(leggiTema());
 }
 
 export function useTema(): [Tema, (t: Tema) => void] {
   const [tema, setStato] = useState<Tema>(leggiTema);
   const setTema = useCallback((t: Tema) => {
     setStato(t);
-    document.documentElement.dataset.theme = t;
-    try { localStorage.setItem(CHIAVE, t); } catch { /* storage non disponibile */ }
+    applica(t);
+    try { localStorage.setItem(TEMA_KEY, t); } catch { /* storage non disponibile */ }
+  }, []);
+  // Tema cambiato in un'altra scheda del browser (key null = memoria svuotata): lo segue anche questa.
+  useEffect(() => {
+    const f = (e: StorageEvent) => {
+      if (e.key !== null && e.key !== TEMA_KEY) return;
+      const t = leggiTema();
+      setStato(t);
+      applica(t);
+    };
+    window.addEventListener("storage", f);
+    return () => window.removeEventListener("storage", f);
   }, []);
   return [tema, setTema];
 }

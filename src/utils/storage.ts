@@ -3,10 +3,8 @@ import type { InventoryStore } from "../data/inventory";
 import type { ImportedAlly } from "../data/allies";
 import type { CityStore } from "../data/cityStore";
 
-/** Profilo = città salvata. 2.0: in più tipo (mia/visitata), id del giocatore
- *  e mondo, tutti facoltativi (lo storage resta leggibile dalla 1.x; vedi
- *  data/citta.ts). */
-/** Città salvata (2.0: ex "profilo"). `avatar` = URL dell'avatar del giocatore,
+/** Città salvata (2.0: ex "profilo"; tipo, id del giocatore e mondo sono facoltativi, vedi
+ *  data/citta.ts). `avatar` = URL dell'avatar del giocatore,
  *  copiato qui all'import per mostrarlo nell'elenco delle città senza aprire
  *  lo slot (compresso) della città. */
 export type Profile = { id: string; name: string; tipo?: "mia" | "visitata"; playerId?: number; mondo?: string; avatar?: string;
@@ -46,7 +44,6 @@ export const SIGMA_KEY = `foe_global_sigma_enabled_${V}`;
 export const PLANNER_SOMME_KEY = `foe_global_planner_delta_somme_${V}`;
 /** (04/12/2026) Massimizza › lucchetti sui beni delle ere passate: id delle ere bloccate (array JSON). */
 export const MM_ERE_BLOCCATE_KEY = `foe_global_mm_ere_bloccate_${V}`;
-/** (04/12/2026) Massimizza › secondo slider PF ↔ beni: quota dei beni da 0 a 100 (di base 50). */
 /** (05/12/2026) Massimizza › gli altri parametri del pannello (Libera/Tieni/Aumenta, protezioni, interruttori,
  *  modifiche massime) in un oggetto JSON. */
 export const MM_PARAMETRI_KEY = `foe_global_mm_parametri_${V}`;
@@ -86,6 +83,14 @@ export function profileStorageKey(profileId: string, slot: ProfileSlot): string 
   return `foe_p_${profileId}_${slot}_${V}`;
 }
 
+/** Città e versione di una chiave di profileStorageKey; null per le altre chiavi. */
+function cittaDellaChiave(key: string): { id: string; versione: string } | null {
+  if (!key.startsWith("foe_p_")) return null;
+  const parti = key.slice("foe_p_".length).split("_");
+  const versione = parti.pop() ?? "", slot = parti.pop();
+  return parti.length > 0 && PROFILE_SLOTS.some(s => s === slot) ? { id: parti.join("_"), versione } : null;
+}
+
 /** Limite del localStorage per sito in Chrome, in caratteri (chiavi + valori):
  *  5 MiB = 5.242.880, misurato dall'utente il 19/11/2026 (1,54 M usati + 3,7 M liberi). */
 export const LIMITE_STORAGE = 5_242_880;
@@ -101,8 +106,8 @@ export function occupazioneStorage(): { totale: number; perCitta: Map<string, nu
       if (k === null) continue;
       const n = k.length + (localStorage.getItem(k)?.length ?? 0);
       totale += n;
-      const m = /^foe_p_(.+)_(city|inventory|allies|resources|insediamento)_/.exec(k);
-      if (m) perCitta.set(m[1]!, (perCitta.get(m[1]!) ?? 0) + n);
+      const c = cittaDellaChiave(k);
+      if (c) perCitta.set(c.id, (perCitta.get(c.id) ?? 0) + n);
     }
   } catch { /* storage non disponibile */ }
   return { totale, perCitta };
@@ -220,6 +225,12 @@ export function writeStoredJson(key: string, value: unknown): boolean {
   }
 }
 
+/** Scrive un valore semplice (preferenze). Con la memoria piena o bloccata non interrompe chi la
+ *  chiama: la scelta vale fino alla ricarica (27/12/2026). */
+export function scriviStorage(key: string, value: string): void {
+  try { localStorage.setItem(key, value); } catch { /* resta solo per questa sessione */ }
+}
+
 export function clearStoredJson(key: string) {
   try {
     localStorage.removeItem(key);
@@ -280,10 +291,41 @@ const RETIRED_GLOBAL_KEYS = [
   `foe_global_ally_matrix_open_${V}`,
 ];
 
+/** L'elenco delle città salvato. `integro` false = manca, non si legge o ha voci non valide. */
+function leggiElenco(): { citta: Profile[]; integro: boolean } {
+  const letto = readStoredJson<unknown>(PROFILES_KEY, null);
+  if (!Array.isArray(letto)) return { citta: [], integro: false };
+  const citta = (letto as Array<Partial<Profile> | null>).filter((p): p is Profile => !!p && typeof p.id === "string" && typeof p.name === "string");
+  return { citta, integro: citta.length === letto.length };
+}
+
+/** L'elenco delle città salvato, null se manca o è rovinato (chi lo cambia usa allora il suo). */
+export function elencoSalvato(): Profile[] | null {
+  const { citta, integro } = leggiElenco();
+  return integro ? citta : null;
+}
+
+/** (27/12/2026) Elenco delle città mancante o rovinato, ma con i dati ancora presenti: lo si
+ *  ricostruisce dalle chiavi. Nome, mondo e avatar stavano solo lì: `nome` dà quello provvisorio
+ *  (n = posizione). Prima l'elenco valeva come vuoto e la pulizia cancellava tutte le città. */
+export function recuperaElenco(nome: (n: number) => string): void {
+  const { citta, integro } = leggiElenco();
+  if (integro) return;
+  const ids = new Set<string>();
+  for (let i = 0; i < localStorage.length; i++) {
+    const c = cittaDellaChiave(localStorage.key(i) ?? "");
+    if (c && c.versione === V && !citta.some(p => p.id === c.id)) ids.add(c.id);
+  }
+  if (ids.size === 0 && localStorage.getItem(PROFILES_KEY) === null) return;   // prima visita
+  for (const id of [...ids].sort()) citta.push({ id, name: nome(citta.length + 1) });
+  console.warn(`[FOE] city list missing or damaged: rebuilt, ${ids.size} cities recovered`);
+  writeStoredJson(PROFILES_KEY, citta);
+}
+
 export function cleanupOrphanedKeys() {
-  const profiles = readStoredJson<Profile[]>(PROFILES_KEY, []);
+  const { citta, integro } = leggiElenco();
   const validProfileKeys = new Set<string>();
-  profiles.forEach(p => {
+  citta.forEach(p => {
     for (const slot of PROFILE_SLOTS) validProfileKeys.add(profileStorageKey(p.id, slot));
   });
 
@@ -301,7 +343,9 @@ export function cleanupOrphanedKeys() {
 
     // Proclama come "globale valida" solo se appartiene alla versione corrente
     const isGlobalCurrentVersion = key.startsWith("foe_global_") && key.endsWith(`_${V}`);
-    const isValidProfileCurrentVersion = key.startsWith("foe_p_") && validProfileKeys.has(key);
+    const isValidProfileCurrentVersion = key.startsWith("foe_p_")
+      // senza un elenco affidabile non si sa quali città siano orfane: non si toccano
+      && (validProfileKeys.has(key) || (!integro && cittaDellaChiave(key)?.versione === V));
 
     if (!isGlobalCurrentVersion && !isValidProfileCurrentVersion) {
       toRemove.push(key);
@@ -314,7 +358,7 @@ export function cleanupOrphanedKeys() {
 }
 
 export function loadProfiles(): Profile[] {
-  return readStoredJson<Profile[]>(PROFILES_KEY, []);
+  return leggiElenco().citta;
 }
 
 export function getActiveProfileId(profiles: Profile[]): string {

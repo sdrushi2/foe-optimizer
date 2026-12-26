@@ -42,12 +42,13 @@ const PRECACHE_URLS = [
   "/icon-512.png",
 ];
 
+// Una pagina HTML al posto di dati o codice (es. accesso a una rete Wi-Fi) non va in cache.
+const salvabile = (r) => !!r && r.ok && !(r.headers.get("content-type") || "").includes("text/html");
+
 // (11/11/2026) index.html "coerente": tutti i file /assets/ che cita sono di QUESTA build
 // (nel precache). Dopo un deploy la CDN (GitHub Pages / Cloudflare) può servire per
 // qualche minuto l'index.html VECCHIO, che cita file /assets/ già cancellati: messo in
 // cache e servito subito, la pagina restava bianca (solo "FoE Optimizer", senza stile).
-// Una pagina HTML al posto di dati o codice (es. accesso a una rete Wi-Fi) non va in cache.
-const salvabile = (r) => !!r && r.ok && !(r.headers.get("content-type") || "").includes("text/html");
 const PRECACHE_SET = new Set(PRECACHE_URLS);
 const assetsDi = (html) => [...html.matchAll(/["'](\/assets\/[^"']+)["']/g)].map((m) => m[1]);
 const indexValido = (html) => { const a = assetsDi(html); return a.length > 0 && a.every((u) => PRECACHE_SET.has(u)); };
@@ -63,6 +64,27 @@ async function scaricaIndex() {
   return null;
 }
 
+// Un file del precache dalla rete (due tentativi), null se non arriva.
+// (21/11/2026) i file con l'hash nel nome (/assets/) o nell'indirizzo (?v=hash) hanno
+// sempre lo stesso contenuto: la cache del browser va bene, cosi' la prima visita non li
+// riscarica (WebPageTest: 574 KB scaricati due volte). "reload" solo per le icone, che
+// cambiano senza cambiare nome. Il manifest dei dati salta anche la cache della CDN, come
+// index.html: uno vecchio citerebbe dati che non sono in questo precache.
+async function scaricaPrecache(url) {
+  if (url === "/") return scaricaIndex();
+  const conHash = url.startsWith("/assets/") || url.includes("?v=");
+  for (let i = 0; i < 2; i++) {
+    try {
+      const r = url === "/data/manifest.json" ? await fetch(`${url}?sw=${Date.now()}-${i}`, { cache: "no-store" })
+        : await fetch(url, { cache: conHash ? "default" : "reload" });
+      if (!salvabile(r)) continue;
+      await r.clone().arrayBuffer(); // arrivato per intero (la rete puo' cadere a meta' file)
+      return r;
+    } catch (err) { /* rete assente: riprova */ }
+  }
+  return null;
+}
+
 // ── INSTALL ──────────────────────────────────────────────────────────────────
 // Pre-cache delle risorse. skipWaiting() fa si' che il nuovo SW prenda il
 // controllo il prima possibile invece di restare "in attesa" indefinitamente.
@@ -70,25 +92,23 @@ self.addEventListener("install", (event) => {
   event.waitUntil(
     (async () => {
       const cache = await caches.open(CACHE_NAME);
-      // addAll fallisce tutto-o-niente: se un asset non esiste, l'install fallirebbe.
-      // Usiamo un add() tollerante cosi' un singolo asset mancante non rompe il SW.
-      await Promise.all(
+      // (27/12/2026) Codice, dati e index.html servono tutti: se uno non arriva (rete caduta
+      // a meta') l'installazione fallisce e resta la versione di prima, completa anche
+      // offline; il browser riprova alla visita dopo. Prima si attivava lo stesso e
+      // cancellava la cache vecchia. Le icone possono mancare. Se invece e' la cache a non
+      // accettare un file (spazio finito) si va avanti, altrimenti non ci si aggiornerebbe mai.
+      const esiti = await Promise.allSettled(
         PRECACHE_URLS.map(async (url) => {
-          try {
-            // (la root: solo un index.html di questa build, vedi scaricaIndex)
-            if (url === "/") { const r = await scaricaIndex(); if (r) await cache.put("/", r); return; }
-            // (21/11/2026) i file con l'hash nel nome (/assets/) o nell'indirizzo (?v=hash)
-            // hanno sempre lo stesso contenuto: la cache del browser va bene, cosi' la prima
-            // visita non li riscarica (WebPageTest: 574 KB scaricati due volte). "reload" solo
-            // per manifest e icone, che cambiano senza cambiare nome.
-            const conHash = url.startsWith("/assets/") || url.includes("?v=");
-            const r = await fetch(conHash ? url : new Request(url, { cache: "reload" }));
-            if (salvabile(r)) await cache.put(url, r);
-          } catch (err) {
-            // Asset non disponibile: lo ignoriamo, verra' eventualmente cachato a runtime.
-          }
+          const r = await scaricaPrecache(url);
+          if (r) await cache.put(url, r).catch(() => {});
+          else if (url === "/" || url.startsWith("/assets/") || url.startsWith("/data/")) throw new Error(url);
         })
       );
+      const mancante = esiti.find((e) => e.status === "rejected");
+      if (mancante) {
+        await caches.delete(CACHE_NAME);
+        throw mancante.reason;
+      }
       // (27/12/2026) Attiva subito, tranne se una scheda ha lavoro aperto in Planner o
       // Insediamenti (lock di src/utils/lavoroAperto.ts): attivarsi cancella i file della
       // versione in uso e fa ricaricare le pagine. In quel caso resta in attesa.
@@ -168,26 +188,26 @@ self.addEventListener("fetch", (event) => {
   // App "/": STALE-WHILE-REVALIDATE. Serviamo subito la cache (istantaneo) e in
   // parallelo aggiorniamo la cache con la versione di rete per la prossima volta
   // (una versione nuova la porta comunque il nuovo service worker: avviso e ricarica).
+  // (27/12/2026) La chiave e' sempre "/": con parametri (es. ?fbclid=… dei link condivisi)
+  // la pagina e' la stessa. Solo ?r= (ripristino di index.html) salta la cache.
   if (request.mode === "navigate") {
     event.respondWith(
       (async () => {
         const cache = await caches.open(CACHE_NAME);
-        let cached = await cache.match(request);
+        let cached = url.searchParams.has("r") ? undefined : await cache.match("/");
         // (copia in cache di un'altra build: non va servita, vedi indexValido)
-        if (cached && !indexValido(await cached.clone().text())) { cached = undefined; cache.delete(request); }
+        if (cached && !indexValido(await cached.clone().text())) { cached = undefined; await cache.delete("/"); }
         const networkFetch = scaricaIndex()
           .then((response) => {
-            if (response) cache.put(request, response.clone());
+            if (response) cache.put("/", response.clone());
             return response;
           })
           .catch(() => null);
 
         // Se abbiamo una copia in cache, la serviamo SUBITO (network in background).
-        // Altrimenti (prima visita) aspettiamo la rete. Offline e mai visitata
-        // con QUESTO indirizzo (es. "/?qualcosa"): la stessa pagina senza
-        // parametri, se in cache; altrimenti l'errore di rete del browser.
+        // Altrimenti (prima visita o ?r=) aspettiamo la rete, e se manca la copia in cache.
         return cached || (await networkFetch)
-          || (await cache.match(request, { ignoreSearch: true }))
+          || (await cache.match("/"))
           || (await fetch(request).catch(() => null))
           || Response.error();
       })()
@@ -230,8 +250,10 @@ self.addEventListener("fetch", (event) => {
         }
         return response;
       } catch (err) {
-        // Niente cache e niente rete: lasciamo fallire (il browser gestira' l'errore).
-        return Response.error();
+        // Niente rete: per i dati va bene anche un'altra versione (?v= diverso, se il manifest
+        // e i dati in cache non coincidono); altrimenti l'errore lo gestisce il browser.
+        const altra = url.pathname.startsWith("/data/") ? await cache.match(request, { ignoreSearch: true }) : undefined;
+        return altra || Response.error();
       }
     })()
   );

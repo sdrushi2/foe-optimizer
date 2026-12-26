@@ -26,7 +26,7 @@ import { PROFILES_KEY, ACTIVE_PROFILE_KEY, DEFENSE_KEY, SPED_ENABLED_KEY, SPED_A
   profileStorageKey, readStoredJson, writeStoredJson, clearStoredJson, reviveMap, reviveSet,
   initCityStore, initInventoryStore, initAlliesStore, cleanupOrphanedKeys,
   loadProfiles, getActiveProfileId,
-  isStorageOutdated, PROFILE_SLOTS, chiaveGlobale
+  isStorageOutdated, PROFILE_SLOTS, chiaveGlobale, recuperaElenco, elencoSalvato, scriviStorage
 } from "./utils/storage";
 
 import { caricaBuildingsExtra, caricaBuildingsEra, caricaGe, datiGioco, caricaCastello, type LivelloCastello } from "./data/datiGioco";
@@ -2411,6 +2411,7 @@ export default function App() {
   // ── Profili ──────────────────────────────────────────────────────────────
   const [profiles, setProfiles] = useState<Profile[]>(() => {
     // (2.005: "Sdrushi · L" → "L · Sdrushi", vedi nomiMondoDavanti)
+    recuperaElenco(n => t("defaultProfileName", linguaIniziale(), n));
     const salvate = loadProfiles(), p = nomiMondoDavanti(salvate);
     if (p !== salvate) writeStoredJson(PROFILES_KEY, p);
     return p;
@@ -2423,7 +2424,7 @@ export default function App() {
    *  da qui e non dallo stato di React, che può essere vecchio (un'altra scheda dell'app aperta, o
    *  un import dal ponte che ha aspettato le definizioni). Prima una città aggiunta o rinominata
    *  nel frattempo spariva dall'elenco, e alla riapertura si cancellavano i suoi dati. */
-  const elencoOra = () => (localStorage.getItem(PROFILES_KEY) === null ? profiles : loadProfiles());
+  const elencoOra = () => elencoSalvato() ?? profiles;
 
   // ── Backup (Opzioni › Backup, 27/11/2026: pannello ui/PannelloBackup.tsx) ──
   const [pannelloBackup, setPannelloBackup] = useState<"esporta" | "ripristina" | null>(null);
@@ -2483,7 +2484,7 @@ export default function App() {
 
   const switchProfile = (profileId: string) => {
     setActiveProfileId(profileId);
-    localStorage.setItem(ACTIVE_PROFILE_KEY, profileId);
+    scriviStorage(ACTIVE_PROFILE_KEY, profileId);
     loadProfileData(profileId);
   };
 
@@ -3573,7 +3574,8 @@ export default function App() {
   const [alleatiMil, setAlleatiMil] = useState<boolean>(() => localStorage.getItem(ALLEATI_MIL_KEY) !== "false");
   const [alleatiProd, setAlleatiProd] = useState<boolean>(() => localStorage.getItem(ALLEATI_PROD_KEY) !== "false");
   useEffect(() => {
-    try { localStorage.setItem(ALLEATI_MIL_KEY, String(alleatiMil)); localStorage.setItem(ALLEATI_PROD_KEY, String(alleatiProd)); } catch { /* storage pieno */ }
+    scriviStorage(ALLEATI_MIL_KEY, String(alleatiMil));
+    scriviStorage(ALLEATI_PROD_KEY, String(alleatiProd));
   }, [alleatiMil, alleatiProd]);
   // Opzioni › Bonus GE (Città/Inventario): valori militari ed efficienza con i moltiplicativi dei GE
   const [bonusGeTabella, setBonusGeTabella] = useState<boolean>(() => localStorage.getItem(BONUS_GE_KEY) === "true");
@@ -4224,18 +4226,18 @@ export default function App() {
 
 
   useEffect(() => {
-    localStorage.setItem(DEFENSE_KEY, generalDefense.toString());
-    localStorage.setItem(SPED_ENABLED_KEY, spedizioniEnabled.toString());
-    localStorage.setItem(SPED_ATTACK_KEY, spedizioniAttack.toString());
-    localStorage.setItem(SIGMA_KEY, showSigmaColumns.toString());
-    localStorage.setItem(SOMMA_BENI_KEY, sommaBeni.toString());
-    localStorage.setItem(BONUS_GE_KEY, bonusGeTabella.toString());
-    localStorage.setItem(POP_COLUMN_KEY, showPopColumn.toString());
-    localStorage.setItem(TIPO_EFF_KEY, tipoEff);
-    localStorage.setItem(FEL_COLUMN_KEY, showFelColumn.toString());
-    localStorage.setItem(IQ_PROD_COLUMNS_KEY, showIqProdColumns.toString());
-    localStorage.setItem(PROD_COLUMNS_KEY, showProdColumnsPref.toString());
-    localStorage.setItem(SPED_COLUMNS_KEY, showSpedColumnsPref.toString());
+    scriviStorage(DEFENSE_KEY, generalDefense.toString());
+    scriviStorage(SPED_ENABLED_KEY, spedizioniEnabled.toString());
+    scriviStorage(SPED_ATTACK_KEY, spedizioniAttack.toString());
+    scriviStorage(SIGMA_KEY, showSigmaColumns.toString());
+    scriviStorage(SOMMA_BENI_KEY, sommaBeni.toString());
+    scriviStorage(BONUS_GE_KEY, bonusGeTabella.toString());
+    scriviStorage(POP_COLUMN_KEY, showPopColumn.toString());
+    scriviStorage(TIPO_EFF_KEY, tipoEff);
+    scriviStorage(FEL_COLUMN_KEY, showFelColumn.toString());
+    scriviStorage(IQ_PROD_COLUMNS_KEY, showIqProdColumns.toString());
+    scriviStorage(PROD_COLUMNS_KEY, showProdColumnsPref.toString());
+    scriviStorage(SPED_COLUMNS_KEY, showSpedColumnsPref.toString());
   }, [generalDefense, spedizioniEnabled, spedizioniAttack, showSigmaColumns, sommaBeni, bonusGeTabella, showPopColumn, tipoEff, showFelColumn, showIqProdColumns, showProdColumnsPref, showSpedColumnsPref]);
 
   // Pulizia chiavi orfane al mount (una volta sola)
@@ -4486,7 +4488,7 @@ export default function App() {
       // Ripristina il profilo precedente
       setActiveProfileId(previousProfileId);
       if (previousProfileId) {
-        localStorage.setItem(ACTIVE_PROFILE_KEY, previousProfileId);
+        scriviStorage(ACTIVE_PROFILE_KEY, previousProfileId);
         loadProfileData(previousProfileId);
       } else {
         localStorage.removeItem(ACTIVE_PROFILE_KEY);
@@ -7879,7 +7881,7 @@ export default function App() {
     onEsporta: () => setPannelloBackup(p => (p === "esporta" ? null : "esporta")), onRipristina: () => setPannelloBackup(p => (p === "ripristina" ? null : "ripristina")),
     backupAperto: pannelloBackup,
     haCitta, mappa: showCityMap,
-    onMappa: () => { const v = !showCityMap; setShowCityMap(v); localStorage.setItem(SHOW_CITY_MAP_KEY, String(v)); },
+    onMappa: () => { const v = !showCityMap; setShowCityMap(v); scriviStorage(SHOW_CITY_MAP_KEY, String(v)); },
     tema, setTema, informazioni: { attivo: pannelloGuida === "info", cambia: () => setPannelloGuida(p => (p === "info" ? null : "info")) },
     comeImportare: { attivo: pannelloGuida === "importa", cambia: () => setPannelloGuida(p => (p === "importa" ? null : "importa")) },
     novita: { attivo: pannelloGuida === "novita", cambia: () => setPannelloGuida(p => (p === "novita" ? null : "novita")) },
@@ -8443,7 +8445,7 @@ export default function App() {
                   scollegatiIniziali={usaJson ? undefined : scollegatiOra}
                   visitata={!usaJson && tipoAttiva === "visitata"}
                   chiaveModifiche={usaJson ? undefined : `${activeProfileId}-${plannerRev}`}
-                  mappa={{ attiva: showCityMap, cambia: () => { const v = !showCityMap; setShowCityMap(v); localStorage.setItem(SHOW_CITY_MAP_KEY, String(v)); } }}
+                  mappa={{ attiva: showCityMap, cambia: () => { const v = !showCityMap; setShowCityMap(v); scriviStorage(SHOW_CITY_MAP_KEY, String(v)); } }}
                 />
               </Suspense>
             );

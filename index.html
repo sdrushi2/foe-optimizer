@@ -25,15 +25,60 @@
     <!-- Tema chiaro salvato (2.0) applicato prima del primo disegno: la
          schermata di caricamento qui sotto ha già il colore giusto. -->
     <script>try{if(localStorage.getItem("foe2-tema")==="light")document.documentElement.dataset.theme="light"}catch(e){}</script>
+    <!-- (27/12/2026) Sfondo e colori del browser (menu, barre) secondo il tema del tool e non
+         del sistema: prima dello stile la pagina era bianca anche con il tema scuro.
+         Stessi colori di slate-950 (index.css) e del suo inverso (theme-light.css). -->
+    <style>html{color-scheme:dark;background:#020618}html[data-theme="light"]{color-scheme:light;background:#f8fafc}</style>
+    <!-- Lingua della pagina per i lettori di schermo: stessa regola di src/utils/lingua.ts
+         (la chiave ha un suffisso di versione: si cerca per prefisso). Per Google resta "en". -->
+    <script>
+      (function () {
+        var it = (navigator.languages || [navigator.language]).some(function (l) { return /^it/i.test(l || ""); });
+        try {
+          for (var k in localStorage) if (k.indexOf("foe_global_ui_lang_") === 0) {
+            var l = localStorage.getItem(k);
+            if (l === "it" || l === "en") it = l === "it";
+          }
+        } catch (e) { /* storage non disponibile */ }
+        document.documentElement.lang = it ? "it" : "en";
+      })();
+    </script>
     <!-- (11/11/2026) Rete di sicurezza: se il codice o lo stile dell'app (/assets/) non si
          caricano (index.html di una build vecchia, i suoi file non ci sono più) si svuotano
          le cache del service worker e si ricarica UNA volta saltando la cache della CDN
          (?r=…, tolto da main.tsx). Prima la pagina restava bianca con "FoE Optimizer".
          (26/12/2026) Prima si controlla che il sito risponda (HEAD: non passa dal service
-         worker): offline svuotare le cache farebbe perdere anche ciò che c'è. In quel caso,
-         se l'app non è partita, al posto della rotella c'è "Retry". foeRipristino dice a
+         worker): offline svuotare le cache farebbe perdere anche ciò che c'è. In quel caso, o
+         se il codice manca ancora dopo la ricarica (27/12/2026: la rotella girava per sempre),
+         al posto della rotella ci sono un messaggio e "Riprova". foeRipristino dice a
          main.tsx che la ricarica può arrivare: non mostra errori nel frattempo. -->
-    <script>addEventListener("error",function(e){var t=e.target,u=t&&(t.src||t.href)||"";if(!t||(t.tagName!=="SCRIPT"&&t.tagName!=="LINK")||!/\/assets\//.test(u)||window.foeRipristino)return;try{if(sessionStorage.getItem("foe2-ripristino"))return}catch(x){return}window.foeRipristino=true;fetch("/?rete="+Date.now(),{method:"HEAD",cache:"no-store"}).then(function(r){if(!r.ok)throw 0;try{sessionStorage.setItem("foe2-ripristino","1")}catch(x){throw 0}var p=[];if(window.caches)p.push(caches.keys().then(function(k){return Promise.all(k.map(function(n){return caches.delete(n)}))}));if(navigator.serviceWorker)p.push(navigator.serviceWorker.getRegistrations().then(function(r){return Promise.all(r.map(function(x){return x.unregister()}))}));Promise.all(p).then(function(){location.replace("/?r="+Date.now())},function(){location.replace("/?r="+Date.now())})}).catch(function(){window.foeRipristino=false;var q=document.querySelector(".avvio-rotella");if(q&&t.tagName==="SCRIPT"){var b=document.createElement("button");b.textContent="Retry";b.onclick=function(){location.reload()};q.replaceWith(b)}})},true);</script>
+    <script>
+      addEventListener("error", function (e) {
+        var t = e.target, u = (t && (t.src || t.href)) || "";
+        if (!t || (t.tagName !== "SCRIPT" && t.tagName !== "LINK") || !/\/assets\//.test(u) || window.foeRipristino) return;
+        function riprova() {
+          var q = document.querySelector(".avvio-rotella");
+          if (!q || t.tagName !== "SCRIPT") return;
+          var it = document.documentElement.lang === "it", p = document.createElement("p"), b = document.createElement("button");
+          p.className = "avvio-errore";
+          p.textContent = it ? "Impossibile avviare il tool." : "Unable to start the tool.";
+          b.type = "button";
+          b.textContent = it ? "Riprova" : "Retry";
+          b.onclick = function () { try { sessionStorage.removeItem("foe2-ripristino"); } catch (x) { /* niente */ } location.reload(); };
+          q.replaceWith(p, b);
+        }
+        try { if (sessionStorage.getItem("foe2-ripristino")) return riprova(); } catch (x) { return riprova(); }
+        window.foeRipristino = true;
+        fetch("/?rete=" + Date.now(), { method: "HEAD", cache: "no-store" }).then(function (r) {
+          if (!r.ok) throw 0;
+          sessionStorage.setItem("foe2-ripristino", "1");
+          var p = [], vai = function () { location.replace("/?r=" + Date.now()); };
+          if (window.caches) p.push(caches.keys().then(function (k) { return Promise.all(k.map(function (n) { return caches.delete(n); })); }));
+          if (navigator.serviceWorker) p.push(navigator.serviceWorker.getRegistrations().then(function (r) { return Promise.all(r.map(function (x) { return x.unregister(); })); }));
+          Promise.all(p).then(vai, vai);
+        }).catch(function () { window.foeRipristino = false; riprova(); });
+      }, true);
+    </script>
 
     <!-- Primary Meta -->
     <title>FoE Optimizer – Forge of Empires Tools &amp; City Planner</title>
@@ -131,7 +176,7 @@
   <body>
     <!-- Schermata di caricamento (2.0): visibile mentre main.tsx scarica i
          dati di gioco da /data/; avvio.tsx la sostituisce con l'app. -->
-    <div id="root"><div class="avvio"><p class="avvio-titolo">FoE Optimizer</p><div class="avvio-rotella"></div></div></div>
+    <div id="root"><div class="avvio"><p class="avvio-titolo">FoE Optimizer</p><div class="avvio-rotella"></div><noscript><style>.avvio-rotella{display:none}</style><p class="avvio-dettaglio">This tool needs JavaScript. / Questo tool richiede JavaScript.</p></noscript></div></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

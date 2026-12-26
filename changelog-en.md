@@ -4,7 +4,11 @@
 ### Update
 - A new version of the tool waits until you finish with Planner and Settlements before reloading the page
 ### Bug Fixes
+- If the city list gets damaged in the browser storage, your cities are no longer deleted
 - The editor always uses the latest version of the code, even right after an update
+- If the network drops during an update, the tool keeps working offline with the previous version
+- Dark theme: no more white flash on opening
+- The chosen theme applies at once to every open browser tab
 
 ---
 
