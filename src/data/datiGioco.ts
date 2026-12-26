@@ -172,6 +172,9 @@ export function datiGioco(): DatiGioco {
 async function scarica(url: string, init?: RequestInit): Promise<Response> {
   const r = await fetch(url, init);
   if (!r.ok) throw new Error(`${url}: HTTP ${r.status}`);
+  // Una pagina HTML al posto dei dati (es. accesso a una rete Wi-Fi): senza controllo un CSV
+  // così dava un Database vuoto senza avviso.
+  if (r.headers.get("content-type")?.includes("text/html")) throw new Error(`${url}: HTML`);
   return r;
 }
 

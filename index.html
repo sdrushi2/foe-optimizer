@@ -28,8 +28,12 @@
     <!-- (11/11/2026) Rete di sicurezza: se il codice o lo stile dell'app (/assets/) non si
          caricano (index.html di una build vecchia, i suoi file non ci sono più) si svuotano
          le cache del service worker e si ricarica UNA volta saltando la cache della CDN
-         (?r=…, tolto da main.tsx). Prima la pagina restava bianca con "FoE Optimizer". -->
-    <script>addEventListener("error",function(e){var t=e.target,u=t&&(t.src||t.href)||"";if(!t||(t.tagName!=="SCRIPT"&&t.tagName!=="LINK")||!/\/assets\//.test(u))return;try{if(sessionStorage.getItem("foe2-ripristino"))return;sessionStorage.setItem("foe2-ripristino","1")}catch(x){return}var p=[];if(window.caches)p.push(caches.keys().then(function(k){return Promise.all(k.map(function(n){return caches.delete(n)}))}));if(navigator.serviceWorker)p.push(navigator.serviceWorker.getRegistrations().then(function(r){return Promise.all(r.map(function(x){return x.unregister()}))}));Promise.all(p).then(function(){location.replace("/?r="+Date.now())},function(){location.replace("/?r="+Date.now())})},true);</script>
+         (?r=…, tolto da main.tsx). Prima la pagina restava bianca con "FoE Optimizer".
+         (26/12/2026) Prima si controlla che il sito risponda (HEAD: non passa dal service
+         worker): offline svuotare le cache farebbe perdere anche ciò che c'è. In quel caso,
+         se l'app non è partita, al posto della rotella c'è "Retry". foeRipristino dice a
+         main.tsx che la ricarica può arrivare: non mostra errori nel frattempo. -->
+    <script>addEventListener("error",function(e){var t=e.target,u=t&&(t.src||t.href)||"";if(!t||(t.tagName!=="SCRIPT"&&t.tagName!=="LINK")||!/\/assets\//.test(u)||window.foeRipristino)return;try{if(sessionStorage.getItem("foe2-ripristino"))return}catch(x){return}window.foeRipristino=true;fetch("/?rete="+Date.now(),{method:"HEAD",cache:"no-store"}).then(function(r){if(!r.ok)throw 0;try{sessionStorage.setItem("foe2-ripristino","1")}catch(x){throw 0}var p=[];if(window.caches)p.push(caches.keys().then(function(k){return Promise.all(k.map(function(n){return caches.delete(n)}))}));if(navigator.serviceWorker)p.push(navigator.serviceWorker.getRegistrations().then(function(r){return Promise.all(r.map(function(x){return x.unregister()}))}));Promise.all(p).then(function(){location.replace("/?r="+Date.now())},function(){location.replace("/?r="+Date.now())})}).catch(function(){window.foeRipristino=false;var q=document.querySelector(".avvio-rotella");if(q&&t.tagName==="SCRIPT"){var b=document.createElement("button");b.textContent="Retry";b.onclick=function(){location.reload()};q.replaceWith(b)}})},true);</script>
 
     <!-- Primary Meta -->
     <title>FoE Optimizer – Forge of Empires Tools &amp; City Planner</title>

@@ -5,7 +5,7 @@
 // Strategie (10/11/2026):
 // - app "/" (index.html): stale-while-revalidate, si apre subito dalla cache;
 // - altre pagine (Calcolatore /ge/ e /gb/, guide, editor): network-first, cache solo offline;
-// - /data/manifest.json: network-first;
+// - /data/manifest.json: network-first (dopo 5 s senza risposta, la cache se c'e');
 // - tutto il resto (assets con hash, dati e file del Calcolatore con ?v=hash): cache-first.
 //
 // - Prima visita: scarica e mette in cache l'app (index.html, tutti i file di
@@ -46,6 +46,8 @@ const PRECACHE_URLS = [
 // (nel precache). Dopo un deploy la CDN (GitHub Pages / Cloudflare) può servire per
 // qualche minuto l'index.html VECCHIO, che cita file /assets/ già cancellati: messo in
 // cache e servito subito, la pagina restava bianca (solo "FoE Optimizer", senza stile).
+// Una pagina HTML al posto di dati o codice (es. accesso a una rete Wi-Fi) non va in cache.
+const salvabile = (r) => !!r && r.ok && !(r.headers.get("content-type") || "").includes("text/html");
 const PRECACHE_SET = new Set(PRECACHE_URLS);
 const assetsDi = (html) => [...html.matchAll(/["'](\/assets\/[^"']+)["']/g)].map((m) => m[1]);
 const indexValido = (html) => { const a = assetsDi(html); return a.length > 0 && a.every((u) => PRECACHE_SET.has(u)); };
@@ -80,7 +82,8 @@ self.addEventListener("install", (event) => {
             // visita non li riscarica (WebPageTest: 574 KB scaricati due volte). "reload" solo
             // per manifest e icone, che cambiano senza cambiare nome.
             const conHash = url.startsWith("/assets/") || url.includes("?v=");
-            await cache.add(conHash ? url : new Request(url, { cache: "reload" }));
+            const r = await fetch(conHash ? url : new Request(url, { cache: "reload" }));
+            if (salvabile(r)) await cache.put(url, r);
           } catch (err) {
             // Asset non disponibile: lo ignoriamo, verra' eventualmente cachato a runtime.
           }
@@ -184,18 +187,19 @@ self.addEventListener("fetch", (event) => {
 
   // Manifest dei dati (2.0): NETWORK-FIRST, la cache solo offline. E' lui a
   // dire quale versione (?v=hash) di ogni file di dati usare: deve arrivare
-  // dalla rete appena c'e', cosi' un dato aggiornato si vede subito.
+  // dalla rete appena c'e', cosi' un dato aggiornato si vede subito. Se la rete
+  // non risponde entro 5 s (bloccata, non assente) si usa la copia in cache.
   if (url.pathname === "/data/manifest.json") {
     event.respondWith(
       (async () => {
         const cache = await caches.open(CACHE_NAME);
-        try {
-          const response = await fetch(request);
-          if (response && response.ok) cache.put(url.pathname, response.clone());
-          return response;
-        } catch (err) {
-          return (await cache.match(url.pathname)) || Response.error();
-        }
+        const cached = await cache.match(url.pathname);
+        const rete = fetch(request).then((response) => {
+          if (salvabile(response)) { cache.put(url.pathname, response.clone()); return response; }
+          return cached || response;
+        }).catch(() => cached || Response.error());
+        if (!cached) return rete;
+        return Promise.race([rete, new Promise((ok) => setTimeout(() => ok(cached), 5000))]);
       })()
     );
     return;
@@ -211,7 +215,7 @@ self.addEventListener("fetch", (event) => {
       if (cached) return cached;
       try {
         const response = await fetch(request);
-        if (response && response.ok) {
+        if (salvabile(response)) {
           cache.put(request, response.clone());
         }
         return response;

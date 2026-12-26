@@ -10,6 +10,7 @@
 ### Bug Fixes
 - With several tabs open the cities stay in step and are not lost
 - When the browser storage is full a notice says so, and the city stays as it was
+- With no network or a stuck one the tool opens from its saved copy instead of loading forever
 - Settlements: in some cases the expansions still to be unlocked appeared shifted by one block
 
 ---

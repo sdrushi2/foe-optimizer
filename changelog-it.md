@@ -10,6 +10,7 @@
 ### Correzioni
 - Con più schede aperte le città restano allineate e non si perdono
 - Se la memoria del browser è piena un avviso lo dice, e la città resta com'era
+- Con la rete assente o bloccata il tool si apre dalla copia salvata, senza restare in caricamento
 - Insediamenti: in alcuni casi le espansioni ancora da aprire comparivano spostate di un blocco
 
 ---
