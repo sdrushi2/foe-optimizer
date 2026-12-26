@@ -31,7 +31,7 @@ rearranges your buildings with as few roads as possible.
   spot, with a ready-to-paste chat line. Mobile friendly, in English
   ([foe-optimizer.com/gb](https://foe-optimizer.com/gb)) and Italian
   ([foe-optimizer.com/ge](https://foe-optimizer.com/ge)).
-- **Settlement planners** — Vikings, Japan, Mughals, Polynesia and Pirates: import your
+- **Settlement planners** — Vikings, Japan, Aztecs, Mughals, Polynesia and Pirates: import your
   settlement and let the optimizers find the layout with the most currency or the
   quickest way to the next diplomacy stage.
 - **FoE Optimizer Bridge** — an optional extension

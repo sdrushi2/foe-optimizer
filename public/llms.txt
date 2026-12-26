@@ -26,8 +26,8 @@ sent to any server. Imported data unlocks:
   buildings looking for the layout with the fewest roads (several
   layouts searched in parallel, two-lane roads, building chains,
   optional connection of military buildings), with PNG/JSON export.
-- Planners for the in-game cultural settlements (Vikings, Japan, Mughals,
-  Polynesia and Pirates): building placement optimizers for currency and
+- Planners for the in-game cultural settlements (Vikings, Japan, Aztecs,
+  Mughals, Polynesia and Pirates): building placement optimizers for currency and
   diplomacy.
 - A Great Building patron calculator (/gb/ in English, /ge/ in Italian,
   no import needed): for each Great Building and level, the level's

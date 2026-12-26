@@ -1,5 +1,13 @@
 # Novità di FoE Optimizer
 
+## Versione 2.059 (26/12/2026)
+### Novità
+- Insediamenti: planner degli Aztechi
+### Correzioni
+- Insediamenti: in alcuni casi le espansioni ancora da aprire comparivano spostate di un blocco
+
+---
+
 ## Versione 2.058 (25/12/2026)
 ### Correzioni
 - Insediamenti: niente più soluzioni doppie nel riquadro Soluzioni

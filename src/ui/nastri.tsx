@@ -123,7 +123,7 @@ interface Interruttore { attivo: boolean; cambia: () => void }
  *  icone), id del planner (null = non ancora gestito), etichetta]. */
 const INSEDIAMENTI_NASTRO: Array<[string, IdInsediamento | null, Parameters<typeof t>[0]]> = [
   ["vikings", "vichinghi", "r2Vikings"], ["japanese", "giappone", "r2Japanese"], ["egyptians", null, "r2Egyptians"],
-  ["aztecs", null, "r2Aztecs"], ["mughals", "mughal", "r2Mughals"], ["polynesia", "polinesia", "r2Polynesia"],
+  ["aztecs", "aztechi", "r2Aztecs"], ["mughals", "mughal", "r2Mughals"], ["polynesia", "polinesia", "r2Polynesia"],
   ["pirates", "pirati", "r2Pirates"],
 ];
 

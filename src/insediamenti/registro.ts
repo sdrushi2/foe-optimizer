@@ -624,7 +624,92 @@ const VICHINGHI: DefInsediamento = {
   },
 };
 
-const DEFINIZIONI: Record<IdInsediamento, DefInsediamento> = { pirati: PIRATI, mughal: MUGHAL, polinesia: POLINESIA, giappone: GIAPPONE, vichinghi: VICHINGHI };
+// ── Aztechi ─────────────────────────────────────────────────────────────────
+// (26/12/2026, utente) Come i Vichinghi: strade (Percorso semplice, 200 di cacao), residenze e diplomatici
+// che producono cacao con la strada, diplomatici senza strada (Scultura celebrativa, le due Statue, Pietra
+// del sole). Mappa di 30 blocchi: ostacoli della cattura (beta, insediamento appena iniziato) sovrapposti
+// allo screenshot del gioco; tutti i 24 blocchi chiusi hanno un ostacolo.
+//   colonne 0 1 2 3 4 5
+//   riga 0    o A B o o        A Ambasciata 5×5 nell'angolo in alto a sinistra della base
+//   riga 1  o o B B o o        B base (2×3 blocchi), o con ostacolo
+//   riga 2  o o B B o o
+//   riga 3  o o o o o o
+//   riga 4    o o o o o
+//   riga 5        o o
+// Ultima missione: 3.000 di cacao e 20 beni per tipo, niente diplomazia (utente): niente pulsante.
+const RIGHE_AZTECHI: Array<[riga: number, da: number, a: number]> = [
+  [0, 1, 5], [1, 0, 5], [2, 0, 5], [3, 0, 5], [4, 1, 5], [5, 3, 4],
+];
+const BASE_AZTECHI = ["0:2", "0:3", "1:2", "1:3", "2:2", "2:3"];
+const PERMESSI_AZTECHI = RIGHE_AZTECHI.flatMap(([r, da, a]) => Array.from({ length: a - da + 1 }, (_, i) => `${r}:${da + i}`));
+
+const EDIFICI_AZTECHI: Aspetto[] = [
+  { id: "capanna", entita: "R_Aztecs_Residential1", corto: "aztechiBuildingHutShort", fill: "#58d68d", stroke: "#28b463", icon: "🛖" },
+  { id: "residenza", entita: "R_Aztecs_Residential2", corto: "aztechiBuildingResidenceShort", ...VERDE, icon: "🏠" },
+  { id: "palazzo", entita: "R_Aztecs_Residential3", corto: "aztechiBuildingPalaceShort", fill: "#239b56", stroke: "#1d8348", icon: "🏯" },
+  { id: "ortaggi", entita: "B_Aztecs_CulturalGoodsProduction1", corto: "aztechiBuildingVegetablesShort", ...ROSA, icon: "🥬" },
+  { id: "quetzal", entita: "B_Aztecs_CulturalGoodsProduction2", corto: "aztechiBuildingQuetzalShort", ...ROSA, icon: "🦜" },
+  { id: "mais", entita: "B_Aztecs_CulturalGoodsProduction3", corto: "aztechiBuildingMaizeShort", ...ROSA, icon: "🌽" },
+  { id: "pietre", entita: "B_Aztecs_CulturalGoodsProduction4", corto: "aztechiBuildingCarverShort", ...ROSA, icon: "🗿" },
+  { id: "scultura", entita: "J_Aztecs_Diplomacy1", corto: "aztechiBuildingSculptureShort", ...AZZURRO, icon: "🪨" },
+  { id: "statua_o", entita: "J_Aztecs_Diplomacy2", corto: "aztechiBuildingStatueShort", ...AZZURRO, icon: "🗽" },
+  { id: "statua_v", entita: "J_Aztecs_Diplomacy3", corto: "aztechiBuildingStatueShort", ...AZZURRO, icon: "🗽" },
+  { id: "sole", entita: "J_Aztecs_Diplomacy4", corto: "aztechiBuildingSunStoneShort", ...AZZURRO, icon: "🌞" },
+  { id: "santuario", entita: "J_Aztecs_Diplomacy5", corto: "aztechiBuildingShrineShort", ...BLU, icon: "🕯️" },
+  { id: "texcotzingo", entita: "J_Aztecs_Diplomacy6", corto: "aztechiBuildingTexcotzingoShort", ...BLU, icon: "⛲" },
+  { id: "tempio", entita: "J_Aztecs_Diplomacy7", corto: "aztechiBuildingTempleShort", ...BLU, icon: "🛕" },
+  { id: "percorso", entita: "S_Aztecs_Street1", corto: "mughalBuildingPathShort", fill: "#a8a29e", stroke: "#78716c", icon: "" },
+];
+
+const AZTECHI: DefInsediamento = {
+  id: "aztechi",
+  contenuto: "aztecs",
+  municipio: { id: ID_MUNICIPIO, entita: "H_Aztecs_Townhall", corto: "aztechiBuildingEmbassyShort", fill: "#ffc107", stroke: "#e0a800", icon: "🏛️" },
+  // posizione di partenza nel gioco: angolo in alto a sinistra della base (cattura del 26/12/2026)
+  municipioIniziale: { row: 0, col: 0 },
+  edifici: EDIFICI_AZTECHI,
+  baseBlocchi: BASE_AZTECHI,
+  blocchiPermessi: PERMESSI_AZTECHI,
+  baseRighe: 3,
+  baseColonne: 2,
+  importa: {
+    ignorati: ["Y_Aztecs_Ship1"],
+    baseBlocchi: BASE_AZTECHI,
+    blocchiPermessi: PERMESSI_AZTECHI,
+    ancora: "generica",
+  },
+  // Santuario semplice, Texcotzingo e Tempio maggiore producono cacao (li dispone l'ottimizzatore);
+  // Scultura, Statue e Pietra del sole non chiedono la strada
+  ottimizzatore: {
+    residenze: ["capanna", "residenza", "palazzo"], produttori: ["santuario", "texcotzingo", "tempio"],
+    senzaStrada: ["scultura", "statua_o", "statua_v", "sole"], strada: "percorso",
+    soloDiplomazia: ["santuario", "texcotzingo", "tempio", "scultura", "statua_o", "statua_v", "sole"],
+    diplomazia: {
+      titolo: "aztechiOttimizzaDiplTitle",
+      // tappe e sblocchi dagli advancements del gioco (cattura del 26/12/2026); a 375 anche statua_v (stesso tech)
+      soglie: [55, 120, 195, 280, 375, 480, 595, 720, 855, 1000],
+      livelli: ["santuario", "quetzal", "residenza", "mais", "statua_o", "texcotzingo", "pietre", "palazzo", "sole", "tempio"],
+      pesi: { residenza: 1, palazzo: 2 },
+      // nessuna catena dell'Ambasciata nelle definizioni del gioco
+      catene: [],
+    },
+  },
+  sblocchi: {
+    prefisso: "_Aztecs_",
+    senzaCasella: ["S_Aztecs_Street1"],
+  },
+  // cacao di partenza: 5.000 (utente e cattura). Nel gioco solo i Percorsi semplici costano cacao (200)
+  valuta: { etichetta: "aztechiCocoaLabel", titolo: "aztechiCocoaTitle", iniziale: 5000, titoloIniziale: "aztechiCocoaStartTitle" },
+  testi: {
+    comeImportare: "aztechiImportHowToHintPrefix",
+    visitaPrima: "aztechiImportVisitOutpostFirst",
+    helperNonSupportato: "mughalImportHelperUnsupported",
+    nessunMunicipio: "aztechiImportNoTownhall",
+    inSviluppo: "insediamentoInSviluppoAztechi",
+  },
+};
+
+const DEFINIZIONI: Record<IdInsediamento, DefInsediamento> = { pirati: PIRATI, mughal: MUGHAL, polinesia: POLINESIA, giappone: GIAPPONE, vichinghi: VICHINGHI, aztechi: AZTECHI };
 
 // ── Unione con il catalogo del gioco ────────────────────────────────────────
 

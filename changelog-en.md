@@ -1,5 +1,13 @@
 # FoE Optimizer Changelog
 
+## Version 2.059 (26/12/2026)
+### New
+- Settlements: Aztecs planner
+### Bug Fixes
+- Settlements: in some cases the expansions still to be unlocked appeared shifted by one block
+
+---
+
 ## Version 2.058 (25/12/2026)
 ### Bug Fixes
 - Settlements: no more duplicate solutions in the Solutions panel

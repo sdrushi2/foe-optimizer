@@ -32,8 +32,8 @@ export interface ImportaConfig {
   /**
    * "pirati": la regola storica (riga più in alto e, in quella riga, il blocco più a
    * sinistra; vale perché nei Pirati nessuna espansione sta sopra la base).
-   * "generica": l'unico spostamento per cui tutta la base è aperta e tutte le aree
-   * cadono dentro la mappa (per gli insediamenti con espansioni su ogni lato).
+   * "generica": lo spostamento per cui tutta la base è aperta e tutte le aree e gli
+   * ostacoli cadono dentro la mappa (per gli insediamenti con espansioni su ogni lato).
    */
   ancora: "pirati" | "generica";
 }
@@ -197,13 +197,19 @@ export function importCulturalOutpostPayload(
   let colBlockOffset = gameTopRowMinColBlock - toolTopRowMinColBlock;
   if (cfg.ancora === "generica") {
     // si prova ad allineare ogni area aperta al primo blocco della base: vale lo
-    // spostamento per cui tutta la base risulta aperta e nessuna area esce dalla mappa
+    // spostamento per cui tutta la base risulta aperta e nessuna area esce dalla mappa.
+    // (26/12/2026) Con le espansioni aperte può valerne più d'uno: gli ostacoli dei blocchi
+    // ancora chiusi, che il gioco manda sempre, scartano quelli che li mettono fuori mappa.
+    // Se non ne resta nessuno vale il primo, come prima
     const aperte = new Set(gameAreaBlocks.map((b) => `${b.rowBlock}:${b.colBlock}`));
     const permessi = new Set(cfg.blocchiPermessi ?? []);
     const primo = toolBaseBlocks.reduce((m, b) => (b.row < m.row || (b.row === m.row && b.col < m.col) ? b : m), toolBaseBlocks[0]!);
-    const trovato = gameAreaBlocks.map((a) => ({ dr: a.rowBlock - primo.row, dc: a.colBlock - primo.col })).find(({ dr, dc }) =>
+    const validi = gameAreaBlocks.map((a) => ({ dr: a.rowBlock - primo.row, dc: a.colBlock - primo.col })).filter(({ dr, dc }) =>
       toolBaseBlocks.every((b) => aperte.has(`${b.row + dr}:${b.col + dc}`))
       && gameAreaBlocks.every((a) => !permessi.size || permessi.has(`${a.rowBlock - dr}:${a.colBlock - dc}`)));
+    const ostacoli = entities.filter((e) => IMPEDIMENT_CITYENTITY_IDS.has(e.cityentity_id))
+      .map((e) => ({ rowBlock: Math.floor(e.y / BLOCK_SIZE), colBlock: Math.floor(e.x / BLOCK_SIZE) }));
+    const trovato = validi.find(({ dr, dc }) => ostacoli.every((o) => !permessi.size || permessi.has(`${o.rowBlock - dr}:${o.colBlock - dc}`))) ?? validi[0];
     if (trovato) { rowBlockOffset = trovato.dr; colBlockOffset = trovato.dc; }
   }
 

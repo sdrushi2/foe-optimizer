@@ -5,20 +5,20 @@
 //  scarica alla prima apertura della scheda). La configurazione di ognuno sta in registro.ts.
 // ─────────────────────────────────────────────────────────────────────────────
 
-export type IdInsediamento = "pirati" | "mughal" | "polinesia" | "giappone" | "vichinghi";
+export type IdInsediamento = "pirati" | "mughal" | "polinesia" | "giappone" | "vichinghi" | "aztechi";
 
 /** Insediamenti con un planner, nell'ordine del gioco (come nel nastro, ui/nastri.tsx). */
-export const ID_INSEDIAMENTI: readonly IdInsediamento[] = ["vichinghi", "giappone", "mughal", "polinesia", "pirati"];
+export const ID_INSEDIAMENTI: readonly IdInsediamento[] = ["vichinghi", "giappone", "aztechi", "mughal", "polinesia", "pirati"];
 
 /** Planner della civiltà del gioco (dal municipio: H_<civiltà>_Townhall), o null se non c'è. */
 export function idDaFazione(fazione: string | null | undefined): IdInsediamento | null {
   return fazione === "Mughals" ? "mughal" : fazione === "Pirates" ? "pirati" : fazione === "Polynesia" ? "polinesia"
-    : fazione === "Japanese" ? "giappone" : fazione === "Vikings" ? "vichinghi" : null;
+    : fazione === "Japanese" ? "giappone" : fazione === "Vikings" ? "vichinghi" : fazione === "Aztecs" ? "aztechi" : null;
 }
 
 /** (22/12/2026) Civiltà del gioco di un planner (l'inverso di idDaFazione). */
 export const FAZIONE_DI: Readonly<Record<IdInsediamento, string>> = {
-  mughal: "Mughals", pirati: "Pirates", polinesia: "Polynesia", giappone: "Japanese", vichinghi: "Vikings",
+  mughal: "Mughals", pirati: "Pirates", polinesia: "Polynesia", giappone: "Japanese", vichinghi: "Vikings", aztechi: "Aztecs",
 };
 
 /** (10/12/2026, utente) Planner dell'insediamento contenuto nel testo della bacchetta (dall'Ambasciata
