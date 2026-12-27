@@ -6,7 +6,7 @@ import { fileURLToPath } from "url";
 import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import { build, defineConfig, minify, type HtmlTagDescriptor, type Plugin } from "vite";
-import { manifestDati, verificaDati } from "./scripts/dati-pubblici.ts";
+import { avvisiDati, manifestDati, verificaDati } from "./scripts/dati-pubblici.ts";
 import { FILE_AVVIO } from "./src/data/fileAvvio.ts";
 
 const __filename = fileURLToPath(import.meta.url);
@@ -129,6 +129,8 @@ function datiPlugin(): Plugin {
       if (process.env.FOE_EDITOR_BUILD) return;
       const errori = verificaDati(DIR_DATI);
       if (errori.length) this.error(`Dati di gioco non validi (public/data):\n  - ${errori.join("\n  - ")}`);
+      // dati incompleti (es. un GE nuovo senza livelli): si pubblica lo stesso, ma lo si dice
+      for (const a of avvisiDati(DIR_DATI)) this.warn(`public/data: ${a}`);
     },
     configureServer(server) {
       server.middlewares.use("/data/manifest.json", (_req, res) => {

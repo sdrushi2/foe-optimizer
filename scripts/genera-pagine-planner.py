@@ -61,9 +61,13 @@ def pota_css(css, html):
     css = re.sub(r'(?m)^( {6}[^{}\n@][^{}]*)\{[^{}]*\}\n\n?', tieni, css)
     return css
 
+def testo_ld(a):
+    """Risposta per i dati strutturati: senza tag e senza il link "vedi la guida" in fondo."""
+    return re.sub(r'<[^>]+>','',re.sub(r' <a [^>]*>[^<]*</a>$','',a))
+
 def pagina(L):
     url=f"https://foe-optimizer.com/{L['file']}"
-    faq_ld={"@type":"FAQPage","@id":url+"#faq","mainEntity":[{"@type":"Question","name":q,"acceptedAnswer":{"@type":"Answer","text":re.sub(r'<[^>]+>','',a)}} for q,a in L['faq']]}
+    faq_ld={"@type":"FAQPage","@id":url+"#faq","mainEntity":[{"@type":"Question","name":q,"acceptedAnswer":{"@type":"Answer","text":testo_ld(a)}} for q,a in L['faq']]}
     ld={"@context":"https://schema.org","@graph":[
       {"@type":"WebPage","@id":url,"url":url,"name":L['title'],"description":L['desc'],"inLanguage":L['lang'],
        "isPartOf":{"@type":"WebSite","name":"FoE Optimizer","url":"https://foe-optimizer.com/"},
@@ -163,7 +167,7 @@ def pagina(L):
         <div class="badges">{pills}</div>
         <div class="cta-row">
           <a class="cta" href="/#planner">{L['cta']}</a>
-          <a class="cta-2" href="{L['guide']}#importing">{L['cta2']}</a>
+          <a class="cta-2" href="{L['guide']}#{L['guide_import']}">{L['cta2']}</a>
         </div>
       </div>
 
@@ -226,7 +230,7 @@ EN=dict(file='planner.html',lang='en',locale='en_US',crumb='City Planner',
  h1='Forge of Empires City Planner',
  lede='A free, automatic city planner for Forge of Empires. Import your city and the Planner rearranges your buildings from scratch, looking for the layout with the fewest roads, so more of your city is left for buildings.',
  pills=['100% free','No sign-up','Runs in your browser','English &amp; Italian'],
- cta='Open the Planner →',cta2='How to import your city',guide='/guide.html',
+ cta='Open the Planner →',cta2='How to import your city',guide='/guide.html',guide_import='importing',
  why_h='🗺️ Why use it',why_lede='Roads produce nothing. Every road tile you save is space for another building.',
  features=[
   ('🛣️','Fewer roads','The Planner searches for the arrangement that connects every building with as few road tiles as possible, and shows you how many you save.'),
@@ -240,7 +244,7 @@ EN=dict(file='planner.html',lang='en',locale='en_US',crumb='City Planner',
  ],
  how_h='🧭 How it works',
  steps=[
-  ('Import your city','With the FoE Optimizer bookmark and FoE Helper or Forge Hammer, or by loading a JSON file (FoE Optimizer, FoE Helper or Forge Hammer export).'),
+  ('Import your city','With FoE Helper or Forge Hammer active, our free FoE Optimizer Bridge extension brings it here by itself while you play (recommended). Or use the FoE Optimizer bookmark, or load a JSON file.'),
   ('Optimize','Open the Planner tab and press Optimize: the search starts on every scenario and improves as it goes.'),
   ('Pause and smooth','When the numbers stop improving, pause. Smooth (optional) reduces corners and gaps so small buildings fit better.'),
   ('Complete','The Planner places the buildings that don\'t need a road and finishes every map.'),
@@ -252,7 +256,7 @@ EN=dict(file='planner.html',lang='en',locale='en_US',crumb='City Planner',
  faq=[
   ('Is the Forge of Empires city planner free?','Yes, completely: no account, no subscription, no limits, no ads.'),
   ('Does it move the buildings in my game?','No. FoE Optimizer never touches your game: it shows you a better layout, and you rebuild it in Forge of Empires yourself, following the map or the PNG.'),
-  ('What do I need to import my city?','A desktop browser with FoE Helper or Forge Hammer and the FoE Optimizer bookmark, or a JSON export of the city from FoE Optimizer, FoE Helper or Forge Hammer.'),
+  ('What do I need to import my city?','A desktop browser with FoE Helper or Forge Hammer, plus FoE Optimizer Bridge (for Chrome, Edge, Brave, Opera and Firefox) or the FoE Optimizer bookmark. With the Bridge your city updates by itself at every change. Or just a JSON export of the city from FoE Optimizer, FoE Helper or Forge Hammer. <a href="/guide.html#importing">How to import your city</a>'),
   ('Does it handle two-lane roads, chains and sets?','Two-lane roads and chains (Statue of Honor, trains, Hippodrome) yes. Building sets with adjacency bonuses are not handled: the Planner flags them in the statistics.'),
   ('How long does it take?','It depends on the size of the city and on your computer. The search runs on several scenarios in parallel and keeps improving: pause it when the numbers stop changing.'),
   ('Is my data safe?','Yes. Everything is processed and saved only in your browser; no server receives your city.'),
@@ -281,7 +285,7 @@ IT=dict(file='planner-it.html',lang='it',locale='it_IT',crumb='Planner della cit
  h1='Planner della città per Forge of Empires',
  lede='Un planner automatico e gratuito per Forge of Empires. Importi la tua città e il Planner ridisegna da zero la disposizione degli edifici, cercando quella con meno strade, così resta più spazio per gli edifici.',
  pills=['Gratis al 100%','Senza registrazione','Funziona nel browser','Italiano e inglese'],
- cta='Apri il Planner →',cta2='Come importare la città',guide='/guida.html',
+ cta='Apri il Planner →',cta2='Come importare la città',guide='/guida.html',guide_import='importare',
  why_h='🗺️ Perché usarlo',why_lede='Le strade non producono nulla. Ogni casella di strada risparmiata è spazio per un altro edificio.',
  features=[
   ('🛣️','Meno strade','Il Planner cerca la disposizione che collega tutti gli edifici con meno caselle di strada possibile, e ti mostra quante ne risparmi.'),
@@ -295,7 +299,7 @@ IT=dict(file='planner-it.html',lang='it',locale='it_IT',crumb='Planner della cit
  ],
  how_h='🧭 Come funziona',
  steps=[
-  ('Importa la città','Con il segnalibro di FoE Optimizer e FoE Helper o Forge Hammer, oppure caricando un file JSON (export di FoE Optimizer, FoE Helper o Forge Hammer).'),
+  ('Importa la città','Con FoE Helper o Forge Hammer attivo, la nostra estensione gratuita FoE Optimizer Bridge la porta qui da sola mentre giochi (consigliato). In alternativa usa il segnalibro di FoE Optimizer o carica un file JSON.'),
   ('Ottimizza','Apri la scheda Planner e premi Ottimizza: la ricerca parte su tutti gli scenari e migliora man mano.'),
   ('Pausa e smussatura','Quando i numeri smettono di migliorare, metti in pausa. Smussa (facoltativo) riduce angoli e rientranze così gli edifici piccoli si incastrano meglio.'),
   ('Completa','Il Planner piazza gli edifici che non hanno bisogno di strada e chiude ogni mappa.'),
@@ -307,7 +311,7 @@ IT=dict(file='planner-it.html',lang='it',locale='it_IT',crumb='Planner della cit
  faq=[
   ('Il planner per Forge of Empires è gratuito?','Sì, del tutto: niente account, niente abbonamenti, nessun limite, nessuna pubblicità.'),
   ('Sposta gli edifici nel mio gioco?','No. FoE Optimizer non tocca mai il gioco: ti mostra una disposizione migliore, e sei tu a ricostruirla in Forge of Empires seguendo la mappa o il PNG.'),
-  ('Cosa serve per importare la città?','Un browser da computer con FoE Helper o Forge Hammer e il segnalibro di FoE Optimizer, oppure un export JSON della città da FoE Optimizer, FoE Helper o Forge Hammer.'),
+  ('Cosa serve per importare la città?','Un browser da computer con FoE Helper o Forge Hammer, più FoE Optimizer Bridge (per Chrome, Edge, Brave, Opera e Firefox) o il segnalibro di FoE Optimizer. Con il Bridge la città si aggiorna da sola a ogni modifica. In alternativa basta un export JSON della città da FoE Optimizer, FoE Helper o Forge Hammer. <a href="/guida.html#importare">Come importare la città</a>'),
   ('Gestisce strade a due corsie, catene e set?','Strade a due corsie e catene (Statua all\'onore, treni, Ippodromo) sì. I set di edifici con bonus di vicinanza non sono gestiti: il Planner li segnala nelle statistiche.'),
   ('Quanto tempo ci mette?','Dipende dalla grandezza della città e dal computer. La ricerca lavora su più scenari in parallelo e continua a migliorare: mettila in pausa quando i numeri smettono di cambiare.'),
   ('I miei dati sono al sicuro?','Sì. Tutto viene elaborato e salvato solo nel tuo browser; nessun server riceve la tua città.'),
@@ -322,6 +326,12 @@ IT.update(ba_h='📐 Prima e dopo',
      ('Esempio 2','Prima: <strong>124</strong> caselle di strada','Dopo: <strong>71</strong> caselle di strada (−43%)')])
 IT['other']='/planner.html'; IT['foot_other']='English'
 IT.update(video='/video/planner-ita.mp4',video_data='2026-10-28T08:56:58+01:00',calc='/ge/',foot_calc='Calcolatore GE')
+
+# (27/12/2026) i link alle sezioni delle guide devono esistere: gli id cambiano con la lingua
+for L in (EN,IT):
+    guida=open(APP+'/public'+L['guide'],encoding='utf-8').read()
+    for ancora in re.findall(re.escape(L['guide'])+r'#([\w-]+)',pagina(L)):
+        if f'id="{ancora}"' not in guida: raise SystemExit(f"{L['file']}: {L['guide']} non ha la sezione #{ancora}")
 
 for L in (EN,IT):
     open(APP+'/public/'+L['file'],'w',encoding='utf-8',newline='\n').write(pagina(L))

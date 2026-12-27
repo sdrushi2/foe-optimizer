@@ -34,7 +34,7 @@
 //  Uso (dalla cartella del progetto):
 //    node scripts/confronta-calcolatore-ge.cjs [cartella FoE Helper] [cartella Forge Hammer]
 //  Predefinite: D:/foe-helfer-extension-beta e D:/forge-hammer.
-//  Esce con codice 1 se trova differenze vere; l'elenco completo in
+//  Esce con codice 1 se trova differenze vere, 2 se manca uno dei due tool; l'elenco completo in
 //  confronta-calcolatore-ge.json nella cartella temporanea del sistema (non nel repo).
 // ─────────────────────────────────────────────────────────────────────────────
 "use strict";
@@ -47,6 +47,11 @@ const APP = path.resolve(__dirname, "..");
 const HELPER = process.argv[2] || "D:/foe-helfer-extension-beta";
 const HAMMER = process.argv[3] || "D:/forge-hammer";
 const leggi = f => fs.readFileSync(f, "utf8");
+for (const [nome, dir, n] of [["FoE Helper", HELPER, 1], ["Forge Hammer", HAMMER, 2]]) {
+  if (fs.existsSync(path.join(dir, "js/web/greatbuildings/js/greatbuildings.js"))) continue;
+  console.error(`${nome} non trovato in ${dir}: indicare la sua cartella come ${n}° argomento (vedi "Uso" in testa allo script).`);
+  process.exit(2);
+}
 
 // ── dati e calcola() del nostro Calcolatore GE ───────────────────────────────
 const ctxD = { window: {} };
@@ -154,7 +159,14 @@ const voci = ["costo FH", "costo Helper", "posti", "premi FH", "premi Helper", "
 const diff = Object.fromEntries(voci.map(k => [k, []]));
 let livelli = 0, prove = 0, proveCorso = 0, proveFuturi = 0, premio0 = 0, versa0 = 0;
 let seme = 12345;
-const caso = () => (seme = (seme * 1103515245 + 12345) % 2147483648) / 2147483648;
+// mulberry32: sempre la stessa sequenza. (27/12/2026) Prima un generatore con numeri oltre 2^53:
+// perdeva precisione e si ripeteva ogni 10.466 valori.
+const caso = () => {
+  seme = (seme + 0x6D2B79F5) | 0;
+  let t = Math.imul(seme ^ (seme >>> 15), 1 | seme);
+  t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+};
 const PERC = { rame: [90, 95, 100], oro: [20, 25, 50], extra: [85, 92, 29] };
 
 for (const id of Object.keys(DATI)) {

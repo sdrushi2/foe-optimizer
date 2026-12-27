@@ -33,7 +33,8 @@ let out = `/* ============================================================
 `;
 for (const p of palette) {
   const s = scale[p];
-  if (!s) continue;
+  // (27/12/2026) prima la saltava: il tema chiaro restava senza quel colore, in silenzio
+  if (!s) throw new Error(`theme.css di Tailwind: scala "${p}" non trovata, src/theme-light.css non toccato`);
   for (const k of Object.keys(s)) if (s[specchio[k]]) out += `  --color-${p}-${k}: ${s[specchio[k]]};\n`;
 }
 out += `  --color-white: ${scale.slate[900]};\n}\n`;

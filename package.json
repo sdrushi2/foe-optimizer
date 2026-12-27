@@ -9,8 +9,8 @@
     "typecheck": "node node_modules/typescript/bin/tsc --noEmit",
     "preview": "vite preview",
     "knip": "knip",
-    "lint": "eslint src",
-    "lint:fix": "eslint src --fix"
+    "lint": "eslint src scripts",
+    "lint:fix": "eslint src scripts --fix"
   },
   "dependencies": {
     "lucide-react": "^1.96.0",

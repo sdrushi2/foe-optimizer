@@ -9,13 +9,17 @@
 //     malformato faceva fallire la build (i dati erano nel bundle); ora i
 //     dati si leggono nel browser, quindi gli stessi controlli dei parser
 //     (colonne, righe, duplicati) si fanno qui: se un file non va, la build
-//     (e la GitHub Action) si ferma e il sito pubblicato resta quello di prima.
+//     (e la GitHub Action) si ferma e il sito pubblicato resta quello di prima;
+//   - avvisiDati(): dati incompleti che NON fermano la build. ge.json lo aggiorna la
+//     pipeline, livelli e sblocchi dei GE si lanciano a mano (wiki_ge.py, sblocchi_ge.py):
+//     un GE appena uscito non deve bloccare la pubblicazione (27/12/2026).
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { createHash } from "crypto";
 import fs from "fs";
 import path from "path";
 import { FILE_AVVIO } from "../src/data/fileAvvio.ts";
+import { FAZIONE_DI } from "../src/insediamenti/ids.ts";
 
 const FILE = [...FILE_AVVIO,
   // 2.0: scaricati solo quando servono (es. datiGioco.caricaBuildingsExtra), ma con hash come gli altri
@@ -26,6 +30,19 @@ const FILE = [...FILE_AVVIO,
   "insediamenti.json",
   // (23/11/2026) nomi brevi dei GE per il testo del Calcolatore GE: file statico, aggiornato a mano
   "ge_abbreviazioni.csv"] as const;
+
+/** Colonne di testo di buildings.csv (e di buildings_extra.csv e ere/, stessa intestazione). */
+const TESTO_EDIFICI = ["CityEntityId", "NomeIta", "NomeEng", "Hash", "Size", "Ally", "Fragments"];
+/** Tutte le colonne lette da parseBuildingsCsv (src/data/buildings.ts): se una manca o cambia
+ *  nome l'app leggerebbe 0 senza avvisare. Una colonna nuova letta dal parser va aggiunta qui. */
+const COLONNE_EDIFICI = [...TESTO_EDIFICI, ...("Time Flags Road RoadLvl Pop Fel BP PF PFB FUR TR TRNE Beni BeniP BeniS BeniSp BeniSpB BeniB BeniG "
+  + "Mon MonB Mat MatB Med MedB GenAtk_A GenDef_A GenAtk_D GenDef_D CampiAtk_A CampiDef_A CampiAtk_D CampiDef_D "
+  + "SpedAtk_A SpedDef_A SpedAtk_D SpedDef_D IQAtk_A IQDef_A IQAtk_D IQDef_D IQmonB IQmatB IQmon IQmat IQBeni IQTruppe IQAzioni IQCap "
+  + "FSP TPM TPB ADM MOD RIN IMM Invecchiabile ProdMat").split(" ")];
+/** Colonne lette da parseAlliesCsv (src/data/allies.ts), tranne quelle che lì sono facoltative (IQ…). */
+const TESTO_ALLEATI = ["Id", "NomeIta", "NomeEng", "abilityIta", "abilityEng", "Tipo", "ProdLiv"];
+const COLONNE_ALLEATI = [...TESTO_ALLEATI, ...("Rarity MaxLevel Val1 GenAtk_A GenDef_A GenAtk_D GenDef_D CampiAtk_A CampiDef_A CampiAtk_D CampiDef_D "
+  + "SpedAtk_A SpedDef_A SpedAtk_D SpedDef_D PF Beni BeniP EvoValor").split(" ")];
 
 export interface ManifestDati { versione: string; file: Record<string, string> }
 
@@ -78,18 +95,23 @@ function controllaInsediamenti(testo: string | null, errori: string[]): void {
   if (testo === null) return;
   let o: { insediamenti?: Record<string, { edifici?: unknown }> };
   try { o = JSON.parse(testo) as typeof o; } catch { return; /* lo segnala json() */ }
-  for (const [c, ins] of Object.entries(o.insediamenti ?? {})) {
-    const ed = Array.isArray(ins.edifici) ? ins.edifici as Array<Record<string, unknown>> : null;
+  if (!o?.insediamenti) return; // idem
+  const municipi = new Set<unknown>();
+  for (const [c, ins] of Object.entries(o.insediamenti)) {
+    const ed = Array.isArray(ins?.edifici) ? ins.edifici as Array<Record<string, unknown>> : null;
     if (!ed) { errori.push(`insediamenti.json: ${c} senza "edifici"`); continue; }
-    if (ed.filter(e => e.tipo === "main_building").length !== 1) errori.push(`insediamenti.json: ${c} deve avere un municipio`);
+    if (ed.filter(e => e?.tipo === "main_building").length !== 1) errori.push(`insediamenti.json: ${c} deve avere un municipio`);
+    for (const e of ed) if (e?.tipo === "main_building") municipi.add(e.id);
+    if (new Set(ed.map(e => e?.id)).size !== ed.length) errori.push(`insediamenti.json: ${c} ha edifici con lo stesso id`);
     for (const e of ed) {
-      const nome = e.nome as Record<string, unknown> | undefined;
-      if (typeof e.id !== "string" || typeof e.tipo !== "string" || typeof e.w !== "number" || typeof e.h !== "number"
+      const nome = e?.nome as Record<string, unknown> | undefined;
+      if (typeof e?.id !== "string" || typeof e.tipo !== "string" || typeof e.w !== "number" || typeof e.h !== "number"
         || typeof nome?.it !== "string" || typeof nome.en !== "string") { errori.push(`insediamenti.json: ${c}, edificio non valido ${JSON.stringify(e).slice(0, 80)}`); continue; }
       for (const q of (Array.isArray(e.prod) ? e.prod : []) as Array<{ t?: unknown }>)
         if (typeof q.t !== "number" || q.t < 60) errori.push(`insediamenti.json: ${e.id} con tempo di produzione ${String(q.t)}`);
     }
   }
+  for (const f of Object.values(FAZIONE_DI)) if (!municipi.has(`H_${f}_Townhall`)) errori.push(`insediamenti.json: manca l'insediamento ${f}, che ha un planner`);
 }
 
 export function manifestDati(dir: string): ManifestDati {
@@ -126,10 +148,18 @@ function righeCsv(testo: string): string[][] {
   return righe;
 }
 
-/** Controlli di un CSV: colonne obbligatorie, nessuna riga più lunga
- *  dell'intestazione, almeno `minRighe` righe, chiave univoca. */
+/** Come parseCsvNumber di buildings.ts: decimali col punto, o con la virgola (file risalvato da
+ *  Excel in italiano). Niente separatore delle migliaia. */
+const NUMERO = /^-?\d+([.,]\d+)?$/;
+const MISURE = /^[1-9]\d*x[1-9]\d*$/;
+/** Errori mostrati per ogni file: una colonna slittata ne darebbe migliaia. */
+const MAX_ERRORI_CSV = 10;
+
+/** Controlli di un CSV: colonne obbligatorie, ogni riga con tanti campi quanti
+ *  l'intestazione, almeno `minRighe` righe, chiave univoca e non vuota; con `testo`
+ *  (colonne di testo) tutte le altre devono essere vuote o numeri; `Size` = LxA. */
 function controllaCsv(nome: string, testo: string, errori: string[], opz: {
-  colonne: string[]; minRighe: number; chiave?: (r: string[], col: (n: string) => number) => string;
+  colonne: string[]; minRighe: number; testo?: string[]; chiave?: (r: string[], col: (n: string) => number) => string;
 }): void {
   const righe = righeCsv(testo);
   const intest = (righe[0] ?? []).map(h => h.trim().toLowerCase());
@@ -137,15 +167,61 @@ function controllaCsv(nome: string, testo: string, errori: string[], opz: {
   const mancanti = opz.colonne.filter(c => col(c) < 0);
   if (mancanti.length) { errori.push(`${nome}: colonne mancanti ${mancanti.join(", ")}`); return; }
   if (righe.length - 1 < opz.minRighe) errori.push(`${nome}: solo ${righe.length - 1} righe (attese almeno ${opz.minRighe})`);
-  const visti = new Set<string>();
+  const visti = new Set<string>(), trovati: string[] = [];
+  const diTesto = opz.testo && new Set(opz.testo.map(c => c.toLowerCase())), size = col("Size");
   righe.slice(1).forEach((r, i) => {
-    if (r.length > intest.length) errori.push(`${nome} riga ${i + 2}: ${r.length} campi, l'intestazione ne ha ${intest.length}`);
+    const dove = `${nome} riga ${i + 2} (${(r[0] ?? "").trim().slice(0, 40)})`;
+    if (r.length !== intest.length) { trovati.push(`${dove}: ${r.length} campi, l'intestazione ne ha ${intest.length}`); return; }
     if (opz.chiave) {
       const k = opz.chiave(r, col);
-      if (visti.has(k)) errori.push(`${nome} riga ${i + 2}: chiave duplicata ${k}`);
+      if (!k) trovati.push(`${dove}: chiave vuota o non valida`);
+      else if (visti.has(k)) trovati.push(`${dove}: chiave duplicata ${k}`);
       visti.add(k);
     }
+    if (diTesto) r.forEach((v, j) => {
+      const c = v.trim();
+      if (c && !diTesto.has(intest[j]!) && !NUMERO.test(c)) trovati.push(`${dove}: ${intest[j]} non è un numero ("${c.slice(0, 20)}")`);
+    });
+    if (size >= 0 && !MISURE.test((r[size] ?? "").trim())) trovati.push(`${dove}: misure non valide "${(r[size] ?? "").trim().slice(0, 20)}"`);
   });
+  errori.push(...trovati.slice(0, MAX_ERRORI_CSV));
+  if (trovati.length > MAX_ERRORI_CSV) errori.push(`${nome}: altri ${trovati.length - MAX_ERRORI_CSV} errori`);
+}
+
+/** Id delle ere più vecchie che devono avere il loro ere/buildings_<id>.csv: tutte tranne l'Età
+ *  della pietra (0) e la più recente, che è buildings.csv (come ERE_DB di App.tsx). */
+function ereAttese(ages: string): number[] {
+  const ids = righeCsv(ages).slice(1).map(r => Number(r[0])), ultima = Math.max(...ids);
+  return ids.filter(id => id >= 1 && id < ultima);
+}
+
+/** Costi per GE di mecenati-dati.js ("window.MECENATI = {…};", scritto da gecosti.py), o null. */
+function costiMecenati(testo: string): Record<string, { costi?: unknown } | null> | null {
+  try {
+    const o = JSON.parse(testo.slice(testo.indexOf("{"), testo.lastIndexOf("}") + 1)) as { edifici?: Record<string, { costi?: unknown } | null> };
+    return testo.includes("window.MECENATI") && o.edifici && typeof o.edifici === "object" ? o.edifici : null;
+  } catch { return null; }
+}
+
+/** Dati incompleti che non fermano la build (vedi in testa): GE di ge.json senza livelli, costi
+ *  di sblocco o costi in PF; file di ere che ages.csv non conosce ancora. I file illeggibili
+ *  li segnala verificaDati(). */
+export function avvisiDati(dir: string): string[] {
+  const avvisi: string[] = [];
+  const leggi = (f: string): string => { try { return fs.readFileSync(path.join(dir, f), "utf-8"); } catch { return ""; } };
+  const chiavi = (testo: string): string[] => { try { return Object.keys((JSON.parse(testo) as { edifici: object }).edifici); } catch { return []; } };
+  const ge = chiavi(leggi("ge.json"));
+  const mancano = (cosa: string, presenti: string[], rimedio: string) => {
+    const p = new Set(presenti), m = ge.filter(id => !p.has(id));
+    if (m.length) avvisi.push(`${cosa} mancanti per ${m.length} GE (${m.slice(0, 5).join(", ")}${m.length > 5 ? "…" : ""}): lanciare ${rimedio}`);
+  };
+  mancano("livelli", fileGeLivelli(dir).map(f => path.basename(f, ".json")), "wiki_ge.py");
+  mancano("costi di sblocco", chiavi(leggi(FILE_SBLOCCHI_GE)), "sblocchi_ge.py");
+  mancano("costi in PF (Calcolatore GE)", Object.keys(costiMecenati(leggi("mecenati-dati.js")) ?? {}), "gecosti.py");
+  const ere = new Set(ereAttese(leggi("ages.csv")).map(id => `${DIR_ERE}/buildings_${id}.csv`));
+  const inPiu = fileEre(dir).filter(f => !ere.has(f));
+  if (inPiu.length) avvisi.push(`${inPiu.join(", ")}: era non prevista da ages.csv (manca la riga di un'era nuova?)`);
+  return avvisi;
 }
 
 /** Elenco degli errori trovati nei dati (vuoto = tutto a posto). */
@@ -164,10 +240,13 @@ export function verificaDati(dir: string): string[] {
     // Come ages.ts: id contigui 0..n-1.
     const ids = righeCsv(ages).slice(1).map(r => Number(r[0])).sort((a, b) => a - b);
     if (ids.some((id, i) => id !== i)) errori.push("ages.csv: gli id devono essere contigui 0..n-1");
+    // (27/12/2026) un file per ogni era più vecchia: senza, il Database di quell'era resta vuoto
+    const ere = new Set(fileEre(dir));
+    for (const id of ereAttese(ages)) if (!ere.has(`${DIR_ERE}/buildings_${id}.csv`)) errori.push(`${DIR_ERE}/buildings_${id}.csv: file mancante`);
   }
   const b = leggi("buildings.csv");
   if (b !== null) controllaCsv("buildings.csv", b, errori, {
-    colonne: ["CityEntityId", "NomeIta", "NomeEng", "Hash", "Size", "Road", "Flags"], minRighe: 1000,
+    colonne: COLONNE_EDIFICI, testo: TESTO_EDIFICI, minRighe: 1000,
     chiave: (r, c) => campo(r, c("CityEntityId")),
   });
   // buildings.csv delle ere più vecchie: stesse colonne e stesse righe (stessi id) di buildings.csv
@@ -175,7 +254,7 @@ export function verificaDati(dir: string): string[] {
     const intest = righeCsv(b)[0] ?? [], ids = righeCsv(b).slice(1).map(r => (r[0] ?? "").trim()).join("\n");
     for (const f of fileEre(dir)) {
       const e = fs.readFileSync(path.join(dir, f), "utf-8");
-      controllaCsv(f, e, errori, { colonne: ["CityEntityId", "NomeIta", "NomeEng", "Hash", "Size", "Road", "Flags"], minRighe: 1000, chiave: (r, c) => campo(r, c("CityEntityId")) });
+      controllaCsv(f, e, errori, { colonne: COLONNE_EDIFICI, testo: TESTO_EDIFICI, minRighe: 1000, chiave: (r, c) => campo(r, c("CityEntityId")) });
       const re = righeCsv(e);
       if ((re[0] ?? []).join(";") !== intest.join(";")) errori.push(`${f}: colonne diverse da buildings.csv`);
       else if (re.slice(1).map(r => (r[0] ?? "").trim()).join("\n") !== ids) errori.push(`${f}: edifici diversi da buildings.csv`);
@@ -183,13 +262,14 @@ export function verificaDati(dir: string): string[] {
   }
   const bx = leggi("buildings_extra.csv");
   if (bx !== null) controllaCsv("buildings_extra.csv", bx, errori, {
-    colonne: ["CityEntityId", "NomeIta", "NomeEng", "Size", "Road"], minRighe: 100,
+    colonne: COLONNE_EDIFICI, testo: TESTO_EDIFICI, minRighe: 100,
     chiave: (r, c) => campo(r, c("CityEntityId")),
   });
   const a = leggi("allies.csv");
   if (a !== null) controllaCsv("allies.csv", a, errori, {
-    colonne: ["Id", "NomeIta", "NomeEng", "Rarity", "MaxLevel"], minRighe: 50,
-    chiave: (r, c) => `${campo(r, c("Id"))}__${campo(r, c("Rarity"))}`,
+    colonne: COLONNE_ALLEATI, testo: TESTO_ALLEATI, minRighe: 50,
+    // vuota (= errore) se manca l'id o la rarità non è un intero ≥ 1
+    chiave: (r, c) => (campo(r, c("Id")) && /^[1-9]\d*$/.test(campo(r, c("Rarity"))) ? `${campo(r, c("Id"))}__${campo(r, c("Rarity"))}` : ""),
   });
   // pergamene.csv (2.005, tabella dell'utente): pergamene per ARRIVARE a ogni livello 1..100 (livello 1 = 0)
   const pg = leggi("pergamene.csv");
@@ -213,33 +293,55 @@ export function verificaDati(dir: string): string[] {
   const ev = leggi("events.csv");
   if (ev !== null) controllaCsv("events.csv", ev, errori, { colonne: ["NomeIt", "NomeEng", "ID_LIST"], minRighe: 1 });
   const u = leggi("unique.csv");
+  if (u !== null && !u.replace(/^\uFEFF/, "").trim()) errori.push("unique.csv: vuoto");
   if (u !== null) u.split(/\r?\n/).map(l => l.trim()).forEach((l, i) => {
     if (l && !/^[\w.-]+$/.test(l)) errori.push(`unique.csv riga ${i + 1}: id non valido "${l.slice(0, 40)}"`);
   });
 
-  const json = (f: string, chiavi: string[]) => {
+  /** `minimi`: chiave → quante voci deve avere almeno (oggetto o elenco); 0 = basta che ci sia.
+   *  Restituisce il testo (null se il file manca). */
+  const json = (f: string, minimi: Record<string, number>): string | null => {
     const t = leggi(f);
-    if (t === null) return;
+    if (t === null) return null;
     try {
-      const o = JSON.parse(t) as unknown;
-      if (!o || typeof o !== "object" || Array.isArray(o)) { errori.push(`${f}: non è un oggetto JSON`); return; }
-      const mancanti = chiavi.filter(k => !(k in o));
+      const o = JSON.parse(t) as Record<string, unknown> | null;
+      if (!o || typeof o !== "object" || Array.isArray(o)) { errori.push(`${f}: non è un oggetto JSON`); return t; }
+      const mancanti = Object.keys(minimi).filter(k => !(k in o));
       if (mancanti.length) errori.push(`${f}: chiavi mancanti ${mancanti.join(", ")}`);
+      for (const [k, min] of Object.entries(minimi)) {
+        if (!min || !(k in o)) continue;
+        const v = o[k], n = v && typeof v === "object" ? Object.keys(v).length : 0;
+        if (n < min) errori.push(`${f}: "${k}" ha ${n} voci (attese almeno ${min})`);
+      }
     } catch (e) {
       errori.push(`${f}: JSON non valido (${(e as Error).message})`);
     }
+    return t;
   };
-  json("kit.json", ["buildingUpgrades", "selectionKits"]);
-  json("catene.json", ["edifici"]);
-  json("ge.json", ["versione", "edifici"]);   // Grandi Edifici (ge.py, Prestige)
-  json("castello.json", ["versione", "livelli"]);   // livelli del Castello (castello.py)
+  json("kit.json", { buildingUpgrades: 100, selectionKits: 100 });
+  json("catene.json", { edifici: 50 });
+  json("ge.json", { versione: 0, edifici: 40 });   // Grandi Edifici (ge.py, Prestige)
+  json("castello.json", { versione: 0, livelli: 1 });   // livelli del Castello (castello.py)
+  // costi per livello dei GE (gecosti.py): senza, il Calcolatore GE non parte
+  const mec = leggi("mecenati-dati.js");
+  if (mec !== null) {
+    const costi = costiMecenati(mec);
+    if (!costi) errori.push("mecenati-dati.js: contenuto non valido (atteso window.MECENATI = { edifici: … })");
+    else {
+      if (Object.keys(costi).length < 40) errori.push(`mecenati-dati.js: solo ${Object.keys(costi).length} GE (attesi almeno 40)`);
+      for (const [id, g] of Object.entries(costi)) {
+        if (!Array.isArray(g?.costi) || !g.costi.length || g.costi.some(c => typeof c !== "number" || !Number.isInteger(c) || c <= 0)) errori.push(`mecenati-dati.js: ${id} senza "costi" (interi > 0)`);
+      }
+    }
+  }
   // (07/12/2026) copie massime in città per famiglia (buildings.py): { famiglia: { max, ids } }
   {
     const t = leggi("limiti.json");
     if (t !== null) {
       try {
-        const o = JSON.parse(t) as Record<string, { max?: unknown; ids?: unknown }>;
-        for (const [f, v] of Object.entries(o ?? {})) {
+        const o = JSON.parse(t) as Record<string, { max?: unknown; ids?: unknown }> | null;
+        if (!o || typeof o !== "object" || Array.isArray(o) || !Object.keys(o).length) errori.push("limiti.json: vuoto o non è un oggetto JSON");
+        else for (const [f, v] of Object.entries(o)) {
           if (!v || typeof v.max !== "number" || v.max < 1 || !Array.isArray(v.ids) || v.ids.some(x => typeof x !== "string"))
             errori.push(`limiti.json: famiglia ${f} senza "max" (≥ 1) o "ids"`);
         }
@@ -248,10 +350,13 @@ export function verificaDati(dir: string): string[] {
       }
     }
   }
-  json("insediamenti.json", ["versione", "insediamenti"]);   // edifici degli insediamenti (insediamenti.py)
-  controllaInsediamenti(leggi("insediamenti.json"), errori);
-  // valori livello per livello dei GE (wiki_ge.py): colonne e righe coerenti
-  for (const f of fileGeLivelli(dir)) {
+  controllaInsediamenti(json("insediamenti.json", { versione: 0, insediamenti: 1 }), errori);   // edifici degli insediamenti (insediamenti.py)
+  // valori livello per livello dei GE (wiki_ge.py): colonne e righe coerenti. Un GE senza il suo
+  // file è un avviso (avvisiDati), la cartella quasi vuota o senza sblocchi un errore.
+  const livelliGe = fileGeLivelli(dir);
+  if (!livelliGe.includes(FILE_SBLOCCHI_GE)) errori.push(`${FILE_SBLOCCHI_GE}: file mancante`);
+  if (livelliGe.length < 40) errori.push(`${DIR_GE_LIVELLI}: solo ${livelliGe.length} file (attesi almeno 40)`);
+  for (const f of livelliGe) {
     if (f === FILE_SBLOCCHI_GE) { controllaSblocchi(dir, errori); continue; }
     try {
       const o = JSON.parse(fs.readFileSync(path.join(dir, f), "utf-8")) as { colonne?: unknown; righe?: unknown };
