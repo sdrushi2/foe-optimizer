@@ -1,24 +1,25 @@
 // ─────────────────────────────────────────────────────────────────────────────
 //  ui/FiltriEdifici.tsx — Gruppo "Filtri" del nastro per le tabelle edifici
-//  (FoE Optimizer 2.0: Database; poi Città e Inventario)
+//  (Database, Città e Inventario)
 //
 //  Solo i comandi che RIDUCONO la lista degli edifici:
 //   - colonna sinistra: evento, produzione (menu con le 22 produzioni e
 //     And/Or), efficienza minima, azzera;
 //   - a destra le caselle di categoria, combinate in OR (decisione utente):
 //     spuntando Premi campi + Premi IQ si vedono tutti i premi;
-//   - in fondo le eventuali caselle della scheda (`extra`, es. Città: Da
-//     aggiornare, Declassabili), in AND con il resto.
+//   - in fondo le eventuali caselle della scheda (`extra`, Città e Inventario:
+//     Invecchiabili) e i menu delle ere, in AND con il resto.
 //  I menu sono `position: fixed`: il nastro ha overflow hidden.
 // ─────────────────────────────────────────────────────────────────────────────
 
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { Check, ChevronDown, RotateCcw } from "lucide-react";
 import { t, type UiLang } from "../data/ui-strings";
+import { useChiudiFuori } from "./useChiudiFuori";
 
-/** Caselle di categoria (OR tra quelle spuntate; nessuna = tutti). */
-/** (2.0: "Slot alleato", "Utili per IQ" e "Producono frammenti" sono nel gruppo Nascondi / Mostra solo.) */
+/** Caselle di categoria (OR tra quelle spuntate; nessuna = tutti).
+ *  (2.0: "Slot alleato", "Utili per IQ" e "Producono frammenti" sono nel gruppo Nascondi / Mostra solo.) */
 export type Categoria = "insediamenti" | "premi_campi" | "premi_iq";
 
 const CATEGORIE: Array<{ id: Categoria; chiave: Parameters<typeof t>[0] }> = [
@@ -50,12 +51,12 @@ export interface StatoFiltri {
   categorie: ReadonlySet<Categoria>;
   toggleCategoria: (c: Categoria) => void;
   azzera: () => void;
-  /** Caselle in più della scheda (es. Città: Da aggiornare, Declassabili):
+  /** Caselle in più della scheda (Città e Inventario: Invecchiabili):
    *  filtri a sé, in AND con il resto, in una colonna separata. */
   extra?: Array<{ id: string; label: string; title?: string; checked: boolean; toggle: () => void; disabled?: boolean }>;
-  /** Inventario: era degli edifici posseduti (null = tutte), tra quelle presenti. */
+  /** Città e Inventario: era degli edifici posseduti (null = tutte), tra quelle presenti. */
   era?: { valore: number | null; opzioni: Array<{ id: number; nome: string }>; imposta: (id: number | null) => void };
-  /** Inventario: edifici posseduti che producono beni di quest'era (null = tutti). */
+  /** Città e Inventario: edifici posseduti che producono beni di quest'era (null = tutti). */
   beniEra?: { valore: number | null; opzioni: Array<{ id: number; nome: string }>; imposta: (id: number | null) => void };
 }
 
@@ -66,10 +67,17 @@ const RIENTRO = String.fromCharCode(160).repeat(3);
  *  si vede subito che la lista è filtrata. */
 const ATTIVO = "!border-emerald-500 !bg-emerald-950/70 !text-emerald-200";
 
-/** Casella di spunta dei filtri: stesso disegno di quelle della tabella
+/** Soglia scritta in "Eff. min" (virgola o punto), null se vuota o non è un numero: in quel
+ *  caso non filtra niente e il campo non va mostrato come filtro attivo. */
+export function sogliaEff(testo: string): number | null {
+  const n = parseFloat(testo.replace(",", "."));
+  return isNaN(n) ? null : n;
+}
+
+/** Casella di spunta dei filtri e dei pesi: stesso disegno di quelle della tabella
  *  edifici (quadratino con angoli arrotondati, vuoto su sfondo scuro), ma
  *  verde quando è spuntata, come gli altri filtri attivi. */
-function Casella({ checked, disabled, onChange }: { checked: boolean; disabled?: boolean; onChange: () => void }) {
+export function Casella({ checked, disabled, onChange }: { checked: boolean; disabled?: boolean; onChange: () => void }) {
   return (
     <>
       <input type="checkbox" checked={checked} disabled={disabled} onChange={onChange} className="peer sr-only" />
@@ -88,19 +96,7 @@ function MenuProduzione({ s }: { s: StatoFiltri }) {
   const [pos, setPos] = useState<{ left: number; top: number } | null>(null);
   const rif = useRef<HTMLDivElement>(null);
   const rifPulsante = useRef<HTMLButtonElement>(null);
-  useEffect(() => {
-    if (!pos) return;
-    // il clic sul pulsante Produzione lo gestisce il pulsante stesso (apre/chiude):
-    // chiudere qui al mousedown lo farebbe riaprire subito dopo al click
-    const fuori = (e: MouseEvent) => {
-      const n = e.target as Node;
-      if (!rif.current?.contains(n) && !rifPulsante.current?.contains(n)) setPos(null);
-    };
-    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") setPos(null); };
-    const tm = setTimeout(() => document.addEventListener("mousedown", fuori));
-    document.addEventListener("keydown", esc);
-    return () => { clearTimeout(tm); document.removeEventListener("mousedown", fuori); document.removeEventListener("keydown", esc); };
-  }, [pos]);
+  useChiudiFuori(!!pos, [rif, rifPulsante], () => setPos(null));
   const n = s.prodSel.size, nNo = s.prodNo.size;
   // "Produzione (2 · 2 · or)": filtri verdi e rossi in grassetto col loro
   // colore, poi il modo (or / and) se i filtri sono più d'uno
@@ -120,8 +116,8 @@ function MenuProduzione({ s }: { s: StatoFiltri }) {
         <ChevronDown size={12} className="shrink-0" aria-hidden="true" />
       </button>
       {pos && (
-        <div ref={rif} style={{ left: pos.left, top: pos.top }}
-          className="fixed z-[60] w-[336px] rounded-lg border border-slate-700 bg-slate-900 p-2 text-[11px] whitespace-normal shadow-xl">
+        <div ref={rif} style={{ left: pos.left, top: pos.top, maxHeight: `calc(100dvh - ${pos.top + 8}px)` }}
+          className="fixed z-[60] w-[336px] max-w-[calc(100vw-8px)] overflow-auto rounded-lg border border-slate-700 bg-slate-900 p-2 text-[11px] whitespace-normal shadow-xl">
           <div className="grid grid-cols-8 gap-1">
             {s.produzioni.map(({ key, icon, title }) => {
               const si = s.prodSel.has(key), no = s.prodNo.has(key);
@@ -195,7 +191,7 @@ export function BloccoFiltri({ s }: { s: StatoFiltri }) {
           <label className="flex min-w-0 flex-1 items-center gap-1 text-[11px] whitespace-nowrap text-slate-400" title={t("minEffInputLabel", s.uiLang)}>
             {t("r2EffMin", s.uiLang)}
             <input type="text" inputMode="decimal" value={s.effMin} onInput={(e) => s.setEffMin(e.currentTarget.value)}
-              className={`${campo} w-0 min-w-0 flex-1 px-0.5 text-center font-mono ${s.effMin ? ATTIVO : ""}`} />
+              className={`${campo} w-0 min-w-0 flex-1 px-0.5 text-center font-mono ${sogliaEff(s.effMin) !== null ? ATTIVO : s.effMin.trim() ? "!border-red-500" : ""}`} />
           </label>
           <button type="button" onClick={s.azzera} title={t("resetFiltersTitle", s.uiLang)}
             className="flex h-[22px] shrink-0 items-center gap-1 rounded-md border border-slate-700 px-1.5 text-[11px] text-slate-300 hover:border-red-500/60 hover:bg-red-950/40 hover:text-red-200">

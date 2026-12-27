@@ -18,8 +18,10 @@
 
 import {
   PROFILES_KEY, ACTIVE_PROFILE_KEY, PROFILE_SLOTS, VERSIONE_STORAGE, TEMA_KEY, POTENZA_PLANNER_KEY,
-  profileStorageKey, type Profile,
+  profileStorageKey, cittaDellaChiave, type Profile,
 } from "./storage";
+import { t } from "../data/ui-strings";
+import { linguaIniziale } from "./lingua";
 
 const CHIAVI_EXTRA: readonly string[] = [TEMA_KEY, POTENZA_PLANNER_KEY];
 const nostra = (k: string) => k.startsWith("foe_") || CHIAVI_EXTRA.includes(k);
@@ -47,17 +49,22 @@ function trova(storage: Record<string, string>, attuale: string, re: RegExp): st
   return storage[attuale] !== undefined ? attuale : Object.keys(storage).find(k => re.test(k));
 }
 
-/** Profili del file, ripuliti (il file può venire da chiunque: dati non fidati). */
+const idValido = (v: unknown): v is string => typeof v === "string" && /^[\w-]{1,80}$/.test(v);
+
+/** Profili del file, ripuliti (il file può venire da chiunque: dati non fidati).
+ *  (27/12/2026) Se l'elenco manca o è rovinato, in più le città di cui ci sono solo i dati, con
+ *  un nome provvisorio (come recuperaElenco di storage.ts): prima andavano perse. */
 function profiliDi(storage: Record<string, string>): Array<{ originale: string | null; p: Profile }> {
   const k = trova(storage, PROFILES_KEY, chiaveProfili);
   let lista: unknown;
-  try { lista = k ? JSON.parse(storage[k] ?? "[]") : []; } catch { lista = []; }
-  if (!Array.isArray(lista)) return [];
+  try { lista = k ? JSON.parse(storage[k] ?? "") : null; } catch { lista = null; }
+  const voci: unknown[] = Array.isArray(lista) ? lista : [];
+  const integro = Array.isArray(lista) && voci.every(v => !!v && typeof v === "object" && idValido((v as Record<string, unknown>).id));
   const usati = new Set<string>();
-  return lista.flatMap((v: unknown, i) => {
+  const out = voci.flatMap((v, i) => {
     if (!v || typeof v !== "object") return [];
     const o = v as Record<string, unknown>;
-    const orig = typeof o.id === "string" && /^[\w-]{1,80}$/.test(o.id) ? o.id : null;
+    const orig = idValido(o.id) ? o.id : null;
     let id = orig && !usati.has(orig) ? orig : `p_backup_${Date.now()}_${i}`;
     while (usati.has(id)) id += "x";
     usati.add(id);
@@ -72,6 +79,10 @@ function profiliDi(storage: Record<string, string>): Array<{ originale: string |
     // un id rifatto non ritrova i suoi dati: la città resterebbe vuota
     return [{ originale: orig === id ? orig : null, p }];
   });
+  if (integro) return out;
+  const persi = new Set(Object.keys(storage).flatMap(x => cittaDellaChiave(x)?.id ?? []).filter(id => idValido(id) && !usati.has(id)));
+  for (const id of [...persi].sort()) out.push({ originale: id, p: { id, name: t("defaultProfileName", linguaIniziale(), out.length + 1) } });
+  return out;
 }
 
 export interface RiepilogoBackup {

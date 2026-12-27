@@ -16,14 +16,16 @@ export const LOCK_LAVORO = "foe-lavoro";
 const aperti = new Set<string>();
 let rilascia: (() => void) | null = null;
 let chiesto = false;
+/** Il browser ha rifiutato il lock: non lo si richiede (riprovando subito il ciclo non finiva più). */
+let negato = false;
 
 function aggiorna(): void {
   if (!aperti.size) { rilascia?.(); return; }
-  if (chiesto || !navigator.locks) return;
+  if (chiesto || negato || !navigator.locks) return;
   chiesto = true;
   navigator.locks
     .request(LOCK_LAVORO, { mode: "shared" }, () => (aperti.size ? new Promise<void>(r => { rilascia = r; }) : undefined))
-    .catch(() => { /* lock non disponibile: ci si aggiorna subito, come prima */ })
+    .catch(() => { negato = true; /* ci si aggiorna subito, come senza Web Locks */ })
     .finally(() => { chiesto = false; rilascia = null; if (aperti.size) aggiorna(); });
 }
 

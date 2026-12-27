@@ -2,13 +2,13 @@
 
 ## Versione 2.060 (27/12/2026)
 ### Aggiornamenti
-- Una nuova versione del tool aspetta che tu finisca con Planner e Insediamenti prima di ricaricare la pagina
+- Telefono e tablet: nastro, filtri, catalogo Kit e mappa della città più comodi da usare
+- Una nuova versione del tool aspetta che tu finisca con Planner, MASSIMIZZA e Insediamenti prima di ricaricare la pagina
 ### Correzioni
+- Report dei Grandi Edifici: grafici a schermo intero sempre al loro posto e leggibili
+- Azzera toglie davvero tutti i filtri di Città e Inventario
 - Se l'elenco delle città si rovina nella memoria del browser, le città non vengono più cancellate
-- L'editor usa sempre il codice dell'ultima versione, anche subito dopo un aggiornamento
-- Se la rete cade durante un aggiornamento, il tool continua a funzionare offline con la versione di prima
-- Tema scuro: niente più lampo bianco all'apertura
-- Il tema scelto vale subito in tutte le schede del browser aperte
+- Se la rete cade durante un aggiornamento, il tool continua a funzionare offline
 
 ---
 

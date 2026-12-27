@@ -84,7 +84,7 @@ export function profileStorageKey(profileId: string, slot: ProfileSlot): string 
 }
 
 /** Città e versione di una chiave di profileStorageKey; null per le altre chiavi. */
-function cittaDellaChiave(key: string): { id: string; versione: string } | null {
+export function cittaDellaChiave(key: string): { id: string; versione: string } | null {
   if (!key.startsWith("foe_p_")) return null;
   const parti = key.slice("foe_p_".length).split("_");
   const versione = parti.pop() ?? "", slot = parti.pop();

@@ -2,13 +2,13 @@
 
 ## Version 2.060 (27/12/2026)
 ### Update
-- A new version of the tool waits until you finish with Planner and Settlements before reloading the page
+- Phone and tablet: ribbon, filters, Kit catalog and city map are easier to use
+- A new version of the tool waits until you finish with Planner, MAXIMIZE and Settlements before reloading the page
 ### Bug Fixes
+- Great Building report: full-screen charts always in place and readable
+- Reset now really clears every City and Inventory filter
 - If the city list gets damaged in the browser storage, your cities are no longer deleted
-- The editor always uses the latest version of the code, even right after an update
-- If the network drops during an update, the tool keeps working offline with the previous version
-- Dark theme: no more white flash on opening
-- The chosen theme applies at once to every open browser tab
+- If the network drops during an update, the tool keeps working offline
 
 ---
 

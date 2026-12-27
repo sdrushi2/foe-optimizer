@@ -34,10 +34,11 @@ export default function PannelloEfficienza({ uiLang, difesa, spedizioni, spedAtt
     [L("r2EffGbg"), pCampi, difesa * pCampi],
     [L("r2EffGe"), s, difesa * s],
   ];
-  // esempio: Neo Colosso liv. 11 (4×4 con strada): Generale 64 ×4, Campi 60 ×4, Spedizioni 74 ×4
+  // esempio: Neo Colosso liv. 9 (4×4 con strada; dal liv. 10 non la richiede più): Generale 43 ×4,
+  // Campi 35 ×4, Spedizioni 43 ×4
   const effColosso = (d: number, sp: boolean, q: number) => {
     const qq = sp ? q : 0;
-    const somma = (64 + 64 * d) * 2 + (60 + 60 * d) * 2 * (1 - qq) + (74 + 74 * d) * 2 * qq;
+    const somma = (43 + 43 * d) * 2 + (35 + 35 * d) * 2 * (1 - qq) + (43 + 43 * d) * 2 * qq;
     return { somma, eff: Math.round((somma / 18) * 10) / 10 };
   };
   const casi: Array<{ nome: string; d: number; sp: boolean; q: number; tuoi?: boolean }> = [

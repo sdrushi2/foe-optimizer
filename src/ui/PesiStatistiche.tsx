@@ -10,8 +10,9 @@
 //  difesa 0,8/1,0, spedAttacco 0–1 a passi di 0,05.
 // ─────────────────────────────────────────────────────────────────────────────
 
-import { Check, CircleHelp } from "lucide-react";
+import { CircleHelp } from "lucide-react";
 import { t, type UiLang } from "../data/ui-strings";
+import { Casella } from "./FiltriEdifici";
 
 export interface StatoPesi {
   uiLang: UiLang;
@@ -45,12 +46,7 @@ export function BloccoPesi({ s }: { s: StatoPesi }) {
       </div>
       <div className={riga}>
         <label className="flex cursor-pointer items-center gap-1.5 text-slate-200 hover:text-slate-50">
-          <input type="checkbox" checked={s.spedizioni} onChange={() => s.setSpedizioni(!s.spedizioni)} className="peer sr-only" />
-          <span aria-hidden="true" className={`relative block h-3 w-3 shrink-0 rounded-[4px] border ${s.spedizioni
-            ? "border-emerald-500 bg-emerald-500"
-            : "border-slate-600 bg-slate-950 peer-hover:border-slate-400"} peer-focus-visible:ring-1 peer-focus-visible:ring-emerald-400`}>
-            {s.spedizioni && <Check size={9} strokeWidth={3} className="pointer-events-none absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 text-slate-950" />}
-          </span>
+          <Casella checked={s.spedizioni} onChange={() => s.setSpedizioni(!s.spedizioni)} />
           {t("r2WIncludeGe", s.uiLang)}
         </label>
         <button type="button" onClick={s.onAiuto} title={t("efficiencyHelpTitle", s.uiLang)} aria-label={t("r2HowItWorks", s.uiLang)}

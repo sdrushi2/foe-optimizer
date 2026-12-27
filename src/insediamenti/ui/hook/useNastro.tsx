@@ -5,7 +5,7 @@ import { type UiLang, t } from "../../../data/ui-strings";
 import type { ConfigInsediamento } from "../../registro";
 import { type Dispatch, type SetStateAction, useEffect, useRef } from "react";
 import { Flag, Handshake, Lightbulb, Lock, LockOpen, type LucideIcon, Pause, Pickaxe, Play, Sparkles, SquareMinus, SquarePlus, Trash2, Undo2 } from "lucide-react";
-import type { RibbonGroup, RibbonItem } from "../../../ui/ribbon/Ribbon";
+import type { RibbonGroup, RibbonItem } from "../../../ui/Ribbon";
 import type { Tentativo } from "../../motori/produzione";
 import type { TentativoDipl } from "../../motori/diplomazia";
 import { iconaDiplomazia, iconaInsediamento, iconaOstacolo } from "../icone";

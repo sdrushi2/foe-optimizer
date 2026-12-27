@@ -13,11 +13,12 @@
 //  (`compatta`) resta solo il pallino; la scritta va nel suggerimento.
 // ─────────────────────────────────────────────────────────────────────────────
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Check, Pause, Plug, X } from "lucide-react";
 import { impostaPausaPonte, usePonte } from "../data/ponte";
 import { t, type UiLang } from "../data/ui-strings";
 import StorePonte from "./StorePonte";
+import { useChiudiFuori } from "./useChiudiFuori";
 
 const W_PANNELLO = 360;
 
@@ -28,22 +29,11 @@ function PannelloPonte({ uiLang, pos, onChiudi, rifPulsante }: {
   rifPulsante: { current: HTMLElement | null };
 }) {
   const rif = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    // il clic sull'indicatore non conta come "fuori": lo gestisce il suo onClick
-    const fuori = (e: MouseEvent) => {
-      const n = e.target as Node;
-      if (rif.current?.contains(n) || rifPulsante.current?.contains(n)) return;
-      onChiudi();
-    };
-    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") onChiudi(); };
-    const tm = setTimeout(() => document.addEventListener("mousedown", fuori));
-    document.addEventListener("keydown", esc);
-    return () => { clearTimeout(tm); document.removeEventListener("mousedown", fuori); document.removeEventListener("keydown", esc); };
-  }, [onChiudi, rifPulsante]);
+  useChiudiFuori(true, [rif, rifPulsante], onChiudi);
   const punti = [t("r2PonteInfoP1", uiLang), t("r2PonteInfoP2", uiLang), t("r2PonteInfoP3", uiLang)];
   return (
-    <div ref={rif} role="dialog" aria-label="FoE Optimizer Bridge" style={{ left: pos.left, top: pos.top, width: W_PANNELLO }}
-      className="fixed z-[60] rounded-lg border border-slate-700 bg-slate-900 p-3 text-[12px] font-normal tracking-normal whitespace-normal text-slate-300 shadow-xl">
+    <div ref={rif} role="dialog" aria-label="FoE Optimizer Bridge" style={{ left: pos.left, top: pos.top, width: W_PANNELLO, maxHeight: `calc(100dvh - ${pos.top + 8}px)` }}
+      className="fixed z-[60] max-w-[calc(100vw-8px)] overflow-y-auto rounded-lg border border-slate-700 bg-slate-900 p-3 text-[12px] font-normal tracking-normal whitespace-normal text-slate-300 shadow-xl">
       <div className="mb-2 flex items-start gap-2">
         <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-emerald-500/50 bg-emerald-500/10 text-emerald-300">
           <Plug size={14} aria-hidden="true" />
@@ -86,7 +76,6 @@ export default function IndicatorePonte({ uiLang, compatta }: { uiLang: UiLang; 
   const [lampo, setLampo] = useState(false);
   const [info, setInfo] = useState<{ left: number; top: number } | null>(null);
   const rifOff = useRef<HTMLButtonElement>(null);
-  const chiudiInfo = useCallback(() => setInfo(null), []);
   // se l'estensione si accende col pannello aperto, il pannello non serve più
   useEffect(() => { if (p.presente) setInfo(null); }, [p.presente]);
   useEffect(() => {
@@ -130,7 +119,7 @@ export default function IndicatorePonte({ uiLang, compatta }: { uiLang: UiLang; 
       className={`${base} cursor-pointer transition-colors hover:border-slate-500 hover:text-slate-300 focus-visible:outline focus-visible:outline-2 focus-visible:outline-sky-400`}>
       {contenuto}
     </button>
-    {info && <PannelloPonte uiLang={uiLang} pos={info} onChiudi={chiudiInfo} rifPulsante={rifOff} />}
+    {info && <PannelloPonte uiLang={uiLang} pos={info} onChiudi={() => setInfo(null)} rifPulsante={rifOff} />}
   </>;
   return (
     <button type="button" title={titolo} aria-label={titolo} aria-pressed={pausa}

@@ -10,11 +10,9 @@
 
 import type { UnlockedArea } from "../data/bookmarklet";
 
-/** Edificio o tessera strada da disegnare (CityMapBuilding è compatibile).
- *  `colore` (facoltativo) sostituisce il colore calcolato dalle categorie. */
-/** Riquadro delle modifiche (Planner, "Modifica città"): testi già tradotti. */
 /** (08/12/2026, utente) voce del riquadro: testo, era della copia (in giallo) e nota (es. "Database"). */
 type VocePng = string | { testo: string; era?: string; nota?: string };
+/** Riquadro delle modifiche (Planner, "Modifica città"): testi già tradotti. */
 export interface RiepilogoPng {
   titolo: string;
   tolti: { titolo: string; voci: VocePng[] };
@@ -23,6 +21,8 @@ export interface RiepilogoPng {
   nota?: string;
 }
 
+/** Edificio o tessera strada da disegnare (CityMapBuilding è compatibile).
+ *  `colore` (facoltativo) sostituisce il colore calcolato dalle categorie. */
 export interface PngEdificio {
   x: number; y: number; w: number; h: number;
   type: string; name: string;
@@ -109,7 +109,7 @@ function wrapBuildingName(name: string, widthCells: number): string[] {
  * "a griglia" di render_json.py (progetto FoE City Builder): sfondo scuro
  * fuori dall'area sbloccata, celle libere bianco crema, strade ed edifici coi
  * colori della vista MAPPA (coloreEdificioMappa: strade a 2 corsie come una
- * tessera 2×2, militari marroni, inattivi viola, niente zebra) con nome a capo
+ * tessera 2×2, militari marroni, niente viola degli inattivi né zebra) con nome a capo
  * al centro. Coordinate SEMPRE quelle reali
  * del payload (nessun ricalcolo/traslazione), stessa filosofia dello script
  * Python: serve una verifica visiva fedele, non un'illustrazione stilizzata
@@ -216,7 +216,7 @@ export function renderCityMapPng(
     const { px, py } = toPx(b.x, b.y);
     const w = b.w * CELL;
     const h = b.h * CELL;
-    // palette della vista MAPPA (militari marroni, inattivi viola), senza zebra
+    // palette della vista MAPPA (militari marroni), senza il viola degli inattivi e senza zebra
     const color = b.colore ?? coloreEdificioMappa({ ...b, isTownhall: b.type === "main_building" });
     ctx.fillStyle = color;
     ctx.fillRect(px, py, w, h);

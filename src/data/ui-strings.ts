@@ -172,6 +172,10 @@ const UI_STRINGS = {
     it: "Verranno tolti mappa, inventario, alleati e insediamenti di questa città. Fai prima un backup da Opzioni se vuoi conservarli. Con l'estensione attiva e il gioco aperto la città torna subito.",
     en: "Map, inventory, allies and settlements of this city will be removed. Make a backup from Options first if you want to keep them. With the extension on and the game open, the city comes back at once.",
   },
+  r2DeleteJson: {
+    it: "Verrà tolta questa città importata da un file JSON. Per riaverla serve il file: se non ce l'hai più, esportala prima di eliminarla.",
+    en: "This city, imported from a JSON file, will be removed. You need the file to get it back: if you no longer have it, export the city before deleting it.",
+  },
   r2DeleteVisited: {
     it: "Verrà tolta la mappa di questa città visitata. Potrai reimportarla quando vuoi. Se nell'estensione FoE Optimizer Bridge è accesa, torna alla prossima visita: per fermarla spegnila nel menu dell'estensione.",
     en: "The map of this visited city will be removed. You can import it again at any time. If it is switched on in the FoE Optimizer Bridge extension, it comes back at the next visit: to stop it, switch it off in the extension's menu.",
@@ -236,6 +240,7 @@ const UI_STRINGS = {
   r2Buildings: { it: "Edifici", en: "Buildings" },
   r2AlliesCat: { it: "Alleati", en: "Allies" },
   r2GreatBuildingsCat: { it: "Grandi Edifici", en: "Great Buildings" },
+  r2GreatBuildingsCatShort: { it: "G.E.", en: "G.B." },
   r2GrpGeLevel: { it: "Livello", en: "Level" },
   r2GrpDbEra: { it: "Era", en: "Era" },
   r2GrpDbEraSearch: { it: "Era e ricerca", en: "Era and search" },
@@ -385,6 +390,10 @@ const UI_STRINGS = {
     en: "The video tutorial shows step by step how to use the Planner.",
   },
   // (23/12/2026, utente) prima l'helper, poi le due strade: estensione (consigliata) o bacchetta
+  r2ImpMobile: {
+    it: "Su telefono e tablet l'estensione e la bacchetta non funzionano: importa la città da un computer. Qui puoi caricarla da un file JSON (Importa da JSON, in fondo al selettore delle città) o ripristinare un backup (Opzioni › Ripristina backup).",
+    en: "The extension and the wand do not work on phones and tablets: import the city on a computer. Here you can load it from a JSON file (Import from JSON, at the bottom of the city selector) or restore a backup (Options › Restore backup).",
+  },
   r2ImpIntro: {
     it: "Serve un'estensione che legge i dati del gioco, poi scegli come portarli qui: in automatico con FoE Optimizer Bridge (consigliato) o a mano con la bacchetta.",
     en: "You need an extension that reads the game data, then choose how to bring it here: automatically with FoE Optimizer Bridge (recommended) or by hand with the wand.",
@@ -522,8 +531,8 @@ const UI_STRINGS = {
   },
   r2EffExampleTitle: { it: "Un esempio", en: "An example" },
   r2EffExample: {
-    it: "Neo Colosso liv. 11: 4×4 con strada (16 + 2 = 18 caselle), bonus 64% in tutte e quattro le caselle Generali, 60% nei Campi, 74% nelle Spedizioni. Ogni gruppo dà (attacco + difesa × peso difesa) × 2 eserciti, moltiplicato per il suo peso (Generale 1, Campi e Spedizioni secondo la divisione).",
-    en: "Neo Colossus lv. 11: 4×4 with a road (16 + 2 = 18 tiles), 64% bonus in all four General cells, 60% in Battlegrounds, 74% in Expeditions. Each group gives (attack + defense × defense weight) × 2 armies, times its weight (General 1, Battlegrounds and Expeditions per the split).",
+    it: "Neo Colosso liv. 9: 4×4 con strada (16 + 2 = 18 caselle), bonus 43% in tutte e quattro le caselle Generali, 35% nei Campi, 43% nelle Spedizioni. Ogni gruppo dà (attacco + difesa × peso difesa) × 2 eserciti, moltiplicato per il suo peso (Generale 1, Campi e Spedizioni secondo la divisione).",
+    en: "Neo Colossus lv. 9: 4×4 with a road (16 + 2 = 18 tiles), 43% bonus in all four General cells, 35% in Battlegrounds, 43% in Expeditions. Each group gives (attack + defense × defense weight) × 2 armies, times its weight (General 1, Battlegrounds and Expeditions per the split).",
   },
   r2EffCaseWeights: { it: "Pesi", en: "Weights" },
   r2EffCaseSum: { it: "Somma ÷ spazio", en: "Sum ÷ space" },
@@ -2108,6 +2117,7 @@ const UI_STRINGS = {
     it: "Riduci zoom",
     en: "Zoom out",
   },
+  zoomResetTitle: { it: "Azzera zoom e posizione", en: "Reset zoom and position" },
   zoomInTitle: {
     it: "Aumenta zoom",
     en: "Zoom in",
@@ -3846,7 +3856,6 @@ const UI_STRINGS_SHARED = {
   debugLabel: "Debug",
   effHelpSigmaTitle: "Σ Sigma",
   inInventoryBadge: "INV",
-  zoomResetTitle: "Reset zoom",
 } as const;
 
 export type UiKey = keyof typeof UI_STRINGS;

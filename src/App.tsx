@@ -22,6 +22,7 @@ import { CURRENT_BOOKMARKLET_VERSION, diagnosiClipboard, soloCittaPrincipale, va
 import type {
   Profile} from "./utils/storage";
 import { linguaIniziale } from "./utils/lingua";
+import { ricordaModifiche, tieniModificheDi } from "./planner/modificheRicordate";
 import { PROFILES_KEY, ACTIVE_PROFILE_KEY, DEFENSE_KEY, SPED_ENABLED_KEY, SPED_ATTACK_KEY, SPED_COLUMNS_KEY, SIGMA_KEY, SOMMA_BENI_KEY, ALLEATI_MIL_KEY, ALLEATI_PROD_KEY, BONUS_GE_KEY, POP_COLUMN_KEY, TIPO_EFF_KEY, FEL_COLUMN_KEY, IQ_PROD_COLUMNS_KEY, PROD_COLUMNS_KEY, SHOW_CITY_MAP_KEY, UI_LANG_KEY,
   profileStorageKey, readStoredJson, writeStoredJson, clearStoredJson, reviveMap, reviveSet,
   initCityStore, initInventoryStore, initAlliesStore, cleanupOrphanedKeys,
@@ -43,7 +44,7 @@ import { fileCitta, leggiPacchettoCompleto, scaricaFile, type PacchettoCompleto 
 import Testata, { type Scheda } from "./ui/Testata";
 import { costruisciNastri } from "./ui/nastri";
 import { useTema } from "./ui/theme";
-import type { RibbonGroup } from "./ui/ribbon/Ribbon";
+import type { RibbonGroup } from "./ui/Ribbon";
 import type { CittaEsterna } from "./planner/PlannerView";
 import { impostaCatalogoExtra, impostaMetaExport, leggiCittaJson } from "./data/cityMapJson";
 import { celleStradeCollegate, type PezzoMappa } from "./data/stradeCollegate";
@@ -2420,6 +2421,9 @@ export default function App() {
     getActiveProfileId(loadProfiles())
   );
 
+  // Le modifiche del Planner di una città eliminata non servono più (e tengono aperto il lavoro).
+  useEffect(() => { tieniModificheDi(new Set(profiles.map(p => p.id))); }, [profiles]);
+
   /** (26/12/2026) L'elenco delle città com'è ADESSO nella memoria del browser: chi lo cambia parte
    *  da qui e non dallo stato di React, che può essere vecchio (un'altra scheda dell'app aperta, o
    *  un import dal ponte che ha aspettato le definizioni). Prima una città aggiunta o rinominata
@@ -2635,7 +2639,9 @@ export default function App() {
   // Filtra gli edifici declassabili all'Era del Bronzo nella tab Città
   const [showOnlyDeclassable, setShowOnlyDeclassable] = useState(false);
   // Database › Invecchiabili: colonna Invecchiabile di buildings.csv (pipeline)
-  const [soloInvecchiabiliDb, setSoloInvecchiabiliDb] = useState(false);
+  // (27/12/2026, utente) casella tolta dal nastro del Database: per rimetterla togliere i commenti
+  // al gruppo "invecchiabili" del Database (extra di filtri) e ridare qui setSoloInvecchiabiliDb.
+  const [soloInvecchiabiliDb /* , setSoloInvecchiabiliDb */] = useState(false);
   // Merge Città+Inventario: quando attivo, la tabella Città mostra anche le
   // righe dell'ottimizzatore inventario (stesso identico set che si vede in
   // tab Inventario), marcate con ProcessedBuilding._isMergedInventory per
@@ -3573,10 +3579,6 @@ export default function App() {
   // (26/11/2026) Tabelle alleati › Visualizza: colonne % militari e Produzioni (di base sì)
   const [alleatiMil, setAlleatiMil] = useState<boolean>(() => localStorage.getItem(ALLEATI_MIL_KEY) !== "false");
   const [alleatiProd, setAlleatiProd] = useState<boolean>(() => localStorage.getItem(ALLEATI_PROD_KEY) !== "false");
-  useEffect(() => {
-    scriviStorage(ALLEATI_MIL_KEY, String(alleatiMil));
-    scriviStorage(ALLEATI_PROD_KEY, String(alleatiProd));
-  }, [alleatiMil, alleatiProd]);
   // Opzioni › Bonus GE (Città/Inventario): valori militari ed efficienza con i moltiplicativi dei GE
   const [bonusGeTabella, setBonusGeTabella] = useState<boolean>(() => localStorage.getItem(BONUS_GE_KEY) === "true");
   // Colonne Pop/Fel/IQ-Mon-Mat: globali (non per-tab) come Sigma, di default
@@ -3701,6 +3703,11 @@ export default function App() {
   const resetFilters = () => {
     setEraInventario(null);
     setBeniEraInventario(null);
+    // (27/12/2026) anche le ere della Città e le caselle Invecchiabili: restavano accese
+    setEraCitta(null);
+    setBeniEraCitta(null);
+    setShowOnlyDeclassable(false);
+    setSoloInvecchiabiliInv(false);
     setTabFilters({
       database: { ...DEFAULT_FILTERS, prodFilter: new Set(), prodNo: new Set(), categorie: new Set() },
       alleati: { ...DEFAULT_FILTERS, prodFilter: new Set(), prodNo: new Set(), categorie: new Set() },
@@ -4225,20 +4232,29 @@ export default function App() {
   };
 
 
+  // Preferenze: si scrivono solo quelle cambiate (27/12/2026). Scrivendole tutte, un clic in una
+  // seconda scheda dell'app rimetteva le sue anche sopra quelle cambiate o ripristinate altrove.
+  const prefScritte = useRef<Record<string, string>>({});
   useEffect(() => {
-    scriviStorage(DEFENSE_KEY, generalDefense.toString());
-    scriviStorage(SPED_ENABLED_KEY, spedizioniEnabled.toString());
-    scriviStorage(SPED_ATTACK_KEY, spedizioniAttack.toString());
-    scriviStorage(SIGMA_KEY, showSigmaColumns.toString());
-    scriviStorage(SOMMA_BENI_KEY, sommaBeni.toString());
-    scriviStorage(BONUS_GE_KEY, bonusGeTabella.toString());
-    scriviStorage(POP_COLUMN_KEY, showPopColumn.toString());
-    scriviStorage(TIPO_EFF_KEY, tipoEff);
-    scriviStorage(FEL_COLUMN_KEY, showFelColumn.toString());
-    scriviStorage(IQ_PROD_COLUMNS_KEY, showIqProdColumns.toString());
-    scriviStorage(PROD_COLUMNS_KEY, showProdColumnsPref.toString());
-    scriviStorage(SPED_COLUMNS_KEY, showSpedColumnsPref.toString());
-  }, [generalDefense, spedizioniEnabled, spedizioniAttack, showSigmaColumns, sommaBeni, bonusGeTabella, showPopColumn, tipoEff, showFelColumn, showIqProdColumns, showProdColumnsPref, showSpedColumnsPref]);
+    const pref: Record<string, string> = {
+      [DEFENSE_KEY]: generalDefense.toString(),
+      [SPED_ENABLED_KEY]: spedizioniEnabled.toString(),
+      [SPED_ATTACK_KEY]: spedizioniAttack.toString(),
+      [SIGMA_KEY]: showSigmaColumns.toString(),
+      [SOMMA_BENI_KEY]: sommaBeni.toString(),
+      [BONUS_GE_KEY]: bonusGeTabella.toString(),
+      [POP_COLUMN_KEY]: showPopColumn.toString(),
+      [TIPO_EFF_KEY]: tipoEff,
+      [FEL_COLUMN_KEY]: showFelColumn.toString(),
+      [IQ_PROD_COLUMNS_KEY]: showIqProdColumns.toString(),
+      [PROD_COLUMNS_KEY]: showProdColumnsPref.toString(),
+      [SPED_COLUMNS_KEY]: showSpedColumnsPref.toString(),
+      [ALLEATI_MIL_KEY]: alleatiMil.toString(),
+      [ALLEATI_PROD_KEY]: alleatiProd.toString(),
+    };
+    for (const [k, v] of Object.entries(pref)) if (prefScritte.current[k] !== v) scriviStorage(k, v);
+    prefScritte.current = pref;
+  }, [generalDefense, spedizioniEnabled, spedizioniAttack, showSigmaColumns, sommaBeni, bonusGeTabella, showPopColumn, tipoEff, showFelColumn, showIqProdColumns, showProdColumnsPref, showSpedColumnsPref, alleatiMil, alleatiProd]);
 
   // Pulizia chiavi orfane al mount (una volta sola)
   useEffect(() => {
@@ -4702,6 +4718,7 @@ export default function App() {
       // import non riuscito: il Planner resta com'è (prima ripartiva e la disposizione si perdeva)
       if (await importaDalPonte(pontePlanner.p, pontePlanner.chiave, false, true)) {
         setPontePlanner(null);
+        ricordaModifiche(activeProfileId, null);   // il Planner riparte dalla città nuova
         setPlannerRev(r => r + 1);
       } else setAvvisoErrore(prec => prec ?? t("r2BridgeImportErr", uiLang, pontePlanner.p.giocatore));
     } finally {
@@ -7904,9 +7921,10 @@ export default function App() {
       extra: schedaCorrente === "citta" ? [
         { id: "declassabili", label: t("r2Declassable", uiLang), title: t("showOnlyDeclassableTitle", uiLang), checked: showOnlyDeclassable,
           toggle: () => setShowOnlyDeclassable(v => !v), disabled: declassableBuildings.size === 0 && !showOnlyDeclassable },
-      ] : schedaCorrente === "database" && catalogo !== "ge" ? [
-        { id: "invecchiabili", label: t("r2Declassable", uiLang), title: t("showOnlyDeclassableDbTitle", uiLang), checked: soloInvecchiabiliDb,
-          toggle: () => setSoloInvecchiabiliDb(v => !v), disabled: !BUILDINGS_FROM_CSV.some(b => b.invecchiabile) && !soloInvecchiabiliDb },
+      // (27/12/2026, utente) "Invecchiabili" tolta dal Database (vedi soloInvecchiabiliDb)
+      // ] : schedaCorrente === "database" && catalogo !== "ge" ? [
+      //   { id: "invecchiabili", label: t("r2Declassable", uiLang), title: t("showOnlyDeclassableDbTitle", uiLang), checked: soloInvecchiabiliDb,
+      //     toggle: () => setSoloInvecchiabiliDb(v => !v), disabled: !BUILDINGS_FROM_CSV.some(b => b.invecchiabile) && !soloInvecchiabiliDb },
       ] : schedaCorrente === "inventario" ? [
         { id: "invecchiabili", label: t("r2Declassable", uiLang), title: t("showOnlyDeclassableDbTitle", uiLang), checked: soloInvecchiabiliInv,
           toggle: () => setSoloInvecchiabiliInv(v => !v) },
@@ -8444,7 +8462,7 @@ export default function App() {
                   militariCollegatiIniziali={usaJson ? undefined : militariCollegatiOra}
                   scollegatiIniziali={usaJson ? undefined : scollegatiOra}
                   visitata={!usaJson && tipoAttiva === "visitata"}
-                  chiaveModifiche={usaJson ? undefined : `${activeProfileId}-${plannerRev}`}
+                  chiaveModifiche={usaJson ? undefined : activeProfileId}
                   mappa={{ attiva: showCityMap, cambia: () => { const v = !showCityMap; setShowCityMap(v); scriviStorage(SHOW_CITY_MAP_KEY, String(v)); } }}
                 />
               </Suspense>

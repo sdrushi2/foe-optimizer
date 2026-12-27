@@ -1,5 +1,5 @@
 // ─────────────────────────────────────────────────────────────────────────────
-//  ui/ribbon/Ribbon.tsx — Nastro dei comandi in stile Office (FoE Optimizer 2.0)
+//  ui/Ribbon.tsx — Nastro dei comandi in stile Office (FoE Optimizer 2.0)
 //
 //  Un nastro è una fila di GRUPPI (etichetta in basso, separatore a destra).
 //  Ogni gruppo ha una o più righe di elementi: pulsanti (icona + testo) o
@@ -38,6 +38,9 @@ import { ChevronDown, X } from "lucide-react";
  *  I chiuso con la sola icona (telefono in verticale: il nome resta nel suggerimento). */
 export type ModoGruppo = "L" | "M" | "S" | "C" | "I";
 
+/** Apre (o chiude) il pannello con il gruppo completo, sotto il pulsante premuto. */
+export type ApriGruppo = (e: MouseEvent) => void;
+
 export type RibbonItem =
   | {
       kind: "button";
@@ -68,8 +71,12 @@ export type RibbonItem =
   | {
       kind: "custom";
       id: string;
-      /** Contenuto libero; `modo` permette una versione più compatta (es. ricerca come sola icona in S). */
-      render: (modo: ModoGruppo) => ReactNode;
+      /** Contenuto libero; `modo` permette una versione più compatta (es. ricerca come sola icona in S).
+       *  La versione compatta deve restare usabile: `apri` (da dare a IconaApre) apre il gruppo
+       *  completo nel pannello, come i gruppi chiusi; `aperto` = il pannello del gruppo è aperto. */
+      render: (modo: ModoGruppo, apri: ApriGruppo, aperto: boolean) => ReactNode;
+      /** Testo di lunghezza variabile del contenuto (es. nome del giocatore): se cambia il nastro si rimisura. */
+      testo?: string;
     };
 
 export interface RibbonGroup {
@@ -81,7 +88,13 @@ export interface RibbonGroup {
   help?: string;
   /** Più è alta, più a lungo il gruppo resta grande (predefinita 0). */
   priority?: number;
+  /** (27/12/2026) C'è un filtro o una ricerca attivi: il gruppo CHIUSO è in ambra (dentro non si vedrebbero). */
+  acceso?: boolean;
 }
+
+/** Colori del pulsante di un gruppo chiuso o ridotto a icona. */
+const coloriApre = (acceso?: boolean) => (acceso
+  ? "border-amber-600 bg-amber-950/40 text-amber-200" : "border-slate-700 text-slate-300 hover:bg-slate-800 hover:text-slate-100");
 
 /** Il "?" dell'etichetta di un gruppo: spiegazione nel suggerimento al
  *  passaggio del mouse e, con un tocco/clic, in un fumetto (sul telefono il
@@ -115,6 +128,18 @@ function Aiuto({ testo }: { testo?: string }) {
           className="fixed z-[80] rounded-md border border-slate-700 bg-slate-900 px-2.5 py-2 text-left text-[12px] leading-snug whitespace-normal text-slate-200 shadow-xl">{testo}</span>
       )}
     </>
+  );
+}
+
+/** (27/12/2026) Un campo del nastro ridotto alla sola icona (modo S): apre il gruppo completo nel
+ *  pannello. Prima era un disegno e su un tablet ricerca ed era non si potevano usare.
+ *  `acceso` = c'è un valore impostato, che con la sola icona non si vedrebbe. */
+export function IconaApre({ icon: Icon, nome, acceso = false, apri, aperto }: { icon: LucideIcon; nome: string; acceso?: boolean; apri: ApriGruppo; aperto: boolean }) {
+  return (
+    <button type="button" data-apre-gruppo="" aria-expanded={aperto} onClick={(e) => apri(e as unknown as MouseEvent)} title={nome} aria-label={nome}
+      className={`flex h-[30px] w-[30px] items-center justify-center rounded-md border ${coloriApre(acceso)}`}>
+      <Icon size={16} aria-hidden="true" />
+    </button>
   );
 }
 
@@ -176,8 +201,10 @@ function Pulsante({ it, modo }: { it: Extract<RibbonItem, { kind: "button" }>; m
 /** `aCapo`: nel pannello di un gruppo chiuso i pulsanti vanno a capo invece
  *  di uscire dallo schermo (telefono in verticale). `colonne`: righe di soli
  *  pulsanti più lunghe vanno in una griglia con quelle colonne, righe pari
- *  (8 pulsanti → 4 + 4 invece di 3 + 4 + 1). */
-function ContenutoGruppo({ g, modo, aCapo = false, colonne }: { g: RibbonGroup; modo: ModoGruppo; aCapo?: boolean; colonne?: number }) {
+ *  (8 pulsanti → 4 + 4 invece di 3 + 4 + 1).
+ *  (27/12/2026) `justify-center-safe`: un contenuto più largo del pannello (Filtri
+ *  sul telefono) parte da sinistra; centrato usciva anche dove lo scorrimento non arriva. */
+function ContenutoGruppo({ g, modo, aCapo = false, colonne, apri, aperto }: { g: RibbonGroup; modo: ModoGruppo; aCapo?: boolean; colonne?: number; apri: ApriGruppo; aperto: boolean }) {
   return (
     <>
       {g.rows.map((riga, i) => {
@@ -192,14 +219,14 @@ function ContenutoGruppo({ g, modo, aCapo = false, colonne }: { g: RibbonGroup; 
         }
         if (aCapo && soloPulsanti && colonne && riga.length > colonne) {
           return (
-            <div key={i} className="grid justify-center gap-1" style={{ gridTemplateColumns: `repeat(${colonne}, auto)` }}>
+            <div key={i} className="grid justify-center-safe gap-1" style={{ gridTemplateColumns: `repeat(${colonne}, auto)` }}>
               {riga.map((it) => it.kind === "button" && <Pulsante key={it.id} it={it} modo={modo} />)}
             </div>
           );
         }
         return (
-          <div key={i} className={`flex items-center gap-1 ${aCapo ? "flex-wrap justify-center" : ""}`}>
-            {riga.map((it) => (it.kind === "button" ? <Pulsante key={it.id} it={it} modo={modo} /> : <span key={it.id} className="contents">{it.render(modo)}</span>))}
+          <div key={i} className={`flex items-center gap-1 ${aCapo ? "flex-wrap justify-center-safe" : ""}`}>
+            {riga.map((it) => (it.kind === "button" ? <Pulsante key={it.id} it={it} modo={modo} /> : <span key={it.id} className="contents">{it.render(modo, apri, aperto)}</span>))}
           </div>
         );
       })}
@@ -209,13 +236,15 @@ function ContenutoGruppo({ g, modo, aCapo = false, colonne }: { g: RibbonGroup; 
 
 export default function Ribbon({ groups }: { groups: RibbonGroup[] }) {
   const rifNastro = useRef<HTMLDivElement>(null);
-  const [aperto, setAperto] = useState<{ indice: number; left: number; top: number } | null>(null);
+  const [aperto, setAperto] = useState<{ indice: number; left: number; top: number; basso: boolean } | null>(null);
   /** Colonne della griglia nel pannello del gruppo aperto (vedi ContenutoGruppo). */
   const [colonne, setColonne] = useState(4);
   const rifPannello = useRef<HTMLDivElement>(null);
   const [larghezza, setLarghezza] = useState(0);
   const firma = groups.map((g) => g.id).join("|");
   const firmaPriorita = groups.map((g) => g.priority ?? 0).join("|");
+  /** Testi da cui dipendono le larghezze (nomi, numeri, nome del JSON del Planner). */
+  const testi = groups.map((g) => [g.label, ...g.rows.flat().map((it) => (it.kind === "button" ? `${it.label} ${it.badge ?? ""}` : it.testo ?? ""))].join("|")).join("\n");
   /** Schermo basso (telefono in orizzontale): nastro in una riga sola, gruppi sempre chiusi. */
   const [basso, setBasso] = useState(() => typeof matchMedia !== "undefined" && matchMedia(SCHERMO_BASSO).matches);
   useEffect(() => {
@@ -245,8 +274,8 @@ export default function Ribbon({ groups }: { groups: RibbonGroup[] }) {
   const modi: ModoGruppo[] = "tutti" in vista ? groups.map(() => vista.tutti) : (sequenza[Math.min(vista.passo, sequenza.length - 1)] ?? []);
   /** Larghezze misurate dei gruppi per modo. */
   const misure = useRef<Partial<Record<ModoGruppo, number[]>>>({});
-  /** Larghezza e gruppi su cui è stata scelta la disposizione attuale. */
-  const scelta = useRef<{ w: number; firma: string; basso: boolean } | null>(null);
+  /** Larghezza, gruppi e testi su cui è stata scelta la disposizione attuale. */
+  const scelta = useRef<{ w: number; firma: string; basso: boolean; testi: string } | null>(null);
   /** Tutti i gruppi chiusi con la sola icona (telefono in verticale): nastro più basso, senza la riga dei nomi. */
   const tuttiIcona = modi.length > 0 && modi.every((m) => m === "I");
 
@@ -255,12 +284,32 @@ export default function Ribbon({ groups }: { groups: RibbonGroup[] }) {
   useLayoutEffect(() => {
     const c = scelta.current;
     if (c && c.firma === firma && c.basso === basso && (larghezza === 0 || larghezza === c.w)) return;
+    // (27/12/2026) cambia solo l'altezza mentre si scrive nel pannello: è la tastiera del telefono
+    // che accorcia la pagina, il pannello resta aperto (chiudendolo si perdeva il campo)
+    // (larghezza vera: ruotando il telefono l'avviso dell'altezza può arrivare prima dell'altro)
+    const scrivendo = !!c && c.firma === firma && rifNastro.current?.clientWidth === c.w
+      && !!rifPannello.current?.contains(document.activeElement);
     scelta.current = null;
     misure.current = {};
     setVista({ tutti: misurabili[0]! });
-    setAperto(null);
+    if (!scrivendo) setAperto(null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [larghezza, firma, basso]);
+
+  // (27/12/2026) testi cambiati a parità di larghezza: se il nastro è compattato si rimisura
+  // (allungarsi lo compattava, accorciarsi non lo riallargava). Non con un pannello aperto (si
+  // riprova alla chiusura) né con il fuoco da tastiera nel nastro: la misura ridisegna i gruppi
+  // chiusi e il fuoco andrebbe perso
+  const compattato = "passo" in vista && vista.passo > 0;
+  useLayoutEffect(() => {
+    const c = scelta.current;
+    if (!c || c.testi === testi || aperto) return;
+    if (!compattato) { c.testi = testi; return; }
+    if (rifNastro.current?.querySelector(":focus-visible")) return;
+    scelta.current = null;
+    misure.current = {};
+    setVista({ tutti: misurabili[0]! });
+  }, [testi, aperto, compattato, misurabili]);
 
   // misura i gruppi in ogni modo, poi sceglie la prima disposizione che sta
   useLayoutEffect(() => {
@@ -275,15 +324,17 @@ export default function Ribbon({ groups }: { groups: RibbonGroup[] }) {
       const m = misure.current;
       let passo = sequenza.findIndex(d => d.reduce((t, modo, k) => t + (m[modo]?.[k] ?? Infinity), 0) <= spazio);
       if (passo < 0) passo = sequenza.length - 1;
-      scelta.current = { w: el.clientWidth, firma, basso };
+      scelta.current = { w: el.clientWidth, firma, basso, testi };
       setVista({ passo });
       return;
     }
+    // rimisura appena chiesta (effetti qui sopra): il passo in più la annullerebbe
+    if (!scelta.current) return;
     // non sta (contenuto cresciuto, o un calcolo appena sbagliato di un pixel):
     // si compatta ancora, un passo alla volta
     if (el.scrollWidth <= el.clientWidth + 1 || vista.passo >= sequenza.length - 1) return;
     setVista({ passo: vista.passo + 1 });
-  }, [vista, groups, sequenza, modi.length, firma, basso, misurabili]);
+  }, [vista, groups, sequenza, modi.length, firma, basso, misurabili, testi]);
 
   useEffect(() => {
     const el = rifNastro.current;
@@ -293,19 +344,21 @@ export default function Ribbon({ groups }: { groups: RibbonGroup[] }) {
     return () => ro.disconnect();
   }, []);
 
-  // pannello del gruppo chiuso: si chiude cliccando fuori o con Esc
+  // pannello del gruppo chiuso: si chiude cliccando o toccando fuori, o con Esc
+  // (pointerdown e non mousedown: su iPad e iPhone un tocco su una zona non
+  // cliccabile può non dare gli eventi del mouse)
   useEffect(() => {
     if (!aperto) return;
     // i pulsanti dei gruppi chiusi gestiscono da soli il clic (apri/chiudi/cambia
-    // gruppo): chiudere qui al mousedown farebbe riaprire il pannello al click
-    const fuori = (e: MouseEvent) => {
+    // gruppo): chiudere qui al pointerdown farebbe riaprire il pannello al click
+    const fuori = (e: PointerEvent) => {
       const el = e.target as Element;
       if (!rifPannello.current?.contains(el) && !el.closest?.("[data-apre-gruppo]")) setAperto(null);
     };
     const esc = (e: KeyboardEvent) => { if (e.key === "Escape") setAperto(null); };
-    const t = setTimeout(() => document.addEventListener("mousedown", fuori));
+    const t = setTimeout(() => document.addEventListener("pointerdown", fuori));
     document.addEventListener("keydown", esc);
-    return () => { clearTimeout(t); document.removeEventListener("mousedown", fuori); document.removeEventListener("keydown", esc); };
+    return () => { clearTimeout(t); document.removeEventListener("pointerdown", fuori); document.removeEventListener("keydown", esc); };
   }, [aperto]);
 
   // il pannello non deve uscire dallo schermo (telefono): se sborda a destra
@@ -317,17 +370,19 @@ export default function Ribbon({ groups }: { groups: RibbonGroup[] }) {
     const p = rifPannello.current, contenitore = p?.parentElement;
     if (!p || !aperto || !contenitore) return;
     const W = contenitore.clientWidth, margine = 4;
+    // aperto con il nastro dell'altra altezza (tastiera del telefono): sotto il nastro di adesso
+    p.style.top = `${aperto.basso === basso ? aperto.top : contenitore.clientHeight + 4}px`;
     p.style.left = "0px";
     if (p.scrollWidth > p.clientWidth + 1 && colonne > 1) { setColonne(colonne - 1); return; }
     p.style.left = `${Math.max(margine, Math.min(aperto.left, W - p.offsetWidth - margine))}px`;
-  }, [aperto, colonne]);
+  }, [aperto, colonne, basso, vista]);
 
   const apri = (i: number, e: MouseEvent) => {
     const btn = e.currentTarget as HTMLElement, base = rifNastro.current!.getBoundingClientRect(), r = btn.getBoundingClientRect();
     // righe pari: 8 pulsanti → 4 colonne, 6 → 3, 5 → 3 (poi meno se non stanno)
     const n = Math.max(0, ...groups[i]!.rows.map(rg => rg.length));
     setColonne(n <= 4 ? 4 : Math.ceil(n / Math.ceil(n / 4)));
-    setAperto(aperto?.indice === i ? null : { indice: i, left: r.left - base.left, top: r.bottom - base.top + 4 });
+    setAperto(aperto?.indice === i ? null : { indice: i, left: r.left - base.left, top: r.bottom - base.top + 4, basso });
   };
 
   return (
@@ -342,8 +397,8 @@ export default function Ribbon({ groups }: { groups: RibbonGroup[] }) {
             <div key={g.id} className="flex flex-none items-center">
               <button type="button" data-apre-gruppo="" aria-expanded={aperto?.indice === i} onClick={(e) => apri(i, e as unknown as MouseEvent)}
                 title={modo === "I" ? g.label : undefined} aria-label={g.label}
-                className={`flex h-[28px] items-center gap-1.5 rounded-md border border-slate-700 leading-none whitespace-nowrap text-[12px] text-slate-300 hover:bg-slate-800 hover:text-slate-100 ${modo === "I" ? "px-[5px]" : "px-[7px]"}`}>
-                <Icon size={16} strokeWidth={1.75} className="text-sky-300" aria-hidden="true" />
+                className={`flex h-[28px] items-center gap-1.5 rounded-md border leading-none whitespace-nowrap text-[12px] ${coloriApre(g.acceso)} ${modo === "I" ? "px-[5px]" : "px-[7px]"}`}>
+                <Icon size={16} strokeWidth={1.75} className={g.acceso ? "" : "text-sky-300"} aria-hidden="true" />
                 {modo !== "I" && g.label}
                 <ChevronDown size={11} aria-hidden="true" />
               </button>
@@ -358,15 +413,15 @@ export default function Ribbon({ groups }: { groups: RibbonGroup[] }) {
                 {modo === "C" || modo === "I" ? (
                   <button type="button" data-apre-gruppo="" aria-expanded={aperto?.indice === i} onClick={(e) => apri(i, e as unknown as MouseEvent)}
                     title={modo === "I" ? g.label : undefined} aria-label={g.label}
-                    className={`flex flex-col items-center justify-center rounded-md border border-slate-700 leading-none whitespace-nowrap text-slate-300 hover:bg-slate-800 hover:text-slate-100 ${
+                    className={`flex flex-col items-center justify-center rounded-md border leading-none whitespace-nowrap ${coloriApre(g.acceso)} ${
                       modo === "I" ? "h-[44px] min-w-[44px] gap-0.5 px-1.5" : "h-[60px] min-w-[60px] gap-1.5 px-2"}`}>
-                    <Icon size={20} strokeWidth={1.75} className="text-sky-300" aria-hidden="true" />
+                    <Icon size={20} strokeWidth={1.75} className={g.acceso ? "" : "text-sky-300"} aria-hidden="true" />
                     {modo === "I"
                       ? <ChevronDown size={11} aria-hidden="true" />
                       : <span className="flex items-center gap-0.5">{g.label}<ChevronDown size={11} aria-hidden="true" /></span>}
                   </button>
                 ) : (
-                  <ContenutoGruppo g={g} modo={modo} />
+                  <ContenutoGruppo g={g} modo={modo} apri={(e) => apri(i, e)} aperto={aperto?.indice === i} />
                 )}
               </div>
               <div className={`${tuttiIcona ? "hidden" : "h-4"} shrink-0 leading-4 whitespace-nowrap text-slate-500`}>{modo === "C" || modo === "I" ? " " : <>{g.label}<Aiuto testo={g.help} /></>}</div>
@@ -379,7 +434,7 @@ export default function Ribbon({ groups }: { groups: RibbonGroup[] }) {
           className="absolute z-50 flex max-w-[calc(100%-8px)] flex-col items-stretch gap-1 overflow-x-auto rounded-lg border border-slate-700 bg-slate-900 p-2 shadow-xl">
           {/* (items-stretch, non items-center: un contenuto centrato più largo del
               pannello usciva anche a SINISTRA, dove lo scorrimento non arriva) */}
-          <ContenutoGruppo g={groups[aperto.indice]!} modo="L" aCapo colonne={colonne} />
+          <ContenutoGruppo g={groups[aperto.indice]!} modo="L" aCapo colonne={colonne} apri={(e) => apri(aperto.indice, e)} aperto />
           <div className="text-center text-[11px] text-slate-500">{groups[aperto.indice]!.label}<Aiuto testo={groups[aperto.indice]!.help} /></div>
         </div>
       )}

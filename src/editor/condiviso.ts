@@ -22,7 +22,7 @@ import { prefissoFile } from "../utils/format";
  *  messaggio "carica"): la scelta salvata dal tool (chiave UI_LANG_KEY di
  *  utils/storage.ts, `foe_global_ui_lang_v<N>`: cercata per prefisso per non
  *  importare storage.ts, che porterebbe con sé pako) e, se manca, la lingua
- *  del browser, come detectBrowserUiLang in App.tsx. */
+ *  del browser, come linguaIniziale in utils/lingua.ts. */
 function linguaUi(): "it" | "en" {
   try {
     for (let i = 0; i < localStorage.length; i++) {
@@ -33,7 +33,7 @@ function linguaUi(): "it" | "en" {
     }
   } catch { /* localStorage inaccessibile */ }
   const langs = navigator.languages?.length ? navigator.languages : [navigator.language];
-  return langs.some(l => l?.toLowerCase().startsWith("it")) ? "it" : "en";
+  return /^it/i.test(langs.find(l => /^(it|en)\b/i.test(l ?? "")) ?? "") ? "it" : "en";
 }
 
 /** Lettore e scrittore dei JSON (editor/lettura.ts), caricati a richiesta: i loro

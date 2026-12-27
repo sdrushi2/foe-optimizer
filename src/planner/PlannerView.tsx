@@ -11,7 +11,8 @@
 
 import { ageName } from "../data/ages";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { segnaLavoro, useLavoroAperto } from "../utils/lavoroAperto";
+import { useLavoroAperto } from "../utils/lavoroAperto";
+import { modificheRicordate, ricordaModifiche } from "./modificheRicordate";
 import type { CityMapBuilding } from "../data/cityMap";
 import { buildPlannerProblem, eMilitare, GE_RIFORNIMENTO_MILITARE, runPlaceholderPlanner, tipiMilitari, toccaStradaZona, type PlannerBuilding, type PlannerFrame, type PlannerProblem } from "./engine";
 import { runBuilder, type BuilderVariant } from "./builder";
@@ -27,7 +28,7 @@ import { localDateStamp, prefissoFile } from "../utils/format";
 import { POTENZA_PLANNER_KEY } from "../utils/storage";
 import { esportaCittaJson, scaricaJson, type CittaJson, type MetaExport } from "../data/cityMapJson";
 import { ChartColumn, Clapperboard, Cpu, Map as MapIcon, Pause, Pencil, Play, RotateCcw, SkipForward, Sparkles, TrendingUp, Undo2, type LucideIcon } from "lucide-react";
-import type { RibbonGroup, RibbonItem } from "../ui/ribbon/Ribbon";
+import type { RibbonGroup, RibbonItem } from "../ui/Ribbon";
 import { cittaDaEditor } from "./editorPonte";
 import VideoTutorial from "./VideoTutorial";
 import ModificaCitta from "./ModificaCitta";
@@ -295,9 +296,6 @@ export interface CittaEsterna extends CittaJson { nome: string }
  *  svuota il nastro solo se i gruppi mostrati sono ancora i suoi. */
 let proprietarioNastro: object | null = null;
 
-/** (04/12/2026, utente) modifiche di "Modifica città" per città (chiaveModifiche), per la sessione. */
-const MODIFICHE_RICORDATE = new Map<string, Modifiche>();
-
 export default function PlannerView({ cityMapBuildings: cittaProfilo, cityMapUnlockedCells: celleProfilo, candidati, uiLang, esterna: esternaProp, nomePerFile, onNastro, militariCollegatiIniziali, scollegatiIniziali, mappa, visitata, chiaveModifiche }: Props) {
   // 2.0: la città da JSON arriva dal nastro (App), non più da un pulsante qui.
   const esterna = esternaProp ?? null;
@@ -306,12 +304,10 @@ export default function PlannerView({ cityMapBuildings: cittaProfilo, cityMapUnl
   // (11/12/2026, utente) senza le strade isolate (non collegate al municipio): nel gioco è come
   // se non ci fossero, e la "Configurazione attuale" non deve disporre edifici attorno a loro
   const cittaVera: readonly CityMapBuilding[] = useMemo(() => senzaStradeIsolate(esterna?.buildings ?? cittaProfilo), [esterna, cittaProfilo]);
-  const [modifiche, setModifiche] = useState<Modifiche>(() => (chiaveModifiche && MODIFICHE_RICORDATE.get(chiaveModifiche)) || NESSUNA_MODIFICA);
+  const [modifiche, setModifiche] = useState<Modifiche>(() => (chiaveModifiche && modificheRicordate(chiaveModifiche)) || NESSUNA_MODIFICA);
   // (04/12/2026, utente) le modifiche restano cambiando scheda: si tolgono solo con "Ripristina città"
   useEffect(() => {
-    if (!chiaveModifiche) return;
-    if (contaModifiche(modifiche)) MODIFICHE_RICORDATE.set(chiaveModifiche, modifiche); else MODIFICHE_RICORDATE.delete(chiaveModifiche);
-    segnaLavoro("modifiche", MODIFICHE_RICORDATE.size > 0);
+    if (chiaveModifiche) ricordaModifiche(chiaveModifiche, contaModifiche(modifiche) ? modifiche : null);
   }, [chiaveModifiche, modifiche]);
   const [pannelloModifica, setPannelloModifica] = useState(false);
   /** (02/12/2026) "Massimizza produzioni": pannello alternativo a Modifica città, con le sue scelte

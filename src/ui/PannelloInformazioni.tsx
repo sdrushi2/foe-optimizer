@@ -173,16 +173,14 @@ export default function PannelloInformazioni({ uiLang, versione }: { uiLang: UiL
                 <img src={PAYPAL_LOGO} alt="PayPal" width={62} height={58} />
                 <span className="text-[10px] font-semibold text-[#003087]">paypal.me/sdrushi</span>
               </a>
-              <>
-                <button type="button" onClick={() => setQrGrande(true)} title={t("r2CoffeeZoom", uiLang)}
-                  className="hidden h-[132px] w-[110px] shrink-0 cursor-zoom-in rounded-lg ring-2 ring-transparent hover:ring-sky-500 sm:block">
-                  <img src={SATISPAY_QR} alt={t("r2CoffeeSatispayAlt", uiLang)} width={110} height={132} />
-                </button>
-                <a href={SATISPAY_URL + uiLang} target="_blank" rel="noopener noreferrer"
-                  className="flex h-[132px] w-[110px] shrink-0 items-center justify-center rounded-lg bg-[#ff3a00] text-lg font-bold text-white ring-2 ring-transparent hover:ring-sky-500 sm:hidden">
-                  satispay
-                </a>
-              </>
+              <button type="button" onClick={() => setQrGrande(true)} title={t("r2CoffeeZoom", uiLang)}
+                className="hidden h-[132px] w-[110px] shrink-0 cursor-zoom-in rounded-lg ring-2 ring-transparent hover:ring-sky-500 sm:block">
+                <img src={SATISPAY_QR} alt={t("r2CoffeeSatispayAlt", uiLang)} width={110} height={132} />
+              </button>
+              <a href={SATISPAY_URL + uiLang} target="_blank" rel="noopener noreferrer"
+                className="flex h-[132px] w-[110px] shrink-0 items-center justify-center rounded-lg bg-[#ff3a00] text-lg font-bold text-white ring-2 ring-transparent hover:ring-sky-500 sm:hidden">
+                satispay
+              </a>
             </div>
             {qrGrande && (
               <div className="fixed inset-0 z-50 flex cursor-zoom-out items-center justify-center bg-black/75 p-4" onClick={() => setQrGrande(false)} role="dialog" aria-label={t("r2CoffeeSatispayAlt", uiLang)}>

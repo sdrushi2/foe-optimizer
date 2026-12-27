@@ -33,7 +33,7 @@
          (la chiave ha un suffisso di versione: si cerca per prefisso). Per Google resta "en". -->
     <script>
       (function () {
-        var it = (navigator.languages || [navigator.language]).some(function (l) { return /^it/i.test(l || ""); });
+        var it = /^it/i.test((navigator.languages || [navigator.language]).filter(function (l) { return /^(it|en)\b/i.test(l || ""); })[0] || "");
         try {
           for (var k in localStorage) if (k.indexOf("foe_global_ui_lang_") === 0) {
             var l = localStorage.getItem(k);

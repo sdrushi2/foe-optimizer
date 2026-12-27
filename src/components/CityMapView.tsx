@@ -297,10 +297,10 @@ export default function CityMapView({
                   +
                 </button>
                 <button
-                  onClick={() => setCityMapCellSize(9)}
+                  onClick={() => { setCityMapCellSize(9); setCityMapPan({ x: 0, y: 0 }); }}
                   className="w-7 h-7 flex items-center justify-center rounded-lg border border-slate-700 bg-slate-800 hover:bg-slate-700 hover:text-slate-300 active:scale-95 transition-all cursor-pointer select-none"
-                  title={t("zoomResetTitle")}
-                  aria-label={t("zoomResetTitle")}
+                  title={t("zoomResetTitle", uiLang)}
+                  aria-label={t("zoomResetTitle", uiLang)}
                 >
                   <RotateCcw size={13} />
                 </button>
@@ -421,6 +421,8 @@ export default function CityMapView({
           onPointerDown={(event) => {
             if (event.button !== 0) return;
             event.preventDefault();
+            // (27/12/2026) conta solo il primo dito: col secondo la mappa saltava avanti e indietro
+            if (cityMapDragStart && cityMapDragStart.pointerId !== event.pointerId) return;
             event.currentTarget.setPointerCapture(event.pointerId);
             setCityMapDragStart({
               pointerId: event.pointerId,
@@ -431,7 +433,7 @@ export default function CityMapView({
             });
           }}
           onPointerMove={(event) => {
-            if (!cityMapDragStart) return;
+            if (cityMapDragStart?.pointerId !== event.pointerId) return;
             setCityMapPan({
               x: cityMapDragStart.originX + event.clientX - cityMapDragStart.startX,
               y: cityMapDragStart.originY + event.clientY - cityMapDragStart.startY,
@@ -464,7 +466,7 @@ export default function CityMapView({
               setCityMapDragStart(null);
             }
           }}
-          onPointerCancel={() => setCityMapDragStart(null)}
+          onPointerCancel={(event) => { if (cityMapDragStart?.pointerId === event.pointerId) setCityMapDragStart(null); }}
         >
           <div
             className="shrink-0"
@@ -510,7 +512,7 @@ export default function CityMapView({
 
                 {[...cityMapBuildings]
                   .sort((a, b) => Number(highlightedCityEntityIds.has(a.entityId)) - Number(highlightedCityEntityIds.has(b.entityId)))
-                  .map((b, i) => {
+                  .map((b) => {
                     const isHighlighted = highlightedCityEntityIds.has(b.entityId);
                     const isClickable = b.type !== "street" && b.type !== "main_building" && !!onBuildingClick;
                     const fill = b.isInactive
@@ -522,7 +524,9 @@ export default function CityMapView({
                     const strokeWidth = isHighlighted ? 2 : 1;
                     return (
                       <rect
-                        key={`b-${b.entityId}-${b.x}-${b.y}-${i}`}
+                        // (senza la posizione nell'elenco: evidenziando un edificio l'ordine cambia e
+                        // più di metà mappa veniva ricreata)
+                        key={`b-${b.entityId}-${b.x}-${b.y}`}
                         className={`city-map-building${isClickable ? " cursor-pointer" : ""}`}
                         data-entity-id={isClickable ? b.entityId : undefined}
                         x={(b.x - minX) * CELL}

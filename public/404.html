@@ -146,7 +146,7 @@
       }
 
       /* Lingua: inglese di base; lo script in fondo passa all'italiano se il browser è in italiano */
-      [lang="it"] { display: none; }
+      body [lang="it"] { display: none; }
       html.it [lang="it"] { display: revert; }
       html.it [lang="en"] { display: none; }
 
@@ -198,7 +198,18 @@
       <div class="code">HTTP 404 &middot; FoE Optimizer</div>
     </div>
     <script>
-      try { if ((navigator.language || "").toLowerCase().indexOf("it") === 0) document.documentElement.classList.add("it"); } catch (e) {}
+      // Lingua scelta nel tool, altrimenti quella del browser: stessa regola di src/utils/lingua.ts
+      (function () {
+        var it = /^it/i.test((navigator.languages || [navigator.language]).filter(function (l) { return /^(it|en)\b/i.test(l || ""); })[0] || "");
+        try {
+          for (var k in localStorage) if (k.indexOf("foe_global_ui_lang_") === 0) {
+            var l = localStorage.getItem(k);
+            if (l === "it" || l === "en") it = l === "it";
+          }
+        } catch (e) { /* storage non disponibile */ }
+        document.documentElement.lang = it ? "it" : "en";
+        if (it) document.documentElement.classList.add("it");
+      })();
     </script>
   </body>
 </html>

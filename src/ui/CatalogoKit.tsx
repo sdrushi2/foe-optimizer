@@ -5,14 +5,14 @@
 //  database globale (senza città né inventario):
 //  - a sinistra la lista (ricerca e filtri dal nastro): icona, nome, tipo, cosa
 //    fa, frammenti per un kit, chi ne produce i frammenti;
-//  - a destra il dettaglio del kit scelto, oppure la scheda di un edificio
+//  - a destra (sopra, sotto i 1024 px) il dettaglio del kit scelto, oppure la scheda di un edificio
 //    ("Cerca edificio"): come si ottiene, catena dei livelli, se è aggiornabile.
 //  Chi produce cosa arriva dalla colonna Fragments di buildings.csv (la stessa
 //  del 🧩): un kit che nessun edificio produce è "solo da eventi/negozio".
 //  Icone dal CDN del gioco (campo "icona" di kit.json, da parse_kit.py).
 // ─────────────────────────────────────────────────────────────────────────────
 
-import { useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ArrowLeft, X } from "lucide-react";
 import { t, type UiKey, type UiLang } from "../data/ui-strings";
 import { formatInt } from "../utils/format";
@@ -59,6 +59,15 @@ const ETICHETTA_RARITA: Record<RaritaKit, UiKey> = { base: "kcRaritaBase", argen
 
 const ids = (s: string | string[]) => (Array.isArray(s) ? s : [s]);
 
+function Sezione({ titolo, children }: { titolo: string; children: ReactNode }) {
+  return (
+    <section className="mt-3">
+      <div className="mb-1 text-[11px] font-bold uppercase tracking-wide text-amber-300">{titolo}</div>
+      {children}
+    </section>
+  );
+}
+
 export default function CatalogoKit({ uiLang, kit, prodotti, nomeEdificio, nomeKit, ricerca, filtri, immagineEdificio, onAnteprima, onAnteprimaUrl, onAnteprimaFine }: Props) {
   const L = (k: UiKey, ...a: unknown[]) => t(k, uiLang, ...a) as string;
   type Scelta = { tipo: "kit" | "edificio"; id: string };
@@ -76,6 +85,9 @@ export default function CatalogoKit({ uiLang, kit, prodotti, nomeEdificio, nomeK
     setSceltaStato(prec);
   };
   const [testoEdificio, setTestoEdificio] = useState("");
+  // una scelta nuova si legge dall'inizio (il pannello restava scorso dov'era)
+  const rifDettaglio = useRef<HTMLElement>(null);
+  useEffect(() => { if (rifDettaglio.current) rifDettaglio.current.scrollTop = 0; }, [scelta]);
 
   // ── indici (una volta) ─────────────────────────────────────────────────────
   const indice = useMemo(() => {
@@ -123,7 +135,13 @@ export default function CatalogoKit({ uiLang, kit, prodotti, nomeEdificio, nomeK
   // voci del campo "Cerca edificio": nome con il tier tra parentesi (datalist = solo testo)
   const vociEdifici = useMemo(() => {
     const m = new Map<string, string>();
-    for (const [id, n] of nomiEdifici) { const tr = indice.tier.get(id); m.set(id, tr ? `${n} (${t(ETICHETTA_RARITA[tr], uiLang)})` : n); }
+    const visti = new Set<string>();
+    for (const [id, n] of nomiEdifici) {
+      const tr = indice.tier.get(id), voce = tr ? `${n} (${t(ETICHETTA_RARITA[tr], uiLang)})` : n;
+      // stesso nome per due edifici (es. "Sentiero tra gli olivi"): il secondo con l'id, altrimenti non si poteva scegliere
+      m.set(id, visti.has(voce) ? `${voce} [${id}]` : voce);
+      visti.add(voce);
+    }
     return m;
   }, [nomiEdifici, indice, uiLang]);
 
@@ -152,47 +170,50 @@ export default function CatalogoKit({ uiLang, kit, prodotti, nomeEdificio, nomeK
   }, [tuttiKit, ricerca, filtri, indice, nomeKit, nomiEdifici, kit, uiLang]);
 
   // ── pezzi grafici ──────────────────────────────────────────────────────────
-  const Icona = ({ id, size = 28 }: { id: string; size?: number }) => {
-    const icona = (kit.buildingUpgrades[id] ?? kit.selectionKits[id])?.icona;
+  // (27/12/2026) Funzioni, non componenti: un componente dichiarato qui dentro è nuovo a ogni
+  // disegno e l'intero catalogo (circa 2.000 elementi, immagini comprese) veniva ricreato a ogni
+  // lettera scritta. Per questo hanno la `key` sull'elemento esterno.
+  const icona = (id: string, size = 28) => {
+    const file = (kit.buildingUpgrades[id] ?? kit.selectionKits[id])?.icona;
     // senza icona nel gioco (o CDN irraggiungibile): il pezzo di puzzle dei frammenti
-    const url = icona ? `${CDN_ICONE}${icona}.png` : null;
-    return <img src={url ?? iconFragment} alt="" loading="lazy" referrerPolicy="no-referrer" width={size} height={size}
-      className={`shrink-0 object-contain ${icona ? "" : "opacity-60"}`} style={{ width: size, height: size }}
+    const url = file ? `${CDN_ICONE}${file}.png` : null;
+    return <img key={id} src={url ?? iconFragment} alt="" loading="lazy" referrerPolicy="no-referrer" width={size} height={size}
+      className={`shrink-0 object-contain ${file ? "" : "opacity-60"}`} style={{ width: size, height: size }}
       // (14/12/2026, utente) passandoci sopra, l'icona ingrandita come per gli edifici
       {...(url ? { onMouseEnter: (e: { currentTarget: HTMLElement }) => onAnteprimaUrl(e.currentTarget, url, id, nomeKit(id)), onMouseLeave: onAnteprimaFine } : {})}
-      onError={(e) => { const img = e.currentTarget; if (img.src !== iconFragment) { img.src = iconFragment; img.classList.add("opacity-60"); } }} />;
+      onError={(e) => { const img = e.currentTarget; if (!img.dataset.riserva) { img.dataset.riserva = "1"; img.src = iconFragment; img.classList.add("opacity-60"); } }} />;
   };
-  const Tipo = ({ id }: { id: string }) => {
+  const tipoKit = (id: string) => {
     const r = rarita(id), sel = !!kit.selectionKits[id];
     return (
-      <span className={`whitespace-nowrap rounded border px-1 text-[10px] font-bold uppercase ${COLORE_RARITA[r]}`}>
+      <span key={id} className={`whitespace-nowrap rounded border px-1 text-[10px] font-bold uppercase ${COLORE_RARITA[r]}`}>
         {L(sel ? "kcTipoSel" : id.startsWith("shrink_") ? "kcTipoRid" : "kcTipoAgg")}{r !== "base" ? ` · ${L(ETICHETTA_RARITA[r])}` : ""}
       </span>
     );
   };
-  const BadgeTier = ({ id }: { id: string }) => {
+  const badgeTier = (id: string) => {
     const r = indice.tier.get(id);
     return r ? <span className={`ml-1 whitespace-nowrap rounded border px-1 align-middle text-[9px] font-bold uppercase ${COLORE_RARITA[r]}`}>{L(ETICHETTA_RARITA[r])}</span> : null;
   };
   /** Miniatura dell'edificio (immagine del gioco); passandoci sopra, l'immagine intera. */
-  const Miniatura = ({ id, size = 20 }: { id: string; size?: number }) => {
+  const miniatura = (id: string, size = 20) => {
     const url = immagineEdificio(id);
     if (!url) return <span className="inline-block shrink-0" style={{ width: size, height: size }} aria-hidden="true" />;
     const nome = nomiEdifici.get(id) ?? nomeEdificio(id);
-    return <img src={url} alt="" loading="lazy" referrerPolicy="no-referrer" width={size} height={size}
+    return <img key={id} src={url} alt="" loading="lazy" referrerPolicy="no-referrer" width={size} height={size}
       className="inline-block shrink-0 object-contain" style={{ width: size, height: size }}
       onMouseEnter={(e) => onAnteprima(e.currentTarget, id, nome)} onMouseLeave={onAnteprimaFine}
       onError={(e) => { e.currentTarget.style.visibility = "hidden"; }} />;
   };
-  const LinkEdificio = ({ id }: { id: string }) => (
-    <span className="inline-flex items-center gap-1.5">
-      <Miniatura id={id} />
-      <button type="button" onClick={() => setScelta({ tipo: "edificio", id })} className="text-left text-sky-300 hover:underline">{nomiEdifici.get(id) ?? nomeEdificio(id)}<BadgeTier id={id} /></button>
+  const linkEdificio = (id: string) => (
+    <span key={id} className="inline-flex items-center gap-1.5">
+      {miniatura(id)}
+      <button type="button" onClick={() => setScelta({ tipo: "edificio", id })} className="text-left text-sky-300 hover:underline">{nomiEdifici.get(id) ?? nomeEdificio(id)}{badgeTier(id)}</button>
     </span>
   );
-  const LinkKit = ({ id }: { id: string }) => (
-    <button type="button" onClick={() => setScelta({ tipo: "kit", id })} className="inline-flex items-center gap-1.5 text-left text-amber-200 hover:underline">
-      <Icona id={id} size={20} />{nomeKit(id)}
+  const linkKit = (id: string) => (
+    <button key={id} type="button" onClick={() => setScelta({ tipo: "kit", id })} className="inline-flex items-center gap-1.5 text-left text-amber-200 hover:underline">
+      {icona(id, 20)}{nomeKit(id)}
     </button>
   );
   const cosaFa = (id: string): string => {
@@ -210,7 +231,7 @@ export default function CatalogoKit({ uiLang, kit, prodotti, nomeEdificio, nomeK
     return nomi.length > 3 ? `${nomi.slice(0, 3).join(" · ")} · ${L("kcAltri", nomi.length - 3)}` : nomi.join(" · ");
   };
   /** Chi produce i frammenti di un kit o di un edificio (con le raccolte per uno intero). */
-  const Produttori = ({ id, richiesti }: { id: string; richiesti?: number }) => {
+  const produttori = (id: string, richiesti?: number) => {
     const lista = indice.produttori.get(id) ?? [];
     if (!lista.length) return indice.daSelezione(id)
       ? <span className="text-slate-400">{L("kcViaSelezioneLungo")}</span>
@@ -219,7 +240,7 @@ export default function CatalogoKit({ uiLang, kit, prodotti, nomeEdificio, nomeK
       <ul className="space-y-0.5">
         {lista.map(p => (
           <li key={p.id} className="flex flex-wrap items-baseline gap-x-1.5">
-            <LinkEdificio id={p.id} />
+            {linkEdificio(p.id)}
             {p.quanti !== undefined && (
               <span className="font-mono text-[11px] text-slate-400">
                 {L("kcPerRaccolta", formatInt(p.quanti))}
@@ -231,27 +252,20 @@ export default function CatalogoKit({ uiLang, kit, prodotti, nomeEdificio, nomeK
       </ul>
     );
   };
-  const Sezione = ({ titolo, children }: { titolo: string; children: ReactNode }) => (
-    <section className="mt-3">
-      <div className="mb-1 text-[11px] font-bold uppercase tracking-wide text-amber-300">{titolo}</div>
-      {children}
-    </section>
-  );
-
   // ── dettaglio di un kit ────────────────────────────────────────────────────
-  const DettaglioKit = ({ id }: { id: string }) => {
+  const dettaglioKit = (id: string) => {
     const agg = kit.buildingUpgrades[id], sel = kit.selectionKits[id];
     const def = agg ?? sel;
     if (!def) return null;
     const richiesti = def.requiredFragments;
     const selezioni = indice.inSelezione.get(id) ?? [];
     return (
-      <div>
+      <div key={id}>
         <div className="flex items-center gap-2">
-          <Icona id={id} size={48} />
+          {icona(id, 48)}
           <div>
             <div className="font-bold text-slate-100">{nomeKit(id)}</div>
-            <Tipo id={id} />
+            {tipoKit(id)}
             <div className="font-mono text-[10px] text-slate-500">{id}</div>
           </div>
         </div>
@@ -261,7 +275,7 @@ export default function CatalogoKit({ uiLang, kit, prodotti, nomeEdificio, nomeK
               {agg.steps.map((s, i) => (
                 <li key={i} className="flex flex-wrap gap-x-2">
                   <span className="w-5 shrink-0 text-right font-mono text-slate-500">{i + 1}.</span>
-                  {ids(s).map(x => <LinkEdificio key={x} id={x} />)}
+                  {ids(s).map(x => linkEdificio(x))}
                 </li>
               ))}
             </ol>
@@ -271,16 +285,16 @@ export default function CatalogoKit({ uiLang, kit, prodotti, nomeEdificio, nomeK
         {sel && (
           <Sezione titolo={L("kcOpzioni")}>
             <ul className="space-y-0.5">
-              {(sel.options ?? []).map(o => <li key={o}>{kit.buildingUpgrades[o] ? <LinkKit id={o} /> : <LinkEdificio id={o} />}</li>)}
+              {(sel.options ?? []).map(o => <li key={o}>{kit.buildingUpgrades[o] ? linkKit(o) : linkEdificio(o)}</li>)}
             </ul>
           </Sezione>
         )}
         <Sezione titolo={richiesti ? L("kcProduttoriN", formatInt(richiesti)) : L("kcProduttori")}>
-          <Produttori id={id} richiesti={richiesti} />
+          {produttori(id, richiesti)}
         </Sezione>
         {selezioni.length > 0 && (
           <Sezione titolo={L("kcDaSelezione")}>
-            <ul className="space-y-0.5">{selezioni.map(s => <li key={s}><LinkKit id={s} /></li>)}</ul>
+            <ul className="space-y-0.5">{selezioni.map(s => <li key={s}>{linkKit(s)}</li>)}</ul>
           </Sezione>
         )}
       </div>
@@ -288,7 +302,7 @@ export default function CatalogoKit({ uiLang, kit, prodotti, nomeEdificio, nomeK
   };
 
   // ── scheda di un edificio ──────────────────────────────────────────────────
-  const SchedaEdificio = ({ id }: { id: string }) => {
+  const schedaEdificio = (id: string) => {
     const selezioni = indice.inSelezione.get(id) ?? [];
     const arrivo = indice.passi.filter(p => p.a.includes(id));
     const uscita = indice.passi.filter(p => p.da.includes(id));
@@ -321,11 +335,11 @@ export default function CatalogoKit({ uiLang, kit, prodotti, nomeEdificio, nomeK
     })();
     const ottenibile = selezioni.length > 0 || arrivo.length > 0 || frammenti.length > 0;
     return (
-      <div>
+      <div key={id}>
         <div className="flex items-center gap-2">
-          <Miniatura id={id} size={48} />
+          {miniatura(id, 48)}
           <div>
-            <div className="font-bold text-slate-100">{nomiEdifici.get(id) ?? nomeEdificio(id)}<BadgeTier id={id} /></div>
+            <div className="font-bold text-slate-100">{nomiEdifici.get(id) ?? nomeEdificio(id)}{badgeTier(id)}</div>
             <div className="font-mono text-[10px] text-slate-500">{id}</div>
           </div>
         </div>
@@ -337,8 +351,8 @@ export default function CatalogoKit({ uiLang, kit, prodotti, nomeEdificio, nomeK
               <ul className="ml-2 space-y-1">
                 {selezioni.map(s => (
                   <li key={s}>
-                    <LinkKit id={s} />
-                    <div className="ml-6 text-[12px]"><Produttori id={s} richiesti={kit.selectionKits[s]?.requiredFragments} /></div>
+                    {linkKit(s)}
+                    <div className="ml-6 text-[12px]">{produttori(s, kit.selectionKits[s]?.requiredFragments)}</div>
                   </li>
                 ))}
               </ul>
@@ -350,7 +364,7 @@ export default function CatalogoKit({ uiLang, kit, prodotti, nomeEdificio, nomeK
               <ul className="ml-2 space-y-0.5">
                 {arrivo.map(p => (
                   <li key={p.kit + p.i} className="flex flex-wrap items-center gap-x-1.5">
-                    {p.da.map(x => <LinkEdificio key={x} id={x} />)}<span className="text-slate-500">+</span><LinkKit id={p.kit} />
+                    {p.da.map(x => linkEdificio(x))}<span className="text-slate-500">+</span>{linkKit(p.kit)}
                   </li>
                 ))}
               </ul>
@@ -359,7 +373,7 @@ export default function CatalogoKit({ uiLang, kit, prodotti, nomeEdificio, nomeK
           {frammenti.length > 0 && (
             <div>
               <div className="text-[12px] text-slate-400">{L("kcFrammentiEdificio", kit.requiredFragmentsByBuilding?.[id] ? formatInt(kit.requiredFragmentsByBuilding[id]!) : "?")}</div>
-              <div className="ml-2 text-[12px]"><Produttori id={id} richiesti={kit.requiredFragmentsByBuilding?.[id]} /></div>
+              <div className="ml-2 text-[12px]">{produttori(id, kit.requiredFragmentsByBuilding?.[id])}</div>
             </div>
           )}
         </Sezione>
@@ -370,8 +384,8 @@ export default function CatalogoKit({ uiLang, kit, prodotti, nomeEdificio, nomeK
               <ul className="space-y-0.5">
                 {uscita.map(p => (
                   <li key={p.kit + p.i} className="flex flex-wrap items-center gap-x-1.5">
-                    <span className="font-bold text-emerald-300">{L(p.kit.startsWith("shrink_") ? "kcRiducibile" : "kcSi")}</span><LinkKit id={p.kit} /><span className="text-slate-500">→</span>
-                    {p.a.map(x => <LinkEdificio key={x} id={x} />)}
+                    <span className="font-bold text-emerald-300">{L(p.kit.startsWith("shrink_") ? "kcRiducibile" : "kcSi")}</span>{linkKit(p.kit)}<span className="text-slate-500">→</span>
+                    {p.a.map(x => linkEdificio(x))}
                   </li>
                 ))}
               </ul>
@@ -386,13 +400,13 @@ export default function CatalogoKit({ uiLang, kit, prodotti, nomeEdificio, nomeK
                 return (
                   <li key={p.kit + p.i} className={`rounded border px-2 py-1 ${qui ? "border-amber-500/60 bg-amber-500/10" : "border-slate-700"}`}>
                     <div className="flex flex-wrap items-center gap-x-1.5 text-[12px]">
-                      {p.da.map(x => <LinkEdificio key={x} id={x} />)}<span className="text-slate-500">→</span>{p.a.map(x => <LinkEdificio key={x} id={x} />)}
+                      {p.da.map(x => linkEdificio(x))}<span className="text-slate-500">→</span>{p.a.map(x => linkEdificio(x))}
                     </div>
                     <div className="mt-0.5 flex flex-wrap items-center gap-x-2 text-[12px]">
-                      <LinkKit id={p.kit} />
+                      {linkKit(p.kit)}
                       {def?.requiredFragments ? <span className="font-mono text-[11px] text-slate-400">{L("kcFrammentiKit", formatInt(def.requiredFragments))}</span> : null}
                     </div>
-                    <div className="ml-6 text-[12px]"><Produttori id={p.kit} richiesti={def?.requiredFragments} /></div>
+                    <div className="ml-6 text-[12px]">{produttori(p.kit, def?.requiredFragments)}</div>
                   </li>
                 );
               })}
@@ -413,19 +427,21 @@ export default function CatalogoKit({ uiLang, kit, prodotti, nomeEdificio, nomeK
   };
 
   return (
-    <div className="flex min-h-0 gap-3 px-1">
+    // (27/12/2026) sotto i 1024 px il pannello sta sopra la lista, a tutta larghezza (di lato copriva
+    // la tabella e sul telefono usciva dallo schermo) e la tabella perde le colonne meno utili
+    <div className="flex min-h-0 flex-col-reverse gap-3 px-1 lg:flex-row">
       {/* lista dei kit */}
       <div className="min-w-0 flex-1">
         <div className="mb-1 text-[12px] text-slate-400">{L("kcContati", formatInt(visibili.length), formatInt(tuttiKit.length))}</div>
         <table className="w-full border-collapse text-[12.5px]">
           <thead>
-            <tr className="sticky top-[var(--alt-testata,140px)] z-10 bg-slate-900 text-left text-[11px] text-slate-400">
+            <tr className="bg-slate-900 text-left lg:sticky lg:top-[var(--alt-testata,140px)] lg:z-10 text-[11px] text-slate-400">
               <th className="w-9 px-1 py-1" />
               <th className="px-1 py-1">{L("kcColNome")}</th>
               <th className="px-1 py-1">{L("kcColTipo")}</th>
-              <th className="px-1 py-1">{L("kcColCosaFa")}</th>
-              <th className="px-1 py-1 text-right">{L("kcColFrammenti")}</th>
-              <th className="px-1 py-1">{L("kcColProdotto")}</th>
+              <th className="hidden px-1 py-1 md:table-cell">{L("kcColCosaFa")}</th>
+              <th className="hidden px-1 py-1 text-right sm:table-cell">{L("kcColFrammenti")}</th>
+              <th className="hidden px-1 py-1 sm:table-cell">{L("kcColProdotto")}</th>
             </tr>
           </thead>
           <tbody>
@@ -435,15 +451,16 @@ export default function CatalogoKit({ uiLang, kit, prodotti, nomeEdificio, nomeK
               return (
                 <tr key={id} onClick={() => setScelta({ tipo: "kit", id })}
                   className={`cursor-pointer border-t border-slate-800 ${attivo ? "bg-amber-500/15" : "hover:bg-slate-800/60"}`}>
-                  <td className="px-1 py-0.5"><Icona id={id} /></td>
+                  <td className="min-w-9 px-1 py-0.5">{icona(id)}</td>
                   <td className="px-1 py-0.5 font-semibold text-slate-100">
-                    {nomeKit(id)}
-                    {nomiDoppi.has(nomeKit(id)) && <span className="ml-1.5 font-mono text-[10px] font-normal text-slate-500">{id}</span>}
+                    {/* (pulsante: si apre anche da tastiera; il clic arriva alla riga) */}
+                    <button type="button" className="text-left">{nomeKit(id)}</button>
+                    {nomiDoppi.has(nomeKit(id)) && <span className="ml-1.5 font-mono text-[10px] font-normal break-all text-slate-500">{id}</span>}
                   </td>
-                  <td className="px-1 py-0.5"><Tipo id={id} /></td>
-                  <td className="max-w-[420px] truncate px-1 py-0.5 text-slate-300" title={cosaFa(id)}>{cosaFa(id)}</td>
-                  <td className="px-1 py-0.5 text-right font-mono text-slate-300">{def.requiredFragments ? formatInt(def.requiredFragments) : "—"}</td>
-                  <td className="px-1 py-0.5 text-slate-300">
+                  <td className="px-1 py-0.5">{tipoKit(id)}</td>
+                  <td className="hidden w-[42%] max-w-0 truncate px-1 py-0.5 text-slate-300 md:table-cell" title={cosaFa(id)}>{cosaFa(id)}</td>
+                  <td className="hidden px-1 py-0.5 text-right font-mono text-slate-300 sm:table-cell">{def.requiredFragments ? formatInt(def.requiredFragments) : "—"}</td>
+                  <td className="hidden px-1 py-0.5 text-slate-300 sm:table-cell">
                     {prod.length ? L("kcNEdifici", prod.length)
                       : indice.daSelezione(id) ? <span className="text-slate-400">{L("kcViaSelezione")}</span>
                       : <span className="italic text-slate-500">{L("kcSoloEventi")}</span>}
@@ -457,7 +474,7 @@ export default function CatalogoKit({ uiLang, kit, prodotti, nomeEdificio, nomeK
       </div>
 
       {/* dettaglio o scheda dell'edificio */}
-      <aside className="sticky top-[calc(var(--alt-testata,140px)+8px)] max-h-[calc(100vh-var(--alt-testata,140px)-16px)] w-[440px] shrink-0 self-start overflow-y-auto rounded border border-slate-700 bg-slate-900/60 p-3 text-[13px]">
+      <aside ref={rifDettaglio} className="sticky top-[var(--alt-testata,140px)] z-10 max-h-[45vh] w-full shrink-0 overflow-y-auto rounded border border-slate-700 bg-slate-900 p-3 text-[13px] lg:top-[calc(var(--alt-testata,140px)+8px)] lg:z-auto lg:max-h-[calc(100vh-var(--alt-testata,140px)-16px)] lg:w-[360px] lg:self-start lg:bg-slate-900/60 xl:w-[440px]">
         <label className="block">
           <span className="text-[11px] font-bold uppercase tracking-wide text-slate-400">{L("kcCercaEdificio")}</span>
           <input type="search" list="kc-edifici" value={testoEdificio} placeholder={L("kcCercaEdificioPh")}
@@ -479,8 +496,8 @@ export default function CatalogoKit({ uiLang, kit, prodotti, nomeEdificio, nomeK
               className="float-right rounded p-0.5 text-slate-500 hover:bg-slate-800 hover:text-slate-100"><X size={16} /></button>
           )}
           {!scelta && <div className="text-slate-400">{L("kcSuggerimento")}</div>}
-          {scelta?.tipo === "kit" && <DettaglioKit id={scelta.id} />}
-          {scelta?.tipo === "edificio" && <SchedaEdificio id={scelta.id} />}
+          {scelta?.tipo === "kit" && dettaglioKit(scelta.id)}
+          {scelta?.tipo === "edificio" && schedaEdificio(scelta.id)}
         </div>
       </aside>
     </div>

@@ -75,7 +75,8 @@ export default function PannelloBackup({ uiLang, modo, versioneApp, onChiudi }: 
     const a = document.createElement("a");
     a.href = url; a.download = nome;
     document.body.appendChild(a); a.click(); document.body.removeChild(a);
-    URL.revokeObjectURL(url);
+    // non subito: alcuni browser leggono il file dopo il clic e il download falliva
+    setTimeout(() => URL.revokeObjectURL(url), 10_000);
     setSalvato(nome);
   };
 
@@ -129,9 +130,9 @@ export default function PannelloBackup({ uiLang, modo, versioneApp, onChiudi }: 
       ) : (
         <>
           <p className="mb-3 text-slate-400">{L("r2BkRipIntro")}</p>
-          <label className={`${neutro} mb-3 cursor-pointer`}>
+          <label className={`${neutro} relative mb-3 cursor-pointer focus-within:ring-1 focus-within:ring-sky-400`}>
             <FileUp size={14} aria-hidden="true" /> {L(file ? "r2BkRipAltroFile" : "r2BkRipScegli")}
-            <input type="file" accept=".json,application/json" className="hidden"
+            <input type="file" accept=".json,application/json" className="sr-only"
               onChange={e => { const f = e.currentTarget.files?.[0]; if (f) scegli(f); e.currentTarget.value = ""; }} />
           </label>
 

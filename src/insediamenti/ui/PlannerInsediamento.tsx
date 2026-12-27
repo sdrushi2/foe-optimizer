@@ -28,7 +28,7 @@ import { useLavoroAperto } from "../../utils/lavoroAperto";
 // file): Wand2 è importata da lucide-react per riusare l'IDENTICA immagine della
 // bacchetta magica mostrata come CTA in App.tsx (tab Città/Inventario, "Nessuna città
 // importata...") nella guida rapida in fondo al planner — stesso font/stile, stessa icona.
-import type { RibbonGroup } from "../../ui/ribbon/Ribbon";
+import type { RibbonGroup } from "../../ui/Ribbon";
 import { iconaBeniCulturali, iconaDiplomazia, iconaResidenziali } from "./icone";
 import { t, type UiLang } from "../../data/ui-strings";
 import { diplomaziaDisposizione } from "../motori/diplomazia";

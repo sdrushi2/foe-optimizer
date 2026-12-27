@@ -34,6 +34,7 @@ import type { AlleatoMilitare } from "../utils/militariCitta";
 import { campiConBonus, iqConBonus, spedConBonus } from "../utils/militariCitta";
 import { MM_ERE_BLOCCATE_KEY, MM_PARAMETRI_KEY } from "../utils/storage";
 import { inUnSet } from "../data/setEdifici";
+import { useLavoroAperto } from "../utils/lavoroAperto";
 import { chiaveAggiunto, chiaveInv } from "./massimizza";
 
 /** (08/12/2026) Identità di una soluzione (copie tolte e messe per indice): evidenzia quella scelta. */
@@ -187,6 +188,7 @@ export default function PannelloTps({ citta, m, candidati, uso, setUso, bersagli
   // ── MASSIMIZZA TUTTO: worker che cercano tolti/messi con la Differenza PF + beni più alta
   const [soluzioni, setSoluzioni] = useState<SoluzioneTutto[]>([]);
   const [cercando, setCercando] = useState(false);
+  useLavoroAperto("massimizza", cercando || soluzioni.length > 0);
   // (05/12/2026, utente) tutti i parametri del pannello si ricordano (letti una volta al montaggio)
   const [par0] = useState(leggiParametri);
   /** Anche gli edifici limitati dell'inventario (spento: rendono solo finché non scadono) */

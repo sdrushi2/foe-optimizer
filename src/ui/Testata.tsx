@@ -12,7 +12,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Anchor, BookOpen, Building2, Check, Database, Map as MapIcon, Package, Settings, Swords, Users, Wand2, X, type LucideIcon } from "lucide-react";
 import { BOOKMARKLET_JS } from "../data/bookmarklet";
-import Ribbon, { type RibbonGroup } from "./ribbon/Ribbon";
+import Ribbon, { type RibbonGroup } from "./Ribbon";
 import { t, type UiLang } from "../data/ui-strings";
 import SelettoreCitta, { type VoceCitta } from "./SelettoreCitta";
 import SelettoreLingua from "./SelettoreLingua";
@@ -100,7 +100,6 @@ export default function Testata({ scheda, onScheda, spente, citta, cittaAttiva, 
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
-  useLayoutEffect(() => { setCompatta(s => ({ livello: 0, giro: s.giro + 1 })); }, [nomeCitta, uiLang]);
   useLayoutEffect(() => {
     const el = rifRiga.current;
     if (el && livello < MAX_LIVELLO && el.scrollWidth > el.clientWidth + 1) setCompatta(s => ({ ...s, livello: s.livello + 1 }));
@@ -110,8 +109,9 @@ export default function Testata({ scheda, onScheda, spente, citta, cittaAttiva, 
   // funzionare: non si disegnano (utils/dispositivo.ts). Tornano se il ponte risponde.
   const ponte = usePonte();
   const conBacchetta = !senzaEstensioni || ponte.presente;
-  // se compaiono o spariscono, la riga va ricompattata da capo
-  useLayoutEffect(() => { setCompatta(s => ({ livello: 0, giro: s.giro + 1 })); }, [conBacchetta]);
+  // la riga va ricompattata da capo quando cambia la lunghezza di qualcosa: nome della città,
+  // bacchetta e indicatore che compaiono, scritta del ponte (OFF / LIVE / PAUSA)
+  useLayoutEffect(() => { setCompatta(s => ({ livello: 0, giro: s.giro + 1 })); }, [nomeCitta, uiLang, conBacchetta, ponte.presente, ponte.pausa]);
   const soloIcone = livello >= 3;
 
   return (
@@ -158,7 +158,7 @@ export default function Testata({ scheda, onScheda, spente, citta, cittaAttiva, 
           const nome = t(chiave, uiLang) as string;
           return (
             <button key={id} type="button" disabled={!!motivo} onClick={() => onScheda(id)}
-              title={motivo ?? (soloIcone ? nome : "")} aria-label={nome}
+              title={motivo ?? (soloIcone ? nome : "")} aria-label={nome} aria-current={sel ? "page" : undefined}
               className={`flex h-8 shrink-0 items-center gap-1.5 rounded-t-md border border-b-0 ${soloIcone ? "px-2" : stretta ? "px-2 text-[11px]" : "px-3"} disabled:cursor-not-allowed disabled:opacity-35 ${
                 sel ? "relative border-slate-700 bg-slate-950 text-slate-50" : "border-transparent text-slate-400 hover:text-slate-200"
               }`}>
@@ -176,9 +176,9 @@ export default function Testata({ scheda, onScheda, spente, citta, cittaAttiva, 
       </div>
       <Ribbon groups={gruppi} />
       {avviso && (
-        <div role="status" className={`fixed right-4 bottom-4 z-[70] flex max-w-md items-center gap-2 rounded-lg border px-3 py-2 text-[13px] shadow-xl ${avvisoErrore ? "border-red-500 bg-red-950 text-red-100" : "border-emerald-600 bg-emerald-950 text-emerald-100"}`}>
+        <div role={avvisoErrore ? "alert" : "status"} className={`fixed right-4 bottom-4 z-[70] flex max-w-md items-center gap-2 rounded-lg border px-3 py-2 text-[13px] shadow-xl ${avvisoErrore ? "border-red-500 bg-red-950 text-red-100" : "border-emerald-600 bg-emerald-950 text-emerald-100"}`}>
           {avvisoErrore ? <X size={15} className="shrink-0 text-red-400" aria-hidden="true" /> : <Check size={15} className="text-emerald-400" aria-hidden="true" />}{avviso}
-          <button type="button" onClick={onChiudiAvviso} aria-label="OK" className={`ml-1 rounded p-0.5 ${avvisoErrore ? "text-red-300 hover:bg-red-900" : "text-emerald-300 hover:bg-emerald-900"}`}><X size={13} /></button>
+          <button type="button" onClick={onChiudiAvviso} aria-label={t("closeAriaLabel", uiLang)} className={`ml-1 rounded p-0.5 ${avvisoErrore ? "text-red-300 hover:bg-red-900" : "text-emerald-300 hover:bg-emerald-900"}`}><X size={13} /></button>
         </div>
       )}
     </div>

@@ -23,6 +23,7 @@ import { linkStoreChrome, linkStoreFirefox } from "../data/ponte";
 import type { TipoCitta } from "../data/citta";
 import { LIMITE_STORAGE, occupazioneStorage } from "../utils/storage";
 import { senzaEstensioni } from "../utils/dispositivo";
+import { useChiudiFuori } from "./useChiudiFuori";
 
 export interface VoceCitta { id: string; nome: string; tipo: TipoCitta; avatar?: string | null;
   /** 2.0: città "ridotta" importata da un file JSON (sezione a parte nel menu). */
@@ -93,8 +94,9 @@ function BarraSpazio({ citta, uiLang }: { citta: VoceCitta[]; uiLang: UiLang }) 
           }))}
         </div>
         {sopra && (
-          <div className="pointer-events-none absolute bottom-full mb-1.5 -translate-x-1/2 whitespace-nowrap rounded border border-slate-600 bg-slate-950 px-1.5 py-0.5 text-[11px] text-slate-200 shadow-lg"
-            style={{ left: Math.min(Math.max(sopra.x, 70), 196) }}>
+          <div className="pointer-events-none absolute bottom-full mb-1.5 max-w-full -translate-x-1/2 truncate rounded border border-slate-600 bg-slate-950 px-1.5 py-0.5 text-[11px] text-slate-200 shadow-lg"
+            // (nome lungo: al centro, altrimenti uscirebbe dal menu)
+            style={{ left: sopra.c.nome.length > 14 ? "50%" : Math.min(Math.max(sopra.x, 70), 196) }}>
             {sopra.c.nome} · {Math.round(sopra.n / 1024).toLocaleString(loc)} KB · {pct(sopra.n, 1)}%
           </div>
         )}
@@ -140,26 +142,14 @@ export default function SelettoreCitta({ citta, attiva, onSeleziona, onElimina, 
   const rifPulsante = useRef<HTMLButtonElement>(null);
   const corrente = citta.find(c => c.id === attiva);
 
-  useEffect(() => {
-    if (!menu) return;
-    // Il clic sul pulsante stesso non conta come "fuori": lo gestisce apri()
-    // (che chiude il menu se è aperto). Prima il mousedown lo chiudeva e il
-    // click subito dopo lo riapriva: il menu sembrava non chiudersi mai.
-    const fuori = (e: MouseEvent) => {
-      const n = e.target as Node;
-      if (rifMenu.current?.contains(n) || rifPulsante.current?.contains(n)) return;
-      setMenu(null); setDaEliminare(null); setEliminaTutte(false);
-    };
-    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") { setMenu(null); setDaEliminare(null); setEliminaTutte(false); } };
-    const tm = setTimeout(() => document.addEventListener("mousedown", fuori));
-    document.addEventListener("keydown", esc);
-    return () => { clearTimeout(tm); document.removeEventListener("mousedown", fuori); document.removeEventListener("keydown", esc); };
-  }, [menu]);
+  useChiudiFuori(!!menu, [rifMenu, rifPulsante], () => { setMenu(null); setDaEliminare(null); setEliminaTutte(false); });
 
   const inModifica = nuovoNome !== null;
   useEffect(() => { if (inModifica) rifCampo.current?.select(); }, [inModifica]);
+  // (27/12/2026) togliendo il campo il browser manda anche "blur": con Esc il nome veniva salvato lo stesso
+  const annullato = useRef(false);
   const salva = () => {
-    if (nuovoNome === null) return;
+    if (nuovoNome === null || annullato.current) return;
     const n = nuovoNome.trim();
     if (corrente && n && n !== corrente.nome) onRinomina(corrente.id, n);
     setNuovoNome(null);
@@ -182,7 +172,8 @@ export default function SelettoreCitta({ citta, attiva, onSeleziona, onElimina, 
       <div key={c.id} className={`group flex cursor-pointer items-center gap-1.5 rounded-md px-2 py-1.5 ${c.id === attiva ? "bg-sky-950/70 text-slate-50" : "text-slate-200 hover:bg-slate-800"}`}
         onClick={() => { onSeleziona(c.id); setMenu(null); }}>
         <Miniatura c={c} />
-        <span className="min-w-0 flex-1 truncate">{c.nome}</span>
+        {/* (pulsante: si sceglie anche da tastiera; il clic arriva alla riga) */}
+        <button type="button" aria-current={c.id === attiva ? "true" : undefined} className="min-w-0 flex-1 truncate text-left">{c.nome}</button>
         {onEsporta && esportabileCompleta(c) && (
           <button type="button" title={t("r2ExportFull", uiLang)} aria-label={t("r2ExportFull", uiLang)}
             onClick={(e) => { e.stopPropagation(); onEsporta(c.id, true); }} className={tasto}><Package size={14} strokeWidth={1.75} /></button>
@@ -208,14 +199,15 @@ export default function SelettoreCitta({ citta, attiva, onSeleziona, onElimina, 
           <Miniatura c={{ ...corrente, avatar: corrente.avatar ?? avatar }} />
           <input ref={rifCampo} value={nuovoNome} maxLength={60} aria-label={t("r2RenameCity", uiLang)}
             onInput={(e) => setNuovoNome((e.target as HTMLInputElement).value)}
-            onKeyDown={(e) => { if (e.key === "Enter") salva(); else if (e.key === "Escape") setNuovoNome(null); }}
+            onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); else if (e.key === "Escape") { annullato.current = true; setNuovoNome(null); } }}
             onBlur={salva}
             style={{ width: `${Math.max(6, nuovoNome.length + 1)}ch` }}
             className="min-w-0 bg-transparent text-slate-50 outline-none" />
         </div>
       ) : (
       <button ref={rifPulsante} type="button" onClick={(e) => apri(e as unknown as MouseEvent)}
-        onDoubleClick={() => { if (!corrente) return; setMenu(null); setDaEliminare(null); setNuovoNome(corrente.nome); }}
+        onDoubleClick={() => { if (!corrente) return; setMenu(null); setDaEliminare(null); annullato.current = false; setNuovoNome(corrente.nome); }}
+        aria-expanded={!!menu}
         title={corrente ? `${corrente.nome}\n${t("r2RenameCityHint", uiLang)}` : t("r2NoCity", uiLang)}
         style={{ maxWidth: maxW }}
         // Stesso aspetto della scheda selezionata (bordo sopra e ai lati,
@@ -228,8 +220,8 @@ export default function SelettoreCitta({ citta, attiva, onSeleziona, onElimina, 
       </button>
       )}
       {menu && (
-        <div ref={rifMenu} style={{ left: menu.left, top: menu.top }}
-          className={`fixed z-[60] w-[280px] rounded-lg border border-slate-700 bg-slate-900 p-1.5 text-[12px] whitespace-normal shadow-xl ${citta.length > 0 ? "md:w-[540px]" : ""}`}>
+        <div ref={rifMenu} style={{ left: menu.left, top: menu.top, maxHeight: `calc(100dvh - ${menu.top + 8}px)` }}
+          className={`fixed z-[60] w-[280px] overflow-x-hidden overflow-y-auto overscroll-contain rounded-lg border border-slate-700 bg-slate-900 p-1.5 text-[12px] whitespace-normal shadow-xl ${citta.length > 0 ? "md:w-[540px]" : ""}`}>
           {eliminaTutte ? (
             <div className="p-1.5">
               <div className="mb-1.5 flex items-center gap-1.5 font-semibold text-red-400"><AlertTriangle size={14} />{t("r2DeleteAllAsk", uiLang)}</div>
@@ -243,7 +235,7 @@ export default function SelettoreCitta({ citta, attiva, onSeleziona, onElimina, 
           ) : daEliminare ? (
             <div className="p-1.5">
               <div className="mb-1.5 flex items-center gap-1.5 font-semibold text-red-400"><AlertTriangle size={14} />{t("r2DeleteAsk", uiLang, daEliminare.nome)}</div>
-              <div className="mb-2.5 text-slate-400">{t(daEliminare.tipo === "mia" ? "r2DeleteMine" : "r2DeleteVisited", uiLang)}</div>
+              <div className="mb-2.5 text-slate-400">{t(daEliminare.daJson ? "r2DeleteJson" : daEliminare.tipo === "mia" ? "r2DeleteMine" : "r2DeleteVisited", uiLang)}</div>
               <div className="flex justify-end gap-1.5">
                 <button type="button" onClick={() => setDaEliminare(null)} className="rounded-md border border-slate-700 px-2.5 py-1 text-slate-200 hover:bg-slate-800">{t("r2Cancel", uiLang)}</button>
                 <button type="button" onClick={() => { onElimina(daEliminare.id); setDaEliminare(null); setMenu(null); }}

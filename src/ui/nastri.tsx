@@ -1,25 +1,20 @@
 // ─────────────────────────────────────────────────────────────────────────────
 //  ui/nastri.tsx — Gruppi del nastro per ogni scheda (FoE Optimizer 2.0)
 //
-//  Si completa scheda per scheda; finché una scheda non ha il suo nastro
-//  completo, i comandi mancanti restano nelle vecchie barre sotto.
-//  Fatto: Database (Catalogo, Ricerca, Filtri, Visualizza), Città (Importa,
-//  Ricerca, Filtri, Visualizza, Statistiche, Nascondi, Strumenti), Inventario
-//  (Importa, Ricerca, Filtri, Visualizza, Strumenti), catalogo Alleati del
-//  Database e scheda Alleati (Filtri Militari/Scienza, Visualizza rarità,
-//  Analisi); gruppo "Opzioni" della tabella (Somma statistiche, Export) in tutte le tabelle;
-//  Opzioni (Pesi).
+//  `gruppiScheda` costruisce i gruppi di ogni scheda e di ogni catalogo del
+//  Database; Planner e Insediamenti aggiungono i loro (`planner.gruppi`,
+//  `insediamenti.gruppi`). Disegno e compattazione: Ribbon.tsx.
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { BookOpen, Calculator, Building, Building2, ChevronsUp, Clock4, Coins, Download, Eye, FileUp, Funnel, Info, Landmark, Map as MapIcon, Moon, Package, Scale, Search, Sigma, Smile, Sun, Upload, Users, UsersRound, Wand2, ZapOff, Route, Factory, Swords, TrendingUp, Atom, LifeBuoy, Archive, Bug, PackagePlus, ArrowBigUpDash, ChartColumn, Compass, EyeOff, PencilRuler, Lightbulb, Anchor, FlaskConical, UserCheck, Puzzle, SlidersHorizontal, UserRound, Eraser, Megaphone, type LucideIcon } from "lucide-react";
 import { allies_100, iconBuildings, allies_military, allies_science, allies_slot_full, allies_token, allies_train, iconAiuto, iconAutoAge, iconFel, iconFragment, iconFragmentFrom, iconGE, iconImm, iconInventario, iconIQ, iconIQProd, iconLimitati, iconNoRush, iconPop, iconProduzioni, iconRoad, iconSpedizioni, iconBeniOro, iconSword } from "../assets/icons";
 import { iconaInsediamento } from "../insediamenti/ui/icone";
 import type { IdInsediamento } from "../insediamenti/ids";
-import { BloccoFiltri, type StatoFiltri } from "./FiltriEdifici";
+import { BloccoFiltri, sogliaEff, type StatoFiltri } from "./FiltriEdifici";
 import { BloccoRarita, type StatoAlleati } from "./FiltriAlleati";
 import { BloccoGiocatore, type DatiGiocatore } from "./InfoGiocatore";
 import { BloccoPesi, type StatoPesi } from "./PesiStatistiche";
-import type { RibbonGroup, RibbonItem } from "./ribbon/Ribbon";
+import { IconaApre, type RibbonGroup, type RibbonItem } from "./Ribbon";
 import type { Scheda } from "./Testata";
 import { t, type UiLang } from "../data/ui-strings";
 import { LIVELLI_GE } from "../data/geBonus";
@@ -116,9 +111,6 @@ type VoceTri = "nonAcc" | "autoAge" | "limitati" | "iq" | "alleati" | "frammenti
 
 interface Interruttore { attivo: boolean; cambia: () => void }
 
-/** Nastro della scheda: i gruppi della scheda e, nelle schede della città
- *  (Città, Inventario, Alleati, Planner sulla città selezionata), in testa il
- *  gruppo "Giocatore" (ui/InfoGiocatore.tsx). */
 /** Insediamenti del gioco nell'ordine del gioco: [contenuto (insediamenti.json e cartella delle
  *  icone), id del planner (null = non ancora gestito), etichetta]. */
 const INSEDIAMENTI_NASTRO: Array<[string, IdInsediamento | null, Parameters<typeof t>[0]]> = [
@@ -127,6 +119,16 @@ const INSEDIAMENTI_NASTRO: Array<[string, IdInsediamento | null, Parameters<type
   ["pirates", "pirati", "r2Pirates"],
 ];
 
+/** Nome del JSON del Planner nel pulsante: un nome di file lungo stringeva tutto il nastro. */
+const accorcia = (s: string, max = 28) => (s.length > max ? `${s.slice(0, max - 1).trimEnd()}…` : s);
+
+/** Un filtro del gruppo Filtri è attivo (Kit e Alleati hanno i loro). */
+const filtriAttivi = (f: StatoFiltri): boolean => !!f.evento || f.prodSel.size > 0 || f.prodNo.size > 0 || sogliaEff(f.effMin) !== null
+  || f.categorie.size > 0 || !!f.extra?.some(x => x.checked) || (f.era?.valore ?? null) !== null || (f.beniEra?.valore ?? null) !== null;
+
+/** Nastro della scheda: i gruppi della scheda e, nelle schede della città
+ *  (Città, Inventario, Alleati, Planner sulla città selezionata), in testa il
+ *  gruppo "Giocatore" (ui/InfoGiocatore.tsx). */
 export function costruisciNastri(scheda: Scheda, c: ContestoNastri): RibbonGroup[] {
   const gruppi = gruppiScheda(scheda, c);
   // Planner: giocatore della città selezionata o (2.0) del file JSON (App sceglie quale)
@@ -134,7 +136,7 @@ export function costruisciNastri(scheda: Scheda, c: ContestoNastri): RibbonGroup
   if (!c.giocatore || !conGiocatore) return gruppi;
   const g = c.giocatore;
   return [{ id: "giocatore", label: t("r2GrpPlayer", c.uiLang) as string, icon: UserRound, priority: 2, rows: [[
-    { kind: "custom", id: "giocatore", render: (modo) => <BloccoGiocatore g={g} modo={modo} uiLang={c.uiLang} /> },
+    { kind: "custom", id: "giocatore", testo: `${g.nome} ${g.era ?? ""}`, render: (modo, apri, aperto) => <BloccoGiocatore g={g} modo={modo} apri={apri} aperto={aperto} uiLang={c.uiLang} /> },
   ]] }, ...gruppi];
 }
 
@@ -142,13 +144,14 @@ function gruppiScheda(scheda: Scheda, c: ContestoNastri): RibbonGroup[] {
   const L = (k: Parameters<typeof t>[0]) => t(k, c.uiLang) as string;
   /** Numero in oro dopo il nome del pulsante, col separatore delle migliaia
    *  (5.924 / 5,924: l'italiano di Intl non separa i numeri di 4 cifre). */
-  const numero = (n: number | null) => (n === null ? {} : { badge: c.uiLang === "en" ? n.toLocaleString("en-US") : formatInt(n) });
+  const migliaia = (n: number) => (c.uiLang === "en" ? n.toLocaleString("en-US") : formatInt(n));
+  const numero = (n: number | null) => (n === null ? {} : { badge: migliaia(n) });
   // (2.0: niente gruppo Importa nelle schede: si importa solo con la
   // bacchetta verde della testata.)
   const campoRicerca: RibbonItem = {
     kind: "custom", id: "ricerca",
-    render: (modo) => modo === "S"
-      ? <span className="rounded-md border border-slate-700 p-1 text-slate-300" title={L("r2Search")}><Search size={14} /></span>
+    render: (modo, apri, aperto) => modo === "S"
+      ? <IconaApre icon={Search} nome={L("r2GrpSearch")} acceso={!!c.ricerca.trim()} apri={apri} aperto={aperto} />
       : (
         <label className="flex h-[22px] items-center gap-1 rounded-md border border-slate-700 bg-slate-900 px-2 text-slate-300 hover:border-slate-600 focus-within:border-sky-500">
           <Search size={13} aria-hidden="true" />
@@ -159,7 +162,7 @@ function gruppiScheda(scheda: Scheda, c: ContestoNastri): RibbonGroup[] {
   };
   // Il "?" spiega come cercare: gli alleati non hanno la ricerca per id con "\".
   const sonoAlleati = scheda === "alleati" || (scheda === "database" && c.catalogo === "alleati");
-  const ricerca: RibbonGroup = { id: "ricerca", label: L("r2GrpSearch"), icon: Search, priority: 2,
+  const ricerca: RibbonGroup = { id: "ricerca", label: L("r2GrpSearch"), icon: Search, priority: 2, acceso: !!c.ricerca.trim(),
     help: L(sonoAlleati ? "r2SearchHelpAllies" : "r2SearchHelp"), rows: [[campoRicerca]] };
   const interruttore = (k: keyof ContestoNastri["vista"], icon: LucideIcon, etichetta: Parameters<typeof t>[0], titolo?: Parameters<typeof t>[0], img?: string): RibbonItem => ({
     kind: "button", id: k, icon, ...(img ? { img } : {}), label: L(etichetta), title: titolo ? L(titolo) : undefined,
@@ -169,7 +172,7 @@ function gruppiScheda(scheda: Scheda, c: ContestoNastri): RibbonGroup[] {
   const tasto = (id: string, it: Interruttore, icon: LucideIcon, etichetta: Parameters<typeof t>[0], titolo?: Parameters<typeof t>[0], danger?: boolean): RibbonItem => ({
     kind: "button", id, icon, label: L(etichetta), title: titolo ? L(titolo) : undefined, active: it.attivo, onClick: it.cambia, danger,
   });
-  const filtri: RibbonGroup = { id: "filtri", label: L("r2GrpFilters"), icon: Funnel, priority: 3, rows: [[
+  const filtri: RibbonGroup = { id: "filtri", label: L("r2GrpFilters"), icon: Funnel, priority: 3, acceso: filtriAttivi(c.filtri), rows: [[
     { kind: "custom", id: "filtri", render: () => <BloccoFiltri s={c.filtri} /> },
   ]] };
   const vistaBase: RibbonItem[] = [
@@ -188,8 +191,9 @@ function gruppiScheda(scheda: Scheda, c: ContestoNastri): RibbonGroup[] {
   const a = c.alleati;
   // Nella scheda Alleati l'etichetta riporta quanti ne hai: "Militari (32)".
   const conta = (it: RibbonItem, n: number | undefined): RibbonItem =>
-    n === undefined || it.kind !== "button" ? it : { ...it, label: `${it.label} (${n})` };
-  const filtriAlleati: RibbonGroup = { id: "filtri-alleati", label: L("r2GrpFilters"), icon: Funnel, priority: 3, rows: [[
+    n === undefined || it.kind !== "button" ? it : { ...it, label: `${it.label} (${migliaia(n)})` };
+  const filtriAlleati: RibbonGroup = { id: "filtri-alleati", label: L("r2GrpFilters"), icon: Funnel, priority: 3,
+    acceso: !a.militari || !a.scienza || (!!a.frammenti && !a.frammenti.attivo), rows: [[
     // (icone del gioco)
     conta({ ...tasto("militari", { attivo: a.militari, cambia: a.cambiaMilitari }, Swords, "r2AllyTypeMil", "r2AllyMilTitle"), img: allies_military } as RibbonItem, a.conteggi?.militari),
     conta({ ...tasto("scienza", { attivo: a.scienza, cambia: a.cambiaScienza }, FlaskConical, "r2AllyTypeSci", "r2AllySciTitle"), img: allies_science } as RibbonItem, a.conteggi?.scienza),
@@ -203,12 +207,12 @@ function gruppiScheda(scheda: Scheda, c: ContestoNastri): RibbonGroup[] {
     { ...tasto("col-mil", c.colonneAlleati.mil, Swords, "r2AllyColMil", "r2AllyColMilTitle"), img: iconSword } as RibbonItem,
     { ...tasto("col-prod", c.colonneAlleati.prod, Package, "r2ProdDetail", "r2ProdDetailTitle"), img: iconProduzioni } as RibbonItem,
   ]] };
-  // Opzioni della tabella (2.0): Somma statistiche; nelle tabelle edifici
-  // anche Somma beni (l'Export CSV è in Strumenti).
-  // Pesi statistiche (Opzioni)
+  // Scheda Opzioni: pesi statistiche
   const pesi: RibbonGroup = { id: "pesi", label: L("r2GrpWeights"), icon: Scale, priority: 2, rows: [[
     { kind: "custom", id: "pesi", render: () => <BloccoPesi s={c.pesi} /> },
   ]] };
+  // Opzioni della tabella (2.0): Somma statistiche; quasi ovunque anche Somma
+  // beni (l'Export CSV è in Strumenti).
   const opzioniTabella: RibbonGroup = { id: "opzioni-tabella", label: L("r2GrpTableOptions"), icon: SlidersHorizontal, rows: [[
     interruttore("somme", Sigma, "r2Sums", "r2SumsTitle"),
   ]] };
@@ -217,17 +221,17 @@ function gruppiScheda(scheda: Scheda, c: ContestoNastri): RibbonGroup[] {
   const opzioniEdifici: RibbonGroup = { ...opzioniTabella, rows: [[...opzioniTabella.rows[0]!,
     interruttore("sommaBeni", Sigma, "r2SumGoods", "r2SumGoodsTitle", iconBeniOro),
   ]] };
-  const opzioniAlleati: RibbonGroup = opzioniEdifici;
   // Export CSV degli edifici selezionati (grigio senza selezione): in Strumenti (18/11/2026, prima in Opzioni).
-  const esportaSel: RibbonItem = { kind: "button", id: "esporta", icon: Download, label: c.esporta.n ? `${L("r2Export")} (${c.esporta.n})` : L("r2Export"),
+  const esportaSel: RibbonItem = { kind: "button", id: "esporta", icon: Download, label: c.esporta.n ? `${L("r2Export")} (${migliaia(c.esporta.n)})` : L("r2Export"),
     title: c.esporta.titolo, onClick: c.esporta.onClick, disabled: c.esporta.n === 0 };
-  // (22/11/2026) Calcolatore dei GE anche nei Tools di Database, Città e Inventario
   // Database › Tools › Editor (27/11/2026): l'editor della città vuoto, in una nuova scheda
   // (si carica una città con Importa JSON). noopener: non è legato al tool.
   const editorVuoto: RibbonItem = { kind: "button", id: "editor", icon: PencilRuler, label: L("r2Editor"), title: L("r2EditorTitle"),
     onClick: () => window.open("/editor.html", "_blank", "noopener") };
-  const calcGe: RibbonItem = { kind: "button", id: "calcolatore-ge", icon: Calculator, label: L("r2GbCalcShort"), title: L("r2PatronsTitle"),
-    onClick: () => window.open(c.uiLang === "it" ? "/ge/?da=app" : "/gb/?da=app", "_blank", "noopener") };
+  // Calcolatore dei GE, posti mecenate (pagina a parte come la guida: /ge/ italiano, /gb/ inglese)
+  const calcolatoreGe = (etichetta: Parameters<typeof t>[0]): RibbonItem => ({ kind: "button", id: "calcolatore-ge", icon: Calculator, label: L(etichetta), title: L("r2PatronsTitle"),
+    onClick: () => window.open(c.uiLang === "it" ? "/ge/?da=app" : "/gb/?da=app", "_blank", "noopener") });
+  const calcGe = calcolatoreGe("r2GbCalcShort");
   // Città / Inventario: anche "Bonus GE" (moltiplicativi dei GE nei valori e nell'efficienza)
   const opzioniCitta: RibbonGroup = { ...opzioniEdifici, rows: [[opzioniEdifici.rows[0]![0]!, opzioniEdifici.rows[0]![1]!,
     { kind: "button", id: "bonus-ge", icon: Landmark, img: iconGE, label: L("r2GbBonus"),
@@ -246,17 +250,20 @@ function gruppiScheda(scheda: Scheda, c: ContestoNastri): RibbonGroup[] {
       title: `${L(etichetta)}: ${L(stato === 1 ? "r2TriHidden" : stato === 2 ? "r2TriOnly" : "r2TriAll")}${spiega ? `\n${L(spiega)}` : ""}`,
     };
   };
-  const nascondiMostra = (extra: RibbonItem[] = []): RibbonGroup => ({ id: "nascondi", label: L("r2GrpHideShow"), icon: EyeOff, rows: [[
-    tri3("nonAcc", ZapOff, "r2NonRush", iconNoRush),
-    tri3("autoAge", ChevronsUp, "r2AutoAge", iconAutoAge, "r2AutoAgeTitle"),
-    tri3("limitati", Clock4, "r2Limited", iconLimitati),
-    tri3("iq", Atom, "r2HideIq", iconIQ),
-    tri3("alleati", Users, "r2HideAlly", allies_slot_full),
-    tri3("frammenti", Puzzle, "r2CatFragments", iconFragment),
-    tri3("daFrammenti", Puzzle, "r2FromFragments", iconFragmentFrom, "r2FromFragmentsTitle"),
-    tri3("strada", Route, "r2NeedsRoad", iconRoad),
-    ...extra,
-  ]] });
+  const nascondiMostra = (extra: RibbonItem[] = []): RibbonGroup => {
+    const voci = [
+      tri3("nonAcc", ZapOff, "r2NonRush", iconNoRush),
+      tri3("autoAge", ChevronsUp, "r2AutoAge", iconAutoAge, "r2AutoAgeTitle"),
+      tri3("limitati", Clock4, "r2Limited", iconLimitati),
+      tri3("iq", Atom, "r2HideIq", iconIQ),
+      tri3("alleati", Users, "r2HideAlly", allies_slot_full),
+      tri3("frammenti", Puzzle, "r2CatFragments", iconFragment),
+      tri3("daFrammenti", Puzzle, "r2FromFragments", iconFragmentFrom, "r2FromFragmentsTitle"),
+      tri3("strada", Route, "r2NeedsRoad", iconRoad),
+      ...extra,
+    ];
+    return { id: "nascondi", label: L("r2GrpHideShow"), icon: EyeOff, acceso: voci.some(v => v.kind === "button" && v.active), rows: [voci] };
+  };
   const vista = (extra: RibbonItem[] = []): RibbonGroup => ({ id: "vista", label: L("r2GrpView"), icon: Eye, rows: [[...vistaBase, ...extra]] });
 
   switch (scheda) {
@@ -265,7 +272,7 @@ function gruppiScheda(scheda: Scheda, c: ContestoNastri): RibbonGroup[] {
         { kind: "button", id: "edifici", icon: Building, img: iconBuildings, label: L("r2Buildings"), active: c.catalogo === "edifici", onClick: () => c.setCatalogo("edifici") },
         { kind: "button", id: "kit", icon: Package, img: iconFragment, label: L("kcCatalogo"), active: c.catalogo === "kit", onClick: () => c.setCatalogo("kit") },
         { kind: "button", id: "alleati", icon: Users, img: allies_100, label: L("r2AlliesCat"), active: c.catalogo === "alleati", onClick: () => c.setCatalogo("alleati") },
-        { kind: "button", id: "ge", icon: Landmark, img: iconGE, label: L("r2GreatBuildingsCat"), active: c.catalogo === "ge", onClick: () => c.setCatalogo("ge") },
+        { kind: "button", id: "ge", icon: Landmark, img: iconGE, label: L("r2GreatBuildingsCatShort"), title: L("r2GreatBuildingsCat"), active: c.catalogo === "ge", onClick: () => c.setCatalogo("ge") },
       ]] };
       if (c.catalogo === "kit") {
         // Kit: pulsanti a scelta multipla (famiglia, rarità) e origine a scelta singola
@@ -275,7 +282,8 @@ function gruppiScheda(scheda: Scheda, c: ContestoNastri): RibbonGroup[] {
             className={`px-2 py-0.5 font-bold ${attivo ? "bg-emerald-500/25 text-emerald-200" : "text-slate-400 hover:bg-slate-800"}`}>{testo}</button>
         );
         const riga = (figli: ReactNode[]) => <span className="inline-flex self-start overflow-hidden rounded-md border border-slate-700 text-[12px]" role="group">{figli}</span>;
-        const filtriKit: RibbonGroup = { id: "filtri-kit", label: L("r2GrpFilters"), icon: Funnel, priority: 2, help: L("kcFiltriHelp"), rows: [[
+        const filtriKit: RibbonGroup = { id: "filtri-kit", label: L("r2GrpFilters"), icon: Funnel, priority: 2,
+          acceso: k.famiglie.size < 2 || k.rarita.size < 5 || k.origine !== "tutti", help: L("kcFiltriHelp"), rows: [[
           { kind: "custom", id: "famiglia", render: () => riga([
             pill(k.famiglie.has("agg"), L("kcTipoAgg"), () => k.cambiaFamiglia("agg"), "agg"),
             pill(k.famiglie.has("sel"), L("kcTipoSel"), () => k.cambiaFamiglia("sel"), "sel"),
@@ -289,7 +297,7 @@ function gruppiScheda(scheda: Scheda, c: ContestoNastri): RibbonGroup[] {
         ]] };
         return [catalogo, ricerca, filtriKit];
       }
-      if (c.catalogo === "alleati") return [catalogo, ricerca, filtriAlleati, vistaAlleati, colonneAlleati, opzioniAlleati];
+      if (c.catalogo === "alleati") return [catalogo, ricerca, filtriAlleati, vistaAlleati, colonneAlleati, opzioniEdifici];
       if (c.catalogo === "ge") {
         // Grandi Edifici: livello delle statistiche (solo quelli noti del gioco)
         const livello: RibbonGroup = { id: "livello-ge", label: L("r2GrpGeLevel"), icon: ChevronsUp, priority: 2, help: L("r2GeLevelHelp"), rows: [[
@@ -322,18 +330,15 @@ function gruppiScheda(scheda: Scheda, c: ContestoNastri): RibbonGroup[] {
         // (Visualizza senza "IQ mon/mat": il catalogo dei GE non ha colonne delle Incursioni)
         // (Spedizioni e Produzioni sempre visibili, niente selezione né Export: utente, 06/11)
         return [catalogo, ricerca, livello, tier, { ...vista(), rows: [vistaBase.filter(i => i.id !== "iqProd" && i.id !== "sped" && i.id !== "dettaglioProd")] }, opzioniTabella,
-          // Calcolatore dei GE, posti mecenate (pagina a parte come la guida: /ge/ italiano, /gb/ inglese)
-          { id: "strumenti-ge", label: L("r2GrpTools"), icon: Calculator, rows: [[
-            { kind: "button", id: "mecenati", icon: Calculator, label: L("r2Patrons"), title: L("r2PatronsTitle"),
-              onClick: () => window.open(c.uiLang === "it" ? "/ge/?da=app" : "/gb/?da=app", "_blank", "noopener") },
-          ]] }];
+          { id: "strumenti-ge", label: L("r2GrpTools"), icon: Calculator, rows: [[calcolatoreGe("r2Patrons")]] }];
       }
       // Era dei valori del Database (20/11/2026) e ricerca nello stesso gruppo,
       // uno sopra l'altro (richiesta dell'utente: nastro più stretto)
       const eraDb: RibbonGroup = { id: "era-ricerca", label: L("r2GrpDbEraSearch"), icon: Search, priority: 2,
+        acceso: !!c.ricerca.trim() || c.eraDb.valore !== c.eraDb.ere[c.eraDb.ere.length - 1]?.id,
         help: `${L("r2DbEraHelp")} ${L("r2SearchHelp")}`, rows: [[
-        { kind: "custom", id: "era", render: (modo) => modo === "S"
-          ? <span className="rounded-md border border-slate-700 p-1 text-slate-300" title={L("r2GrpDbEra")}><Clock4 size={14} /></span>
+        { kind: "custom", id: "era", render: (modo, apri, aperto) => modo === "S"
+          ? <IconaApre icon={Clock4} nome={L("r2GrpDbEra")} acceso={c.eraDb.valore !== c.eraDb.ere[c.eraDb.ere.length - 1]?.id} apri={apri} aperto={aperto} />
           : (
           <span className="relative inline-flex items-center">
             <select value={c.eraDb.valore} onChange={e => c.eraDb.imposta(Number((e.target as HTMLSelectElement).value))}
@@ -387,7 +392,7 @@ function gruppiScheda(scheda: Scheda, c: ContestoNastri): RibbonGroup[] {
         calcGe,
       ]] }];
     case "alleati":
-      return [ricerca, filtriAlleati, vistaAlleati, colonneAlleati, opzioniAlleati, { id: "analisi", label: L("r2GrpAnalysis"), icon: ChartColumn, help: L("r2AnalysisHelp"), rows: [[
+      return [ricerca, filtriAlleati, vistaAlleati, colonneAlleati, opzioniEdifici, { id: "analisi", label: L("r2GrpAnalysis"), icon: ChartColumn, help: L("r2AnalysisHelp"), rows: [[
         { ...tasto("livello100", c.livello100, UserCheck, "r2Level100", "r2Level100Title"), img: allies_100 } as RibbonItem,
         { kind: "button", id: "consigliere", icon: Lightbulb, img: allies_token, label: L("r2Advisor"), ...numero(c.consigliere.gettoni),
           title: L(c.consigliere.disponibile ? "r2AdvisorTitle" : "r2AdvisorNeedWand"),
@@ -422,8 +427,8 @@ function gruppiScheda(scheda: Scheda, c: ContestoNastri): RibbonGroup[] {
         // Con un JSON caricato il pulsante ne mostra il nome anche quando si
         // guarda la città selezionata: un clic ci torna (senza riaprire il file);
         // già sul JSON, un clic ne sceglie un altro. La X solo sul JSON attivo.
-        { kind: "button", id: "json", icon: FileUp, label: p.jsonNome ?? L("r2ImportJson"),
-          active: p.sorgente === "json", title: L("r2PlJsonTitle"),
+        { kind: "button", id: "json", icon: FileUp, label: p.jsonNome ? accorcia(p.jsonNome) : L("r2ImportJson"),
+          active: p.sorgente === "json", title: p.jsonNome ? `${p.jsonNome}\n${L("r2PlJsonTitle")}` : L("r2PlJsonTitle"),
           onClick: p.jsonNome && p.sorgente !== "json" ? () => p.setSorgente("json") : p.onImportaJson,
           ...(p.jsonNome && p.sorgente === "json" ? { onClose: p.onChiudiJson, closeTitle: L("r2PlJsonClose") } : {}) },
       ]] }, ...p.gruppi];
@@ -451,8 +456,7 @@ function gruppiScheda(scheda: Scheda, c: ContestoNastri): RibbonGroup[] {
       return [
         { id: "impara", label: L("r2GrpLearn"), icon: BookOpen, rows: [[
           { kind: "button", id: "guida", icon: BookOpen, label: L("r2Guide"), onClick: () => window.open(c.uiLang === "it" ? "/guida.html" : "/guide.html", "_blank", "noopener") },
-          { kind: "button", id: "calcolatore-ge", icon: Calculator, label: L("r2GbCalc"), title: L("r2PatronsTitle"),
-            onClick: () => window.open(c.uiLang === "it" ? "/ge/?da=app" : "/gb/?da=app", "_blank", "noopener") },
+          calcolatoreGe("r2GbCalc"),
           tasto("bacchetta", c.comeImportare, Wand2, "r2ImportHow"),
           tasto("planner", c.comeUsarePlanner, MapIcon, "r2PlannerHow"),
         ]] },

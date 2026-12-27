@@ -24,6 +24,7 @@ import { computeAllyAdvice, allyEffAt100, isScienceAlly, VALOR_RESOURCE, MAX_TAR
 import type { Weights } from "../utils/calculator";
 import type { Lang } from "../data/languages";
 import { t, type UiLang } from "../data/ui-strings";
+import { formatInt } from "../utils/format";
 
 interface Props {
   owned: readonly ImportedAlly[];
@@ -57,10 +58,6 @@ interface Row {
   steps: Array<{ rank: number; step: AdvisorStep }>;
 }
 
-const fmt0 = (n: number) => n.toLocaleString(undefined, { maximumFractionDigits: 0 });
-const fmt1 = (n: number) => n.toLocaleString(undefined, { maximumFractionDigits: 1 });
-const fmt3 = (n: number) => n.toLocaleString(undefined, { maximumFractionDigits: 3 });
-
 /** Rosso (0) → giallo → verde (1), scuro per restare leggibile sul tema. */
 function heat(x: number): string {
   const h = Math.round(Math.max(0, Math.min(1, x)) * 120);
@@ -77,6 +74,11 @@ export default function AllyAdvisorPanel({
   const [sortDesc, setSortDesc] = useState(false);
   const [expanded, setExpanded] = useState<Set<string>>(() => new Set());
   const lang = uiLang as Lang;
+  // numeri nella lingua dell'app, come nel pannello delle Pergamene (prima in quella del browser)
+  const locale = uiLang === "en" ? "en-US" : "it-IT";
+  const fmt0 = (n: number) => (uiLang === "en" ? Math.round(n).toLocaleString(locale) : formatInt(Math.round(n)));
+  const fmt1 = (n: number) => n.toLocaleString(locale, { maximumFractionDigits: 1 });
+  const fmt3 = (n: number) => n.toLocaleString(locale, { maximumFractionDigits: 3 });
   const valor = resources[VALOR_RESOURCE] ?? 0;
 
   const advice = useMemo(
@@ -117,6 +119,8 @@ export default function AllyAdvisorPanel({
     const firstRank = (r: Row) => r.steps[0]?.rank ?? Number.MAX_SAFE_INTEGER;
     const arr = [...rows];
     arr.sort((a, b) => {
+      // chi non ha evoluzioni utili resta in fondo in entrambi i versi
+      if (sortKey === "priority" && !a.steps.length !== !b.steps.length) return a.steps.length ? -1 : 1;
       let c: number;
       if (sortKey === "name") c = (names.get(a.allyId) ?? "").localeCompare(names.get(b.allyId) ?? "");
       else if (sortKey === "priority") c = firstRank(a) - firstRank(b);
@@ -134,6 +138,7 @@ export default function AllyAdvisorPanel({
     else { setSortKey(k); setSortDesc(typeof k === "number"); }
   };
   const arrow = (k: SortKey) => (k === sortKey ? (sortDesc ? " ▼" : " ▲") : "");
+  const ariaSort = (k: SortKey) => (k === sortKey ? (sortDesc ? "descending" : "ascending") : undefined);
   const toggleRow = (id: string) => setExpanded(prev => {
     const next = new Set(prev);
     if (next.has(id)) next.delete(id); else next.add(id);
@@ -185,20 +190,21 @@ export default function AllyAdvisorPanel({
               <table className="w-auto border-collapse text-left">
                 <thead>
                   <tr className="text-[11px] uppercase tracking-wider text-slate-400">
-                    <th className="cursor-pointer py-1 pr-4 hover:text-slate-200" onClick={() => sortBy("name")}>
-                      {t("allyAdvisorColAlly", uiLang)}{arrow("name")}
+                    <th className="cursor-pointer py-1 pr-4 hover:text-slate-200" onClick={() => sortBy("name")} aria-sort={ariaSort("name")}>
+                      {/* (pulsanti: si ordina anche da tastiera; il clic arriva all'intestazione) */}
+                      <button type="button" className="cursor-pointer tracking-wider uppercase">{t("allyAdvisorColAlly", uiLang)}{arrow("name")}</button>
                     </th>
                     {TIERS.map(r => (
-                      <th key={r} className="cursor-pointer px-1 py-1 text-center hover:text-slate-200" onClick={() => sortBy(r)}
+                      <th key={r} className="cursor-pointer px-1 py-1 text-center hover:text-slate-200" onClick={() => sortBy(r)} aria-sort={ariaSort(r)}
                         title={t("allyMatrixSortTitle", uiLang, rarityName(r, lang))}>
-                        <span className={`inline-block w-[72px] rounded border px-1 text-center text-[11px] font-bold ${RARITY_DISPLAY[r]?.badgeOn ?? ""}`}>
+                        <button type="button" className={`inline-block w-[72px] cursor-pointer rounded border px-1 text-center text-[11px] font-bold tracking-wider uppercase ${RARITY_DISPLAY[r]?.badgeOn ?? ""}`}>
                           {RARITY_DISPLAY[r]?.label ?? r}{arrow(r)}
-                        </span>
+                        </button>
                       </th>
                     ))}
-                    <th className="cursor-pointer py-1 pl-3 hover:text-slate-200" onClick={() => sortBy("priority")}
+                    <th className="cursor-pointer py-1 pl-3 hover:text-slate-200" onClick={() => sortBy("priority")} aria-sort={ariaSort("priority")}
                       title={t("allyAdvisorSortPriorityTitle", uiLang)}>
-                      {t("allyAdvisorColNext", uiLang)}{arrow("priority")}
+                      <button type="button" className="cursor-pointer tracking-wider uppercase">{t("allyAdvisorColNext", uiLang)}{arrow("priority")}</button>
                     </th>
                   </tr>
                 </thead>

@@ -11,9 +11,10 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 import type { ReactNode } from "react";
-import { ExternalLink, Wand2, RefreshCw, Building2, Eye, Anchor, FileJson, Download, ShieldCheck, Keyboard, Plug, Puzzle } from "lucide-react";
+import { ExternalLink, Wand2, RefreshCw, Building2, Eye, Anchor, FileJson, Download, ShieldCheck, Keyboard, Plug, Puzzle, Smartphone } from "lucide-react";
 import { BOOKMARKLET_JS } from "../data/bookmarklet";
 import { t, type UiLang } from "../data/ui-strings";
+import { senzaEstensioni } from "../utils/dispositivo";
 import StorePonte from "./StorePonte";
 
 const ESTENSIONI = [
@@ -89,6 +90,12 @@ export default function PannelloImporta({ uiLang }: { uiLang: UiLang }) {
       <div>
         <div className="mb-1 font-bold uppercase tracking-wide text-slate-200">{L("r2ImportHow")}</div>
         <p className="text-slate-400">{L("r2ImpIntro")}</p>
+        {/* (27/12/2026) su telefono e tablet le due strade qui sotto non funzionano: si dice cosa usare */}
+        {senzaEstensioni && (
+          <p className="mt-2 flex gap-2 border border-sky-700/60 bg-sky-950/40 p-2 leading-relaxed text-sky-100">
+            <Smartphone size={14} className="mt-0.5 shrink-0 text-sky-300" aria-hidden="true" /> {L("r2ImpMobile")}
+          </p>
+        )}
       </div>
 
       {/* ── Il requisito dei due metodi ── */}
@@ -146,7 +153,7 @@ export default function PannelloImporta({ uiLang }: { uiLang: UiLang }) {
               <Titoletto>{L("r2ImpVideo")}</Titoletto>
               {/* due video diversi per lingua; il cambio lingua ricarica la pagina */}
               <video controls preload="none" playsInline className="block w-full max-w-[560px] border border-slate-800 bg-black"
-                poster={uiLang === "it" ? "tutorial-it.jpg" : "tutorial-eng.jpg"} title={L("r2ImpVideo")}>
+                poster={uiLang === "it" ? "/tutorial-it.jpg" : "/tutorial-eng.jpg"} title={L("r2ImpVideo")}>
                 <source src={uiLang === "it" ? "/video/tutorial-it.mp4" : "/video/tutorial-eng.mp4"} type="video/mp4" />
               </video>
               <p className="mt-1 text-[11px] text-slate-500">{L("r2ImpVideoNote")}</p>

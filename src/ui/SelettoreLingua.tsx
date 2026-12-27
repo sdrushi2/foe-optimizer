@@ -4,13 +4,14 @@
 //  Come nella 1.x (LanguageSwitch di App.tsx): un pulsante con la bandiera
 //  della lingua attiva che apre un piccolo menu con tutte le lingue. Il menu è
 //  `position: fixed`, così non lo taglia la riga delle schede (overflow
-//  hidden). Si chiude al clic fuori o con Esc.
+//  hidden). Si chiude al clic fuori o con Esc (useChiudiFuori).
 // ─────────────────────────────────────────────────────────────────────────────
 
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import type { ComponentType } from "react";
 import { ChevronDown } from "lucide-react";
 import { t, UI_LANGUAGES, type UiLang } from "../data/ui-strings";
+import { useChiudiFuori } from "./useChiudiFuori";
 
 /** Bandiera italiana (SVG, non emoji: uguale su ogni sistema). */
 function FlagIT({ size = 18 }: { size?: number }) {
@@ -51,18 +52,7 @@ export default function SelettoreLingua({ uiLang, onLingua }: { uiLang: UiLang; 
   const rifMenu = useRef<HTMLDivElement>(null);
   const Attiva = BANDIERA[uiLang];
 
-  useEffect(() => {
-    if (!pos) return;
-    const fuori = (e: MouseEvent) => {
-      const n = e.target as Node;
-      if (rifPulsante.current?.contains(n) || rifMenu.current?.contains(n)) return;
-      setPos(null);
-    };
-    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") setPos(null); };
-    document.addEventListener("mousedown", fuori);
-    document.addEventListener("keydown", esc);
-    return () => { document.removeEventListener("mousedown", fuori); document.removeEventListener("keydown", esc); };
-  }, [pos]);
+  useChiudiFuori(!!pos, [rifPulsante, rifMenu], () => setPos(null));
 
   const apri = () => {
     if (pos) { setPos(null); return; }
@@ -85,7 +75,7 @@ export default function SelettoreLingua({ uiLang, onLingua }: { uiLang: UiLang; 
             const Bandiera = BANDIERA[code];
             const attiva = code === uiLang;
             return (
-              <button key={code} type="button" onClick={() => { setPos(null); onLingua(code); }}
+              <button key={code} type="button" lang={code} aria-current={attiva ? "true" : undefined} onClick={() => { setPos(null); onLingua(code); }}
                 className={`flex w-full items-center gap-2.5 rounded-md px-2 py-1.5 text-left ${attiva ? "bg-sky-950/70 font-semibold text-slate-50" : "text-slate-200 hover:bg-slate-800"}`}>
                 <Bandiera size={18} />
                 {nativeName}
