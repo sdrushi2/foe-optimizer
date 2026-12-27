@@ -56,15 +56,12 @@ rearranges your buildings with as few roads as possible.
   browser's `localStorage`. The only third-party script is Cloudflare Web Analytics
   (visit counts)
 
-## Local development
+## Run it locally
 
 ```bash
 npm install
-npm run dev        # start the dev server
-npm run build      # production build (outputs to dist/)
-npm run typecheck  # TypeScript check, no emit
-npm run lint       # ESLint
-npm run knip       # unused files/exports/dependencies (informative)
+npm run build    # production build (outputs to dist/)
+npm run preview  # serve the build at http://localhost:4173
 ```
 
 ## Deployment
