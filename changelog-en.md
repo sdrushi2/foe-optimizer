@@ -2,26 +2,14 @@
 
 ## Version 2.060 (27/12/2026)
 ### Update
-- Phone and tablet: ribbon, filters, Kit catalog and city map are easier to use
-- A new version of the tool waits until you finish with Planner, MAXIMIZE and Settlements before reloading the page
-- Editor: Undo and Delete buttons, the map scrolls by itself while you drag, and it now works well with touch too
+- Phone and tablet: the tool is easier to use
+- Editor: Undo and Delete buttons, and it now works well with touch too
 ### Bug Fixes
 - Planner: no more overlapping buildings or buildings left without a road in some solutions
-- Settlements: solutions and jobs are always right, even after adding or removing an expansion
-- Great Building report: full-screen charts always in place and readable
-- Numbers in the tables use the English format: 1,448 and 500.1 instead of 1.448 and 500,1
-- Reset now really clears every City and Inventory filter
-- Event filters: the right buildings in every event, low levels included
-- Goods with a bonus: fixed the rounding that gave one unit too many
-- Inventory: fixed the level of the buildings you can get with your kits, too high or too low in some cases
-- Inventory: copies used for kit upgrades are no longer counted twice
-- Era change: fixed the "all buildings in the city" comparison
-- GB Calculator: choices and favourites are no longer lost when reloading the page or with two tabs open
-- Beta server cities: fixed wrong coins, supplies and goods of some buildings (re-import your city)
-- Editor: the saved JSON keeps the levels and bonuses of Great Buildings
-- Editor: asks for confirmation before losing unsaved changes
-- If the city list gets damaged in the browser storage, your cities are no longer deleted
-- If the network drops during an update, the tool keeps working offline
+- Settlements: solutions are right even after adding or removing an expansion
+- Inventory: fixed levels and copies of the buildings you can get with your kits
+- Event filters: the right buildings in every event
+- Beta server cities: fixed the production of some buildings (re-import your city)
 
 ---
 
