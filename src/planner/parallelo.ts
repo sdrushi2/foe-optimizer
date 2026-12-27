@@ -52,6 +52,7 @@ function avvia<T>(
       gestisci(m, w);
     };
     w.onerror = (e: ErrorEvent) => { chiudi(); reject(new Error(e.message || "errore nel worker dell'ottimizzatore")); };
+    w.onmessageerror = () => { chiudi(); reject(new Error("messaggio del worker non leggibile")); };
     w.postMessage(messaggio);
   });
 }
@@ -91,7 +92,9 @@ export function runCompletionParallela(problem: PlannerProblem, opts: Completion
     else if (m.tipo === "riempimento") opts.onFillActive?.(m.a as boolean);
     else if (m.tipo === "attendi") {
       const p = opts.waitResume ? opts.waitResume() : Promise.resolve(null);
-      void p.then(stato => w.postMessage({ tipo: "riprendi", stato }));
+      // (un errore nella ripresa non deve lasciare il worker fermo in pausa per sempre)
+      void p.catch((e: unknown) => { console.error("[Planner] ripresa dalla pausa:", e); return null; })
+        .then(stato => w.postMessage({ tipo: "riprendi", stato }));
     }
   }, opts.adotta);
 }

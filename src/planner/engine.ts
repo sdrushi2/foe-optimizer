@@ -1,15 +1,16 @@
 // ─────────────────────────────────────────────────────────────────────────────
-//  planner/engine.ts — Motore del Planner città (SEGNAPOSTO, ottobre 2026)
+//  planner/engine.ts — Contratto del Planner e motore di base (ottobre 2026)
 //
 //  Sempre incluso nel tool (il flag di build SHOW_PLANNER è stato tolto il 19 ottobre 2026).
 //
 //  Obiettivo finale: la disposizione della città che minimizza le strade
 //  (problema NP-hard). Questo file definisce il CONTRATTO del motore
-//  (problema → sequenza di fotogrammi animati) e un primo algoritmo semplice,
-//  "greedy con strade a costo minimo", utile solo per avere qualcosa da vedere
-//  e da misurare. Andrà sostituito/affiancato da motori veri.
+//  (problema → sequenza di fotogrammi animati) e un algoritmo semplice,
+//  "greedy con strade a costo minimo". Le disposizioni vere vengono da
+//  builder/, girandola.ts, dueCorsie.ts e completion.ts: qui si piazzano solo
+//  gli ultimi edifici rimasti (o tutto, se nessuno scenario è possibile).
 //
-//  Algoritmo segnaposto:
+//  Algoritmo:
 //   1. Municipio fermo nella sua posizione attuale: è la radice della rete
 //      stradale (le strade partono dal suo perimetro).
 //   2. Edifici che richiedono strada, dal più grande: per ogni posizione libera
@@ -20,8 +21,8 @@
 //      strada rimanenti (altrimenti il greedy murava il municipio al primo giro
 //      e lasciava fuori metà degli edifici). Poi si "scava" il percorso.
 //   3. Edifici senza strada, dal più grande: primo posto libero.
-//  Limiti noti: strade sempre 1×1 (anche per chi chiede la 2×2), nessuna
-//  ottimizzazione globale, nessun backtracking.
+//  Limiti noti: strade sempre 1×1 (gli edifici a due corsie restano non
+//  piazzati, ci pensa dueCorsie.ts), nessuna ottimizzazione globale, nessun backtracking.
 // ─────────────────────────────────────────────────────────────────────────────
 
 import type { CityMapBuilding } from "../data/cityMap";
@@ -343,7 +344,9 @@ export async function runPlaceholderPlanner(problem: PlannerProblem, opts: RunOp
 
   const byAreaDesc = (a: PlannerBuilding, b: PlannerBuilding) => b.w * b.h - a.w * a.h;
   const pending = problem.buildings.filter(b => !b.isTownhall && !placements.has(b.id));
-  const withRoad = phase === "noroad" ? [] : pending.filter(b => b.roadLevel > 0).sort(byAreaDesc);
+  // (a due corsie: qui si scavano solo strade a una corsia, che non li collegano. Restano non piazzati)
+  const withRoad = phase === "noroad" ? [] : pending.filter(b => b.roadLevel === 1).sort(byAreaDesc);
+  if (phase !== "noroad") for (const b of pending) if (b.roadLevel >= 2) unplaced.push(b.id);
   const noRoad = phase === "road" ? [] : pending.filter(b => b.roadLevel === 0).sort(byAreaDesc);
   // Fase "solo senza strada": gli edifici con strada ancora fuori restano non piazzati.
   if (phase === "noroad") for (const b of pending) if (b.roadLevel > 0) unplaced.push(b.id);

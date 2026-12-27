@@ -5,6 +5,7 @@
 - Telefono e tablet: nastro, filtri, catalogo Kit e mappa della città più comodi da usare
 - Una nuova versione del tool aspetta che tu finisca con Planner, MASSIMIZZA e Insediamenti prima di ricaricare la pagina
 ### Correzioni
+- Planner: niente più edifici sovrapposti o rimasti senza strada in alcune soluzioni
 - Report dei Grandi Edifici: grafici a schermo intero sempre al loro posto e leggibili
 - Azzera toglie davvero tutti i filtri di Città e Inventario
 - Se l'elenco delle città si rovina nella memoria del browser, le città non vengono più cancellate

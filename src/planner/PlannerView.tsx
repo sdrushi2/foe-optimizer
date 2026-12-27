@@ -140,7 +140,6 @@ const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 /** Velocità fissa: massima (nessuna pausa tra i fotogrammi). */
 const delayMs = 0;
 
-/** Edifici con strada non collegati alla rete del municipio (bordo rosso in pausa). */
 /** Specchio vietato dalle catene: il blocco si sposta rigido (gli anelli
  *  restano dal lato giusto, il gioco non li accetta specchiati), ma la sua
  *  zona di strada (l'inizio) finirebbe dal lato opposto della strada
@@ -705,8 +704,11 @@ export default function PlannerView({ cityMapBuildings: cittaProfilo, cityMapUnl
   const eseguiVariante = async (sc: Scenario) => {
     const { id } = sc;
     let v = sc.v;
-    const fermato = () => stopRef.current || eliminatiRef.current.has(id);
     const gen = genRef.current;
+    /** (27/12/2026) corsa superata da un Reset o da un'altra Ottimizza: `stopRef` torna falso con la corsa
+     *  nuova, e quella vecchia (ferma ad aspettare un worker) ripartiva di nascosto. */
+    const superata = () => gen !== genRef.current;
+    const fermato = () => stopRef.current || superata() || eliminatiRef.current.has(id);
     const setF = (f0: PlannerFrame) => {
       if (gen !== genRef.current || annullaRef.current[id] || rifaiRef.current[id]) return;
       const f: PlannerFrame = f0.due ? f0 : { ...f0, due: dueRef.current[id] };
@@ -721,9 +723,9 @@ export default function PlannerView({ cityMapBuildings: cittaProfilo, cityMapUnl
       delayMs, onFrame: setF, shouldStop: () => fermato() || annullaRef.current[id] || !!rifaiRef.current[id],
       riposo: () => riposoRef.current,
       shouldFinishSearch: () => finishRef.current,
-      onSearchActive: (a: boolean) => setSearching(s => ({ ...s, [id]: a })),
+      onSearchActive: (a: boolean) => { if (!superata()) setSearching(s => ({ ...s, [id]: a })); },
       shouldStopFill: () => stopFillRef.current,
-      onFillActive: (a: boolean) => setFilling(s => ({ ...s, [id]: a })),
+      onFillActive: (a: boolean) => { if (!superata()) setFilling(s => ({ ...s, [id]: a })); },
       isPaused: () => pausedRef.current,
       waitResume: () => new Promise<StatoManuale | null>(res => {
         // ripresa già avvenuta, oppure "Annulla completamento": quel pulsante mette
@@ -733,7 +735,7 @@ export default function PlannerView({ cityMapBuildings: cittaProfilo, cityMapUnl
         if (fermato() || !pausedRef.current || annullaRef.current[id] || rifaiRef.current[id]) { res(null); return; }
         resumeRef.current[id] = res;
       }),
-      onPaused: (p: boolean) => { inPausaRef.current = { ...inPausaRef.current, [id]: p }; setInPausa(s => ({ ...s, [id]: p })); },
+      onPaused: (p: boolean) => { if (superata()) return; inPausaRef.current = { ...inPausaRef.current, [id]: p }; setInPausa(s => ({ ...s, [id]: p })); },
     };
     /** Ricerca + completamento; se il completamento viene annullato si
      *  riparte (ricerca in pausa) dalla disposizione di prima di COMPLETA. */
@@ -775,7 +777,7 @@ export default function PlannerView({ cityMapBuildings: cittaProfilo, cityMapUnl
           for (let i = 1; i < semiRef.current; i++) avviaAiutante(i, g, da);
         };
         // core liberati (scenario eliminato, potenza alzata): altre aiutanti dalla disposizione attuale
-        rinforziRef.current[id] = () => {
+        const rinforza = rinforziRef.current[id] = () => {
           if (basta() || pausedRef.current) return;
           const f = principale, da = f ? { placements: f.placements, roads: f.roads, ...(f.due ? { blocchi: f.due } : {}) } : undefined;
           for (let i = 1; i < semiRef.current; i++) if (!aiuti.some(a => a.vivo && a.i === i)) avviaAiutante(i, corsa, da);
@@ -824,8 +826,9 @@ export default function PlannerView({ cityMapBuildings: cittaProfilo, cityMapUnl
           });
         } finally {
           chiusa = true;
-          delete rinforziRef.current[id];
+          if (rinforziRef.current[id] === rinforza) delete rinforziRef.current[id];
         }
+        if (superata()) return; // i comandi in attesa sono della corsa nuova
         // catene rimontate nell'editor con un altro numero di anelli: si riparte
         // (in pausa) col problema nuovo dalla disposizione modificata
         const rifai = rifaiRef.current[id];
@@ -889,7 +892,7 @@ export default function PlannerView({ cityMapBuildings: cittaProfilo, cityMapUnl
         ? (impostaFase(id, { k: "plannerPhaseTwoLane" }), nucleiParallela(problem, base, { fissi, max: 3, ...(raccordo ? { raccordo } : {}), ...(bracci ? { bracci } : {}) }))
         : [];
     const pettineSeServe = async (nuclei: Nucleo[], base: { placements: ReadonlyMap<string, { x: number; y: number }>; roads: ReadonlySet<string> }): Promise<Nucleo[]> => {
-      if (!problem.buildings.some(richiedeDueCorsie)) return [];
+      if (fermato() || !problem.buildings.some(richiedeDueCorsie)) return [];
       if (nuclei.length && Math.min(...nuclei.map(n => n.fuori)) === 0) return [];
       const th = problem.buildings.find(b => b.isTownhall);
       const p = th ? base.placements.get(th.id) : undefined;
@@ -931,7 +934,7 @@ export default function PlannerView({ cityMapBuildings: cittaProfilo, cityMapUnl
         // e gli edifici senza strada restano dove sono, se il posto è ancora libero
         posizioniSenzaStrada: pa.buildings.filter(b => !b.isTownhall && b.roadLevel <= 0 && !eNuovo(b.id)).map(b => [b.id, { x: b.origX, y: b.origY }] as const),
       }, st);
-      setSearching(s => ({ ...s, [id]: false }));
+      if (!superata()) setSearching(s => ({ ...s, [id]: false }));
       return;
     }
     if (!v) {
@@ -987,7 +990,7 @@ export default function PlannerView({ cityMapBuildings: cittaProfilo, cityMapUnl
       }
       conNucleo(nucleo);
       await corri(opz(nucleo));
-      setSearching(s => ({ ...s, [id]: false }));
+      if (!superata()) setSearching(s => ({ ...s, [id]: false }));
       return;
     }
     // Partenze candidate: con o senza margine vietato dal bordo (sc.alt) e,
@@ -1036,14 +1039,14 @@ export default function PlannerView({ cityMapBuildings: cittaProfilo, cityMapUnl
     }
     const o = opzB(scelto);
     await corri({ ...o, initial: { placements: new Map(o.initial.placements), roads: new Set(o.initial.roads) } });
-    setSearching(s => ({ ...s, [id]: false }));
+    if (!superata()) setSearching(s => ({ ...s, [id]: false }));
   };
 
   /** (04/12/2026, bug dell'utente) numero della corsa: solo l'ultima rimette `running` a falso. */
   const corsaRef = useRef(0);
   const start = async () => {
     const miaCorsa = ++corsaRef.current;
-    genRef.current++;
+    const genCorsa = ++genRef.current;
     stopRef.current = false;
     finishRef.current = false;
     setCompletando(false);
@@ -1061,6 +1064,7 @@ export default function PlannerView({ cityMapBuildings: cittaProfilo, cityMapUnl
     let out = outcome;
     if (out === undefined) {
       await sleep(30); // lascia disegnare lo stato "in esecuzione" (il builder è sincrono)
+      if (genCorsa !== genRef.current) return; // città cambiata nel frattempo
       const os = runBuilder(problem);
       // stessa costruzione senza le distanze dal bordo vietate (Passo 7): se la
       // partenza cambia, all'avvio dello scenario si sceglie la migliore
@@ -1086,13 +1090,13 @@ export default function PlannerView({ cityMapBuildings: cittaProfilo, cityMapUnl
       const c = carico(out.length, potenzaRef.current);
       semiRef.current = c.semi; riposoRef.current = c.riposo;
       // Tutti gli scenari procedono in parallelo (si alternano a ogni pausa).
-      const genCorsa = genRef.current;
       // (a fine corsa nessun messaggio di fase resta acceso)
       const esiti = await Promise.allSettled(out.map(sc => eseguiVariante(sc).finally(() => { if (genCorsa === genRef.current) impostaFase(sc.id, null); })));
       esiti.forEach((e, i) => {
         if (e.status !== "rejected") return;
         const id = out![i]!.id;
         console.error(`[Planner] scenario ${id} interrotto da un errore:`, e.reason);
+        if (genCorsa !== genRef.current) return;
         setSearching(s => ({ ...s, [id]: false })); setFilling(s => ({ ...s, [id]: false })); setInPausa(s => ({ ...s, [id]: false }));
       });
     } else if (!stopRef.current) {
@@ -1144,7 +1148,6 @@ export default function PlannerView({ cityMapBuildings: cittaProfilo, cityMapUnl
   useEffect(() => {
     if (running && !paused && !completando && !anySearching && anyFilling) setCompletando(true);
   }, [running, paused, completando, anySearching, anyFilling]);
-  /** Cestino: ferma ed elimina uno scenario (resta almeno uno). */
   /** Potenza della CPU: ricalcola ricerche e pause; si applica subito alla corsa in atto. */
   const setPotenza = (p: Potenza) => {
     setPotenzaS(p);
@@ -1156,6 +1159,7 @@ export default function PlannerView({ cityMapBuildings: cittaProfilo, cityMapUnl
     semiRef.current = c.semi; riposoRef.current = c.riposo;
     for (const f of Object.values(rinforziRef.current)) f?.();
   };
+  /** Cestino: ferma ed elimina uno scenario (resta almeno uno). */
   const elimina = (id: VName) => {
     eliminatiRef.current = new Set([...eliminatiRef.current, id]);
     setEliminati(new Set(eliminatiRef.current));
@@ -1304,7 +1308,6 @@ export default function PlannerView({ cityMapBuildings: cittaProfilo, cityMapUnl
     const disposizione = sc?.attuale ? "attuale" : sc && !sc.raccordo ? `girandola${sc.gir ? "2" : ""}` : `raccordo${sc?.raccordo ?? 3}`;
     return `${prefissoFile(nomePerFile)}-planner-${disposizione}-${localDateStamp()}.${ext}`;
   };
-  /** Scarica la soluzione come JSON (stesso formato dell'export del pannello MAPPA). */
   /** Intestazione degli export: la città selezionata (undefined = quella impostata da App) o,
    *  per una città da JSON, giocatore, era, avatar e mondo del file. */
   const metaExport = (): MetaExport | undefined => esterna ? {
@@ -1313,7 +1316,8 @@ export default function PlannerView({ cityMapBuildings: cittaProfilo, cityMapUnl
     ...(esterna.avatar ? { avatar: esterna.avatar } : {}),
     ...(esterna.mondo ? { mondo: esterna.mondo } : {}),
   } : undefined;
-  // (07/12/2026, utente) gli spazi vuoti non si esportano: servono solo al Planner
+  /** Scarica la soluzione come JSON (stesso formato dell'export del pannello MAPPA).
+   *  (07/12/2026, utente) gli spazi vuoti non si esportano: servono solo al Planner */
   const scaricaJsonFrame = (f: PlannerFrame, n: VName) => scaricaJson(esportaCittaJson(edificiFrame(f, n).filter(b => !eSpazio(b.mapEntityId)), areeProblema(), undefined, metaExport()), nomeFile(n, "json"));
   /** Scarica la mappa come PNG, con lo stesso disegno dell'export del pannello MAPPA (renderCityMapPng). */
   /** Riquadro delle modifiche per il PNG (Planner ed editor): undefined se la
@@ -1734,7 +1738,7 @@ export default function PlannerView({ cityMapBuildings: cittaProfilo, cityMapUnl
                         <span className="flex items-center gap-0.5 text-[12px] text-slate-400" title={t("plannerMirrorTitle", uiLang)}>
                           {t("plannerMirror", uiLang)}
                           {([["⇋", "h", "plannerMirrorH"], ["⇵", "v", "plannerMirrorV"]] as const).map(([fr, asse, tit]) => (
-                            <button key={asse} type="button" title={specchioDi(n)[asse] ? t("plannerMirrorChain", uiLang) : t(tit, uiLang)}disabled={!mosseDi(f, n).specchio[asse]} onClick={() => applicaManuale(n, specchiato(f, asse, n))}
+                            <button key={asse} type="button" title={specchioDi(n)[asse] ? t("plannerMirrorChain", uiLang) : t(tit, uiLang)} disabled={!mosseDi(f, n).specchio[asse]} onClick={() => applicaManuale(n, specchiato(f, asse, n))}
                               className="rounded border border-sky-600 px-1.5 font-bold text-sky-300 hover:bg-sky-950 disabled:opacity-30">{fr}</button>
                           ))}
                         </span>

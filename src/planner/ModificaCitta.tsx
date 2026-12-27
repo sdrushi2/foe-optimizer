@@ -5,8 +5,8 @@
 //  dall'inventario (solo quelli posseduti, fino alle copie disponibili) o dal
 //  database (tutto il catalogo, con la scelta del livello). Riepilogo delle
 //  celle, elenco delle modifiche (ognuna annullabile) e avvisi. Le modifiche
-//  sono temporanee: vivono nel Planner aperto (Reset le azzera). Logica pura
-//  in modificheCitta.ts.
+//  si tolgono con "Ripristina città" (Reset non le tocca). Logica pura in
+//  modificheCitta.ts.
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { useCallback, useMemo, useState } from "react";
@@ -212,8 +212,6 @@ export default function ModificaCitta({ citta, cittaModificata, modifiche, setMo
   const popOggi = candidati.popolazioneLibera, valori = candidati.valori;
   const popDopo = useMemo(() => (popOggi === undefined || !valori ? undefined
     : popolazioneDopo(citta, modifiche, valori, popOggi, b => b.isInactive || !!scollegati?.has(b.mapEntityId))), [popOggi, valori, citta, modifiche, scollegati]);
-  /** Popolazione di una copia (colonna Pop.). */
-
   const etichettaLivello = (c: CandidatoPlanner) => (c.level ? t("plannerLevel", uiLang, c.level) : "");
   /** Edifici aggiunti per entityId (da inventario e database). */
   const aggiuntiPer = new Map<string, number>();

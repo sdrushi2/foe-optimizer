@@ -41,9 +41,9 @@ export interface CandidatoPlanner {
 }
 
 interface InfoKit { badge: "FAB" | "INV_UPGRADED"; kitsUsed: string[]; sourceId?: string; sourceLv?: number; choices?: string[] }
-/** Dati del riquadro "Kit necessari" della tab Inventario (null = chiudi). */
 /** (08/12/2026) Puzzle "Produce frammenti di:" nelle liste del Planner (App mostra il riquadro). */
 export interface InfoFrammenti { produce: (id: string) => boolean; mostra: (id: string, x: number, y: number) => void; nascondi: () => void }
+/** Dati del riquadro "Kit necessari" della tab Inventario (null = chiudi). */
 export type MostraKit = (v: ({ x: number; y: number } & Omit<InfoKit, "badge">) | null) => void;
 
 /** Famiglia del database: un edificio con tutti i suoi livelli (catena di upgrade). */

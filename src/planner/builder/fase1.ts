@@ -533,6 +533,13 @@ function passo7(ctx: Ctx, sy0: number, sy1: number, vietate: ReadonlySet<number>
     }
     return true;
   };
+  // anche municipio, strade e gli altri edifici devono restare sul terreno
+  // (città piccole o irregolari: con la mappa piena non cambia nulla)
+  const strade = [...ctx.road].map(unkey);
+  const restoDentro = (dx: number, dy: number) =>
+    land.rectInLand(ctx.th.x + dx, ctx.th.y + dy, ctx.th.width, ctx.th.length)
+    && ctx.placed.every(p => land.rectInLand(p.x + dx, p.y + dy, p.w, p.l))
+    && strade.every(([x, y]) => land.inLand(x + dx, y + dy));
   const dxValido = (dx: number, dy: number) => edificiBordo.every(p => edificioValido(p, dx, dy));
   const distMinOvest = (dx: number, dy: number) => {
     let m: number | null = null;
@@ -551,10 +558,12 @@ function passo7(ctx: Ctx, sy0: number, sy1: number, vietate: ReadonlySet<number>
       for (let dx = 0; dx >= -W; dx--) {
         if (dxValido(dx, dy)) dxDy = dx; else break;
       }
+      while (dxDy < 0 && !restoDentro(dxDy, dy)) dxDy++;
+      if (!restoDentro(dxDy, dy)) continue;
       const res = distMinOvest(dxDy, dy);
       if (res >= 3) {
         const dxC = dxDy - res;
-        if (dxValido(dxC, dy)) dxDy = dxC;
+        if (dxValido(dxC, dy) && restoDentro(dxC, dy)) dxDy = dxC;
       }
       if (best === null || dxDy < best[0] || (dxDy === best[0] && Math.abs(dy) < Math.abs(best[1]))) best = [dxDy, dy];
     }
@@ -626,6 +635,9 @@ function passo7(ctx: Ctx, sy0: number, sy1: number, vietate: ReadonlySet<number>
 // ── Biforcazione raccordo 3/4 ────────────────────────────────────────────────
 function biforcaRaccordo(ctx: Ctx, sx: number, eastMidY: number, esteso: boolean): number {
   if (!esteso) return sx;
+  // la verticale spostata di una cella deve restare sul terreno
+  for (const k of ctx.road) { const [x, y] = unkey(k); if (x === sx && y !== eastMidY && !ctx.isFree(x + 1, y) && !ctx.placed.some(p => p.kind === "fine_strada" && x + 1 >= p.x && x + 1 < p.x + p.w && y >= p.y && y < p.y + p.l)) return sx; }
+  const primaStrade = new Set(ctx.road), primaOcc = ctx.occupied.slice(), primaPos = ctx.placed.map(p => p.x);
   const [, ok] = ctx.growPath([[sx + 1, eastMidY]]);
   if (!ok) return sx;
   const vecchia: Array<[number, number]> = [];
@@ -634,10 +646,17 @@ function biforcaRaccordo(ctx: Ctx, sx: number, eastMidY: number, esteso: boolean
   for (const [x, y] of vecchia) { ctx.road.add(key(x + 1, y)); ctx.mark(x + 1, y, 1, 1); }
   const fs = ctx.placed.filter(p => p.kind === "fine_strada");
   for (const p of fs) ctx.unmark(p.x, p.y, p.w, p.l);
+  for (const [x, y] of vecchia) ctx.mark(x + 1, y, 1, 1); // (tolte se erano sotto un fine strada)
   for (const p of fs) {
     const nx = p.x + 1;
     if (ctx.freeRect(nx, p.y, p.w, p.l)) { ctx.mark(nx, p.y, p.w, p.l); p.x = nx; }
-    else ctx.mark(p.x, p.y, p.w, p.l);
+    else if (ctx.freeRect(p.x, p.y, p.w, p.l)) ctx.mark(p.x, p.y, p.w, p.l);
+    else {
+      // non può spostarsi e la strada (o l'altro fine strada) gli è finita sopra: si resta col raccordo di prima
+      ctx.road = primaStrade; ctx.occupied = primaOcc;
+      ctx.placed.forEach((q, i) => { q.x = primaPos[i]!; });
+      return sx;
+    }
   }
   return sx + 1;
 }
@@ -661,6 +680,12 @@ function passo8(ctx: Ctx): number {
   const ys: number[] = [];
   for (const k of ctx.road) { const [x, y] = unkey(k); if (x === sx) ys.push(y); }
   const top = Math.min(...ys), bot = Math.max(...ys);
+  /** La verticale prolungata di dy resta sul terreno (città piccole o irregolari). */
+  const stradaOk = (dy: number) => {
+    if (dy < 0) { for (let y = top + dy; y < top; y++) if (!land.inLand(sx, y)) return false; }
+    else for (let y = bot + 1; y <= bot + dy; y++) if (!land.inLand(sx, y)) return false;
+    return true;
+  };
 
   const trasla = (ids: string[], dir: 1 | -1): number => {
     const pezzi = ids.map(i => byId.get(i)).filter((p): p is Placed => !!p);
@@ -676,6 +701,7 @@ function passo8(ctx: Ctx): number {
       if (!colMax.has(x) || y > colMax.get(x)!) colMax.set(x, y);
     }
     const valida = (dy: number) => {
+      if (!stradaOk(dy)) return false;
       for (const [x, y] of celle) if (!land.inLand(x, y + dy)) return false;
       if (dir < 0) { for (const [x, yMin] of colMin) if (land.dist(x, yMin + dy - 1, 0, -1) === 1) return false; }
       else { for (const [x, yMax] of colMax) if (land.dist(x, yMax + dy + 1, 0, 1) === 1) return false; }
@@ -1170,7 +1196,19 @@ export function runFase1(data: BuilderInput, opts: Fase1Options = {}): Fase1Resu
   const thW = muni ? muni.width : 6, thL = muni ? muni.length : 7;
   if (thW > g.W || thL > g.H) return null;
   const th: TownHall = { width: thW, length: thL, x: g.x0 + Math.floor((g.W - thW) / 2), y: g.y0 + Math.floor((g.H - thL) / 2) };
-  const ctx = new Ctx(g, new LandTables(g), th, b1);
+  const land = new LandTables(g);
+  if (!land.rectInLand(th.x, th.y, thW, thL)) {
+    // il centro del riquadro non è tutto terreno: la posizione valida più vicina
+    let mig: { x: number; y: number; d: number } | null = null;
+    for (let y = g.y0; y + thL <= g.y0 + g.H; y++) for (let x = g.x0; x + thW <= g.x0 + g.W; x++) {
+      if (!land.rectInLand(x, y, thW, thL)) continue;
+      const d = Math.abs(x - th.x) + Math.abs(y - th.y);
+      if (!mig || d < mig.d) mig = { x, y, d };
+    }
+    if (!mig) return null;
+    th.x = mig.x; th.y = mig.y;
+  }
+  const ctx = new Ctx(g, land, th, b1);
   ctx.mark(th.x, th.y, th.width, th.length);
   ctx.snap("Municipio");
 

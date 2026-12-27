@@ -180,7 +180,6 @@ export default function MassimizzaProduzioni({ citta, candidati, celleSbloccate,
     : popolazioneDopo(citta, m, valori, candidati.popolazioneLibera, spentaOra)), [candidati.popolazioneLibera, valori, citta, m, scollegati]); // eslint-disable-line react-hooks/exhaustive-deps
   const mancaPop = popDopo !== undefined && popDopo < 0 ? -popDopo : 0;
 
-  // ── Ordinamento
   // ── Ordinamento (intestazioni cliccabili, pezzi comuni in elenchi.tsx)
   const sinistra = ordina(gruppi, ordL.dir, g => {
     switch (ordL.k) {

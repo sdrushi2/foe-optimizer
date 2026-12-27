@@ -19,7 +19,7 @@
 //  ricerca nucleo ed edifici a due corsie restano fermi (strade "fisse").
 // ─────────────────────────────────────────────────────────────────────────────
 
-import type { PlannerBuilding, PlannerProblem } from "./engine";
+import { perimetroZona, toccaStradaZona, type PlannerBuilding, type PlannerProblem } from "./engine";
 import { t, type UiLang } from "../data/ui-strings";
 
 type Pos = { x: number; y: number };
@@ -393,16 +393,10 @@ export function verificaDueCorsie(problem: PlannerProblem, placements: ReadonlyM
   for (const b of problem.buildings) {
     if (!richiedeDueCorsie(b)) continue;
     const p = placements.get(b.id); if (!p) continue;
-    if (!tocca(b, p, celle)) staccati.push(b.name);
+    if (!toccaStradaZona(b, p.x, p.y, (x, y) => celle.has(key(x, y)))) staccati.push(b.name);
   }
   if (staccati.length) errori.push(t("plannerErrTwoLaneDetached", lang, staccati.slice(0, 5).join(", ") + (staccati.length > 5 ? t("plannerErrOthers", lang, staccati.length - 5) : "")));
   return errori;
-}
-
-function tocca(b: PlannerBuilding, p: Pos, celle: ReadonlySet<string>): boolean {
-  for (let i = 0; i < b.w; i++) if (celle.has(key(p.x + i, p.y - 1)) || celle.has(key(p.x + i, p.y + b.h))) return true;
-  for (let j = 0; j < b.h; j++) if (celle.has(key(p.x - 1, p.y + j)) || celle.has(key(p.x + b.w, p.y + j))) return true;
-  return false;
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -482,6 +476,8 @@ export function retePettine(problem: PlannerProblem, base: { placements: Readonl
       return true;
     };
     const piazza = (b: PlannerBuilding, r: Pos) => { messi.set(b.id, r); for (let j = 0; j < b.h; j++) { const i0 = idx(r.x, r.y + j); for (let i = 0; i < b.w; i++) G[i0 + i] = EDIFICIO; } };
+    /** b in (r) è collegato (blocchi di catena: solo dalla loro zona). */
+    const collegato = (b: PlannerBuilding, r: Pos) => toccaStradaZona(b, r.x, r.y, (x, y) => { const i = idx(x, y); return i >= 0 && (G[i] === STRADA2 || (G[i] === STRADA1 && b.roadLevel < 2)); });
     const metti2 = (r: Pos) => {
       const k = idx(r.x, r.y);
       if (blocchi.has(k)) return;
@@ -547,6 +543,7 @@ export function retePettine(problem: PlannerProblem, base: { placements: Readonl
                 if (noForma.has(fk)) continue;
                 const r = rett(est ? U + ext.larg : U - dp, s > 0 ? cur : cur - ln + 1, dp, ln);
                 if (!rettLibero(r, b)) { noForma.add(fk); continue; }
+                if (b.zonaStrada && !collegato(b, r)) continue; // blocco di catena: la strada serve sull'inizio
                 piazza(b, r); togli(b); cur += s * ln; fatto = true; break;
               }
               if (fatto) break;
@@ -606,7 +603,8 @@ export function retePettine(problem: PlannerProblem, base: { placements: Readonl
     const senzaPosto = new Set<number>(); // forme w×h senza posto con la griglia attuale
     for (const b of [...pool]) {
       if (b.roadLevel >= 2) { fuori++; continue; }
-      const forma = b.w * 4096 + b.h;
+      if (b.zonaStrada2) { fuori++; continue; } // due teste da collegare: ci pensa la ricerca
+      const forma = b.w * 4096 + b.h, zona = !!b.zonaStrada;
       if (senzaPosto.has(forma)) { fuori++; continue; }
       if (!griglia) {
         griglia = true;
@@ -630,21 +628,30 @@ export function retePettine(problem: PlannerProblem, base: { placements: Readonl
       // contorno di un rettangolo libero; la scansione si ferma alla prima
       // posizione che lo raggiunge (le successive non possono batterla).
       let D = -1;
-      for (const c of coda) {
+      if (!zona) for (const c of coda) {
         const cx = c % W, cy = (c - cx) / W;
         let ok = false;
         for (let k = 0; k < b.w && !ok; k++) if (libRett(cx - k, cy + 1) || libRett(cx - k, cy - b.h)) ok = true;
         for (let k = 0; k < b.h && !ok; k++) if (libRett(cx + 1, cy - k) || libRett(cx - b.w, cy - k)) ok = true;
         if (ok) { D = dist[c]!; break; }
       }
-      if (D < 0) { senzaPosto.add(forma); fuori++; continue; }
+      if (D < 0 && !zona) { senzaPosto.add(forma); fuori++; continue; }
       let mig: { p: Pos; costo: number; attacco: number } | null = null;
+      /** La strada fino a c passerebbe sotto l'edificio messo in (i, j)? (può succedere solo guardando la sola zona
+       *  della catena: il contorno intero incontra il percorso prima) */
+      const sotto = (c: number, i: number, j: number) => {
+        for (let k = c; k >= 0 && G[k] === LIBERA; k = padre[k]!) { const kx = k % W, ky = (k - kx) / W; if (kx >= i && kx < i + b.w && ky >= j && ky < j + b.h) return true; }
+        return false;
+      };
       scan: for (let j = 0; j + b.h <= H; j++) for (let i = 0; i + b.w <= W; i++) {
         if (!libRett(i, j)) continue;
         const x = X0 + i, y = Y0 + j;
-        const prova1 = (cx: number, cy: number) => { const c = idx(cx, cy); if (c < 0) return; const d = dist[c]!; if (d >= 0 && (!mig || d < mig.costo)) mig = { p: { x, y }, costo: d, attacco: c }; };
-        for (let k = 0; k < b.w; k++) { prova1(x + k, y - 1); prova1(x + k, y + b.h); }
-        for (let k = 0; k < b.h; k++) { prova1(x - 1, y + k); prova1(x + b.w, y + k); }
+        const prova1 = (cx: number, cy: number) => { const c = idx(cx, cy); if (c < 0) return; const d = dist[c]!; if (d >= 0 && (!mig || d < mig.costo) && !(zona && sotto(c, i, j))) mig = { p: { x, y }, costo: d, attacco: c }; };
+        if (zona) for (const [cx, cy] of perimetroZona(b, x, y)) prova1(cx, cy);
+        else {
+          for (let k = 0; k < b.w; k++) { prova1(x + k, y - 1); prova1(x + k, y + b.h); }
+          for (let k = 0; k < b.h; k++) { prova1(x - 1, y + k); prova1(x + b.w, y + k); }
+        }
         if (mig && (mig as { costo: number }).costo === D) break scan;
       }
       const m = mig as { p: Pos; costo: number; attacco: number } | null;
@@ -667,6 +674,7 @@ export function retePettine(problem: PlannerProblem, base: { placements: Readonl
         const i = idx(x, y); if (i < 0) return;
         if (G[i] === STRADA2) app.add(bloccoDi.get(i)!); else if (G[i] === STRADA1 && b.roadLevel < 2) app.add(i);
       };
+      if (b.zonaStrada) { for (const [x, y] of perimetroZona(b, p.x, p.y)) g(x, y); return app; }
       for (let i = 0; i < b.w; i++) { g(p.x + i, p.y - 1); g(p.x + i, p.y + b.h); }
       for (let j = 0; j < b.h; j++) { g(p.x - 1, p.y + j); g(p.x + b.w, p.y + j); }
       return app;
@@ -728,6 +736,13 @@ export function retePettine(problem: PlannerProblem, base: { placements: Readonl
         for (const j of [i + 1, i - 1, i + W, i - W]) if (strada(j)) n++;
         if (n > 1) continue;
         G[i] = LIBERA; cambiato = true;
+        // chi si appoggiava qui può essere rimasto con un appoggio solo
+        for (const [id, p] of messi) {
+          const b = byId.get(id)!, x = X0 + (i % W), y = Y0 + Math.floor(i / W);
+          if (x < p.x - 1 || x > p.x + b.w || y < p.y - 1 || y > p.y + b.h) continue;
+          const app = appoggi(b, p);
+          if (app.size === 1) { const k = [...app][0]!; if (!necessari.has(k)) necessari.set(k, [id]); }
+        }
       }
     }
     const blocchiK = [...blocchi.values()].map(r => key(r.x, r.y));

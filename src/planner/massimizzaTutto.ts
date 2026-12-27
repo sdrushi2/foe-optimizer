@@ -296,12 +296,10 @@ function valutatore(req: RichiestaTutto) {
   return { valore, sposta, azzeraStato };
 }
 
-/** (04/12/2026, utente) Quanto pesa una perdita rispetto a un guadagno nel Voto. */
 /** (07/12/2026) scala del punteggio nella ricottura (Voto 1 = 1% del massimo pesato = 100) */
 const SCALA = 10000;
 /** (05/12/2026) ALL GREEN: quanto pesa, nel punteggio, andare sotto oggi (vedi `violazione`). */
 const PESO_VERDE = 20; // banco del vecchio ALL GREEN (alfa 0,3, 20 s, 3 semi): peso 1 → Voto 3,2–3,6%, peso 20 → 4,7–6,2%
-
 
 export function massimizzaTutto(req: RichiestaTutto, avviso?: (s: SoluzioneTutto[]) => void): SoluzioneTutto[] {
   const rnd = casuale(req.seme || 1);

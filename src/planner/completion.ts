@@ -3963,7 +3963,9 @@ export async function runCompletion(problem: PlannerProblem, opts: CompletionOpt
   }
 
   // Applica la disposizione migliore (già visualizzata durante la ricerca).
-  const piano = best as Piano | null;
+  const migliorPiano = best as Piano | null;
+  // (COMPLETA premuto subito: finché la ricerca ha solo piani con strade scollegate si riparte dalla rete iniziale)
+  const piano = migliorPiano && migliorPiano.scollegate === 0 ? migliorPiano : null;
   if (piano) {
     // la versione compattata (quella mostrata): COMPLETA non ottimizza più nulla
     const st = compattato(piano, () => statoDi(piano), true)!;
@@ -4086,7 +4088,10 @@ export async function runCompletion(problem: PlannerProblem, opts: CompletionOpt
           buchi0 = buchi1;
           placements.set(g.id, { x: gx, y: gy });
           placements.set(m.id, { x: mx, y: my });
-          scambiGrandi.push({ id: g.id, da: { x: G.x, y: G.y }, a: { x: gx, y: gy }, w: g.w, h: g.h }, { id: m.id, da: { x: M.x, y: M.y }, a: { x: mx, y: my }, w: m.w, h: m.h });
+          for (const [v, a] of [[G, { x: gx, y: gy }], [M, { x: mx, y: my }]] as const) {
+            const gia = scambiGrandi.find(t => t.id === v.b.id);
+            if (gia) gia.a = a; else scambiGrandi.push({ id: v.b.id, da: { x: v.x, y: v.y }, a, w: v.b.w, h: v.b.h });
+          }
           fatto = true;
           break cerca;
         }
@@ -4161,8 +4166,16 @@ export async function runCompletion(problem: PlannerProblem, opts: CompletionOpt
         const g = await runPlaceholderPlanner(problem, { delayMs: 0, onFrame: () => {}, shouldStop: () => false, initial: { placements: pl, roads }, phase: "noroad", label: "" });
         return g.unplaced.filter(id => byId.get(id)!.roadLevel === 0).length;
       };
+      // Gli edifici senza strada rimessi al loro posto (Configurazione attuale) possono
+      // stare dove prima c'era un edificio scambiato: in quel caso non si torna indietro.
+      const annullabile = () => {
+        for (const t of scambiGrandi) occupied.setRect(t.a.x, t.a.y, t.w, t.h, 0);
+        const ok = scambiGrandi.every(t => fits(t.da.x, t.da.y, t.w, t.h));
+        for (const t of scambiGrandi) occupied.setRect(t.a.x, t.a.y, t.w, t.h, 1);
+        return ok;
+      };
       const fuoriCon = await fuori(fm);
-      if (fuoriCon > 0) {
+      if (fuoriCon > 0 && annullabile()) {
         sposta(true);
         const fm0 = riempi();
         if (await fuori(fm0) < fuoriCon) fm = fm0;

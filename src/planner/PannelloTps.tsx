@@ -39,8 +39,7 @@ import { chiaveAggiunto, chiaveInv } from "./massimizza";
 
 /** (08/12/2026) Identità di una soluzione (copie tolte e messe per indice): evidenzia quella scelta. */
 const chiaveSol = (s: SoluzioneTutto) => s.tolti.join(",") + "|" + s.messi.join(",");
-/** Durata di una ricerca di MASSIMIZZA TUTTO (si può fermare prima). */
-/** (04/12/2026, utente) la ricerca va avanti finché non si preme Ferma. */
+/** (04/12/2026, utente) Durata di MASSIMIZZA TUTTO: la ricerca va avanti finché non si preme Ferma. */
 const DURATA_TUTTO_MS = Infinity;
 /** (07/12/2026, utente) le quattro statistiche di Massimizza, ognuna Libera, Tieni o Aumenta */
 const OBIETTIVI: readonly Obiettivo[] = ["pf", "beni", "campi", "sped"];
@@ -203,7 +202,6 @@ export default function PannelloTps({ citta, m, candidati, uso, setUso, bersagli
   // (08/12/2026, utente) pannello "Come funziona Massimizza"
   const [aiuto, setAiuto] = useState(false);
   const chiudiAiuto = useCallback(() => setAiuto(false), []);
-  /** (04/12/2026) cosa ha cercato l'ultima ricerca (PF e beni o Campi) e la misura dei Campi */
   /** (07/12/2026, utente) al posto degli slider e di ALL GREEN: per PF, beni, Campi e Spedizioni Libera
    *  (non conta), Tieni (non sotto la tolleranza) o Aumenta (Tieni + farla crescere) */
   const [modi, setModi] = useState(par0.modi);
