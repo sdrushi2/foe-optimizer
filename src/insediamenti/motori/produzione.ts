@@ -741,14 +741,18 @@ export function ottimizza(req: RichiestaOttimizzatore, progresso?: (t: Tentativo
 }
 
 /** Unisce i tentativi di più worker: per ogni numero di strade il migliore, poi solo quelli
- *  che producono più di tutti i tentativi con meno strade. */
-export function unisciTentativi(liste: Tentativo[][]): Tentativo[] {
+ *  che producono più di tutti i tentativi con meno strade. A parità di valuta, come nel singolo worker:
+ *  prima chi non toglie l'ostacolo, poi chi ha meno lavori (27/12/2026: prima vinceva il primo arrivato). */
+export function unisciTentativi(liste: Tentativo[][], req: RichiestaOttimizzatore): Tentativo[] {
   // (08/12/2026) senza strade la chiave è il numero di lavori
   const chiave = (t: Tentativo) => t.lavori ?? t.strade;
+  const lavori = (t: Tentativo) => contaLavori(req, t.ambasciata, t.edifici);
+  const meglio = (t: Tentativo, p: Tentativo) => (Math.abs(t.valutaOra - p.valutaOra) > 1e-9 ? t.valutaOra > p.valutaOra
+    : !!t.ostacolo !== !!p.ostacolo ? !t.ostacolo : t !== p && lavori(t) < lavori(p));
   const perK = new Map<number, Tentativo>();
   for (const l of liste) for (const t of l) {
     const p = perK.get(chiave(t));
-    if (!p || t.valutaOra > p.valutaOra + 1e-9 || (t.valutaOra > p.valutaOra - 1e-9 && !!p.ostacolo && !t.ostacolo)) perK.set(chiave(t), t);
+    if (!p || meglio(t, p)) perK.set(chiave(t), t);
   }
   const out: Tentativo[] = [];
   for (const t of [...perK.values()].sort((a, b) => chiave(a) - chiave(b))) {

@@ -60,7 +60,6 @@ export function useNastro({ annulla, reset, avviaOttimizzatore, fermaOttimizzato
   // mostrano (firma); i click passano da azioniRef (funzioni correnti).
   const azioniRef = useRef({ annulla, reset, avviaOttimizzatore, fermaOttimizzatore, avviaDiplomazia, avviaUltima, cambiaSogliaDipl, cambiaSpostaAmbasciata, cambiaTogliOstacolo, apriPartenza });
   azioniRef.current = { annulla, reset, avviaOttimizzatore, fermaOttimizzatore, avviaDiplomazia, avviaUltima, cambiaSogliaDipl, cambiaSpostaAmbasciata, cambiaTogliOstacolo, apriPartenza };
-  /** (08/12/2026, utente) tutte le tappe della diplomazia già sbloccate nel gioco */
   const firmaNastro = [partenzaAperta, ottimizzando, modoOtt, sogliaDipl, totalDiplomazia, livelliSbloccati.join(","), ambasciataBloccata, togliOstacolo, conOstacoli, ottimizzatoreUsato, tentativi.length > 0, tentativiDipl.length > 0, puoContinuare, puoRiprendereDipl, hasChangesFromBaseline, hasImportedCity, editMode,
     candidateExpansionBlocks.length, removableExpansionKeys.size, uiLang].join("|");
   const onNastroRef = useRef(onNastro);
@@ -132,11 +131,11 @@ export function useNastro({ annulla, reset, avviaOttimizzatore, fermaOttimizzato
       ]] } satisfies RibbonGroup]),
       { id: "pi-espansioni", label: L("r2GrpExpansions"), icon: SquarePlus, priority: 2, rows: [[
         b("piu", SquarePlus, L("r2PiAddExp"), () => setEditMode(c => (c === "add-expansion" ? "obstacle" : "add-expansion")),
-          { active: editMode === "add-expansion", disabled: candidateExpansionBlocks.length === 0,
-            title: candidateExpansionBlocks.length === 0 ? L("piratiAddExpNoneTitle") : L("piratiAddExpTitle") }),
+          { active: editMode === "add-expansion", disabled: ottimizzando || candidateExpansionBlocks.length === 0,
+            title: ottimizzando ? L("insEspansioniInPausa") : candidateExpansionBlocks.length === 0 ? L("piratiAddExpNoneTitle") : L("piratiAddExpTitle") }),
         b("meno", SquareMinus, L("r2PiRemoveExp"), () => setEditMode(c => (c === "remove-expansion" ? "obstacle" : "remove-expansion")),
-          { active: editMode === "remove-expansion", danger: true, disabled: removableExpansionKeys.size === 0,
-            title: removableExpansionKeys.size === 0 ? L("piratiRemoveExpNoneTitle") : L("piratiRemoveExpTitle") }),
+          { active: editMode === "remove-expansion", danger: true, disabled: ottimizzando || removableExpansionKeys.size === 0,
+            title: ottimizzando ? L("insEspansioniInPausa") : removableExpansionKeys.size === 0 ? L("piratiRemoveExpNoneTitle") : L("piratiRemoveExpTitle") }),
       ]] },
     ];
     onNastroRef.current?.(gruppi);

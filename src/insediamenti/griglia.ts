@@ -1,7 +1,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 //  Griglia degli insediamenti (tipi, costanti, funzioni pure; era data/piratiBuildings.ts fino al
-//  28/11/2026): blocchi, coordinate, espansioni, comuni a tutti. Contiene ancora gli edifici dei
-//  Pirati, che passeranno nel loro file del catalogo.
+//  28/11/2026): blocchi, coordinate, espansioni, comuni a tutti. I blocchi dei Pirati stanno qui, quelli
+//  degli altri in registro.ts.
 //
 //  Portato 1:1 (agosto 2026) dal tool standalone "foe-pirati" (D:\FOE\pirati),
 //  dove era già validato. Contiene solo dati/logica pura, senza React/Preact:

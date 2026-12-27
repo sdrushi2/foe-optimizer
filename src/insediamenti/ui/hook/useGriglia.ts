@@ -179,10 +179,10 @@ export function useGriglia({ buildUnlockedBlockSet, expansions, ALLOWED_BLOCK_KE
   };
 
   // (28/11/2026) Rimette un ostacolo del gioco tolto (le sue caselle, se libere da edifici).
-  const rimettiOstacolo = (celle: Array<{ row: number; col: number }>) => {
+  const rimettiOstacolo = (celle: Array<{ row: number; col: number }>, mappa = placements) => {
     if (!canEditGrid) return;
     const chiavi = celle.map(({ row, col }) => storageCell(row, col));
-    const coperta = (s: { row: number; col: number }) => placements.some((p) =>
+    const coperta = (s: { row: number; col: number }) => mappa.some((p) =>
       s.row >= p.row && s.row < p.row + p.h && s.col >= p.col && s.col < p.col + p.w);
     if (chiavi.some(coperta)) return;
     setObstacles((previous) => {
@@ -196,7 +196,8 @@ export function useGriglia({ buildUnlockedBlockSet, expansions, ALLOWED_BLOCK_KE
   // ostacolo su una cella libera, per permettere di pianificare a mano prima
   // di importare l'insediamento reale. Una cella occupata da un edificio già
   // piazzato (incluso il Municipio) non può diventare ostacolo.
-  const toggleObstacle = (row: number, col: number) => {
+  /** `prima`: chiamata solo se la casella si può segnare; può cambiare la mappa e dare quella nuova. */
+  const toggleObstacle = (row: number, col: number, prima?: () => Placement[] | undefined) => {
     if (!canEditGrid || hasImportedCity || !gridMask[row]?.[col]) return;
 
     const storage = storageCell(row, col);
@@ -206,7 +207,7 @@ export function useGriglia({ buildUnlockedBlockSet, expansions, ALLOWED_BLOCK_KE
       storage.col >= placement.col &&
       storage.col < placement.col + placement.w
     );
-    if (placements.some(coversCell)) return;
+    if (placements.some(coversCell) || prima?.()?.some(coversCell)) return;
 
     const key = cellKey(storage);
     setObstacles((previous) => {
@@ -276,7 +277,8 @@ export function useGriglia({ buildUnlockedBlockSet, expansions, ALLOWED_BLOCK_KE
     if (!restano) setEditMode("obstacle");
   };
 
-  const removeExpansion = (blockRow: number, blockCol: number) => {
+  /** `da`: la mappa da cui togliere l'espansione, se non è quella mostrata (vedi `tornaAllaPartenza` in useOttimizzatori). */
+  const removeExpansion = (blockRow: number, blockCol: number, da: { placements: Placement[]; obstacles: Set<string> } = { placements, obstacles }) => {
     const key = blockKey(blockRow, blockCol);
     if (!removableExpansionKeys.has(key)) return;
 
@@ -300,8 +302,8 @@ export function useGriglia({ buildUnlockedBlockSet, expansions, ALLOWED_BLOCK_KE
     // libero, o fuori dalla mappa se non c'è posto): vedi layoutAfterBlockRemoval.
     // Mai il Municipio: il blocco che lo contiene non è rimovibile (municipioBlockKeys).
     const { placements: nextPlacements, displaced, unplaced } = layoutAfterBlockRemoval({
-      placements,
-      obstacles,
+      placements: da.placements,
+      obstacles: da.obstacles,
       removedRowStart,
       removedColStart,
       nextUnlockedBlocks,

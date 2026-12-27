@@ -37,7 +37,7 @@ import { ColonnaConfronto, MappaSolaLettura, RiepilogoConfronto } from "./Confro
 import { caricaSblocchi, salvaSblocchi, type StatoSblocchi } from "../importa/sblocchi";
 import { configInsediamento, type IdInsediamento } from "../registro";
 import { caricaCatalogo, insediamentoCatalogo } from "../catalogo";
-import { ID_MUNICIPIO, nonCollegati, valuta5hDi } from "../disposizione";
+import { ID_MUNICIPIO, nonCollegati, shiftPlacements, valuta5hDi } from "../disposizione";
 import PannelloSoluzioni from "./componenti/PannelloSoluzioni";
 import { riquadroSoluzioni } from "./componenti/righeSoluzioni";
 import Legenda from "./componenti/Legenda";
@@ -85,7 +85,7 @@ const PlannerInsediamento = forwardRef<PlannerInsediamentoHandle, PlannerInsedia
   const cfg = configInsediamento(insediamento);
   // (28/11/2026, utente) Mughal: gli edifici non si spostano né si tolgono sulla mappa, lo fanno
   // gli ottimizzatori; a mano restano ostacoli ed espansioni (e il numero delle manifatture)
-  // senza ottimizzatori la mappa resta a mano
+  // (oggi li hanno tutti gli insediamenti: la mappa a mano resta pronta per uno nuovo che non li abbia)
   const mappaFissa = !!cfg.ottimizzatore;
   // (30/11/2026) pannello della partenza consigliata al posto della mappa (solo da guardare)
   const [partenzaAperta, setPartenzaAperta] = useState(false);
@@ -262,12 +262,17 @@ const PlannerInsediamento = forwardRef<PlannerInsediamentoHandle, PlannerInsedia
     if (normalizeSet(expansions) !== normalizeSet(baseline.expansions)) return true;
     return false;
   }, [buildings, placements, obstacles, expansions, baseline]);
+  // la mappa del gioco nelle coordinate di quella di adesso (un'espansione a sinistra o in alto sposta l'angolo)
+  const gioco = useMemo(() => {
+    const pos = Array.from(buildUnlockedBlockSet(baseline.expansions)).map(parseBlockKey);
+    return shiftPlacements(baseline.placements, (Math.min(...pos.map((b) => b.row)) - minUnlockedBlockRow) * BLOCK_SIZE, (Math.min(...pos.map((b) => b.col)) - minUnlockedBlockCol) * BLOCK_SIZE);
+  }, [baseline, buildUnlockedBlockSet, minUnlockedBlockRow, minUnlockedBlockCol]);
   // (28/11/2026, utente) le due mappe del confronto solo se cambia la disposizione degli
   // edifici: togliere ostacoli non la sdoppia (gli ostacoli tolti si vedono tratteggiati)
   const disposizioneCambiata = useMemo(() => {
     const n = (list: Placement[]) => list.map((p) => `${p.buildingId}:${p.row}:${p.col}`).sort().join("|");
-    return n(placements) !== n(baseline.placements);
-  }, [placements, baseline]);
+    return n(placements) !== n(gioco);
+  }, [placements, gioco]);
 
 
   // (25/11/2026) Edifici che vorrebbero la strada ma non toccano una strada collegata
@@ -275,11 +280,15 @@ const PlannerInsediamento = forwardRef<PlannerInsediamentoHandle, PlannerInsedia
   // staccate danno solo popolazione, le manifatture e i diplomatici non producono.
   const scollegati = useMemo(() => nonCollegati(placements, cfg.ottimizzatore), [placements, cfg]);
 
-  const scartoGioco = useMemo(() => {
-    const pos = Array.from(buildUnlockedBlockSet(baseline.expansions)).map(parseBlockKey);
-    return { row: (Math.min(...pos.map((b) => b.row)) - minUnlockedBlockRow) * BLOCK_SIZE, col: (Math.min(...pos.map((b) => b.col)) - minUnlockedBlockCol) * BLOCK_SIZE };
-  }, [baseline, buildUnlockedBlockSet, minUnlockedBlockRow, minUnlockedBlockCol]);
-  const { togliOstacolo, cambiaTogliOstacolo, conOstacoli, scambiDi, versioneDi, passiScelti, ottimizzatoreUsato, tentativi, tentativoScelto, ottimizzando, secondiOtt, partenzaOtt, modoOtt, ambasciataBloccata, cambiaSpostaAmbasciata, tentativiDipl, sceltoDipl, partenzaDipl, livelliDipl, soglieDipl, livelliSbloccati, sogliaDipl, fermaOttimizzatore, avviaOttimizzatore, puoContinuare, applicaTentativo, avviaDiplomazia, puoRiprendereDipl, azzeraOttimizzatori, applicaDiplomazia, cambiaSogliaDipl, avviaUltima, ultima, applicaUltima } = useOttimizzatori({ cfg, sbloccato, escluso, tenuto, buildings, gridRows, gridCols, gridMask, obstacles, MUNICIPIO, baseline, scartoGioco, placements, saldoValuta, costiValuta, editMode, scollegati, setBuildings, setPlacements, setObstacles, totalDiplomazia, hasImportedCity, setImportMessage, uiLang });
+  const { togliOstacolo, cambiaTogliOstacolo, conOstacoli, scambiDi, versioneDi, passiScelti, ottimizzatoreUsato, tentativi, tentativoScelto, ottimizzando, secondiOtt, partenzaOtt, modoOtt, ambasciataBloccata, cambiaSpostaAmbasciata, tentativiDipl, sceltoDipl, partenzaDipl, livelliDipl, soglieDipl, livelliSbloccati, sogliaDipl, fermaOttimizzatore, avviaOttimizzatore, puoContinuare, applicaTentativo, avviaDiplomazia, puoRiprendereDipl, azzeraOttimizzatori, tornaAllaPartenza, applicaDiplomazia, cambiaSogliaDipl, avviaUltima, ultima, applicaUltima } = useOttimizzatori({ cfg, sbloccato, escluso, tenuto, buildings, gridRows, gridCols, gridMask, obstacles, MUNICIPIO, baseline, gioco, placements, saldoValuta, costiValuta, editMode, scollegati, setBuildings, setPlacements, setObstacles, totalDiplomazia, hasImportedCity, setImportMessage, uiLang });
+  // (27/12/2026, utente) cambiare l'area toglie le soluzioni trovate e la mappa torna quella di prima di Ottimizza.
+  // Le espansioni in useGriglia lavorano su ciò che trovano negli stati: prima la partenza, poi il cambio
+  const cambiaArea = {
+    aggiungi: (r: number, c: number) => { tornaAllaPartenza(); addExpansion(r, c); },
+    togli: (r: number, c: number) => { removeExpansion(r, c, tornaAllaPartenza() ?? undefined); },
+    rimetti: (celle: Array<{ row: number; col: number }>) => { rimettiOstacolo(celle, tornaAllaPartenza()?.placements); },
+    segna: (r: number, c: number) => { toggleObstacle(r, c, () => tornaAllaPartenza()?.placements); },
+  };
   useLavoroAperto(`insediamento-${insediamento}`, ottimizzando || tentativi.length > 0 || tentativiDipl.length > 0 || !!ultima || hasChangesFromBaseline);
   const { annulla, reset } = useImport({ uiLang, setImportMessage, cfg, buildings, MUNICIPIO, MUNICIPIO_INITIAL_PLACEMENT, setBuildings, setExpansions, setObstacles, setPlacements, setEditMode, setImportedExpansions, setImportedObstacleCells, setBaseline, setHasImportedCity, azzeraOttimizzatori, setMondo, setSaldoValuta, INITIAL_BUILDINGS, setCostiValuta, setSblocchi, ref, hasChangesFromBaseline, mondo, ottimizzando, saldoValuta, costiValuta, sblocchi, placements, obstacles, expansions, importedExpansions, importedObstacleCells, baseline, hasImportedCity, importMessage, INITIAL_PLACEMENTS });
   // (23/12/2026, utente) soluzione in due passi: "1. Subito" e "2. Dopo 5h" sopra la mappa nuova
@@ -380,7 +389,7 @@ const PlannerInsediamento = forwardRef<PlannerInsediamentoHandle, PlannerInsedia
           {confronto && passi && !!passiScelti?.demoliti && <div className="mb-1 text-center text-[11px] text-orange-300">{t(passo === 1 ? "insPassiDemolisci" : "insPassiRicostruisci", uiLang, passiScelti.demoliti)}</div>}
           {confronto?.destra && <MappaSolaLettura {...confronto.destra} edificio={edificioDi} titolo="" uiLang={uiLang} />}
           <div className={confronto?.destra ? "hidden" : "contents"}>
-          <MappaPlanner ALLOWED_BLOCK_SET={ALLOWED_BLOCK_SET} MUNICIPIO={MUNICIPIO} addExpansion={addExpansion} buildings={buildings} canEditGrid={canEditGrid} canMovePlacementTo={canMovePlacementTo} canSwapPlacements={canSwapPlacements} cancelDrag={cancelDrag} candidateExpansionBlocks={candidateExpansionBlocks} statoConfronto={confronto?.statoDopo ?? null} dragTargetCell={dragTargetCell} draggedPlacement={draggedPlacement} editMode={editMode} finishDrag={finishDrag} gridCols={gridCols} gridContainerRef={gridContainerRef} gridMask={gridMask} gridRows={gridRows} gridWrapperRef={gridWrapperRef} gridWrapperSize={gridWrapperSize} handlePlacementPointerDown={handlePlacementPointerDown} handlePlacementPointerMove={handlePlacementPointerMove} hasImportedCity={hasImportedCity} importedExpansions={importedExpansions} importedObstacleCells={importedObstacleCells} mappaFissa={mappaFissa} minDisplayBlockCol={minDisplayBlockCol} minDisplayBlockRow={minDisplayBlockRow} minUnlockedBlockCol={minUnlockedBlockCol} minUnlockedBlockRow={minUnlockedBlockRow} municipioBlockKeys={municipioBlockKeys} nonRemovableExpansionKeys={nonRemovableExpansionKeys} obstacles={obstacles} placements={placements} removableExpansionKeys={removableExpansionKeys} removeExpansion={removeExpansion} removeObstacle={removeObstacle} removePlacement={removePlacement} rimettiOstacolo={rimettiOstacolo} scollegati={scollegati} suppressClickAfterDragRef={suppressClickAfterDragRef} toggleObstacle={toggleObstacle} uiLang={uiLang} unlockedBlocks={unlockedBlocks} />
+          <MappaPlanner ALLOWED_BLOCK_SET={ALLOWED_BLOCK_SET} MUNICIPIO={MUNICIPIO} addExpansion={cambiaArea.aggiungi} buildings={buildings} canEditGrid={canEditGrid && !ottimizzando} canMovePlacementTo={canMovePlacementTo} canSwapPlacements={canSwapPlacements} cancelDrag={cancelDrag} candidateExpansionBlocks={candidateExpansionBlocks} statoConfronto={confronto?.statoDopo ?? null} dragTargetCell={dragTargetCell} draggedPlacement={draggedPlacement} editMode={editMode} finishDrag={finishDrag} gridCols={gridCols} gridContainerRef={gridContainerRef} gridMask={gridMask} gridRows={gridRows} gridWrapperRef={gridWrapperRef} gridWrapperSize={gridWrapperSize} handlePlacementPointerDown={handlePlacementPointerDown} handlePlacementPointerMove={handlePlacementPointerMove} hasImportedCity={hasImportedCity} importedExpansions={importedExpansions} importedObstacleCells={importedObstacleCells} mappaFissa={mappaFissa} minDisplayBlockCol={minDisplayBlockCol} minDisplayBlockRow={minDisplayBlockRow} minUnlockedBlockCol={minUnlockedBlockCol} minUnlockedBlockRow={minUnlockedBlockRow} municipioBlockKeys={municipioBlockKeys} nonRemovableExpansionKeys={nonRemovableExpansionKeys} obstacles={obstacles} placements={placements} removableExpansionKeys={removableExpansionKeys} removeExpansion={cambiaArea.togli} removeObstacle={removeObstacle} removePlacement={removePlacement} rimettiOstacolo={cambiaArea.rimetti} scollegati={scollegati} suppressClickAfterDragRef={suppressClickAfterDragRef} toggleObstacle={cambiaArea.segna} uiLang={uiLang} unlockedBlocks={unlockedBlocks} />
           </div>
           </div>
           </div>

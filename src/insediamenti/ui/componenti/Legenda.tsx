@@ -3,13 +3,10 @@ import { type BuildingType, buildingColorStyle } from "../../griglia";
 import { ORE_RACCOLTA } from "../../disposizione";
 import type { ConfigInsediamento } from "../../registro";
 import { type UiLang, t } from "../../../data/ui-strings";
-import { cx } from "../comuni";
+import { cx, durata as tempoBreve } from "../comuni";
 import { formatInt } from "../../../utils/format";
 import { Lock, LockOpen } from "lucide-react";
 import { iconLimitati } from "../../../assets/icons";
-
-/** (05/12/2026, utente) tempo di costruzione breve: 5s, 30m, 1h, 1h30m. */
-const tempoBreve = (s: number) => (s < 60 ? `${s}s` : s < 3600 ? `${Math.round(s / 60)}m` : `${Math.floor(s / 3600)}h${Math.round((s % 3600) / 60) ? `${Math.round((s % 3600) / 60)}m` : ""}`);
 
 export interface PropsLegenda {
   buildingCategories: { title: string; ids: string[]; icona: string; }[];

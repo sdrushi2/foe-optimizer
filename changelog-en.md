@@ -6,6 +6,7 @@
 - A new version of the tool waits until you finish with Planner, MAXIMIZE and Settlements before reloading the page
 ### Bug Fixes
 - Planner: no more overlapping buildings or buildings left without a road in some solutions
+- Settlements: solutions and jobs are always right, even after adding or removing an expansion
 - Great Building report: full-screen charts always in place and readable
 - Reset now really clears every City and Inventory filter
 - If the city list gets damaged in the browser storage, your cities are no longer deleted

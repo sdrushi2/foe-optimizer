@@ -473,16 +473,18 @@ export function unisciUltima(liste: SoluzioneUltima[][], soglia: number): Soluzi
   const fattibile = (s: SoluzioneUltima) => !s.passi || !!s.passi.subito;
   for (const l of liste) for (const s of l) {
     if (s.chiave.startsWith("t")) {
+      if (breve && fattibile(breve) !== fattibile(s)) { if (fattibile(s)) breve = s; continue; }
       if (!breve || secondiDi(s) < secondiDi(breve) || (secondiDi(s) === secondiDi(breve) && s.diplomazia > breve.diplomazia)) breve = s;
     } else if (s.diplomazia >= soglia) {
       const p = perK.get(s.chiave);
       if (p && fattibile(p) !== fattibile(s)) { if (fattibile(s)) perK.set(s.chiave, s); continue; }
       if (!p || s.secondi < p.secondi || (s.secondi === p.secondi && s.diplomazia > p.diplomazia)) perK.set(s.chiave, s);
-    } else if (!massima || s.diplomazia > massima.diplomazia) massima = s;
+    } else if (!massima || (fattibile(massima) !== fattibile(s) ? fattibile(s) : s.diplomazia > massima.diplomazia)) massima = s;
   }
   const altre = perK.size ? [...perK.values()].sort((a, z) => a.primi - z.primi) : massima ? [massima] : [];
   if (!breve) return altre;
   const firma = (s: SoluzioneUltima) => JSON.stringify(Object.entries(s.conti).sort()) + s.diplomazia;
-  const fb = firma(breve);
-  return [breve, ...altre.filter((s) => firma(s) !== fb)];
+  // un doppione resta solo se si riesce a costruire e la breve no
+  const fb = firma(breve), nascosta = !fattibile(breve);
+  return [breve, ...altre.filter((s) => firma(s) !== fb || (nascosta && fattibile(s)))];
 }

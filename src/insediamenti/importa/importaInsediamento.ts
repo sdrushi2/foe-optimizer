@@ -1,10 +1,10 @@
 // ─────────────────────────────────────────────────────────────────────────────
-//  Import Insediamento dei Pirati (Cultural Outpost)
+//  Import di un insediamento culturale (Cultural Outpost), nato per i Pirati
 //
 //  Portato 1:1 (agosto 2026) dal tool standalone "foe-pirati" (D:\FOE\pirati),
 //  dove era già validato su dati reali. Converte il payload assoluto prodotto
 //  dal ramo 'cultural_outpost' del bookmarklet (vedi data/bookmarklet.ts) in
-//  coordinate relative del planner Pirati (insediamenti/ui/PlannerInsediamento.tsx).
+//  coordinate relative del planner (insediamenti/ui/PlannerInsediamento.tsx).
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { MIN_PIRATE_BOOKMARKLET_VERSION, type BookmarkletPirateOutpostData, type BookmarkletPirateEntity } from "../../data/bookmarklet";
@@ -14,8 +14,7 @@ import { parseNumberPair } from "../griglia";
 const BLOCK_SIZE = 4;
 
 /**
- * Cosa cambia da un insediamento all'altro nell'import (25/11/2026: Pirati e Mughal,
- * vedi insediamenti/registro.ts). Senza configurazione valgono i Pirati.
+ * Cosa cambia da un insediamento all'altro nell'import (vedi insediamenti/registro.ts). Senza configurazione valgono i Pirati.
  */
 export interface ImportaConfig {
   /** cityentity_id del municipio (l'ancora dell'insediamento). */

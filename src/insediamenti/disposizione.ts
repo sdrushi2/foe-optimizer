@@ -151,10 +151,6 @@ export function valutaOraDi(b: { currency?: { prod?: Array<[number, number]> } }
   return p[0] / (p[1] / 3600);
 }
 
-/** Edifici che vorrebbero la strada e non toccano una strada collegata all'Ambasciata (strade
- *  collegate = raggiungibili da quelle attaccate all'Ambasciata). (28/11/2026) Con le caselle in un
- *  insieme di numeri: prima ogni edificio scorreva tutte le strade collegate, chiavi testuali
- *  comprese. */
 /** (12/12/2026) Valuta prodotta ogni 5 ore da una disposizione: residenze e produttori collegati
  *  (come il riquadro Variazioni e la pillola della valuta). */
 export function valuta5hDi(l: Placement[], opt: { residenze: string[]; produttori: string[]; strada?: string; senzaStrada: string[] },
@@ -168,6 +164,10 @@ export function valuta5hDi(l: Placement[], opt: { residenze: string[]; produttor
   return tot;
 }
 
+/** Edifici che vorrebbero la strada e non toccano una strada collegata all'Ambasciata (strade
+ *  collegate = raggiungibili da quelle attaccate all'Ambasciata). (28/11/2026) Con le caselle in un
+ *  insieme di numeri: prima ogni edificio scorreva tutte le strade collegate, chiavi testuali
+ *  comprese. */
 export function nonCollegati(placements: Placement[], opt: { strada?: string; senzaStrada: string[] } | undefined): Set<Placement> {
   const out = new Set<Placement>();
   const tocca = toccaStradaCollegata(placements, opt);

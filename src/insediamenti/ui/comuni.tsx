@@ -37,5 +37,8 @@ export function Pastiglia({ testo, nome, colore }: { testo: string; nome: string
 }
 
 /** Durata breve: 5s, 30m, 5h, 1h30m. */
-export const durata = (sec: number) => (sec < 60 ? `${sec}s` : sec < 3600 ? `${Math.round(sec / 60)}m`
-  : `${Math.floor(sec / 3600)}h${Math.round((sec % 3600) / 60) ? `${Math.round((sec % 3600) / 60)}m` : ""}`);
+export const durata = (sec: number) => {
+  if (sec < 60) return `${sec}s`;
+  const m = Math.round(sec / 60);
+  return m < 60 ? `${m}m` : `${Math.floor(m / 60)}h${m % 60 ? `${m % 60}m` : ""}`;
+};

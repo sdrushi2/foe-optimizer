@@ -345,7 +345,6 @@ const MUGHAL: DefInsediamento = {
 //   riga 4  o o o o . .
 //   riga 5  o o o o . .
 //   riga 6  . o o . . .
-// Per ora senza ottimizzatori: gli edifici si dispongono a mano.
 const RIGHE_POLINESIA: Array<[riga: number, da: number, a: number]> = [
   [0, 4, 5], [1, 4, 5], [2, 1, 5], [3, 0, 4], [4, 0, 3], [5, 0, 3], [6, 1, 2],
 ];

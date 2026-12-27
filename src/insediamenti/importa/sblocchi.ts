@@ -1,5 +1,5 @@
 /**
- * Sblocchi degli edifici di un insediamento (25/11/2026, per ora solo i Mughal).
+ * Sblocchi degli edifici di un insediamento (25/11/2026, nato per i Mughal: gli esempi sono i loro).
  *
  * Nel gioco gli edifici dell'insediamento si sbloccano con gli "advancements"
  * (AdvancementService.getAll): 9 voci per i Mughal, in fila, ognuna con
