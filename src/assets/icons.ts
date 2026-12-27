@@ -103,7 +103,7 @@ export { default as iconMonB } from "./icons/MonB.png";
 export { default as iconMatB } from "./icons/MatB.png";
 export { default as iconMedB } from "./icons/MedB.png";
 // Gruppo "Nascondi / Mostra solo" del nastro (24×24): clessidra, castello dei
-// GE, scudo IQ e freccia verde dalle immagini del gioco (via FoE Helper,
+// GE, pugno delle Incursioni (IQ) e freccia verde dalle immagini del gioco (via FoE Helper,
 // js/web/x_img), ritagliate e ridotte a 24×24; NoRush è il divieto rosso
 // della tabella (il gioco non ha un'icona per "non accelerabile").
 export { default as iconNoRush } from "./icons/NoRush.png";
@@ -117,7 +117,8 @@ export { default as iconGE } from "./icons/GE.png";
 export { default as iconProduzioni } from "./icons/Produzioni.png";
 export { default as iconSpedizioni } from "./icons/Spedizioni.png";
 export { default as iconInventario } from "./icons/Inventario.png";
-// Segnaposto (prima erano emoji: 🌟 🌠 ⏳ 🛠 📦): da sostituire con le icone vere.
+// Beni speciali e accelerazioni. TPM e TPB sono ancora segnaposto (sigla su fondo
+// colorato): da sostituire con le icone vere del gioco, stesso nome di file.
 export { default as iconBeniSp } from "./icons/BeniSp.png";
 export { default as iconBeniSpB } from "./icons/BeniSpB.png";
 export { default as iconFSP } from "./icons/FSP.png";
