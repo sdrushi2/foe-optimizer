@@ -9186,7 +9186,10 @@ export default function App() {
             // dell'ancora (vedi ImagePopupState), non del destro — sulla mappa
             // l'ancora è il cursore, e coprirlo bloccava hover e click.
             const left = showLeft ? Math.max(8, anchorLeft - GAP - W) : imagePopup.x + GAP;
-            const top = Math.min(imagePopup.y, window.innerHeight - 260);
+            // Altezza REALE: 224 immagine + 18 padding e bordo + nome e ID (circa 36), più
+            // il sottotitolo se c'è. Prima era 260: sulle ultime righe l'ID usciva dallo schermo.
+            const H = imagePopup.subtitle ? 304 : 282;
+            const top = Math.min(imagePopup.y, window.innerHeight - H - 8);
             return { left, top: Math.max(8, top) };
           })()}
           onMouseEnter={cancelImagePopupClose}
