@@ -1,15 +1,17 @@
 {
   "$schema": "https://unpkg.com/knip@6/schema.json",
+  "entry": [
+    "src/editor/condiviso.ts",
+    "scripts/*.cjs",
+    "sw-template.js"
+  ],
+  "project": [
+    "src/**/*.{ts,tsx,css}",
+    "scripts/**/*.{ts,cjs}",
+    "*.{ts,js}"
+  ],
   "ignoreDependencies": [
     "preact",
     "react-dom"
-  ],
-  "ignore": [
-    "sw-template.js",
-    "src/editor/condiviso.ts",
-    "src/editor/lettura.ts",
-    "scripts/**",
-    "public/**",
-    "estensione/**"
   ]
 }

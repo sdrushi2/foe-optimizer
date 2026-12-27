@@ -50,7 +50,7 @@ export interface ManifestDati { versione: string; file: Record<string, string> }
  *  un file per GE, scaricato SOLO dal dettaglio del GE nel catalogo
  *  (datiGioco.caricaLivelliGe). Nel manifest con il loro hash (chiave
  *  "ge-livelli/<id>.json"), ma NON nel precache del service worker. */
-export const DIR_GE_LIVELLI = "ge-livelli";
+const DIR_GE_LIVELLI = "ge-livelli";
 function fileGeLivelli(dir: string): string[] {
   const d = path.join(dir, DIR_GE_LIVELLI);
   return fs.existsSync(d) ? fs.readdirSync(d).filter(f => f.endsWith(".json")).sort().map(f => `${DIR_GE_LIVELLI}/${f}`) : [];
@@ -60,7 +60,7 @@ function fileGeLivelli(dir: string): string[] {
  *  (RECUPERO DATI/buildings.py, ERE_DIR), ere/buildings_<id>.csv. Scaricati solo
  *  scegliendo l'era nel Database (datiGioco.caricaBuildingsEra): nel manifest
  *  con il loro hash, NON nel precache del service worker. */
-export const DIR_ERE = "ere";
+const DIR_ERE = "ere";
 function fileEre(dir: string): string[] {
   const d = path.join(dir, DIR_ERE);
   return fs.existsSync(d) ? fs.readdirSync(d).filter(f => /^buildings_\d+\.csv$/.test(f)).sort().map(f => `${DIR_ERE}/${f}`) : [];
@@ -68,7 +68,7 @@ function fileEre(dir: string): string[] {
 
 /** Costi di sblocco dei livelli dei GE (RECUPERO DATI/sblocchi_ge.py): solo le
  *  tabelle diverse + id del GE -> indice della tabella (datiGioco.caricaSblocchiGe). */
-export const FILE_SBLOCCHI_GE = `${DIR_GE_LIVELLI}/_sblocchi.json`;
+const FILE_SBLOCCHI_GE = `${DIR_GE_LIVELLI}/_sblocchi.json`;
 function controllaSblocchi(dir: string, errori: string[]): void {
   const f = FILE_SBLOCCHI_GE;
   try {
