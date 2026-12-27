@@ -231,15 +231,6 @@ const MANUAL_OVERRIDES: ReadonlyMap<string, Partial<Pick<EraStats, "beni" | "fp"
   ["W_MultiAge_SummerBonus22Deadman", { fp: 6, benig: 25 }],
 ]);
 
-/** Bonus militari dei Grandi Edifici → indici di [Atk_A, Def_A, Atk_D, Def_D]
- *  (attacco/difesa dell'esercito attaccante, attacco/difesa del difensore).
- *  I primi tre sono i bonus classici; gli altri quattro arrivano coi tier
- *  argento/oro del rework dei GE (settembre 2026, MainParser: bonuses[].
- *  bonuses[] con tier copper/silver/gold). Semantica presa dal codice di FoE
- *  Helper (unit.js: attack_boost = attacco dell'attaccante, attacker_defense_
- *  boost = difesa dell'attaccante, defender_attack_boost = attacco del
- *  difensore, defense_boost = difesa del difensore). Map (non oggetto) per
- *  non risolvere mai chiavi ereditate dal prototipo. */
 /** GE con il tier Oro (MainParser del 05/11/2026, maxTier "gold"): ripiego per
  *  le città salvate prima che l'import registrasse `tierMax`. */
 const GE_ORO: ReadonlySet<string> = new Set([
@@ -251,6 +242,15 @@ const GE_ORO: ReadonlySet<string> = new Set([
   "X_VirtualFuture_Landmark1", "X_VirtualFuture_Landmark2",
 ]);
 
+/** Bonus militari dei Grandi Edifici → indici di [Atk_A, Def_A, Atk_D, Def_D]
+ *  (attacco/difesa dell'esercito attaccante, attacco/difesa del difensore).
+ *  I primi tre sono i bonus classici; gli altri quattro arrivano coi tier
+ *  argento/oro del rework dei GE (settembre 2026, MainParser: bonuses[].
+ *  bonuses[] con tier copper/silver/gold). Semantica presa dal codice di FoE
+ *  Helper (unit.js: attack_boost = attacco dell'attaccante, attacker_defense_
+ *  boost = difesa dell'attaccante, defender_attack_boost = attacco del
+ *  difensore, defense_boost = difesa del difensore). Map (non oggetto) per
+ *  non risolvere mai chiavi ereditate dal prototipo. */
 const GB_MILITARY_SLOTS: ReadonlyMap<string, ReadonlyArray<0 | 1 | 2 | 3>> = new Map<string, ReadonlyArray<0 | 1 | 2 | 3>>([
   ["military_boost", [0, 1]],
   ["fierce_resistance", [2, 3]],
@@ -268,6 +268,20 @@ const GB_MILITARY_SLOTS: ReadonlyMap<string, ReadonlyArray<0 | 1 | 2 | 3>> = new
 const ALLY_TYPE_CODE: ReadonlyMap<string, string> = new Map([
   ["military", "M"],
   ["science", "S"],
+]);
+
+/** (27/12/2026) Nella beta molti `available_products[].production_time` non sono in
+ *  secondi ma in un codice (86400 → 8). Codice → secondi, come risulta dal confronto
+ *  fra MainParser beta e live. Gemello di _secondi() in buildings.py, che però ha il
+ *  live da cui leggere il tempo vero; qui c'è solo il payload della città. */
+const TEMPI_BETA: ReadonlyMap<number, number> = new Map([
+  [1, 14400], [2, 28800], [3, 36000], [7, 72000], [8, 86400], [17, 172800],
+]);
+/** Il codice 1 è ambiguo (sul live 300, 900, 3600, 14400 o 18000 secondi): fra gli
+ *  edifici che producono monete, materiali o beni non è 14400 solo in questi. */
+const TEMPI_BETA_CODICE_1: ReadonlyMap<string, number> = new Map([
+  ["R_MultiAge_ChristmasBonus2", 900],
+  ["R_MultiAge_SummerBonus15", 3600],
 ]);
 
 export class BuildingModel {
@@ -416,7 +430,7 @@ export class BuildingModel {
     // Prestige in live dal 05/11/2026: tier Rame (tutti, fino al 200) e Oro (21
     // GE, dal 101, senza limite); l'Argento della beta non esiste più. Elenco
     // dei tipi di bonus: RECUPERO DATI/GE_PRESTIGE_BONUS.md.
-    // ⚠️ Valori reali da verificare con un import di una città dopo il 05/11.
+    // Verificato sui GE di 7 città esportate dopo il 05/11 (27/12/2026).
     const general: [number, number, number, number] = [0, 0, 0, 0];
     const gbg: [number, number, number, number] = [0, 0, 0, 0];
     const sped: [number, number, number, number] = [0, 0, 0, 0];
@@ -438,8 +452,6 @@ export class BuildingModel {
       oro: Number(allBonuses.find(b => b?.type === "all_units_critical_hit_chance")?.value ?? 0),
     };
     for (const b of allBonuses) {
-      // +% produzione di beni / beni speciali (San Marco, Trasportatore spaziale,
-      // Oro): percentuali sulla città, nessuna colonna → solo nel tooltip del ×
       // +% produzione di beni / beni speciali (San Marco, Trasportatore spaziale,
       // Oro): nelle colonne Boost beni / Boost beni speciali, come gli edifici
       // normali (frazione: 5 → 0,05)
@@ -613,7 +625,7 @@ export class BuildingModel {
       ...(() => { const p = allBonuses.find(b => b?.type === "plunder_and_pillage"); return p && p.value ? { gbSaccheggio: { probabilita: Number(p.value), moltiplicatore: Number(p.amount ?? 0) } } : {}; })(),
       // Progetto Foresta Pluviale (aid_boost): progetti aiutando i GE altrui
       ...(() => { const v = Number(allBonuses.find(b => b?.type === "aid_boost")?.value ?? 0); return v ? { gbProgettiAiuti: v } : {}; })(),
-      // Arca / Sifone: bonus di contributo Rame e Oro
+      // Arc / Sifone: bonus di contributo Rame e Oro
       ...(() => {
         const c = { rame: Number(allBonuses.find(b => b?.type === "contribution_boost")?.value ?? 0), oro: Number(allBonuses.find(b => b?.type === "contribution_boost_gold")?.value ?? 0) };
         return c.rame || c.oro ? { gbContributo: c } : {};
@@ -683,6 +695,18 @@ export class BuildingModel {
       BuildingModel.asObj(comps.AllAge).chain,
       {},
     ));
+  }
+
+  /** Tempo di produzione in secondi di un elemento di available_products (0 se manca):
+   *  unico punto che converte i codici della beta (TEMPI_BETA). Sotto i 60 non è un
+   *  tempo in secondi; codice sconosciuto = 24 ore, come nel gemello Python. Gli
+   *  options[].time dei components sono sempre in secondi: non passano di qui. */
+  private static secondi(cityEntity: CityEntityDefinition, prodotto: Record<string, unknown>): number {
+    const t = BuildingModel.num(prodotto.production_time);
+    if (t <= 0) return 0;
+    if (t >= 60) return t;
+    const perId = t === 1 ? TEMPI_BETA_CODICE_1.get(String(cityEntity.id ?? "")) : undefined;
+    return perId ?? TEMPI_BETA.get(t) ?? 86400;
   }
 
   /** Restituisce le opzioni di produzione di un componente era (production.options). */
@@ -794,7 +818,7 @@ export class BuildingModel {
     {
       const option24h = BuildingModel.asArr(cityEntity.available_products)
         .map(BuildingModel.asObj)
-        .find(p => BuildingModel.num(p.production_time) === 86400);
+        .find(p => BuildingModel.secondi(cityEntity, p) === 86400);
       if (option24h) {
         const candidateResources: Record<string, unknown>[] = [];
         if ("product" in option24h) {
@@ -833,7 +857,7 @@ export class BuildingModel {
           for (const col of cols) {
             for (const key of GOODS_KEYS[col]) {
               const v = BuildingModel.num(res[key]);
-              if (v) { totals[col] += goodsValue(key, v, era); eraFound = true; parte(col, key, v, 1); }
+              if (v) { totals[col] += goodsValue(key, v, era); found = true; eraFound = true; parte(col, key, v, 1); }
             }
           }
           if (eraFound) break;
@@ -1139,8 +1163,8 @@ export class BuildingModel {
     // 2. entity_levels (vecchio stile), solo se la parte 1 non ha trovato nulla
     if (!mon && !mat) {
       const availableProducts = BuildingModel.asArr(cityEntity.available_products).map(BuildingModel.asObj);
-      const prodTime = availableProducts.find(p => BuildingModel.num(p.production_time))?.production_time;
-      const mult = 86400 / (BuildingModel.num(prodTime) || 86400);
+      const prodTime = availableProducts.map(p => BuildingModel.secondi(cityEntity, p)).find(t => t > 0);
+      const mult = 86400 / (prodTime ?? 86400);
       const lvl = BuildingModel.asArr(cityEntity.entity_levels).map(BuildingModel.asObj).find(l => BuildingModel.str(l.era) === era);
       if (lvl) {
         const cls = BuildingModel.str(lvl.__class__);
@@ -1170,11 +1194,11 @@ export class BuildingModel {
     const hasEntityLevels = BuildingModel.asArr(cityEntity.entity_levels).length > 0;
     if (!mon && !mat && !hasComponents && !hasEntityLevels) {
       const timed = BuildingModel.asArr(cityEntity.available_products).map(BuildingModel.asObj)
-        .filter(p => BuildingModel.num(p.production_time));
+        .filter(p => BuildingModel.secondi(cityEntity, p));
       if (timed.length) {
-        const opt = timed.reduce((a, b) => BuildingModel.num(b.production_time) > BuildingModel.num(a.production_time) ? b : a);
+        const opt = timed.reduce((a, b) => BuildingModel.secondi(cityEntity, b) > BuildingModel.secondi(cityEntity, a) ? b : a);
         const res = BuildingModel.asObj(BuildingModel.asObj(opt.product).resources);
-        const mult = 86400 / BuildingModel.num(opt.production_time);
+        const mult = 86400 / BuildingModel.secondi(cityEntity, opt);
         mon = BuildingModel.num(res.money) * mult;
         mat = BuildingModel.num(res.supplies) * mult;
       }
@@ -1515,6 +1539,16 @@ export class BuildingModel {
         trne = 0;
       }
       if (tr || trne) return [tr, trne];
+    }
+    // (27/12/2026) Edifici a catena (W_MultiAge_WILD23B2/C2/D2 nella beta): le truppe
+    // stanno nei bonus della catena, letti solo se la produzione normale non ne dà.
+    const comps = BuildingModel.asObj(cityEntity.components);
+    const eraCatena = BuildingModel.pyTruthy(BuildingModel.asObj(comps[era]).chain) ? era : "AllAge";
+    const daCatena = BuildingModel.asArr(BuildingModel.asObj(BuildingModel.chainFor(cityEntity, era).config).bonuses).map(BuildingModel.asObj)
+      .flatMap(b => BuildingModel.asArr(b.productions).map(BuildingModel.asObj));
+    if (daCatena.length) {
+      const [tr, trne] = BuildingModel.trTrneFromProducts(daCatena, BuildingModel.eraLookup(cityEntity, eraCatena), neByType);
+      if (tr || trne) return isLastEra ? [tr + trne, 0] : [tr, trne];
     }
     // Fallback: RandomUnitOfAgeWhenMotivatedAbility
     for (const ability of BuildingModel.asArr(cityEntity.abilities).map(BuildingModel.asObj)) {

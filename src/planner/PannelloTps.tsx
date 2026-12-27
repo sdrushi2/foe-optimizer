@@ -22,7 +22,7 @@ import { noRush } from "../data/buildings";
 import { AGE_BY_CODE, AGES_BY_ID, FALLBACK_ERA, ageName } from "../data/ages";
 import { isAllAgeBuildingId, isMilitaryBuildingId } from "../data/buildingClassification";
 import { t, type UiLang } from "../data/ui-strings";
-import { formatDecimal, formatInt } from "../utils/format";
+import { formatDecimal, formatInt, localDateStamp } from "../utils/format";
 import { ereBeniGruppo, unaRaccolta, type Produzione } from "../utils/produzioneCitta";
 import * as I from "../assets/icons";
 import { contaAMano, riepilogoCelle, type Aggiunto, type CandidatiPlanner, type CandidatoEra, type Modifiche } from "./modificheCitta";
@@ -31,7 +31,7 @@ import { massimizzaTutto, unisciSoluzioni, type MilitareTutto, type Modo, type O
 import LavoratoreTutto from "./lavoratoreTutto?worker&inline";
 import { cambiaOrdine, Intestazione, ordina, type Ordine } from "./elenchi";
 import type { AlleatoMilitare } from "../utils/militariCitta";
-import { campiConBonus, iqConBonus, spedConBonus } from "../utils/militariCitta";
+import { conBonus } from "../utils/militariCitta";
 import { MM_ERE_BLOCCATE_KEY, MM_PARAMETRI_KEY } from "../utils/storage";
 import { inUnSet } from "../data/setEdifici";
 import { useLavoroAperto } from "../utils/lavoroAperto";
@@ -534,7 +534,7 @@ export default function PannelloTps({ citta, m, candidati, uso, setUso, bersagli
     const blob = new Blob([JSON.stringify(dati)], { type: "application/json" });
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
-    a.download = `${(id?.nome || "citta").replace(/[^\w.-]+/g, "_")}-massimizza-${new Date().toISOString().slice(0, 10)}.json`;
+    a.download = `${(id?.nome || "citta").replace(/[^\w.-]+/g, "_")}-massimizza-${localDateStamp()}.json`;
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   };
@@ -641,12 +641,12 @@ export default function PannelloTps({ citta, m, candidati, uso, setUso, bersagli
   const clicSol = (k: "nTolti" | "nMessi" | "modifiche" | "pf" | "beni" | "voto" | "dCampi" | "dSped") => setOrdSol(o => cambiaOrdine(o, k, x => (x === "modifiche" ? 1 : -1)));
   // (04/12/2026, utente) ogni soluzione con quanto cambia il minimo dei Campi (alleati compresi)
   // (04/12/2026, utente) colonna Campi: sempre la variazione del totale delle quattro statistiche
-  const totaleCampiOggi = useMemo(() => campiConBonus(candidati.militariOggi ?? []).reduce((a, x) => a + x, 0), [candidati.militariOggi]);
-  const totaleSpedOggi = useMemo(() => spedConBonus(candidati.militariOggi ?? []).reduce((a, x) => a + x, 0), [candidati.militariOggi]);
+  const totaleCampiOggi = useMemo(() => conBonus(candidati.militariOggi ?? [], "battleground").reduce((a, x) => a + x, 0), [candidati.militariOggi]);
+  const totaleSpedOggi = useMemo(() => conBonus(candidati.militariOggi ?? [], "guild_expedition").reduce((a, x) => a + x, 0), [candidati.militariOggi]);
   const arricchisci = (s: SoluzioneTutto) => {
     const m2 = valori && candidati.militariConModifiche ? daSoluzione(s) : null;
     const righe = m2 && valori && candidati.militariConModifiche ? candidati.militariConModifiche(m2, valori).righe : null;
-    const c = righe ? campiConBonus(righe) : null, sp = righe ? spedConBonus(righe) : null;
+    const c = righe ? conBonus(righe, "battleground") : null, sp = righe ? conBonus(righe, "guild_expedition") : null;
     const dCampi = c ? c.reduce((a, x) => a + x, 0) - totaleCampiOggi : 0;
     // (07/12/2026, utente) colonna Sped: variazione del totale delle quattro statistiche delle Spedizioni
     const dSped = sp ? sp.reduce((a, x) => a + x, 0) - totaleSpedOggi : 0;
@@ -677,10 +677,10 @@ export default function PannelloTps({ citta, m, candidati, uso, setUso, bersagli
   if (!oggi || !dopo) return null;
 
   // ── Righe dei Campi (04/12/2026): le quattro statistiche con i bonus e il totale (il minimo tolto: confondeva)
-  const campiOggi = campiConBonus(candidati.militariOggi ?? []);
-  const campiDopo = militariDopo ? campiConBonus(militariDopo.righe) : campiOggi;
-  const spedOggi = spedConBonus(candidati.militariOggi ?? []);
-  const spedDopo = militariDopo ? spedConBonus(militariDopo.righe) : spedOggi;
+  const campiOggi = conBonus(candidati.militariOggi ?? [], "battleground");
+  const campiDopo = militariDopo ? conBonus(militariDopo.righe, "battleground") : campiOggi;
+  const spedOggi = conBonus(candidati.militariOggi ?? [], "guild_expedition");
+  const spedDopo = militariDopo ? conBonus(militariDopo.righe, "guild_expedition") : spedOggi;
   const somma = (q: readonly number[]) => q.reduce((a, x) => a + x, 0);
   // (15/12/2026, utente) Edifici per materiali (quelli che contano per "Edifici di produzione"): oggi e dopo
   // le modifiche (collegati e attivi; gli aggiunti si contano tutti, il Planner li collega)
@@ -690,7 +690,7 @@ export default function PannelloTps({ citta, m, candidati, uso, setUso, bersagli
     + m.aggiunti.filter(a => !!valori?.(a.c.entityId, a.fonte, a.era)?.b.prodMat).length;
   type RigaMil = { k: string; icona?: string; nome: string; o: number; d: number; colore?: "red" | "blue"; evid?: boolean; titolo?: string; titoloGruppo?: { icona: string; nome: string; titolo: string } };
   // (04/12/2026, utente) le IQ: azioni in più e le quattro statistiche con i bonus dei GE
-  const iqOggi = iqConBonus(candidati.militariOggi ?? []), iqDopo = militariDopo ? iqConBonus(militariDopo.righe) : iqOggi;
+  const iqOggi = conBonus(candidati.militariOggi ?? [], "guild_raids"), iqDopo = militariDopo ? conBonus(militariDopo.righe, "guild_raids") : iqOggi;
   const azOggi = candidati.azioniIqOggi ?? 0, azDopo = militariDopo ? militariDopo.azioni : azOggi;
   const righeIq: RigaMil[] = [
     { k: "qaz", icona: I.iconIQAzioni, nome: t("iqAzioniRiga", uiLang) as string, o: azOggi, d: azDopo, evid: true,

@@ -548,6 +548,23 @@ function optimizeFamily(
     const len = pathLength(paths[i]);
     if (len > bestLen) { bestLen = len; path = paths[i]; }
   }
+  // (27/12/2026) Rami paralleli (es. GR25C, a e b): il principale è quello di cui si possiedono più
+  // kit diretti ed edifici, altrimenti quelli dell'altro ramo restavano inutilizzati.
+  const posseduti = (p: PathSegment[]): number => {
+    let q = 0;
+    for (const seg of p) {
+      q += invUpg.get(seg.kit_id) ?? 0;
+      for (const step of seg.steps.slice(1)) for (const id of Array.isArray(step) ? step : [step]) q += invBld.get(id) ?? 0;
+    }
+    return q;
+  };
+  const forma = pathShape(path);
+  let piuPosseduti = posseduti(path);
+  for (const p of paths) {
+    if (p === path || pathShape(p) !== forma) continue;
+    const q = posseduti(p);
+    if (q > piuPosseduti) { piuPosseduti = q; path = p; }
+  }
 
   const levels = flattenPath(path);
   const n = levels.length;
@@ -737,15 +754,14 @@ function optimizeFamily(
   }
 
   // wf[i]    = kit di aggiornamento DIRETTO a singolo step (massima priorità).
-  // wfFlex[L] = kit di aggiornamento DIRETTO multi-step, applicabile a
-  //             qualsiasi step con stepLevels[i] === L (match esatto: un kit
-  //             diretto non ha la "flessibilità di sostituzione verso l'alto"
-  //             dei selection kit — copre esattamente gli step per cui è stato
-  //             concepito).
+  // wfMulti[kit] = kit di aggiornamento DIRETTO multi-step: paga SOLO gli step
+  //             del proprio kit. (27/12/2026) Prima valeva per ogni step dello
+  //             stesso livello dei kit di selezione: con soli kit di selezione
+  //             argento un kit normale avanzato pagava anche lo step argento, e
+  //             con un kit di selezione che dà solo la base veniva ignorato.
   const wf: Record<number, number> = {};
   const wfNames: Record<number, string[]> = {};
-  const wfFlex: number[] = new Array(numLevels).fill(0);
-  const wfFlexNames: string[][] = Array.from({ length: numLevels }, () => []);
+  const wfMulti = new Map<string, number>();
 
   for (const kit_id of allKitsInPath) {
     const q = invUpg.get(kit_id) ?? 0;
@@ -760,14 +776,7 @@ function optimizeFamily(
         (wfNames[fromLvIdx] ??= []).push(...new Array(q).fill(kit_id) as string[]);
       }
     } else {
-      const lvl = resourceLevel.get(kit_id);
-      if (lvl !== undefined && lvl < numLevels) {
-        wfFlex[lvl] += q;
-        for (let i = 0; i < q; i++) wfFlexNames[lvl].push(kit_id);
-      }
-      // Altrimenti: kit multi-step il cui livello non è coperto da alcun
-      // selection kit annidato posseduto. Caso limite mai osservato in FoE
-      // (i kit multi-step sono sempre "di base"/livello0); ignorato.
+      wfMulti.set(kit_id, q);
     }
   }
 
@@ -776,7 +785,7 @@ function optimizeFamily(
   // famiglia. (Gli edifici già al massimo in inventario sono comunque emessi
   // più sotto, indipendentemente da questo controllo.)
   const hasAnyWs = ws.some(c => c > 0);
-  let hasAnyWf = wfFlex.some(c => c > 0);
+  let hasAnyWf = wfMulti.size > 0;
   if (!hasAnyWf) for (const k in wf) { if (wf[k] > 0) { hasAnyWf = true; break; } }
   const hasAnyDedicated = [...dedicatedPools.values()].some(p => p.qty > 0);
   if (!hasAnyWs && !hasAnyWf && !hasAnyDedicated && maxInvRows.length === 0 && invUnits.size === 0) return null;
@@ -838,7 +847,7 @@ function optimizeFamily(
   // strutture per ognuna delle decine di migliaia di chiamate nel while-loop
   // principale (riduce drasticamente la pressione sul GC su inventari grandi).
   const simWsBuf = new Array<number>(numLevels);
-  const simWfFlexBuf = new Array<number>(numLevels);
+  const simWfMulti = new Map<string, number>();
   const needByLevelBuf = new Array<number>(sentinel + 1);
   const simDedicatedBuf = new Map<string, number>();
 
@@ -846,8 +855,9 @@ function optimizeFamily(
   // step [srcStep, tgtStep) (+ eventuale base), senza mutare lo stato reale.
   const hasEnough = (srcStep: number, tgtStep: number, needBase: boolean): boolean => {
     const simWs = simWsBuf;
-    for (let i = 0; i < numLevels; i++) { simWs[i] = ws[i]; simWfFlexBuf[i] = wfFlex[i]; }
-    const simWfFlex = simWfFlexBuf;
+    for (let i = 0; i < numLevels; i++) simWs[i] = ws[i];
+    simWfMulti.clear();
+    for (const [k, v] of wfMulti) simWfMulti.set(k, v);
     const simDedicated = simDedicatedBuf;
     simDedicated.clear();
     for (const [k, v] of dedicatedPools) simDedicated.set(k, v.qty);
@@ -856,9 +866,9 @@ function optimizeFamily(
 
     for (let i = srcStep; i < tgtStep; i++) {
       if ((wf[i] ?? 0) > 0) continue; // coperto da kit fisso a quello step (non simulato: sempre disponibile qui)
-      const lvl = stepLevels[i];
-      if (lvl < numLevels && simWfFlex[lvl] > 0) { simWfFlex[lvl]--; continue; }
-      tryResourceSingle(stepKitId[i], lvl, simDedicated, needByLevel, null);
+      const kit = stepKitId[i], q = simWfMulti.get(kit) ?? 0;
+      if (q > 0) { simWfMulti.set(kit, q - 1); continue; }
+      tryResourceSingle(kit, stepLevels[i], simDedicated, needByLevel, null);
     }
     if (needBase) tryResource(baseBldIds, baseLevel, simDedicated, needByLevel, null);
 
@@ -888,9 +898,9 @@ function optimizeFamily(
 
     for (let i = srcStep; i < tgtStep; i++) {
       if ((wf[i] ?? 0) > 0) { wf[i]--; if (wfNames[i]?.length) usedNames.push(wfNames[i].pop()!); continue; }
-      const lvl = stepLevels[i];
-      if (lvl < numLevels && wfFlex[lvl] > 0) { wfFlex[lvl]--; if (wfFlexNames[lvl].length) usedNames.push(wfFlexNames[lvl].pop()!); continue; }
-      tryResourceSingle(stepKitId[i], lvl, simDedicated, needByLevel, usedNames);
+      const kit = stepKitId[i], q = wfMulti.get(kit) ?? 0;
+      if (q > 0) { wfMulti.set(kit, q - 1); usedNames.push(kit); continue; }
+      tryResourceSingle(kit, stepLevels[i], simDedicated, needByLevel, usedNames);
     }
     if (needBase) tryResource(baseBldIds, baseLevel, simDedicated, needByLevel, usedNames);
 
@@ -953,6 +963,17 @@ function optimizeFamily(
         // Aggiorna contatore e nomi: restano solo i kit non convertibili in base.
         ws[L] = keep.length;
         wsNames[L] = keep;
+      }
+      // (27/12/2026) Anche i pool dedicati che offrono la base: prima, con un kit fuori dalla
+      // catena (es. selection_kit_SUM24C insieme all'epico ASC25), l'edificio base non compariva.
+      for (const [sk_id, pool] of dedicatedPools) {
+        if (!kitsThatOfferBase.has(sk_id)) continue;
+        for (; pool.qty > 0; pool.qty--) {
+          wb[1]++;
+          if (!freshUnits.has(1)) freshUnits.set(1, []);
+          freshUnits.get(1)!.push({ kitsUsed: [sk_id] });
+        }
+        pool.names.length = 0;
       }
     } else {
       while (hasEnough(0, T - 1, true)) {

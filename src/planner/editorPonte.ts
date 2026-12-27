@@ -16,7 +16,7 @@
 //     edifici con strada spostabili/scambiabili se restano attaccati a una strada.
 // ─────────────────────────────────────────────────────────────────────────────
 
-import { leggiCittaDati, type CittaJson } from "../data/cityMapJson";
+import { ErroreJsonCitta, leggiCittaDati, type CittaJson } from "../data/cityMapJson";
 import { messaggioErroreJson } from "../data/erroriJson";
 import { toccaStradaZona, type PlannerFrame } from "./engine";
 import { ricomponiCatene, type Raggruppamento } from "./catene";
@@ -41,7 +41,8 @@ export function cittaDaEditor(dati: unknown, { raggruppamento, idMap, frame, sol
 }): RitornoEditor {
   const { problem: vecchio, blocchi } = raggruppamento;
   let citta: CittaJson;
-  try { citta = leggiCittaDati(dati); } catch (err) { return { errori: [t("plannerErrInvalidData", lang, messaggioErroreJson(err, lang))], placements: new Map(), roads: new Set(), blocchi: [], raggruppamento }; }
+  // municipio tolto nell'editor: lo dice già il lettore, ma qui non c'è nessun "file"
+  try { citta = leggiCittaDati(dati); } catch (err) { return { errori: [err instanceof ErroreJsonCitta && err.codice === "senzaMunicipio" ? t("plannerErrTownHallRemoved", lang) : t("plannerErrInvalidData", lang, messaggioErroreJson(err, lang))], placements: new Map(), roads: new Set(), blocchi: [], raggruppamento }; }
   const errori: string[] = [];
   const pos = new Map<string, { x: number; y: number }>();
   const roads = new Set<string>();

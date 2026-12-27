@@ -144,7 +144,7 @@ function gruppiScheda(scheda: Scheda, c: ContestoNastri): RibbonGroup[] {
   const L = (k: Parameters<typeof t>[0]) => t(k, c.uiLang) as string;
   /** Numero in oro dopo il nome del pulsante, col separatore delle migliaia
    *  (5.924 / 5,924: l'italiano di Intl non separa i numeri di 4 cifre). */
-  const migliaia = (n: number) => (c.uiLang === "en" ? n.toLocaleString("en-US") : formatInt(n));
+  const migliaia = formatInt;
   const numero = (n: number | null) => (n === null ? {} : { badge: migliaia(n) });
   // (2.0: niente gruppo Importa nelle schede: si importa solo con la
   // bacchetta verde della testata.)

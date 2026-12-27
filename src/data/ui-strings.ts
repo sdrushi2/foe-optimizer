@@ -31,10 +31,6 @@ export const UI_LANGUAGES: ReadonlyArray<{ code: UiLang; nativeName: string }> =
 
 const UI_STRINGS = {
   // ── Barra profili (header) ────────────────────────────────────────────
-  profileDelete: {
-    it: "Elimina profilo",
-    en: "Delete profile",
-  },
   wandTitle: {
     it: "Clic: importa la città copiata dal segnalibro · Trascinala nella barra dei preferiti per creare il segnalibro da usare nel gioco",
     en: "Click: import the city copied by the bookmark · Drag it to the bookmarks bar to create the bookmark to use in the game",
@@ -112,16 +108,7 @@ const UI_STRINGS = {
     en: "Chrome with enhanced protection may say the extension is «not trusted»: it happens to every new extension and goes away after a few months.",
   },
   r2PonteStoreChromeNote: { it: "Anche per Edge, Brave e Opera", en: "Also for Edge, Brave and Opera" },
-  exportNoProfiles: {
-    it: "Nessun profilo da salvare",
-    en: "No profiles to save",
-  },
-  exportProfiles: {
-    it: "Salva profili",
-    en: "Save profiles",
-  },
 
-  // ── Tab di navigazione ────────────────────────────────────────────────
   // ── FoE Optimizer 2.0: schede e nastro (ui/Testata.tsx, ui/nastri.tsx) ──
   r2StorageFull: { it: "La memoria del browser è piena: elimina qualche città che non ti serve.", en: "The browser storage is full: delete a city you don't need." },
   r2BridgeImportErr: { it: (n: string) => `Città di ${n} non aggiornata: è rimasta com'era.`, en: (n: string) => `${n}'s city not updated: it stays as it was.` },
@@ -183,7 +170,6 @@ const UI_STRINGS = {
   r2Cancel: { it: "Annulla", en: "Cancel" },
   r2OnlyMine: { it: "Disponibile solo per le tue città", en: "Only available for your cities" },
   r2GrpBackup: { it: "Backup", en: "Backup" },
-  r2Manage: { it: "Gestisci", en: "Manage" },
   r2GrpReset: { it: "Azzera", en: "Reset" },
   r2ResetAll: { it: "Cancella tutto", en: "Erase everything" },
   r2ResetAllTitle: { it: "Cancella tutti i dati e le impostazioni salvati da questo sito nel browser (città, pesi, tema, lingua…) e ricarica la pagina", en: "Erase all data and settings this site saved in the browser (cities, weights, theme, language…) and reload the page" },
@@ -292,7 +278,7 @@ const UI_STRINGS = {
     en: (v: number) => `Contribution boost (Copper tier): +${v}% on rewards when you contribute Forge Points to other players' Great Buildings, on Copper tier levels (up to level 100, or every level of Copper-only GBs).`,
   },
   gbContribGoldTitle: {
-    it: (v: number) => `Bonus di contributo Oro (tier Oro): +${v}% sulle ricompense quando versi Punti Forge nei livelli del tier Oro dei Grandi Edifici degli altri giocatori (dal livello 101 dei GE con il tier Oro).\nSi somma agli altri bonus di contributo Oro (Arca, Sifone, tecnologie dell'Era Stellare).`,
+    it: (v: number) => `Bonus di contributo Oro (tier Oro): +${v}% sulle ricompense quando versi Punti Forge nei livelli del tier Oro dei Grandi Edifici degli altri giocatori (dal livello 101 dei GE con il tier Oro).\nSi somma agli altri bonus di contributo Oro (Arc, Sifone, tecnologie dell'Era Stellare).`,
     en: (v: number) => `Gold contribution boost (Gold tier): +${v}% on rewards when you contribute Forge Points to Gold tier levels of other players' Great Buildings (from level 101 of GBs with a Gold tier).\nAdds up with the other Gold contribution boosts (Arc, Siphon, Stellar Age technologies).`,
   },
   gbAidBlueprintsTitle: {
@@ -647,10 +633,6 @@ const UI_STRINGS = {
   r2EffMin: { it: "Eff. min", en: "Min eff." },
   r2Reset: { it: "Azzera", en: "Reset" },
   r2NonRush: { it: "Non accelerabili", en: "Not rushable" },
-  r2NonRushTitle: {
-    it: "Mostra gli edifici che non si possono accelerare (🚫)",
-    en: "Show buildings that cannot be rushed (🚫)",
-  },
   r2AutoAge: { it: "Era automatica", en: "Auto age" },
   /** (nov. 2026) Gli edifici a era automatica prendono da soli l'era della città e
    *  NON si possono riportare a un'era precedente con i kit: va detto chiaramente. */
@@ -659,10 +641,6 @@ const UI_STRINGS = {
     en: "Auto-age buildings (^): they take your city's age by themselves and move up with you. They can't be taken back to a previous age with the One Down Kit or the Reversion Kit",
   },
   r2Limited: { it: "Limitati / Ascesi", en: "Limited / Ascended" },
-  r2LimitedTitle: {
-    it: "Mostra gli edifici a tempo e la colonna dei limitati",
-    en: "Show limited buildings and the limited column",
-  },
   r2ProdDetail: { it: "Produzioni", en: "Productions" },
   r2AllyColMil: { it: "% Militari", en: "% Military" },
   r2AllyColMilTitle: { it: "Mostra le colonne dei bonus militari (Generali, Campi, Spedizioni)", en: "Show the military bonus columns (Generals, GBG, Expeditions)" },
@@ -709,7 +687,6 @@ const UI_STRINGS = {
   r2HowItWorks: { it: "Come si calcola", en: "How it works" },
   // Nastro Città (2.0)
   r2GrpStats: { it: "Statistiche città", en: "City statistics" },
-  r2GrpHide: { it: "Nascondi", en: "Hide" },
   r2GrpHideShow: { it: "Nascondi / Mostra", en: "Hide / Show" },
   r2TriAll: { it: "tutti (clic: nascondi)", en: "all (click: hide)" },
   r2TriHidden: { it: "nascosti (clic: mostra solo questi)", en: "hidden (click: show only these)" },
@@ -731,14 +708,11 @@ const UI_STRINGS = {
   r2StatMil: { it: "Valori militari", en: "Military values" },
   r2StatEra: { it: "Cambio era", en: "Era change" },
   r2HideIq: { it: "Utili per IQ", en: "QI useful" },
-  r2HideIqTitle: { it: "Nascondi gli edifici utili per le IQ", en: "Hide buildings useful for QI" },
   r2HideAlly: { it: "Slot alleato", en: "Ally slot" },
   r2HideAid: { it: "Fr. auto-aiuto", en: "Mass aid fr." },
   r2HideStore: { it: "Fr. immagazzina", en: "Store bld. fr." },
   r2Debug: { it: "Debug", en: "Debug" },
-  r2Outdated: { it: "Edifici vecchi", en: "Outdated" },
   r2Declassable: { it: "Invecchiabili", en: "Ageable" },
-  r2ReadyOnly: { it: "Solo pronti", en: "Ready only" },
   r2Ready: { it: "Pronti", en: "Ready" },
   // Alleati (2.0)
   r2AllyTypeMil: { it: "Militari", en: "Military" },
@@ -1242,7 +1216,7 @@ const UI_STRINGS = {
   },
   r2MapPngTitle: { it: "Scarica l'immagine della mappa (PNG)", en: "Download the map image (PNG)" },
   r2MapJsonTitle: { it: "Scarica solo la città in JSON (la mappa): per Forge Hammer, un altro planner o un altro giocatore. La città completa si esporta dal menu delle città", en: "Download the city only as JSON (the map): for Forge Hammer, another planner or another player. The full city is exported from the city menu" },
-  r2MapEditorTitle: { it: "Apre la città nell'editor (nuova scheda): sposta e togli edifici e strade, poi salva il PNG", en: "Opens the city in the editor (new tab): move and remove buildings and roads, then save the PNG" },
+  r2MapEditorTitle: { it: "Apre la città nell'editor (nuova scheda): sposta e togli edifici e strade, poi salva in PNG o JSON", en: "Opens the city in the editor (new tab): move and remove buildings and roads, then save as PNG or JSON" },
   r2PlNoSource: {
     it: "Scegli la città da ottimizzare: importa una città con la bacchetta oppure carica un file JSON con \"Importa JSON\".",
     en: "Choose the city to optimize: import a city with the magic wand or load a JSON file with \"Import JSON\".",
@@ -1280,36 +1254,6 @@ const UI_STRINGS = {
   r2NoCity: { it: "Nessuna città", en: "No city" },
   r2NeedCity: { it: "Importa prima una città", en: "Import a city first" },
   r2VersionTitle: { it: "Versione di FoE Optimizer: clic per le novità", en: "FoE Optimizer version: click for what's new" },
-  tabCity: {
-    it: "Città",
-    en: "City",
-  },
-  tabInventory: {
-    it: "Inventario",
-    en: "Inventory",
-  },
-  tabAllies: {
-    it: "Alleati",
-    en: "Allies",
-  },
-  tabPirates: {
-    it: "Pirati",
-    en: "Pirates",
-  },
-  tabHelp: {
-    it: "Guida",
-    en: "Help",
-  },
-  tabHelpTitle: {
-    it: "Apri la guida",
-    en: "Open the guide",
-  },
-
-  // ── Switch vista LIGHT/FULL ───────────────────────────────────────────
-  lightFullTitle: {
-    it: "LIGHT: solo edifici principali · FULL: tutti, inclusi livelli intermedi. Ha effetto sulla tab Info.",
-    en: "LIGHT: main buildings only · FULL: all buildings, including intermediate levels. Affects the Info tab.",
-  },
 
   // ── Selettore lingua GUI ──────────────────────────────────────────────
   r2TabSelectLabel: { it: "Scheda", en: "Tab" },
@@ -1326,29 +1270,19 @@ const UI_STRINGS = {
 
   // ── Conferma eliminazione di un singolo profilo ───────────────────────
   defaultProfileName: {
-    it: (n: number) => `Profilo ${n}`,
-    en: (n: number) => `Profile ${n}`,
+    it: (n: number) => `Città ${n}`,
+    en: (n: number) => `City ${n}`,
   },
   genericProfileFallback: {
-    it: "questo profilo",
-    en: "this profile",
+    it: "questa città",
+    en: "this city",
   },
   confirmDeleteProfile: {
-    it: (name: string) => `Sei sicuro di voler eliminare il profilo "${name}"?\n\nTutti i dati associati (città, inventario, alleati) verranno persi.`,
-    en: (name: string) => `Are you sure you want to delete the profile "${name}"?\n\nAll associated data (city, inventory, allies) will be lost.`,
+    it: (name: string) => `Sei sicuro di voler eliminare la città "${name}"?\n\nTutti i suoi dati (mappa, inventario, alleati, insediamento) verranno persi.`,
+    en: (name: string) => `Are you sure you want to delete the city "${name}"?\n\nAll its data (map, inventory, allies, settlement) will be lost.`,
   },
-
-  // ── Conferma eliminazione di tutti i profili ─────────────────────────
 
   // ── Barra filtri (ricerca, categoria, evento, pesi) ──────────────────
-  searchPlaceholder: {
-    it: "Cerca...",
-    en: "Search...",
-  },
-  searchInputLabel: {
-    it: "Cerca edificio",
-    en: "Search building",
-  },
   spedizioniAttackSliderLabel: {
     it: "Ripartizione del peso tra Campi di battaglia e Spedizioni",
     en: "Weight split between Guild Battlegrounds and Expeditions",
@@ -1357,149 +1291,21 @@ const UI_STRINGS = {
     it: "Reimposta tutti i filtri e l'ordinamento ai valori predefiniti",
     en: "Reset all filters and sorting to default values",
   },
-  weightAtk: {
-    it: "Att",
-    en: "Atk",
-  },
-  weightDef: {
-    it: "Dif",
-    en: "Def",
-  },
-  weightGbg: {
-    it: "CAM",
-    en: "GBG",
-  },
-  weightGe: {
-    it: "SPE",
-    en: "GE",
-  },
-  categoryFilterTitle: {
-    it: "Filtro categoria",
-    en: "Category filter",
-  },
-  catAll: {
-    it: "⚙️ Tutti",
-    en: "⚙️ All",
-  },
-  catIq: {
-    it: "✊🏾 Utili per IQ",
-    en: "✊🏾 Useful for QI",
-  },
-  catAlly: {
-    it: "⭐ Slot alleato",
-    en: "⭐ Ally slot",
-  },
-  catSettlements: {
-    it: "🏘️ Insediamenti",
-    en: "🏘️ Settlements",
-  },
-  catBattlegroundsPrizes: {
-    it: "🔰 Premi Campi",
-    en: "🔰 GBG prizes",
-  },
-  catQiPrizes: {
-    it: "✊🏾 Premi IQ",
-    en: "✊🏾 QI prizes",
-  },
   eventFilterTitle: {
     it: "Filtro evento",
     en: "Event filter",
-  },
-  eventsDefaultOption: {
-    it: "📅 Eventi",
-    en: "📅 Events",
   },
   efficiencyHelpTitle: {
     it: "Guida: come funziona l'efficienza e i pesi",
     en: "Guide: how efficiency and weights work",
   },
-  sigmaShowTitle: {
-    it: "Nascondi colonne somma Sigma",
-    en: "Hide Sigma sum columns",
-  },
-  sigmaHideTitle: {
-    it: "Mostra colonne somma Gen+Campi (e Gen+Sped)",
-    en: "Show Gen+GBG sum columns (and Gen+GE)",
-  },
-  timeColumnShowTitle: {
-    it: "Nascondi edifici limitati e colonna Tempo",
-    en: "Hide limited buildings and Time column",
-  },
-  timeColumnHideTitle: {
-    it: "Mostra edifici limitati e colonna Tempo",
-    en: "Show limited buildings and Time column",
-  },
-  popColumnShowTitle: {
-    it: "Nascondi Popolazione",
-    en: "Hide Population",
-  },
-  popColumnHideTitle: {
-    it: "Mostra Popolazione",
-    en: "Show Population",
-  },
-  felColumnShowTitle: {
-    it: "Nascondi Felicità",
-    en: "Hide Happiness",
-  },
-  felColumnHideTitle: {
-    it: "Mostra Felicità",
-    en: "Show Happiness",
-  },
   iqProdColumnsTitle: {
     it: "Mostra/nascondi monete/materiali quantistici",
     en: "Show/hide quantum coins/supplies",
   },
-  prodColumnsShowTitle: {
-    it: "Nascondi Produzioni",
-    en: "Hide Productions",
-  },
-  prodColumnsHideTitle: {
-    it: "Mostra Produzioni",
-    en: "Show Productions",
-  },
-  hideNoRushLabel: {
-    it: "Nascondi",
-    en: "Hide",
-  },
-  hideNoRushTitle: {
-    it: "Nascondi tutti gli edifici NoRush",
-    en: "Hide all NoRush buildings",
-  },
-  hideNoRushActiveTitle: {
-    it: "Mostra di nuovo gli edifici NoRush",
-    en: "Show NoRush buildings again",
-  },
-  hideEraMutableLabel: {
-    it: "Nascondi",
-    en: "Hide",
-  },
-  hideEraMutableTitle: {
-    it: "Nascondi tutti gli edifici a era automatica",
-    en: "Hide all auto-age buildings",
-  },
-  hideEraMutableActiveTitle: {
-    it: "Mostra di nuovo gli edifici a era automatica",
-    en: "Show auto-age buildings again",
-  },
-  filterLabel: {
-    it: "Filtra",
-    en: "Filter",
-  },
-  hideBuildingsLabel: {
-    it: "Nascondi edifici →",
-    en: "Hide buildings →",
-  },
-  showInventoryInCityButton: {
-    it: "MOSTRA ANCHE INVENTARIO",
-    en: "SHOW INVENTORY TOO",
-  },
   showInventoryInCityTitle: {
     it: "Aggiunge alla tabella anche gli edifici disponibili in Inventario (stesso elenco della tab Inventario), evidenziati con uno sfondo verde. Non sono istanze piazzate: filtri e badge specifici della città (obsoleto, declassabile, disconnesso, slot alleato) non si applicano a queste righe.",
     en: "Adds the buildings available in Inventory to the table too (same list as the Inventory tab), highlighted with a green background. These are not placed instances: city-specific filters and badges (outdated, declassable, disconnected, ally slot) don't apply to these rows.",
-  },
-  hideInventoryInCityTitle: {
-    it: "Nasconde di nuovo gli edifici da Inventario",
-    en: "Hide the Inventory buildings again",
   },
 
   // ── Titoli delle icone produzione (colonne + filtro) ─────────────────
@@ -1854,22 +1660,6 @@ const UI_STRINGS = {
     it: "Efficienza calcolata a livello 100",
     en: "Efficiency calculated at level 100",
   },
-  importAlliesFirstTitle: {
-    it: "Importa prima i tuoi alleati",
-    en: "Import your allies first",
-  },
-  showFullDatabaseTitle: {
-    it: "Mostra tutto il database",
-    en: "Show the full database",
-  },
-  showOnlyOwnedTitle: {
-    it: "Mostra solo gli alleati posseduti",
-    en: "Show only owned allies",
-  },
-  onlyOwnedLabel: {
-    it: "Solo posseduti",
-    en: "Only owned",
-  },
 
   // ── Modale "Edifici aggiornabili/ascendibili" (breakdown kit) ────────
   inventoryRequiredTitle: {
@@ -2103,10 +1893,6 @@ const UI_STRINGS = {
     it: "Base",
     en: "Base",
   },
-  onlyReadyBuildings: {
-    it: "Solo edifici pronti",
-    en: "Only ready buildings",
-  },
   onlyReadyBuildingsTitle: {
     it: "Edifici già presenti in inventario, da piazzare subito (gli altri si fanno con i kit)",
     en: "Buildings already in inventory, ready to place (the others are made with kits)",
@@ -2142,8 +1928,8 @@ const UI_STRINGS = {
     en: "Unable to export the map as PNG (details in the browser console).",
   },
   exportPngNeedsReimportAlert: {
-    it: "Per esportare la mappa in PNG reimporta la città con la bacchetta magica: questo profilo è stato salvato prima che il tool memorizzasse le espansioni sbloccate.",
-    en: "To export the map as PNG, re-import your city with the magic wand: this profile was saved before the tool stored the unlocked expansions.",
+    it: "Per esportare la mappa in PNG reimporta la città con la bacchetta magica: questa città è stata salvata prima che il tool memorizzasse le espansioni sbloccate.",
+    en: "To export the map as PNG, re-import your city with the magic wand: this city was saved before the tool stored the unlocked expansions.",
   },
   mapLegendTitle: {
     it: "Legenda Mappa",
@@ -2211,14 +1997,6 @@ const UI_STRINGS = {
   },
 
   // ── Riga filtri tab Città (era, debug, download, mappa, vecchi, GB) ──
-  profileEraTitle: {
-    it: (era: string) => `Tutti i dati del profilo visualizzato corrispondono all'era: ${era}`,
-    en: (era: string) => `All data for the displayed profile corresponds to the age: ${era}`,
-  },
-  showOnlyOldBuildingsTitle: {
-    it: "Mostra solo edifici di ere precedenti",
-    en: "Show only buildings from previous ages",
-  },
   outdatedSummaryTitle: {
     it: "SE AGGIORNI TUTTI GLI EDIFICI VECCHI",
     en: "IF YOU UPGRADE ALL OLD BUILDINGS",
@@ -2255,50 +2033,6 @@ const UI_STRINGS = {
     it: "Statistiche invariate",
     en: "Unchanged stats",
   },
-  upgradableBuildingsButton: {
-    it: "EDIFICI AGGIORNABILI",
-    en: "UPGRADABLE BUILDINGS",
-  },
-  showQiUsefulTitle: {
-    it: "Nascondi edifici utili per le IQ",
-    en: "Hide buildings useful for QI",
-  },
-  hideQiUsefulTitle: {
-    it: "Mostra edifici utili per le IQ",
-    en: "Show buildings useful for QI",
-  },
-  hideHistoricalAllyBuildingsTitle: {
-    it: "Nascondi edifici che possono ospitare Alleati Storici",
-    en: "Hide buildings with room for Historical Allies",
-  },
-  showHistoricalAllyBuildingsTitle: {
-    it: "Mostra edifici che possono ospitare Alleati Storici",
-    en: "Show buildings with room for Historical Allies",
-  },
-  hideMassAidBuildingsTitle: {
-    it: "Nascondi edifici che producono frammenti di Auto-aiuto di massa",
-    en: "Hide buildings that produce Mass Self-Aid fragments",
-  },
-  showMassAidBuildingsTitle: {
-    it: "Mostra edifici che producono frammenti di Auto-aiuto di massa",
-    en: "Show buildings that produce Mass Self-Aid fragments",
-  },
-  hideStoreBuildingBuildingsTitle: {
-    it: "Nascondi edifici che producono frammenti di Immagazzina edificio",
-    en: "Hide buildings that produce Store Building fragments",
-  },
-  showStoreBuildingBuildingsTitle: {
-    it: "Mostra edifici che producono frammenti di Immagazzina edificio",
-    en: "Show buildings that produce Store Building fragments",
-  },
-  hideGreatBuildingsTitle: {
-    it: "Nascondi Grandi Edifici",
-    en: "Hide Great Buildings",
-  },
-  showGreatBuildingsTitle: {
-    it: "Mostra Grandi Edifici",
-    en: "Show Great Buildings",
-  },
   /** Tooltip del badge 🔒 (noRush(b), derivato da b.flags): testo ufficiale
    *  mostrato dal gioco stesso sull'edificio ("Instant production finish
    *  disabled"), non una parafrasi nostra. */
@@ -2327,10 +2061,6 @@ const UI_STRINGS = {
   noImageAvailable: {
     it: "Nessuna immagine disponibile",
     en: "No image available",
-  },
-  ownedAlliesCount: {
-    it: "Alleati posseduti",
-    en: "Owned allies",
   },
   // Niente emoji 🧩: il chiamante antepone iconFragment come <img>.
   fragmentsProducedTitle: {
@@ -2375,25 +2105,7 @@ const UI_STRINGS = {
     en: "UPG.",
   },
 
-  // ── Modale "Efficienza e Pesi" ────────────────────────────────────────
-  // Solo edifici: il campo min EFF esiste nella tabella edifici (tab Info, Città,
-  // Inventario), non nelle tabelle Alleati (prima il testo diceva "edifici o alleati").
-
-  // ── Modale "Profili e Bacchetta Magica" ───────────────────────────────
-
   // ── Contatore "Alleati posseduti" (riga header tabella alleati) ──────
-  alliesPlacedInCity: {
-    it: "posizionati in città,",
-    en: "placed in the city,",
-  },
-  alliesInInventory: {
-    it: "in inventario e",
-    en: "in inventory and",
-  },
-  alliesFragmented: {
-    it: "frammentati)",
-    en: "fragmented)",
-  },
   allyLevelTitle: {
     it: "Livello alleato",
     en: "Ally level",
@@ -2828,8 +2540,8 @@ const UI_STRINGS = {
     en: (action: string) => `Due to a structural update of the application, ${action} to ensure everything works correctly.`,
   },
   outdatedModalBodyEmphasis: {
-    it: "tutti i profili attuali verranno rimossi",
-    en: "all current profiles will be removed",
+    it: "tutte le città salvate verranno rimosse",
+    en: "all saved cities will be removed",
   },
   outdatedModalDetail: {
     it: "I dati della versione precedente non sono compatibili con questa versione e verranno rimossi. Dovrai reimportare i tuoi dati dal gioco tramite la bacchetta magica.",
@@ -2888,14 +2600,6 @@ const UI_STRINGS = {
     it: (allyDisplayName: string) => `Alleato: ${allyDisplayName}`,
     en: (allyDisplayName: string) => `Ally: ${allyDisplayName}`,
   },
-  showOnlyWithAllySlotTitle: {
-    it: "Mostra solo gli edifici con uno slot alleato",
-    en: "Show only buildings with an ally slot",
-  },
-  showOnlyWithFragmentsTitle: {
-    it: "Mostra solo gli edifici che producono frammenti di edifici o di kit di selezione/aggiornamento",
-    en: "Show only buildings that produce fragments of buildings or selection/upgrade kits",
-  },
   showOnlyDeclassableTitle: {
     it: "Mostra solo gli edifici che portati all'Età del Bronzo con i kit danno gli stessi beni (era attuale, precedente e successiva) e gli stessi valori militari: per produrre beni di un'era vecchia senza perdere niente",
     en: "Show only the buildings that, taken to the Bronze Age with kits, give the same goods (current, previous and next age) and the same military values: to produce goods of an old age without losing anything",
@@ -2915,10 +2619,6 @@ const UI_STRINGS = {
   declassableSame: {
     it: (era: string) => `Stessi beni e stessi valori militari anche all'${era}`,
     en: (era: string) => `Same goods and same military values in the ${era} too`,
-  },
-  declassablePopGainLabel: {
-    it: "Risparmio",
-    en: "Savings",
   },
   declassableKitSection: {
     it: "Kit necessario",
@@ -3152,8 +2852,6 @@ const UI_STRINGS = {
     en: "Click the red expansions to remove, as many as you need; press Remove again when done.",
   },
 
-  // ── Tab Pirati: pannello edifici (categorie) ──────────────────────────
-
   // ── Tab Pirati: nomi edifici (nome completo / etichetta breve in griglia) ──
   // shortName è pensato per restare leggibile dentro la cella della griglia
   // (spazio minimo): non è sempre la prima parola del nome completo, a
@@ -3175,23 +2873,18 @@ const UI_STRINGS = {
   piratiBuildingBrigantinoShort: { it: "Brigantino", en: "Red Sailed Brig" },
   piratiBuildingGaleoneShort: { it: "Galeone", en: "Galleon" },
   // ── Planner (PlannerView, editorPonte, dueCorsie) ───────────────────
-  plannerExperimental: { it: "sperimentale", en: "experimental" },
-  plannerOptimize: { it: "▶ Ottimizza", en: "▶ Optimize" },
   plannerResumeTitle: {
     it: "La ricerca continua a cercare disposizioni migliori partendo da quelle mostrate (anche modificate a mano nell'editor o smussate)",
     en: "The search keeps looking for better layouts starting from the ones shown (also edited by hand in the editor or smoothed)",
   },
-  plannerPause: { it: "⏸ Pausa", en: "⏸ Pause" },
   plannerPauseTitle: {
     it: "Mette in pausa la ricerca: puoi modificare le mappe nell'editor (✏ Modifica), smussare i bordi o completare",
     en: "Pauses the search: you can edit the maps in the editor (✏ Edit), smooth the edges or complete",
   },
-  plannerSmooth: { it: "✨ Smussa", en: "✨ Smooth" },
   plannerSmoothTitle: {
     it: "Solo con la ricerca in pausa: sposta e scambia gli edifici con strada (strade invariate) per ridurre gli angoli di 90° del contorno e i buchi: il riempimento finale incastra meglio i pezzi piccoli. Continua finché non lo metti in pausa",
     en: "Only while the search is paused: moves and swaps road buildings (roads unchanged) to reduce the 90° corners of the outline and the holes, so the final fill fits small pieces better. Runs until you pause it",
   },
-  plannerComplete: { it: "⏭ COMPLETA", en: "⏭ COMPLETE" },
   plannerCompleteTitle: {
     it: "Solo con la ricerca in pausa: chiude la ricerca su TUTTE le mappe (ciascuna tiene quella mostrata) e passa al riempimento con gli edifici senza strada",
     en: "Only while the search is paused: ends the search on ALL maps (each keeps the one shown) and moves on to filling with the buildings that need no road",
@@ -3201,25 +2894,18 @@ const UI_STRINGS = {
     it: "Mette in pausa il riempimento: nell'editor (✏ Modifica) puoi spostare gli edifici (le strade restano dove sono)",
     en: "Pauses the filling: in the editor (✏ Edit) you can move buildings (roads stay where they are)",
   },
-  plannerUndoComplete: { it: "↩ Annulla completamento", en: "↩ Undo completion" },
   plannerUndoCompleteTitle: {
     it: "Interrompe il completamento e torna alla ricerca in pausa, con le disposizioni che c'erano quando hai premuto COMPLETA",
     en: "Stops the completion and goes back to the paused search, with the layouts there were when you pressed COMPLETE",
   },
-  plannerUndoManual: { it: "↶ Annulla modifiche manuali", en: "↶ Undo manual edits" },
   plannerUndoManualTitle: {
     it: "Ripristina, sulle mappe modificate a mano, l'ultima disposizione trovata dall'ottimizzatore o dallo smussatore",
     en: "Restores, on the maps edited by hand, the last layout found by the optimizer or by the smoother",
   },
-  plannerReset: { it: "↺ Reset", en: "↺ Reset" },
   plannerCpuGroup: { it: "Potenza del processore", en: "Processor power" },
   plannerCpuTitle: {
     it: (core: number, n: number, semi: number, lav: number, perc: number) => `Potenza del processore usata dal Planner: MAX ≈ 100%, MED ≈ 50%, MIN ≈ 25%.\nCore visti dal browser: ${core} · scenari: ${n} · ricerche per scenario: ${semi} · lavoro di ogni ricerca: ${lav}% → ricerche su ${perc}% dei core (più i thread del browser, es. la raccolta della memoria)`,
     en: (core: number, n: number, semi: number, lav: number, perc: number) => `Processor power used by the Planner: MAX ≈ 100%, MED ≈ 50%, MIN ≈ 25%.\nCores seen by the browser: ${core} · scenarios: ${n} · searches per scenario: ${semi} · work of each search: ${lav}% → searches on ${perc}% of the cores (plus the browser's threads, e.g. garbage collection)`,
-  },
-  plannerCityInfo: {
-    it: (b: number, r: number) => `${b} edifici · ${r} strade`,
-    en: (b: number, r: number) => `${b} buildings · ${r} roads`,
   },
   plannerMirrorChain: {
     it: "Non disponibile: in città ci sono edifici a catena in questa direzione (specchiati resterebbero scollegati dalla strada)",
@@ -3658,15 +3344,7 @@ const UI_STRINGS = {
     en: "On the map, added buildings have a white border.",
   },
   plannerLevel: { it: (n: number) => `Liv. ${n}`, en: (n: number) => `Lv. ${n}` },
-  plannerVideo: { it: "🎬 VIDEO TUTORIAL", en: "🎬 VIDEO TUTORIAL" },
   plannerVideoTitle: { it: "Video tutorial del Planner", en: "Planner video tutorial" },
-  plannerImportJson: { it: "📂 Importa JSON", en: "📂 Import JSON" },
-  plannerImportJsonTitle: {
-    it: "Carica l'export JSON della mappa di un'altra città (pulsante JSON del pannello MAPPA) per provarci il Planner. Non viene salvato.",
-    en: "Loads the JSON map export of another city (JSON button of the MAP panel) to try the Planner on it. It is not saved.",
-  },
-  plannerImportedTitle: { it: "Il Planner sta usando questa città importata", en: "The Planner is using this imported city" },
-  plannerProfileCity: { it: "↩ Città del profilo", en: "↩ Profile city" },
   plannerJsonIgnored: {
     it: (n: number, ids: string) => `⚠️ ${n} ${n === 1 ? "pezzo saltato" : "pezzi saltati"} perché non ne conosco le dimensioni: ${ids}`,
     en: (n: number, ids: string) => `⚠️ ${n} ${n === 1 ? "piece" : "pieces"} skipped (unknown size): ${ids}`,
@@ -3682,14 +3360,6 @@ const UI_STRINGS = {
   },
   plannerSetsList: { it: "Edifici:", en: "Buildings:" },
   plannerClose: { it: "Chiudi", en: "Close" },
-  plannerCloseNotice: { it: "Chiudi avviso", en: "Close notice" },
-  plannerMilitaryTitle: { it: "Edifici militari.", en: "Military buildings." },
-  plannerMilitaryIn: { it: "In città c'è", en: "Your city has" },
-  plannerAnd: { it: "e", en: "and" },
-  plannerMilitaryBody: {
-    it: "che produce ogni 24 ore le truppe di un edificio militare anche se non è collegato alla strada. Scegli quali edifici militari collegare comunque alla strada (gli altri vengono trattati come edifici senza strada); cambiare una scelta riavvia il Planner.",
-    en: "which produces the units of a military building every 24 hours even if it is not connected to a road. Choose which military buildings to connect to the road anyway (the others are treated as buildings without road); changing a choice restarts the Planner.",
-  },
   plannerSwitchLocked: { it: "Ferma o azzera il Planner per cambiare", en: "Pause or reset the Planner to change it" },
   plannerSwitchOn: { it: "Collegato alla strada", en: "Connected to the road" },
   plannerSwitchOff: { it: "Senza strada", en: "No road" },
@@ -3864,9 +3534,6 @@ const UI_STRINGS = {
 /** Stringhe identiche in italiano e inglese: una sola entry, niente da
  *  tradurre due volte (es. termini gaming/tecnici già condivisi). */
 const UI_STRINGS_SHARED = {
-  tabInfo: "Info",
-  debugLabel: "Debug",
-  effHelpSigmaTitle: "Σ Sigma",
   inInventoryBadge: "INV",
 } as const;
 

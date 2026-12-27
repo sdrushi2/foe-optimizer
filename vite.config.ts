@@ -210,7 +210,7 @@ function serviceWorkerPlugin(version: string): Plugin {
 
 // Plugin: codice del tool condiviso con l'editor esterno (public/editor.html).
 // L'editor carica /editor-condiviso.js = src/editor/condiviso.ts compilato
-// (export PNG e palette della vista MAPPA: UN SOLO codice per tool ed editor).
+// (export PNG, Importa / Salva JSON: UN SOLO codice per tool ed editor).
 // - dev: /editor-condiviso.js è rediretto al sorgente, compilato da Vite al volo;
 // - build: compilato a parte (libreria ES) in dist/editor-condiviso.js, più
 //   dist/editor-condiviso-lettura-*.js (Importa / Salva JSON, caricato a richiesta).

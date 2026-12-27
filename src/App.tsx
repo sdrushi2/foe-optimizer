@@ -12,7 +12,7 @@ import type { Building } from "./data/buildings";
 import { getImageUrl, noRush, isEraMutable } from "./data/buildings";
 import type { Weights, TipoEff } from "./utils/calculator";
 import { calculateEfficiency, calculateProductionEfficiency } from "./utils/calculator";
-import { formatInt, formatEff, formatDecimal, formatProdNum, formatProdPercent, formatProdK, isStaleField, localDateStamp } from "./utils/format";
+import { formatInt, formatEff, formatDecimal, formatProdNum, formatProdPercent, formatProdK, impostaLinguaNumeri, isStaleField, localDateStamp } from "./utils/format";
 import * as Allies from "./data/allies";
 import { parseInventory, kitTier, type InventoryEntry, type SelectionKitEntry, type UpgradeKitEntry, type SpecialKits, type InventoryStore } from "./data/inventory";
 import { parseBuildingsCsv } from "./data/buildings";
@@ -3618,7 +3618,7 @@ export default function App() {
   // localStorage), il default segue la lingua del browser: italiano se il
   // browser è in italiano, altrimenti inglese. Una volta che l'utente
   // sceglie (handleUiLangChange), quella scelta sovrasta sempre il default.
-  const [uiLang] = useState<UiLang>(linguaIniziale);
+  const [uiLang] = useState<UiLang>(() => { const l = linguaIniziale(); impostaLinguaNumeri(l); return l; });
   const handleUiLangChange = (lang: UiLang) => {
     if (lang === uiLang) return;
     localStorage.setItem(UI_LANG_KEY, lang);

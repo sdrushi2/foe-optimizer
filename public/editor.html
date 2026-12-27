@@ -284,6 +284,9 @@ const TESTI = {
     salvaJsonTitle: 'Scarica la città modificata in JSON: solo la città (la mappa), come il JSON della Mappa',
     ignorati: n => n + (n === 1 ? ' pezzo saltato' : ' pezzi saltati') + ' perché non ne conosco le dimensioni',
     noJson: 'Importa e salva JSON non disponibili (manca /editor-condiviso.js)',
+    noRete: 'Dati del gioco non scaricati: controlla la connessione e riprova',
+    senzaMunicipio: 'Manca il municipio: rimettilo (Ctrl + Z) prima di salvare il JSON',
+    esclusi: n => (n === 1 ? "1 elemento è fuori dall'area e non finirà" : n + " elementi sono fuori dall'area e non finiranno") + ' nel file. Salvare lo stesso?',
     hints: ['<kbd>Trascina</kbd> sposta', '<kbd>Trascina sul vuoto</kbd> seleziona',
             '<kbd>Shift</kbd> aggiungi alla selezione',
             '<kbd>Ctrl</kbd> + <kbd>A</kbd> seleziona tutto', '<kbd>Doppio clic</kbd> aggiungi / togli strada', '<kbd>Shift</kbd> + <kbd>Doppio clic</kbd> strada a due corsie',
@@ -305,6 +308,9 @@ const TESTI = {
     salvaJsonTitle: 'Downloads the edited city as JSON: city only (the map), like the Map JSON',
     ignorati: n => n + (n === 1 ? ' piece skipped' : ' pieces skipped') + ' (unknown size)',
     noJson: 'Import and save JSON not available (/editor-condiviso.js missing)',
+    noRete: 'Game data not downloaded: check your connection and try again',
+    senzaMunicipio: 'The town hall is missing: put it back (Ctrl + Z) before saving the JSON',
+    esclusi: n => n + (n === 1 ? ' item is' : ' items are') + " outside the area and won't be in the file. Save anyway?",
     hints: ['<kbd>Drag</kbd> move', '<kbd>Drag on empty space</kbd> select',
             '<kbd>Shift</kbd> add to selection',
             '<kbd>Ctrl</kbd> + <kbd>A</kbd> select all', '<kbd>Double click</kbd> add / remove road', '<kbd>Shift</kbd> + <kbd>Double click</kbd> two-lane road',
@@ -345,7 +351,7 @@ let vuotiDalPlanner = new Map();
 let riepilogoPng = null;
 
 // Dati della città caricata (servono a "Applica al Planner" e al PNG)
-let fonte = null;          // { ents, areeRaw, celle:Set, strada:{eid,name,w,h}|null, strada2 (2×2)|null }
+let fonte = null;          // { ents, areeRaw, cityData, meta, celle:Set, strada:{eid,name,w,h}|null, strada2 (2×2)|null }
 // Canale col Planner: token dell'apertura (null = editor usato da solo)
 let token = null;
 // Nome della città per i file scaricati (<città>-editor-<data>.png, <città>-citta-<data>.json):
@@ -428,12 +434,13 @@ function parse(data, colori) {
   }
   // nessuna strada 2×2 nella città: la Strada asfaltata del gioco (prima strada a due corsie)
   if (!s2) s2 = { eid: 'S_ProgressiveEra_CarStreet1', name: lingua === 'en' ? 'Two-lane road' : 'Strada asfaltata', w: 2, h: 2 };
-  // giocatore, era, avatar e mondo della città: finiscono nel JSON salvato
+  // giocatore, region, era, avatar e mondo della città: finiscono nel JSON salvato
   const pl = data.player && typeof data.player.name === 'string' ? { id: typeof data.player.id === 'number' ? data.player.id : null, name: data.player.name } : null;
   const meta = Object.assign({}, pl ? { player: pl } : {}, typeof data.currentEra === 'string' ? { currentEra: data.currentEra } : {},
+    typeof data.region === 'string' ? { region: data.region } : {},
     typeof data.portraitUrl === 'string' ? { avatar: data.portraitUrl } : {},
     typeof data.server === 'string' ? { mondo: data.server } : {});
-  fonte = { ents, areeRaw, celle, meta, strada: s && { eid: s.eid, name: s.name, w: s.w, h: s.h },
+  fonte = { ents, areeRaw, cityData: data.cityData || {}, celle, meta, strada: s && { eid: s.eid, name: s.name, w: s.w, h: s.h },
             strada2: s2 && { eid: s2.eid, name: s2.name, w: 2, h: 2 } };
   return { areas, items };
 }
@@ -538,6 +545,7 @@ function stato(msg, cls) {
 // ---- Selezione e trascinamento ----
 let entries = [];
 let topZ = 10;
+let trascinando = false;   // trascinamento in corso: niente Canc, Ctrl+Z… finché non finisce
 let undoStack = [];   // voci: { type:'move'|'dup' (strada aggiunta), moves, clones } oppure { type:'delete', items }
 const sel = new Set();
 
@@ -548,6 +556,11 @@ function setSel(entry, on) {
 function clearSel() {
   sel.forEach(e => e.el.classList.remove('selected'));
   sel.clear();
+}
+
+// Rimette l'elemento dov'è il suo edificio, con lo zoom di adesso
+function posiziona({ el, item: i }) {
+  Object.assign(el.style, { left: i.x * TILE + 'px', top: i.y * TILE + 'px', width: i.w * TILE + 'px', height: i.h * TILE + 'px' });
 }
 
 // Trascinamento di tutti gli edifici selezionati, agganciato alla griglia
@@ -568,6 +581,7 @@ function bindBuilding(entry) {
       setSel(entry, true);
     }
     el.setPointerCapture(ev.pointerId);
+    trascinando = true;
     const starts = [...sel].map(e => ({ e, x: e.item.x, y: e.item.y }));
     drag = {
       px: ev.clientX, py: ev.clientY, starts,
@@ -604,6 +618,7 @@ function bindBuilding(entry) {
       verifica();
     }
     drag = null;
+    trascinando = false;
     sel.forEach(e => e.el.classList.remove('drag'));
   };
   el.addEventListener('pointerup', end);
@@ -620,7 +635,7 @@ function bindBuilding(entry) {
 function cancella(items) {
   items.forEach(e => e.el.remove());
   entries = entries.filter(e => !items.includes(e));
-  items.forEach(e => sel.delete(e));
+  items.forEach(e => setSel(e, false));
   undoStack.push({ type: 'delete', items });
   verifica();
 }
@@ -685,6 +700,10 @@ function cancella(items) {
 // Canc / Backspace: cancella gli edifici selezionati
 document.addEventListener('keydown', ev => {
   const map = document.getElementById('map');
+  if (trascinando) {
+    if ((ev.ctrlKey || ev.metaKey) && /^[az]$/i.test(ev.key)) ev.preventDefault();
+    return;
+  }
 
   if ((ev.key === 'Delete' || ev.key === 'Backspace') && sel.size) {
     ev.preventDefault();
@@ -715,20 +734,20 @@ document.addEventListener('keydown', ev => {
     action.moves.forEach(m => {
       m.e.item.x = m.x;
       m.e.item.y = m.y;
-      m.e.el.style.left = m.x * TILE + 'px';
-      m.e.el.style.top = m.y * TILE + 'px';
+      posiziona(m.e);
     });
   } else {                                        // ripristina gli edifici cancellati
-    action.items.forEach(e => { map.appendChild(e.el); entries.push(e); });
+    action.items.forEach(e => { posiziona(e); map.appendChild(e.el); entries.push(e); });
   }
   verifica();
 });
 
 // ---- Esportazione: stesso formato dell'export di FoE Optimizer ----
-// { CityMapData, CityEntities (solo quelli usati), UnlockedAreas }. Le strade
+// { CityMapData, CityEntities (solo quelli usati), UnlockedAreas, cityData (solo i
+// Grandi Edifici: livello e bonus, come sono arrivati) }. Le strade
 // aggiunte col doppio clic ricevono un id numerico nuovo.
 function esporta() {
-  const CityMapData = {}, CityEntities = {};
+  const CityMapData = {}, CityEntities = {}, cityData = {};
   const usati = new Set();
   let prossimo = 1 + Math.max(0, ...entries.map(e => (/^\d+$/.test(String(e.item.id)) ? Number(e.item.id) : 0)));
   entries.forEach(e => {
@@ -737,13 +756,15 @@ function esporta() {
     if (id == null || usati.has(String(id))) id = prossimo++;
     usati.add(String(id));
     CityMapData[id] = Object.assign({ id, cityentity_id: i.eid, type: i.type, x: i.x, y: i.y }, i.era ? { era: i.era } : {});
+    const voce = String(i.eid).startsWith('X_') && i.id != null && fonte.cityData[i.id];
+    if (voce) cityData[id] = voce;
     if (!CityEntities[i.eid]) {
       const orig = fonte.ents[i.eid];
       CityEntities[i.eid] = orig || Object.assign({ id: i.eid, name: i.name, type: i.type, width: i.w, length: i.h },
         i.noRoad || i.type === 'street' || i.type === 'main_building' ? {} : { requirements: { street_connection_level: i.livello || 1 } });
     }
   });
-  return { CityMapData, CityEntities, UnlockedAreas: fonte.areeRaw };
+  return { CityMapData, CityEntities, UnlockedAreas: fonte.areeRaw, cityData };
 }
 
 // ---- Export PNG: lo STESSO codice del tool (renderCityMapPng di
@@ -781,7 +802,9 @@ document.getElementById('fileJson').addEventListener('change', async ev => {
   const C = window.FoeCondiviso;
   if (!f) return;
   if (!C || !C.leggiJson) { alert(tr('noJson')); return; }
-  const r = await C.leggiJson(await f.text(), lingua);
+  let r;
+  try { r = await C.leggiJson(await f.text(), lingua); }
+  catch (err) { console.error(err); alert(tr('noRete')); return; }   // dati del gioco non scaricati
   if (!r.ok) { alert(r.errore); return; }
   // la città importata vive solo qui: niente più legami con chi ha aperto l'editor
   token = null;
@@ -792,22 +815,28 @@ document.getElementById('fileJson').addEventListener('change', async ev => {
   document.getElementById('dettaglio').textContent = f.name;
   nomeCittaFile = r.nome || f.name.replace(/\.json$/i, '');
   document.title = f.name + ' – ' + tr('titolo') + ' – FoE Optimizer';
-  draw(parse(r.json));
-  stato(r.ignorati.length ? tr('ignorati')(r.ignorati.length) : '', r.ignorati.length ? 'err' : undefined);
+  stato('');
+  draw(parse(r.json));      // (verifica() scrive già gli elementi sovrapposti o fuori dall'area)
+  if (r.ignorati.length) stato([document.getElementById('stato').textContent, tr('ignorati')(r.ignorati.length)].filter(Boolean).join(' · '), 'err');
 });
 document.getElementById('salvaJson').addEventListener('click', async () => {
   const C = window.FoeCondiviso;
   if (!fonte) return;
   if (!C || !C.jsonDaSalvare) { alert(tr('noJson')); return; }
+  if (!entries.some(e => e.item.type === 'main_building')) { alert(tr('senzaMunicipio')); return; }
   try {
-    const { nome, testo } = await C.jsonDaSalvare(esporta(), fonte.meta || {}, nomeCittaFile);
+    const r = await C.jsonDaSalvare(esporta(), fonte.meta || {}, lingua, nomeCittaFile);
+    if (!r.ok) { alert(r.errore); return; }
+    if (r.esclusi > 0 && !confirm(tr('esclusi')(r.esclusi))) return;
+    const { nome, testo } = r;
     const url = URL.createObjectURL(new Blob([testo], { type: 'application/json' }));
     const a = document.createElement('a');
     a.href = url; a.download = nome;
     document.body.appendChild(a); a.click(); a.remove();
     URL.revokeObjectURL(url);
   } catch (err) {
-    alert(err.message);
+    console.error(err);
+    alert(tr('noRete'));
   }
 });
 
@@ -824,9 +853,8 @@ function zoomA(nuovo) {
   TILE = nuovo;
   map.style.setProperty('--fs', (9 * TILE / TILE_BASE).toFixed(2) + 'px');
   setMapSize(mapSize);
-  const pos = (el, x, y, w, h) => Object.assign(el.style, { left: x * TILE + 'px', top: y * TILE + 'px', width: w * TILE + 'px', height: h * TILE + 'px' });
-  areeEl.forEach(({ el, a }) => { pos(el, a.x, a.y, a.w, a.h); el.style.backgroundSize = TILE + 'px ' + TILE + 'px'; });
-  entries.forEach(e => pos(e.el, e.item.x, e.item.y, e.item.w, e.item.h));
+  areeEl.forEach(({ el, a }) => { posiziona({ el, item: a }); el.style.backgroundSize = TILE + 'px ' + TILE + 'px'; });
+  entries.forEach(posiziona);
   document.getElementById('zoomPct').textContent = Math.round(100 * TILE / TILE_BASE) + '%';
   const scala = v => (v <= PAD_MAIN ? v : PAD_MAIN + (v - PAD_MAIN) * TILE / vecchio);
   main.scrollLeft = scala(sx);
@@ -861,9 +889,9 @@ window.addEventListener('message', ev => {
     vuotiDalPlanner = new Map(Object.entries(m.vuoti && typeof m.vuoti === 'object' ? m.vuoti : {}).map(([k, v]) => [String(k), v === true]));
     nomeCittaFile = typeof m.nome === 'string' && m.nome ? m.nome : null;
     riepilogoPng = m.riepilogo || null;
+    stato('');
     draw(parse(m.json, m.colori));
     if (m.nomeMunicipio) { nomeMunicipio = String(m.nomeMunicipio); nomeMunicipioDaTool = true; }
-    stato('');
   } else if (m.tipo === 'esito' && m.token === token) {
     stato(m.msg, m.ok ? 'ok' : 'err');
     if (!m.ok) alert(m.msg);

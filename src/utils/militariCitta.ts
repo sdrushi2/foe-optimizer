@@ -85,24 +85,11 @@ export function azioniIq(inp: IngressoMilitari): number {
   return inp.edifici.reduce((s, b) => s + (b.iqAzioni ?? 0) * b.copie, 0) + inp.ge.reduce((s, g) => s + (g.iqAzioni ?? 0), 0) + inp.alleati.reduce((s, a) => s + (a.iqAzioni ?? 0), 0);
 }
 
-/** Le quattro statistiche delle IQ con i bonus dei GE: attacco e difesa rossi, attacco e difesa blu. */
-export function iqConBonus(righe: readonly RigaMilitare[]): [number, number, number, number] {
-  const r = righe.find((x) => x.modalita === "guild_raids" && x.colore === "red");
-  const b = righe.find((x) => x.modalita === "guild_raids" && x.colore === "blue");
-  return [r?.finA ?? 0, r?.finD ?? 0, b?.finA ?? 0, b?.finD ?? 0];
-}
-
-/** Le quattro statistiche dei Campi con i bonus: attacco e difesa rossi, attacco e difesa blu. */
-export function campiConBonus(righe: readonly RigaMilitare[]): [number, number, number, number] {
-  const r = righe.find((x) => x.modalita === "battleground" && x.colore === "red");
-  const b = righe.find((x) => x.modalita === "battleground" && x.colore === "blue");
-  return [r?.finA ?? 0, r?.finD ?? 0, b?.finA ?? 0, b?.finD ?? 0];
-}
-
-/** (07/12/2026) Le quattro statistiche delle Spedizioni in battaglia (con la Globale e i bonus dei GE). */
-export function spedConBonus(righe: readonly RigaMilitare[]): [number, number, number, number] {
-  const r = righe.find((x) => x.modalita === "guild_expedition" && x.colore === "red");
-  const b = righe.find((x) => x.modalita === "guild_expedition" && x.colore === "blue");
+/** Le quattro statistiche di una modalità in battaglia, con i bonus dei GE (Campi e Spedizioni con la
+ *  Globale): attacco e difesa rossi, attacco e difesa blu. */
+export function conBonus(righe: readonly RigaMilitare[], modalita: Modalita): [number, number, number, number] {
+  const r = righe.find((x) => x.modalita === modalita && x.colore === "red");
+  const b = righe.find((x) => x.modalita === modalita && x.colore === "blue");
   return [r?.finA ?? 0, r?.finD ?? 0, b?.finA ?? 0, b?.finD ?? 0];
 }
 

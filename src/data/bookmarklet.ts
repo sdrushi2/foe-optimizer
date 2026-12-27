@@ -490,7 +490,7 @@ export interface BookmarkletPirateOutpostData {
 }
 
 /** Riconosce un payload prodotto da una bacchetta magica PRECEDENTE alla v4
- *  (`_v` assente o < CURRENT_BOOKMARKLET_VERSION), in una delle due forme che
+ *  (`_v` assente o < MIN_PIRATE_BOOKMARKLET_VERSION), in una delle due forme che
  *  quelle versioni potevano copiare negli appunti:
  *  - payload città/inventario (`BookmarkletData`: CityMapData/inventory/allies/
  *    UnlockedAreas) — v3 "puro", senza alcun ramo Pirati, o v3.1 cliccata
@@ -652,16 +652,6 @@ export type BookmarkletValidationError =
   | { code: "MISSING_FIELDS"; missingFields: string[] };
 
 /**
- * Valida un payload (tipicamente uscito da `JSON.parse` del contenuto degli
- * appunti) verificando che siano presenti tutti i 5 blocchi attesi e con il
- * tipo corretto.
- *
- * @param parsed payload parsato (qualsiasi cosa, non si fida del tipo in input)
- * @returns `null` se il payload è una {@link BookmarkletData} valida, altrimenti
- *          un {@link BookmarkletValidationError} con codice stabile da tradurre
- *          lato chiamante.
- */
-/**
  * Perché gli appunti non sono JSON (messaggio "Dati non validi" più preciso,
  * senza toccare il bookmarklet). Il contenuto NON viene mostrato all'utente
  * (potrebbe essere una password o altro di privato): solo categoria e lunghezza.
@@ -679,6 +669,16 @@ export function diagnosiClipboard(text: string): ClipboardNonJson {
   return "altro";
 }
 
+/**
+ * Valida un payload (tipicamente uscito da `JSON.parse` del contenuto degli
+ * appunti) verificando che siano presenti tutti i 5 blocchi attesi e con il
+ * tipo corretto.
+ *
+ * @param parsed payload parsato (qualsiasi cosa, non si fida del tipo in input)
+ * @returns `null` se il payload è una {@link BookmarkletData} valida, altrimenti
+ *          un {@link BookmarkletValidationError} con codice stabile da tradurre
+ *          lato chiamante.
+ */
 export function validateBookmarkletData(parsed: unknown): BookmarkletValidationError | null {
   if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
     return { code: "INVALID_FORMAT" };

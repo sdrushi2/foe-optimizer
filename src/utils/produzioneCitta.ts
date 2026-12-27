@@ -57,15 +57,22 @@ export interface Produzione {
 
 const num = (s: StatCopia, k: string) => (s[k] as number) || 0;
 
+/** Errore dei decimali binari da non far contare negli arrotondamenti: 25 × 1,12 = 28,000000000000004
+ *  dava 29, e 525 × 1,86 dava 976 o 977 a seconda dell'ordine in cui si sommavano i bonus. */
+const RUMORE = 1e-9;
+const ceil = (x: number) => Math.ceil(x - RUMORE);
+
 /** Beni con il bonus % (09/11/2026): il gioco arrotonda per singolo bene di ogni produzione
- *  (EraStats.beniParti); se mancano, o non tornano col totale, ceil sul totale della copia. */
+ *  (EraStats.beniParti); se mancano, o non tornano col totale, ceil sul totale della copia.
+ *  (27/12/2026, letti nel gioco) Con +86%: 229 beni = 425,94 danno 426 (arrotonda, non tronca) e
+ *  525 = 976,5 danno 976 (la metà esatta va per difetto). */
 export function beniConBonus(s: StatCopia, field: "beni" | "benip" | "benis", boost: number): number {
   const tot = num(s, field), i = field === "beni" ? 0 : field === "benip" ? 1 : 2;
   const parti = (s.beniParti as EraStats["beniParti"])?.filter(p => p[0] === i);
   if (parti?.length && Math.abs(parti.reduce((a, p) => a + p[1] * p[2], 0) - tot) < 1e-6) {
-    return parti.reduce((a, [, v, prob, n]) => a + Math.round((v / n) * (1 + boost)) * n * prob, 0);
+    return parti.reduce((a, [, v, prob, n]) => a + Math.round((v / n) * (1 + boost) - RUMORE) * n * prob, 0);
   }
-  return Math.ceil(tot * (1 + boost));
+  return ceil(tot * (1 + boost));
 }
 
 /** Unico edificio noto che usa each_special_goods_up_to_age: il suo `benisp` è già
@@ -79,9 +86,9 @@ export function conBoost(id: string, field: string, s: StatCopia, age: string, b
   if (id === EACH_SPECIAL_GOOD_BUILDING_ID && field === "benisp") {
     const eraId = ere.codici[age];
     const mult = eraId !== undefined ? ere.speciali[eraId] ?? 0 : 0;
-    if (mult > 0) return Math.ceil((value / mult) * (1 + boost)) * mult;
+    if (mult > 0) return ceil((value / mult) * (1 + boost)) * mult;
   }
-  return Math.ceil(value * (1 + boost));
+  return ceil(value * (1 + boost));
 }
 
 /** Somma `v` nei beni dell'era `era + delta` (se non esiste, all'era `era`). */

@@ -1,8 +1,8 @@
 // ─────────────────────────────────────────────────────────────────────────────
 //  data/geBonus.ts — Grandi Edifici dopo il Prestige (novembre 2026)
 //
-//  Tipi di ge.json (RECUPERO DATI/ge.py) e nomi leggibili dei 61 tipi di bonus
-//  dei GE (elenco completo: RECUPERO DATI/GE_PRESTIGE_BONUS.md). I valori
+//  Tipi di ge.json (RECUPERO DATI/ge.py) e statistiche di un GE per il Catalogo
+//  (elenco dei bonus: RECUPERO DATI/GE_PRESTIGE_BONUS.md). I valori
 //  esistono solo ai livelli del MainParser (1/101/201/301/401/500 per i GE
 //  Oro, 1/101/200 per i solo Rame): mai interpolare, la crescita non è lineare.
 // ─────────────────────────────────────────────────────────────────────────────
@@ -36,88 +36,10 @@ export function leggiGe(d: unknown): DatiGe | null {
   return o && typeof o === "object" && o.edifici && typeof o.edifici === "object" ? o as DatiGe : null;
 }
 
-const NOMI: Record<string, [string, string]> = {
-  military_boost: ["Attacco e difesa esercito attaccante", "Attacking army attack and defense"],
-  fierce_resistance: ["Attacco e difesa esercito in difesa", "Defending army attack and defense"],
-  advanced_tactics: ["Attacco e difesa di entrambi gli eserciti", "Attack and defense of both armies"],
-  attack_boost: ["Attacco esercito attaccante", "Attacking army attack"],
-  attacker_defense_boost: ["Difesa esercito attaccante", "Attacking army defense"],
-  defender_attack_boost: ["Attacco esercito in difesa", "Defending army attack"],
-  defense_boost: ["Difesa esercito in difesa", "Defending army defense"],
-  happiness: ["Felicità", "Happiness"],
-  population: ["Popolazione", "Population"],
-  strategy_points: ["Punti Forge", "Forge Points"],
-  money: ["Monete", "Coins"],
-  supplies: ["Materiali", "Supplies"],
-  medals: ["Medaglie", "Medals"],
-  random_goods: ["Beni casuali", "Random goods"],
-  previous_era_goods: ["Beni dell'era precedente", "Previous era goods"],
-  special_goods: ["Beni speciali", "Special goods"],
-  clan_goods: ["Beni di gilda", "Guild goods"],
-  clan_goods_extended: ["Beni di gilda di 3 ere", "Guild goods of 3 eras"],
-  age_reserves: ["Riserve di beni", "Goods reserves"],
-  penal_unit: ["Unità di galeotti", "Penal units"],
-  money_boost: ["Monete in più", "Extra coins"],
-  supplies_boost: ["Materiali in più", "Extra supplies"],
-  goods_production_boost: ["Produzione di beni", "Goods production"],
-  special_goods_production_boost: ["Produzione di beni speciali", "Special goods production"],
-  military_ally_boost: ["Alleati militari", "Military allies"],
-  science_ally_boost: ["Alleati scienza", "Science allies"],
-  contribution_boost: ["Bonus di contributo", "Contribution boost"],
-  contribution_boost_gold: ["Bonus di contributo Oro", "Gold contribution boost"],
-  aid_boost: ["Aiuti: monete in più", "Aid: extra coins"],
-  aid_goods: ["Aiuti: beni", "Aid: goods"],
-  helping_hands: ["Mani amiche", "Helping hands"],
-  helping_hands_boosted: ["Mani amiche migliorate", "Improved helping hands"],
-  critical_hit_chance: ["Colpo critico", "Critical hit"],
-  all_units_critical_hit_chance: ["Colpo critico potenziato", "Enhanced critical hit"],
-  first_strike: ["Primo colpo", "First strike"],
-  second_strike: ["Secondo colpo", "Second strike"],
-  missile_launch: ["Lancio di missili", "Missile launch"],
-  missile_launch_wave_2: ["Lancio di missili, 2ª ondata", "Missile launch, second wave"],
-  double_collection: ["Raccolta doppia", "Double collection"],
-  guild_raids_double_collection: ["Raccolta doppia nell'IQ", "QI double collection"],
-  spoils_of_war: ["Bottino di guerra", "Spoils of war"],
-  spoils_of_war_enhanced: ["Bottino di guerra migliorato", "Enhanced spoils of war"],
-  quest_boost: ["Missioni: ricompense in più", "Quests: extra rewards"],
-  allies_quest_boost: ["Taverna eroica: ricompense in più", "Heroic Tavern: extra rewards"],
-  plunder_and_pillage: ["Saccheggio", "Plunder and pillage"],
-  plunder_goods: ["Saccheggio di beni", "Plunder goods"],
-  plunder_repel: ["Respingi saccheggi", "Repel plunder"],
-  diplomatic_gifts: ["Doni diplomatici", "Diplomatic gifts"],
-  totem_drop: ["Totem", "Totems"],
-  algorithmic_core: ["Beni speciali in più (Nucleo I.A.)", "Extra Special Goods (A.I. Core)"],
-  mysterious_shards: ["Frammenti misteriosi", "Mysterious shards"],
-};
-
-/** Bonus espressi in percentuale. */
-const PERCENTUALI = new Set([
-  "military_boost", "fierce_resistance", "advanced_tactics", "attack_boost", "attacker_defense_boost",
-  "defender_attack_boost", "defense_boost", "money_boost", "supplies_boost", "goods_production_boost",
-  "special_goods_production_boost", "contribution_boost", "contribution_boost_gold", "critical_hit_chance",
-  "all_units_critical_hit_chance", "first_strike", "second_strike", "missile_launch", "missile_launch_wave_2",
-  "double_collection", "guild_raids_double_collection", "spoils_of_war", "spoils_of_war_enhanced",
-  "quest_boost", "allies_quest_boost",
-]);
-
-function nomeBonusGe(tipo: string, lang: UiLang): string {
-  const n = NOMI[tipo];
-  return n ? n[lang === "en" ? 1 : 0] : tipo;
-}
-
 function modalitaGe(m: string, lang: UiLang): string {
   const it: Record<string, string> = { battleground: "Campi", guild_expedition: "Spedizioni", guild_raids: "IQ" };
   const en: Record<string, string> = { battleground: "Battlegrounds", guild_expedition: "Expeditions", guild_raids: "QI" };
   return (lang === "en" ? en : it)[m] ?? "";
-}
-
-/** Valore leggibile: "+7%" per i moltiplicativi (come nel gioco), "320%" per le percentuali,
- *  numero con separatore per le quantità. */
-function valoreGe(b: BonusGe, v: number, lang: UiLang): string {
-  // (formatInt: l'italiano di Intl non separa i numeri di 4 cifre)
-  const n = lang === "en" ? v.toLocaleString("en-US") : formatInt(v);
-  if (b.moltiplicativo) return `+${n}%`;
-  return PERCENTUALI.has(b.tipo) ? `${n}%` : n;
 }
 
 /** Livelli scelti col selettore del Catalogo (quelli del MainParser). */
@@ -161,7 +83,7 @@ export interface StatisticheGe {
   gbRespingi?: { probabilita: number; tentativi: number };
   /** Deposito di sementi: mani amiche (Rame) e migliorate (Oro). */
   gbManiAmiche?: { rame: number; oro: number };
-  /** Arca / Sifone: bonus di contributo Rame e Oro. */
+  /** Arc / Sifone: bonus di contributo Rame e Oro. */
   gbContributo?: { rame: number; oro: number };
   /** Progetto Foresta Pluviale: % in più di probabilità di un progetto aiutando. */
   gbProgettiAiuti?: number;
@@ -267,8 +189,9 @@ export function statisticheGe(ge: Ge, livelloScelto: number, lang: UiLang): Stat
       case "critical_hit_chance": out.gbCritico = { rame: v, oro: out.gbCritico?.oro ?? 0 }; break;
       case "all_units_critical_hit_chance": out.gbCritico = { rame: out.gbCritico?.rame ?? 0, oro: v }; break;
       default: {
-        const u = b.usi?.[String(livello)], mod = modalitaGe(b.modalita, lang);
-        out.gbAltri.push(`• ${nomeBonusGe(b.tipo, lang)}${mod ? ` (${mod})` : ""}: ${valoreGe(b, v, lang)}${u !== undefined ? ` (${u})` : ""}`);
+        // tipo nuovo, non ancora gestito qui sopra: si mostra col nome del gioco
+        const u = b.usi?.[String(livello)], mod = modalitaGe(b.modalita, lang), n = formatInt(v);
+        out.gbAltri.push(`• ${b.tipo.replace(/_/g, " ")}${mod ? ` (${mod})` : ""}: ${b.moltiplicativo ? `+${n}%` : n}${u !== undefined ? ` (${u})` : ""}`);
       }
     }
   }

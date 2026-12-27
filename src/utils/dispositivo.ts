@@ -15,8 +15,11 @@
 //  dispositivo di questi (Firefox per Android accetta estensioni), l'indicatore
 //  e la bacchetta tornano: lo decide chi usa questo valore (Testata).
 //  Casi:
-//   - Android (telefono, tablet, anche con "sito desktop" richiesto: lo dice
-//     userAgentData.platform; il testo dello user agent in quel caso finge Linux);
+//   - Android (telefono, tablet);
+//   - Android con "sito desktop" (di base sui tablet grandi): Chrome si presenta
+//     come un computer Linux, anche in userAgentData. Lo tradisce il touch senza
+//     nessun puntatore preciso: un portatile Linux touch ha almeno il touchpad.
+//     Con una penna o un mouse il tablet resta un computer (non siamo sicuri);
 //   - iPhone / iPod;
 //   - iPad: in Safari si presenta come un Mac ("Macintosh"), ma un Mac non ha
 //     il touch a più dita: Macintosh + maxTouchPoints > 1 = iPad.
@@ -31,6 +34,7 @@ function calcola(): boolean {
   if (uad && (uad.platform === "Android" || uad.platform === "iOS" || uad.mobile === true)) return true;
   if (/Android|iPhone|iPad|iPod/i.test(ua)) return true;
   if (/Macintosh/.test(ua) && (navigator.maxTouchPoints ?? 0) > 1) return true;   // iPad in modalità desktop
+  if (/Linux/.test(ua) && (navigator.maxTouchPoints ?? 0) > 1 && !window.matchMedia("(any-pointer: fine)").matches) return true;   // Android in modalità desktop
   return false;
 }
 

@@ -2,7 +2,7 @@
 //  editor/condiviso.ts — Codice del tool usato anche dall'editor esterno
 //
 //  public/editor.html è una pagina statica: per usare lo STESSO codice del
-//  tool (export PNG, palette della vista MAPPA) carica /editor-condiviso.js,
+//  tool (export PNG, lettura e scrittura dei JSON) carica /editor-condiviso.js,
 //  che è questo file compilato:
 //   - in sviluppo (npm run dev) /editor-condiviso.js viene rediretto a questo
 //     sorgente, che Vite compila al volo;
@@ -14,9 +14,10 @@
 //  d'errore (data/erroriJson.ts), stesso formato dell'export della Mappa.
 // ─────────────────────────────────────────────────────────────────────────────
 
-import { coloreEdificioMappa, renderCityMapPng } from "../components/cityMapPng";
+import { renderCityMapPng } from "../components/cityMapPng";
 import { caricaBuildingsExtra, caricaDatiGioco } from "../data/datiGioco";
 import { prefissoFile } from "../utils/format";
+import type { Meta } from "./lettura";
 
 /** Lingua del tool per l'editor aperto da solo (dal tool la lingua arriva nel
  *  messaggio "carica"): la scelta salvata dal tool (chiave UI_LANG_KEY di
@@ -50,11 +51,11 @@ async function leggiJson(testo: string, lang: "it" | "en") {
   return (await lettura()).leggiJson(testo, lang);
 }
 /** Salva JSON dell'editor: vedi editor/lettura.ts. */
-async function jsonDaSalvare(json: unknown, meta: { player?: { id: number | null; name: string }; currentEra?: string; avatar?: string; mondo?: string }, nome?: string | null) {
-  return (await lettura()).jsonDaSalvare(json, meta, nome);
+async function jsonDaSalvare(json: { CityMapData: Record<string, unknown> }, meta: Meta, lang: "it" | "en", nome?: string | null) {
+  return (await lettura()).jsonDaSalvare(json, meta, lang, nome);
 }
 
-const condiviso = { coloreEdificioMappa, renderCityMapPng, linguaUi, leggiJson, jsonDaSalvare, prefissoFile };
+const condiviso = { renderCityMapPng, linguaUi, leggiJson, jsonDaSalvare, prefissoFile };
 
 declare global {
   interface Window { FoeCondiviso?: typeof condiviso }

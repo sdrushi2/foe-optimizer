@@ -156,7 +156,7 @@ export interface Building {
   /** GE Deposito di sementi: % "mani amiche" (risorsa casuale aiutando, Rame) e %
    *  che la ricompensa sia migliore (Oro). */
   gbManiAmiche?: { rame: number; oro: number };
-  /** GE Arca / Sifone: % di bonus di contributo (Rame: sui livelli Rame dei GE
+  /** GE Arc / Sifone: % di bonus di contributo (Rame: sui livelli Rame dei GE
    *  altrui; Oro: sui livelli Oro). */
   gbContributo?: { rame: number; oro: number };
   /** GE Progetto Foresta Pluviale (aid_boost): % in più di probabilità di un

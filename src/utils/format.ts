@@ -18,33 +18,40 @@ export function isStaleField(value: unknown): boolean {
   return value === undefined || value === null || (typeof value === "number" && Number.isNaN(value));
 }
 
-/** Formatta numeri interi con il separatore delle migliaia (punto).
+/** Separatori della lingua dell'app: "1.234,5" in italiano, "1,234.5" in inglese. */
+let migliaia = ".", virgola = ",";
+/** (27/12/2026, utente) Da chiamare una volta all'avvio (App.tsx): cambiare lingua ricarica la pagina. */
+export function impostaLinguaNumeri(lingua: "it" | "en"): void {
+  [migliaia, virgola] = lingua === "en" ? [",", "."] : [".", ","];
+}
+
+/** Formatta numeri interi (o arrotondati all'intero) con il separatore delle migliaia.
  *  La regex genera un warning `security/detect-unsafe-regex` di eslint: è uno
  *  dei 2 FALSI POSITIVI ACCETTATI del progetto (l'input è sempre una stringa
  *  di sole cifre prodotta da toString su un numero, lunghezza limitata —
  *  nessun input utente, nessun rischio ReDoS). Non "correggerlo". */
 export function formatInt(value: number): string {
-  if (value === 0) return "0";
-  const abs = Math.trunc(Math.abs(value)).toString();
-  // eslint-disable-next-line security/detect-unsafe-regex -- input sempre una stringa di sole cifre (Math.trunc(Math.abs(value)).toString()), lunghezza limitata: nessun rischio ReDoS reale.
-  const formatted = abs.replace(/\B(?=(\d{3})+(?!\d))/g, ".");
-  return value < 0 ? `-${formatted}` : formatted;
+  const abs = Math.round(Math.abs(value)).toString();
+  // eslint-disable-next-line security/detect-unsafe-regex -- input sempre una stringa di sole cifre (Math.round(Math.abs(value)).toString()), lunghezza limitata: nessun rischio ReDoS reale.
+  const formatted = abs.replace(/\B(?=(\d{3})+(?!\d))/g, migliaia);
+  return value < 0 && abs !== "0" ? `-${formatted}` : formatted;
 }
 
-/** Formatta l'efficienza: intero se possibile, altrimenti 1 decimale con virgola */
+/** Formatta l'efficienza: intero se possibile, altrimenti 1 decimale */
 export function formatEff(value: number): string {
-  return Number.isInteger(value) ? value.toString() : value.toFixed(1).replace(".", ",");
+  return Number.isInteger(value) ? value.toString() : value.toFixed(1).replace(".", virgola);
 }
 
-/** Formatta decimali con virgola e punto delle migliaia.
+/** Formatta decimali con i separatori della lingua; intero secco se lo è dopo l'arrotondamento
+ *  (43,99999 → "44", non "44,0").
  *  Gestisce correttamente i valori negativi (es. -0.5 → "-0,5", non "0,5"). */
 export function formatDecimal(value: number, digits: number = 1): string {
-  if (Number.isInteger(value)) return formatInt(value);
   const fixed = value.toFixed(digits);
+  if (Number.isInteger(Number(fixed))) return formatInt(Number(fixed));
   const [intPart, decPart] = fixed.split(".");
   const absInt = formatInt(Math.abs(Number(intPart)));
   const sign = value < 0 ? "-" : "";
-  return decPart !== undefined ? `${sign}${absInt},${decPart}` : `${sign}${absInt}`;
+  return decPart !== undefined ? `${sign}${absInt}${virgola}${decPart}` : `${sign}${absInt}`;
 }
 
 /** Formatta la produzione numerica (es. Beni, FP): "-" se zero, altrimenti 1 decimale */
@@ -86,13 +93,13 @@ export function prefissoFile(nome: string | null | undefined): string {
 export function formatProdK(value: number): string {
   if (value === 0) return "-";
   // Milioni (novembre 2026, utente): "10,3M" invece di "10279k", una cifra
-  // decimale con la virgola come formatEff, senza ",0" ("1M"), senza spazio
+  // decimale come formatEff, senza ",0" ("1M"), senza spazio
   // prima di k/M (provato e scartato dall'utente). Soglia sul
   // valore già arrotondato a migliaia, così 999.600 diventa "1M" e non "1000k".
   if (Math.abs(Math.round(value / 1000)) >= 1000) {
     const m = Math.round(value / 100_000) / 10;
-    return `${Number.isInteger(m) ? m : m.toFixed(1).replace(".", ",")}M`;
+    return `${Number.isInteger(m) ? m : m.toFixed(1).replace(".", virgola)}M`;
   }
-  if (value >= 1000 || value <= -1000) return `${Math.round(value / 1000)}k`;
+  if (Math.abs(Math.round(value)) >= 1000) return `${Math.round(value / 1000)}k`;
   return formatInt(value);
 }

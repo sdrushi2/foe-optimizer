@@ -9,6 +9,10 @@
 - Insediamenti: soluzioni e lavori sempre giusti anche dopo aver aggiunto o tolto un'espansione
 - Report dei Grandi Edifici: grafici a schermo intero sempre al loro posto e leggibili
 - Azzera toglie davvero tutti i filtri di Città e Inventario
+- Beni con bonus: corretti gli arrotondamenti che davano un'unità di troppo
+- Inventario: corretto il livello degli edifici ottenibili con i kit, in alcuni casi troppo alto o troppo basso
+- Città del server beta: corrette monete, materiali e beni sbagliati di alcuni edifici (reimporta la città)
+- Editor: il JSON salvato conserva i livelli e i bonus dei Grandi Edifici
 - Se l'elenco delle città si rovina nella memoria del browser, le città non vengono più cancellate
 - Se la rete cade durante un aggiornamento, il tool continua a funzionare offline
 

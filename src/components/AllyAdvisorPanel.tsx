@@ -76,7 +76,7 @@ export default function AllyAdvisorPanel({
   const lang = uiLang as Lang;
   // numeri nella lingua dell'app, come nel pannello delle Pergamene (prima in quella del browser)
   const locale = uiLang === "en" ? "en-US" : "it-IT";
-  const fmt0 = (n: number) => (uiLang === "en" ? Math.round(n).toLocaleString(locale) : formatInt(Math.round(n)));
+  const fmt0 = formatInt;
   const fmt1 = (n: number) => n.toLocaleString(locale, { maximumFractionDigits: 1 });
   const fmt3 = (n: number) => n.toLocaleString(locale, { maximumFractionDigits: 3 });
   const valor = resources[VALOR_RESOURCE] ?? 0;

@@ -282,8 +282,8 @@ export default function PannelloReportGe({ id, nome, nomeEn, oro, era, w, h, imm
   const sfondoZoom = useModalDismiss(false, chiudiZoom); // (l'Esc lo gestisce già `indietro`)
 
   const locale = uiLang === "en" ? "en-US" : "it-IT";
-  // migliaia sempre separate, anche a 4 cifre (come il Calcolatore): punto in italiano, virgola in inglese
-  const fmt = (v: number) => (uiLang === "en" ? formatInt(Math.round(v)).replace(/\./g, ",") : formatInt(Math.round(v)));
+  // migliaia sempre separate, anche a 4 cifre (come il Calcolatore)
+  const fmt = formatInt;
   const dec = (v: number) => (uiLang === "en" ? v.toFixed(1) : v.toFixed(1).replace(".", ","));
   const fk = (v: number) => v >= 1e9 ? `${dec(v / 1e9)}G` : v >= 1e6 ? `${dec(v / 1e6)}M` : v >= 1e4 ? `${Math.round(v / 1e3)}k` : fmt(v);
   // sull'asse, con pochi livelli, serve il mezzo migliaio (19k, 19,5k, 20k)

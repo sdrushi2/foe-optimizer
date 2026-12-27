@@ -8,7 +8,12 @@
 - Planner: no more overlapping buildings or buildings left without a road in some solutions
 - Settlements: solutions and jobs are always right, even after adding or removing an expansion
 - Great Building report: full-screen charts always in place and readable
+- Numbers in the tables use the English format: 1,448 and 500.1 instead of 1.448 and 500,1
 - Reset now really clears every City and Inventory filter
+- Goods with a bonus: fixed the rounding that gave one unit too many
+- Inventory: fixed the level of the buildings you can get with your kits, too high or too low in some cases
+- Beta server cities: fixed wrong coins, supplies and goods of some buildings (re-import your city)
+- Editor: the saved JSON keeps the levels and bonuses of Great Buildings
 - If the city list gets damaged in the browser storage, your cities are no longer deleted
 - If the network drops during an update, the tool keeps working offline
 
