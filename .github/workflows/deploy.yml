@@ -8,11 +8,10 @@ on:
     branches: [main]
   workflow_dispatch:
 
-# Permessi minimi necessari per pubblicare su GitHub Pages.
+# Di base solo lettura: la build esegue il codice delle dipendenze npm e non deve
+# poter pubblicare. I permessi per Pages li ha solo il job "deploy".
 permissions:
   contents: read
-  pages: write
-  id-token: write
 
 # Un solo deploy alla volta. Come raccomanda GitHub per Pages, quello in
 # corso NON viene annullato (interromperlo a metà della pubblicazione può
@@ -26,6 +25,9 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
+    # Di norma circa 1 minuto. Senza limite varrebbe quello di GitHub (6 ore), e un
+    # job bloccato terrebbe in coda tutti i deploy successivi.
+    timeout-minutes: 10
     steps:
       - name: Checkout del codice
         uses: actions/checkout@v7
@@ -39,20 +41,20 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v7
         with:
-          node-version: 24
+          node-version: 26
           cache: npm
 
       - name: Installa le dipendenze
         run: npm ci
 
-      # Vite/esbuild non tipizzano in fase di build: senza questo step, un
+      # Vite (rolldown) non controlla i tipi in fase di build: senza questo step, un
       # errore TypeScript non verrebbe rilevato qui e finirebbe comunque in
       # produzione. tsconfig.json ha già noEmit+strict, quindi "npm run
       # typecheck" (tsc --noEmit) è il vero gate di correttezza dei tipi.
       - name: Typecheck (tsc --noEmit)
         run: npm run typecheck
 
-      - name: Lint (eslint src)
+      - name: Lint (eslint src scripts)
         run: npm run lint
 
       - name: Build (npm run build)
@@ -69,6 +71,11 @@ jobs:
   deploy:
     needs: build
     runs-on: ubuntu-latest
+    # deploy-pages si ferma da solo dopo 10 minuti: qui un po' di margine.
+    timeout-minutes: 15
+    permissions:
+      pages: write      # pubblicare su Pages
+      id-token: write   # dimostrare a Pages da dove arriva il deploy
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
