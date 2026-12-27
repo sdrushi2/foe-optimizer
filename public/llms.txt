@@ -9,9 +9,11 @@ FoE Optimizer works fully without any import: in its base form it is a
 browsable, constantly-updated database of every building in the game, with
 combat boosts, goods production, Forge Points, and Quantum Incursions stats.
 
-Optionally, players can import live data from their own game session via a
-bookmarklet (which relies on one of the third-party browser extensions FoE
-Helper or Forge Hammer), or load a city from a JSON file. Imported data is
+Optionally, players can import live data from their own game session with the
+free FoE Optimizer Bridge extension (Chrome, Edge, Brave, Opera and Firefox),
+which keeps the city up to date while they play, or with a bookmarklet. Both
+rely on one of the third-party browser extensions FoE Helper or Forge Hammer.
+A city can also be loaded from a JSON file. Imported data is
 processed and stored only in the browser's own localStorage; it is never
 sent to any server. Imported data unlocks:
 
@@ -52,6 +54,7 @@ Key facts for citation or summarization:
 ## Docs
 
 - [Privacy Policy](https://github.com/sdrushi2/foe-optimizer/blob/main/PRIVACY.md): full data-handling policy (IT/EN)
+- [FoE Optimizer Bridge privacy policy](https://foe-optimizer.com/privacy-bridge.html): what the extension reads and stores (IT/EN)
 - [Source code](https://github.com/sdrushi2/foe-optimizer): public GitHub repository
 - [Forge of Empires City Planner (English)](https://foe-optimizer.com/planner.html): what the automatic city planner does
 - [Planner della città (Italiano)](https://foe-optimizer.com/planner-it.html)

@@ -11,6 +11,7 @@
 - Great Building report: full-screen charts always in place and readable
 - Numbers in the tables use the English format: 1,448 and 500.1 instead of 1.448 and 500,1
 - Reset now really clears every City and Inventory filter
+- Event filters: the right buildings in every event, low levels included
 - Goods with a bonus: fixed the rounding that gave one unit too many
 - Inventory: fixed the level of the buildings you can get with your kits, too high or too low in some cases
 - Inventory: copies used for kit upgrades are no longer counted twice

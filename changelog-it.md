@@ -10,6 +10,7 @@
 - Insediamenti: soluzioni e lavori sempre giusti anche dopo aver aggiunto o tolto un'espansione
 - Report dei Grandi Edifici: grafici a schermo intero sempre al loro posto e leggibili
 - Azzera toglie davvero tutti i filtri di Città e Inventario
+- Filtri per evento: edifici giusti in ogni evento, compresi i livelli bassi
 - Beni con bonus: corretti gli arrotondamenti che davano un'unità di troppo
 - Inventario: corretto il livello degli edifici ottenibili con i kit, in alcuni casi troppo alto o troppo basso
 - Inventario: le copie usate per i miglioramenti con i kit non si contano più due volte
