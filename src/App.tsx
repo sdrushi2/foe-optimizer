@@ -263,11 +263,20 @@ function reviveDeclassableMap(raw: unknown): Map<string, { popCurr: number; popB
 }
 
 // ── Confronto statistiche per "se aggiorni all'era corrente" ────────────────
-// Una voce di differenza tra l'era vecchia e quella corrente di un edificio.
 // Campi confrontabili che sono percentuali di boost (frazioni: 0,03 = 3%): nei popup con "%".
 // Colonne di produzione che sono boost % (10/11/2026, utente): colore cell-prod-b, più chiaro verso l'oro.
 const COLONNE_BOOST_PROD = new Set(["monb", "matb", "fpb", "medb", "benib", "benispb"]);
 const PERCENT_DIFF_KEYS = new Set(["fpb", "monb", "matb", "medb", "benib", "benispb", "iqMonB", "iqMatB"]);
+/** Numero dei riquadri: separatori della lingua, al massimo 2 decimali (niente 126.00000000000001). */
+const formatoBreve = (v: number) => {
+  const r = Math.round(v * 100) / 100;
+  return formatDecimal(r, Math.round(v * 10) / 10 === r ? 1 : 2);
+};
+const DIFF_INTERI = new Set(["pop", "fel", "mon", "mat", "med", "iqMon", "iqMat"]);
+const formatoDiff = (chiave: string, v: number) => (PERCENT_DIFF_KEYS.has(chiave) ? formatProdPercent(v) : DIFF_INTERI.has(chiave) ? formatInt(v) : formatoBreve(v));
+/** Due valori diversi davvero, non per il rumore delle somme con la virgola. */
+const diversi = (a: number, b: number) => Math.abs(a - b) > 1e-6;
+// Una voce di differenza tra l'era vecchia e quella corrente di un edificio.
 type EraDiffEntry = { key: string; icon: string; emoji?: string; labelKey: UiKey; from: number; to: number };
 
 // Campi con valori potenzialmente molto larghi (5-6+ cifre: pop/fel/mon/mat)
@@ -477,9 +486,6 @@ for (const [kitId, entry] of Object.entries(KIT_RAW.buildingUpgrades)) {
   }
 }
 
-// Funzione di utilità per ottenere il nome leggibile di un kit nella lingua
-// scelta. Fallback: lingua richiesta -> inglese -> kit_id (coerente con
-// displayName/allyName).
 // ── (13/11/2026, utente) Edifici fabbricabili da frammenti ─────────────────────
 // Mappa inversa di FRAGMENTS_PRODUCED: per ogni edificio, i kit di SELEZIONE che lo
 // danno (fra le opzioni) e i frammenti dell'edificio stesso ("building_…"), con gli
@@ -538,6 +544,9 @@ function vociFrammenti(lista: readonly FragmentProduced[], uiLang: UiLang) {
   }));
 }
 
+// Funzione di utilità per ottenere il nome leggibile di un kit nella lingua
+// scelta. Fallback: lingua richiesta -> inglese -> kit_id (coerente con
+// displayName/allyName).
 const kitName = (kitId: string, lang: Lang = "it"): string => {
   const names = KIT_NAMES.get(kitId);
   return names?.[lang] ?? names?.en ?? kitId;
@@ -928,11 +937,6 @@ function Boost4({ values, uiLang, segno, molt, ge, contributo }: { values: [numb
   );
 }
 
-/** Le 8/12 celle dei bonus Generale + Campi/Σ + Spedizioni/Σ: stesso blocco
- *  ripetuto identico (a parte la fonte dati) nelle 3 tabelle (edifici, alleati
- *  posseduti, database alleati). `general`/`gbg`/`sped` sono i 4 valori
- *  [AttAtt, DifAtt, AttDif, DifDif] della rispettiva fonte (Building.general
- *  o ComputedAllyStats.computedGeneral, ecc.). */
 type TabType = "database" | "alleati" | "propria_citta" | "inventario";
 
 // Link diretti alle schede (2.0): nome nell'hash → scheda. In inglese per i
@@ -989,6 +993,8 @@ type ProcessedBuilding = Building & {
   /** Opzioni › Bonus GE (Città/Inventario): % dei moltiplicativi dei GE già
    *  applicate ai valori militari, per colonna (0 = valore invariato). */
   _bonusGe?: { gen: number[]; gbg: number[]; sped: number[]; iq: number[] };
+  /** Con `_bonusGe`: la stessa riga senza il bonus, per i confronti fra ere (invecchiabili, "se aggiorni"). */
+  _senzaBonus?: ProcessedBuilding;
   /** Scheda Città, GE con bonus moltiplicativi: contributo effettivo per colonna
    *  (% × totale della città di quella statistica), contato nell'efficienza. */
   _contribGe?: { gen: number[]; gbg: number[]; sped: number[]; iq: number[] };
@@ -1071,7 +1077,7 @@ function conBonusGe<T extends ProcessedBuilding>(b: T, pct: NonNullable<Processe
   if (!toccato(b.general, pct.gen) && !toccato(b.gbg, pct.gbg) && !toccato(b.sped, pct.sped) && !toccato(b.iq, pct.iq)) return null;
   const nb = { ...b,
     general: mul(b.general, pct.gen) as Building["general"], gbg: mul(b.gbg, pct.gbg) as Building["gbg"],
-    sped: mul(b.sped, pct.sped) as Building["sped"], iq: mul(b.iq, pct.iq) as Building["iq"], _bonusGe: pct };
+    sped: mul(b.sped, pct.sped) as Building["sped"], iq: mul(b.iq, pct.iq) as Building["iq"], _bonusGe: pct, _senzaBonus: b };
   return { ...nb, currentEff: effConContributo(nb, weights) };
 }
 
@@ -1100,6 +1106,11 @@ function titoloColonna(e: React.MouseEvent<HTMLTableElement>) {
   td.dataset.colAuto = nome;
 }
 
+/** Le 8/12 celle dei bonus Generale + Campi/Σ + Spedizioni/Σ: stesso blocco
+ *  ripetuto identico (a parte la fonte dati) nelle 3 tabelle (edifici, alleati
+ *  posseduti, database alleati). `general`/`gbg`/`sped` sono i 4 valori
+ *  [AttAtt, DifAtt, AttDif, DifDif] della rispettiva fonte (Building.general
+ *  o ComputedAllyStats.computedGeneral, ecc.). */
 const MilitaryBoostCells = memo(function MilitaryBoostCells({
   general,
   gbg,
@@ -1188,12 +1199,6 @@ const AllyProductionCells = memo(function AllyProductionCells({
   );
 });
 
-/** Props di una singola riga BuildingRow. I valori derivati da Map/Set dello
- *  stato di App (isSelected, isHighlighted, disconnectedCount, ecc.) sono
- *  già "risolti" per questo specifico edificio dal genitore: questo evita di
- *  passare intere Map/Set come prop (che cambierebbero identità ad ogni
- *  render e vanificherebbero la memo) mantenendo lo stesso identico
- *  comportamento di lookup che la riga aveva prima dell'estrazione. */
 /** Popup anteprima immagine (vedi imagePopup in App). `x` è il bordo DESTRO
  *  dell'ancora (elemento che lo apre, o cursore + margine sulla mappa): il popup
  *  si apre a destra di `x`. `anchorLeft` è il bordo SINISTRO dell'ancora, usato
@@ -1201,6 +1206,12 @@ const AllyProductionCells = memo(function AllyProductionCells({
  *  prima di `anchorLeft`, altrimenti copre l'ancora stessa (assente = `x`). */
 type ImagePopupState = { x: number; y: number; url: string; name: string; id?: string; subtitle?: string; anchorLeft?: number };
 
+/** Props di una singola riga BuildingRow. I valori derivati da Map/Set dello
+ *  stato di App (isSelected, isHighlighted, disconnectedCount, ecc.) sono
+ *  già "risolti" per questo specifico edificio dal genitore: questo evita di
+ *  passare intere Map/Set come prop (che cambierebbero identità ad ogni
+ *  render e vanificherebbero la memo) mantenendo lo stesso identico
+ *  comportamento di lookup che la riga aveva prima dell'estrazione. */
 interface BuildingRowProps {
   b: ProcessedBuilding;
   activeTab: TabType;
@@ -1592,7 +1603,7 @@ const BuildingRow = memo(function BuildingRow({
                 // copie, calcolo i campi che cambierebbero passando ai valori
                 // dell'era corrente (b ha già i valori correnti via applyEraStats).
                 const groups = instanceEraStats;
-                const bRec = (b._attuale ?? b) as unknown as { [k: string]: unknown };
+                const bRec = (b._attuale ?? b._senzaBonus ?? b) as unknown as { [k: string]: unknown };
                 const goodsFields = ["beni", "benip", "benis", "benib", "benig"];
                 const eraComparisons = groups
                   // (07/12/2026, utente) solo le copie di questa riga (la sua era)
@@ -1605,7 +1616,7 @@ const BuildingRow = memo(function BuildingRow({
                       const from = f.get(oldRec);
                       const to = f.get(bRec);
                       if (goodsFields.includes(f.key) && (from > 0 || to > 0)) goodsInvolved = true;
-                      if (from !== to) {
+                      if (diversi(from, to)) {
                         diffs.push({ key: f.key, icon: f.icon ?? "", emoji: f.emoji, labelKey: f.labelKey, from, to });
                       }
                     }
@@ -1738,19 +1749,20 @@ const BuildingRow = memo(function BuildingRow({
               onMouseEnter={(e) => {
                 if (!declassablePopData) return;
                 const r = e.currentTarget.getBoundingClientRect();
-                const bRec = b as unknown as { [k: string]: unknown };
+                const base = b._senzaBonus ?? b;
+                const bRec = base as unknown as { [k: string]: unknown };
                 const bronzeRec = declassablePopData.statsBronze as unknown as { [k: string]: unknown };
                 const diffs: EraDiffEntry[] = [];
                 for (const f of DIFF_FIELDS) {
                   const from = f.get(bRec);
                   const to = f.get(bronzeRec);
-                  if (from !== to) diffs.push({ key: f.key, icon: f.icon ?? "", emoji: f.emoji, labelKey: f.labelKey, from, to });
+                  if (diversi(from, to)) diffs.push({ key: f.key, icon: f.icon ?? "", emoji: f.emoji, labelKey: f.labelKey, from, to });
                 }
                 setDeclassableTooltip({
                   x: r.left, y: r.bottom,
-                  eraAge: AGES_BY_ID.get(minLevel)?.age ?? "",
+                  eraAge: AGES_BY_ID.get(b._eraCopia ?? minLevel)?.age ?? "",
                   diffs,
-                  popSavings: declassablePopData.popBronze - declassablePopData.popCurr,
+                  popSavings: declassablePopData.popBronze - base.pop,
                   oneDownKit: specialKits.oneDownKit,
                   oneDownKitName: specialKits.oneDownKitName,
                   reversionKit: specialKits.reversionKit,
@@ -1885,8 +1897,6 @@ const BuildingRow = memo(function BuildingRow({
           }
           if (badge === "INV_UPGRADED") {
             // Edificio da inventario upgradato con kit diretti
-            const kitCountMap = new Map<string, number>();
-            for (const k of kitsUsed) kitCountMap.set(k, (kitCountMap.get(k) ?? 0) + 1);
              return (
                <>{qtyBadge}
                   <span
@@ -1903,8 +1913,6 @@ const BuildingRow = memo(function BuildingRow({
               );
             }
             if (badge === "FAB") {
-              const kitCountMap = new Map<string, number>();
-              for (const k of kitsUsed) kitCountMap.set(k, (kitCountMap.get(k) ?? 0) + 1);
               return (
                 <>{qtyBadge}
                   <span
@@ -2502,7 +2510,6 @@ export default function App() {
     writeStoredJson(PROFILES_KEY, updated);
   };
 
-  /** `chiedi` false: la conferma l'ha già data il selettore della città (2.0). */
   /** Menu delle città › Elimina tutte le città (27/11/2026): via tutte le città salvate
    *  (tue, visitate, importate), le preferenze restano. Con l'estensione attiva le tue città
    *  tornano dal gioco (risincronizzaPonte). La conferma è nel menu. */
@@ -2521,6 +2528,7 @@ export default function App() {
     dimenticaVisitateTolte();
     risincronizzaPonte();
   };
+  /** `chiedi` false: la conferma l'ha già data il selettore della città (2.0). */
   const deleteProfile = (profileId: string, chiedi = true) => {
     const profile = profiles.find(p => p.id === profileId);
     const name = profile?.name ?? t("genericProfileFallback", uiLang);
@@ -2534,11 +2542,7 @@ export default function App() {
       segnaVisitataTolta(profile.mondo, String(profile.playerId));
     const updated = elencoOra().filter(p => p.id !== profileId);
     writeStoredJson(PROFILES_KEY, updated);
-    clearStoredJson(profileStorageKey(profileId, "city"));
-    clearStoredJson(profileStorageKey(profileId, "inventory"));
-    clearStoredJson(profileStorageKey(profileId, "allies"));
-    clearStoredJson(profileStorageKey(profileId, "resources"));
-    clearStoredJson(profileStorageKey(profileId, "insediamento"));
+    for (const slot of PROFILE_SLOTS) clearStoredJson(profileStorageKey(profileId, slot));
     ponteFalliti.current.clear();   // c'è di nuovo spazio: gli import non riusciti si riprovano
     setProfiles(updated);
     if (activeProfileId === profileId) {
@@ -2845,14 +2849,6 @@ export default function App() {
     const s = getInitInv()?.specialKits;
     return s ?? { oneUpKit: 0, oneDownKit: 0, reversionKit: 0, renovationKit: 0, storeBuilding: 0, rushEventBuildings: 0, rushMassSupplies: 0, rushGoodsBuildings: 0, massSelfAidKit: 0 };
   });
-
-  const importedCityEntityLookup = useMemo(() => {
-    const map = new Map<string, number>();
-    cityEntityIds.forEach((count, id) => {
-      map.set(id, count);
-    });
-    return map;
-  }, [cityEntityIds]);
 
   // csvCityEntityIds was a useMemo but buildings === BUILDINGS_FROM_CSV (stable module constant)
   // so CSV_ENTITY_IDS and CSV_ENTITY_IDS_SET are pre-computed at module level instead.
@@ -4160,9 +4156,9 @@ export default function App() {
     );
   };
 
-  const getSortValue = (b: Building & { currentEff: number }, key: SortKey): number | string => {
+  const getSortValue = (b: ProcessedBuilding, key: SortKey): number | string => {
     switch (key) {
-      case "name": return b.name;
+      case "name": return b.searchName; // il nome mostrato, nella lingua della scheda (b.name nel Database è italiano)
       case "size": return b.area;
       case "road": return b.road;
       case "pop": return b.pop;
@@ -5075,7 +5071,7 @@ export default function App() {
       "Mon", "MonB", "Mat", "MatB", "PF", "PFB", "Med", "MedB", "Beni", "BeniB", "BeniP", "BeniS", "BeniSp", "BeniSpB", "BeniG", "FUR", "TR", "TRNE", "BP", "FSP", "TPM", "TPB", "ADM", "MOD", "RIN", "IMM",
     ];
     const rows = selectedBuildings.map(b => [
-      b.cityEntityId, b.name, b.currentEff, b.size, b.road, b.pop, b.fel,
+      b.cityEntityId, activeTab === "database" ? displayName(b.cityEntityId, b.name, uiLang) : b.name, b.currentEff, b.size, b.road, b.pop, b.fel,
       b.general[0], b.general[1], b.general[2], b.general[3],
       b.gbg[0], b.gbg[1], b.gbg[2], b.gbg[3],
       b.sped[0], b.sped[1], b.sped[2], b.sped[3],
@@ -5112,8 +5108,6 @@ export default function App() {
     document.body.removeChild(link);
     URL.revokeObjectURL(url);
   };
-
-
 
   // Cache dei searchName nella lingua corrente della GUI. Si invalida solo al
   // cambio lingua (uiLang), non ad ogni render — evita di ricalcolare
@@ -5619,6 +5613,29 @@ export default function App() {
     for (const [, id, lv] of istanzeScollegate ?? []) { const e = m.get(id) ?? new Map<number, number>(); e.set(lv, (e.get(lv) ?? 0) + 1); m.set(id, e); }
     return m;
   }, [istanzeScollegate]);
+  /** Copie connesse inutilmente per edificio ed era (id): dalla mappa. Se di una copia non si sa
+   *  l'era (città importate prima di ottobre 2026) l'edificio manca, e il badge usa il totale. */
+  const inutiliPerEraId = useMemo(() => {
+    const m = new Map<string, Map<number, number>>(), senzaEra = new Set<string>();
+    for (const b of cityMapBuildings) {
+      if (!b.isNeedlessRoad) continue;
+      const era = b.era ? AGE_BY_CODE.get(b.era)?.id : undefined;
+      if (era === undefined) { senzaEra.add(b.entityId); continue; }
+      const e = m.get(b.entityId) ?? new Map<number, number>();
+      e.set(era, (e.get(era) ?? 0) + 1);
+      m.set(b.entityId, e);
+    }
+    senzaEra.forEach(id => m.delete(id));
+    return m;
+  }, [cityMapBuildings]);
+  /** Copie scollegate / connesse inutilmente della riga: con una riga per era solo le sue, non il
+   *  totale dell'edificio. La riga "@era+" ha le copie senza era nota: prende quelle che restano. */
+  const copieDellaRiga = (b: ProcessedBuilding, totale: number, perEra: ReadonlyMap<number, number> | undefined): number => {
+    if (!totale || b._eraCopia === undefined || !perEra) return totale;
+    if (!b.id.endsWith("+")) return perEra.get(b._eraCopia) ?? 0;
+    const altre = (copieCitta.get(b.cityEntityId) ?? []).reduce((t, c) => t + (perEra.get(c.era) ?? 0), 0);
+    return Math.max(0, totale - altre);
+  };
   const copieCollegatePerEra = useCallback(<T extends Building>(b: T, n: number): Array<[T, number]> => {
     const copie = copieCitta.get(b.cityEntityId), attuale = applyEraStats(b);
     if (!copie?.length || (!istanzeScollegate && (cityEntityDisconnected.get(b.cityEntityId) ?? 0) > 0)) return [[attuale, n]];
@@ -5844,22 +5861,26 @@ export default function App() {
       const copie = posseduta ? (daInventario ? copieInventario : copieCitta).get(b.cityEntityId) : undefined;
       if (!copie?.length) { if (!filtri) out.push(b); continue; }
       let messe = 0;
+      // copie della riga: nell'inventario meno di quelle possedute, se le altre servono a un
+      // miglioramento coi kit (hanno la loro riga INV + KIT); stesso ordine del Planner
+      const tutte = daInventario ? (b.kitCount ?? 1) : (cityEntityIds.get(b.cityEntityId) ?? 0);
       for (const c of copie) {
+        const n = daInventario && !filtri ? Math.min(c.n, tutte - messe) : c.n;
+        if (n <= 0) continue;
         if (fEra !== null && c.era !== fEra) continue;
         const col = fBeni !== null ? colonnaBeniEra(c.stats, c.era, fBeni) : null;
         if (fBeni !== null && !col) continue;
         // all'era attuale la riga com'è (valori già portati all'era del giocatore)
         const nb = c.era === currentEraId || !c.stats ? b : conStatsEra(b, c.stats);
-        out.push({ ...nb, id: `${b.id}@${c.era}`, kitCount: c.n, currentEff: nb === b ? b.currentEff : calculateEfficiency(nb, weights),
+        out.push({ ...nb, id: `${b.id}@${c.era}`, kitCount: n, currentEff: nb === b ? b.currentEff : calculateEfficiency(nb, weights),
           _eraCopia: c.era, ...(nb !== b ? { _attuale: b } : {}), ...(col ? { _beniEvid: col } : {}) });
-        messe += c.n;
+        messe += n;
       }
       // copie senza era nota (es. Età del bronzo) in una riga all'era attuale
-      const tutte = daInventario ? (b.kitCount ?? 1) : (importedCityEntityLookup.get(b.cityEntityId) ?? 0);
       if (!filtri && tutte > messe) out.push({ ...b, id: `${b.id}@${currentEraId}+`, kitCount: tutte - messe, _eraCopia: currentEraId });
     }
     return conBonus(out);
-  }, [filterSourceBuildings, activeTab, applyEraStats, gameNames, gameLang, uiLang, weights, bonusGeTabella, pctBonusGe, contributoGe, eraInventario, beniEraInventario, copieInventario, eraCitta, beniEraCitta, copieCitta, currentEraId, importedCityEntityLookup]);
+  }, [filterSourceBuildings, activeTab, applyEraStats, gameNames, gameLang, uiLang, weights, bonusGeTabella, pctBonusGe, contributoGe, eraInventario, beniEraInventario, copieInventario, eraCitta, beniEraCitta, copieCitta, currentEraId, cityEntityIds]);
 
   const filteredBuildings = useMemo(() => {
     // Tipo di efficienza (10/11/2026): con beni / PF / beni di gilda la colonna EFF
@@ -5909,7 +5930,7 @@ export default function App() {
         // filtri sotto — sono già pre-filtrate dall'optimizer, stesso
         // ramo "else if (isInventario)" qui sotto).
         if (!b._isMergedInventory && !b.isGreatBuilding) {
-          if (!b.cityEntityId || !importedCityEntityLookup.has(b.cityEntityId)) continue;
+          if (!b.cityEntityId || !cityEntityIds.has(b.cityEntityId)) continue;
         }
       } else if (isInventario) {
         // Tutti i building in processedInventoryKitBuildings sono già pre-filtrati
@@ -6026,9 +6047,11 @@ export default function App() {
     });
 
     return filtered;
-  }, [tipoEff, baseProdCitta, eraAdjustedSource, deferredSearch, sortCriteria, currentFilters, currentEventFilter, activeTab, importedCityEntityLookup, manualSortTabs, showOnlyDeclassable, declassableBuildings, soloInvecchiabiliDb, statoPronti, soloInvecchiabiliInv, allySlotsPerBuilding, catalogo, tierGe, datiGe, gameLang, gameNames]);
+  }, [tipoEff, baseProdCitta, eraAdjustedSource, deferredSearch, sortCriteria, currentFilters, currentEventFilter, activeTab, cityEntityIds, manualSortTabs, showOnlyDeclassable, declassableBuildings, soloInvecchiabiliDb, statoPronti, soloInvecchiabiliInv, allySlotsPerBuilding, catalogo, tierGe, datiGe, gameLang, gameNames]);
 
   // Disegno a rate della tabella: vedi RigheARate (fuori da App).
+  // Export: si esportano le righe selezionate E visibili, il pulsante conta quelle
+  const esportabili = useMemo(() => (selectedIds.size ? filteredBuildings.reduce((n, b) => n + (selectedIds.has(b.id) ? 1 : 0), 0) : 0), [filteredBuildings, selectedIds]);
   const selezioneCtx = useMemo(() => ({ sel: selectedIds, toggle: toggleSelect }), [selectedIds, toggleSelect]);
 
   // (16/11/2026, utente) Città e Inventario: "Edifici visualizzati" conta le COPIE
@@ -6045,13 +6068,13 @@ export default function App() {
     let visibili = 0;
     for (const b of filteredBuildings) {
       visibili += !inCitta || b._isMergedInventory || b._eraCopia !== undefined ? (b.kitCount ?? 1)
-        : b.isGreatBuilding ? 1 : Math.max(1, importedCityEntityLookup.get(b.cityEntityId) ?? 1);
+        : b.isGreatBuilding ? 1 : Math.max(1, cityEntityIds.get(b.cityEntityId) ?? 1);
     }
     let totali = 0;
     if (inCitta) cityEntityIds.forEach(n => { totali += n; });
     if (!inCitta || showInventoryInCity) for (const b of righeInventario) totali += b.kitCount ?? 1;
     return { visibili, totali };
-  }, [activeTab, filteredBuildings, importedCityEntityLookup, cityEntityIds, showInventoryInCity, showOnlyReadyBuildings, processedInventoryRawBuildings, processedInventoryKitBuildings]);
+  }, [activeTab, filteredBuildings, cityEntityIds, showInventoryInCity, showOnlyReadyBuildings, processedInventoryRawBuildings, processedInventoryKitBuildings]);
 
   // Direzione mappa -> tabella della stessa corrispondenza biunivoca di
   // handleCityRowClick. A differenza di quella, qui NON si esclude
@@ -6153,8 +6176,11 @@ export default function App() {
     // lo sticky: meglio due segnali che uno).
     showSigmaColumns,
     showIqProdColumns,
+    sommaBeni,
     // (catalogo dei GE: colonne diverse)
     catalogo,
+    // Città e Planner sono la stessa activeTab: chiuso il Planner la tabella è nuova
+    showPlanner,
   ]);
 
   // Verticale su mobile: niente sticky sulla colonna nome anche se lo
@@ -6192,7 +6218,8 @@ export default function App() {
     });
     observer.observe(wrapper);
     return () => observer.disconnect();
-  }, [activeTab]);
+    // catalogo e showPlanner: cambiano la tabella (o la tolgono) senza cambiare activeTab
+  }, [activeTab, catalogo, showPlanner]);
 
   const highlightedCityEntityIds = useMemo(() => {
     if (activeTab !== "propria_citta") return new Set<string>();
@@ -6213,7 +6240,7 @@ export default function App() {
     for (const ally of ALLIES_FROM_CSV) {
       // Search filter (hoisted out of inner loops)
       if (searchParts.length) {
-        const nome = allyName(ally.id, gameLang).toLowerCase();
+        const nome = allyName(ally.id, uiLang).toLowerCase();
         if (!searchParts.some(s => nome.includes(s))) continue;
       }
 
@@ -6254,14 +6281,14 @@ export default function App() {
     const nameCache = new Map<string, string>();
     const getName = (id: string) => {
       let n = nameCache.get(id);
-      if (n === undefined) { n = allyName(id, gameLang); nameCache.set(id, n); }
+      if (n === undefined) { n = allyName(id, uiLang); nameCache.set(id, n); }
       return n;
     };
 
     result.sort((a, b) => compareAllies(a, b, sortCriteriaAlleatiDb, getName));
 
     return result;
-  }, [deferredSearch, sortCriteriaAlleatiDb, weights, allyRarityFilters, mostraMilitari, mostraScienza, gameLang]);
+  }, [deferredSearch, sortCriteriaAlleatiDb, weights, allyRarityFilters, mostraMilitari, mostraScienza, uiLang]);
 
 
 
@@ -6385,11 +6412,6 @@ export default function App() {
     return result;
   }, [importedAllies, deferredSearch, sortCriteriaAlleatiOwn, weights, allyRarityFilters, mostraMilitari, mostraScienza, mostraFrammentiAlleati, alleatiLivello100, gameLang, boostAlleati]);
 
-  // Larghezza minima della tabella edifici in base alle colonne attive.
-  // Con table-fixed il browser può comprimere le colonne sotto il loro min-w
-  // se la tabella stessa non ha una larghezza minima sufficiente — specialmente
-  // su tablet/mobile dove il viewport è più stretto. Calcolandola dinamicamente
-  // forziamo la scrollbar orizzontale invece di schiacciare la colonna nome.
   // Campi confrontabili per il popup "se aggiorni": icone iniettate una volta.
   const DIFF_FIELDS = useMemo(() => buildDiffFields({
     iconPop, iconFel, iconGenAtkA, iconGenDefA, iconGenAtkD, iconGenDefD,
@@ -6406,7 +6428,7 @@ export default function App() {
 
   // Riepilogo aggregato "se TUTTI gli edifici vecchi venissero aggiornati":
   // stesso identico calcolo per-edificio del tooltip "SE AGGIORNI A [Era]"
-  // (righe 1297-1320 sopra), ma sommato su OGNI edificio di outdatedBuildings
+  // (badge ▼ di BuildingRow), ma sommato su OGNI edificio di outdatedBuildings
   // invece di uno solo, e senza raggruppare per era di provenienza — qui
   // interessa solo il totale per campo su tutta la città (scelta esplicita
   // dell'utente: un numero solo per statistica, non un blocco per era).
@@ -6506,7 +6528,7 @@ export default function App() {
   // applyEraStats, e quello dipende da activeTab. Qui serve applicarlo
   // esplicitamente — bug reale corretto in questo stesso giro: senza questa
   // chiamata il "to" di outdatedSummary e il "from" di
-  // fullCitySummaryToFallback leggevano entrambi gli stessi valori CSV
+  // fullCitySummaryToFallback (copie già all'era attuale) leggevano entrambi gli stessi valori CSV
   // statici, dando from===to quasi ovunque (sintomo osservato: card MAX con
   // "N → 0" su ogni campo, perché i pochi campi che DIFFERISCONO dal CSV
   // grezzo — quelli assenti a FALLBACK_ERA — avevano "from" letto anch'esso
@@ -6542,8 +6564,7 @@ export default function App() {
     // può produrre un residuo (es. ",50" per mon/mat sommando edifici con
     // boost frazionari) — formatInt tronca i decimali invece di mostrarli.
     // fpb/benib/iqMonB/iqMatB sono percentuali di boost (stesso set formattato
-    // con formatProdPercent nelle celle della tabella principale, righe
-    // 1625/1631/1659/1680): il valore grezzo è una frazione (0,03 = 3%), va
+    // con formatProdPercent nelle celle della tabella principale): il valore grezzo è una frazione (0,03 = 3%), va
     // moltiplicato per 100 e mostrato con "%" invece che come decimale nudo.
     const percentFields = [...PERCENT_DIFF_KEYS];
     const fmtField = (field: DiffField, v: number) => {
@@ -6612,24 +6633,6 @@ export default function App() {
     );
   };
 
-  // ⚠️ INVARIANTE: questo valore deve essere la somma ESATTA delle larghezze
-  // del <colgroup> della tabella principale (con 260 per la colonna nome, il
-  // suo valore in modalità sticky — scelto per far stare interi quasi tutti
-  // i nomi, es. "Mercato Eterno - Orizzonte Galattico" = 243px; il massimo
-  // assoluto del database è ~331px ma riguarda una manciata di nomi). Non "circa": con table-fixed, se minWidth
-  // supera la somma delle <col>, il browser RIDISTRIBUISCE l'eccesso su tutte
-  // le colonne (proporzionalmente), e le posizioni/larghezze reali divergono
-  // dai px del colgroup. Le celle sticky sono pinnate a left 0/32/46 e width
-  // 260 ESATTI: con colonne "gonfiate" dalla ridistribuzione, la posizione
-  // naturale (a scrollLeft 0) non coincide più con quella pinnata → al primo
-  // scroll le colonne occhio e nome saltavano ~1px a sinistra e la colonna
-  // nome si restringeva di ~1px (bug segnalato luglio 2026; causato da un
-  // +50 stale nel base — residuo della colonna ⏱ diventata condizionale — e
-  // dal caso sigma+spedizioni che contava 4 colonne invece di 8).
-  // Sottostimare invece è innocuo (la tabella si allarga comunque alla somma
-  // delle col), ma tenere la somma esatta protegge anche il breakpoint
-  // buildingTableNeedsScroll da falsi positivi. Quando si tocca il colgroup
-  // (vedi invariante #12 in docs/SKILL.md), aggiornare anche qui.
   // Catalogo › Grandi Edifici: niente colonna dei limitati (nessun GE è a tempo)
   const senzaLimitati = activeTab === "database" && catalogo === "ge";
   // ...e niente colonne delle Incursioni (nessun GE ha bonus IQ da colonna:
@@ -6637,6 +6640,17 @@ export default function App() {
   // (stesso flag: niente progetti, frammenti e kit — le ultime 8 colonne delle
   // Produzioni, BP/FSP/TPM/TPB/aiuti/1-up/rinnovo/immagazzina — che nessun GE produce)
   const senzaIq = senzaLimitati;
+  // Larghezza minima della tabella edifici in base alle colonne attive.
+  // Con table-fixed il browser può comprimere le colonne sotto il loro min-w
+  // se la tabella stessa non ha una larghezza minima sufficiente — specialmente
+  // su tablet/mobile dove il viewport è più stretto. Calcolandola dinamicamente
+  // forziamo la scrollbar orizzontale invece di schiacciare la colonna nome.
+  // ⚠️ INVARIANTE: deve essere la somma ESATTA delle larghezze del <colgroup> (nome: 320 px).
+  // Se è più grande, con table-fixed il browser distribuisce l'eccesso su tutte le colonne e
+  // quelle bloccate a sinistra (0/32/46 px) saltano di 1 px al primo scroll (luglio 2026). Se è
+  // più piccola, il nome si stringe prima che compaia la barra. Chi tocca il colgroup tocca qui.
+  // Colonne delle Produzioni: "Somma beni" ne fonde tre in una
+  const colonneProd = (senzaIq ? 18 : 26) - (sommaBeni ? 2 : 0);
   const tableMinWidth = useMemo(() => {
     const base = (senzaLimitati ? 26 : 32 + 14) + 320 + /* nome: 320 (era 260, utente 06/11: GE troncati) */ (senzaLimitati ? 56 : 32) + 50 + 48 + 44; // checkbox+occhio+nome+❔ (BONUS da 56 nel catalogo dei GE: icone da 24 px)+eff+size+road
     const time = senzaLimitati ? 0 : 50; // colonna ⏱ (2.0; non nel catalogo dei GE)
@@ -6647,20 +6661,20 @@ export default function App() {
     // (catalogo dei GE: l'ultima colonna, i beni di gilda, è da 56 px: un valore
     // lungo come "15.555" che sbordava dal bordo destro faceva credere alla
     // tabella di dover scorrere, col nome bloccato a 260 px; le altre restano da 36)
-    const prod = showProdColumns ? (senzaIq ? 14 * 36 + 56 : 23 * 36) : 0; // Mon+Mat+Med + le 20 colonne esistenti (incl. BeniSp, BeniSpB)
+    const prod = showProdColumns ? colonneProd * 36 + (senzaIq ? 20 : 0) : 0;
     return base + time + pop + fel + milCols * 42 + iq + prod;
-  }, [showSigmaColumns, showSpedColumns, showPopColumn, showFelColumn, showIqProdColumns, showProdColumns, senzaLimitati, senzaIq]);
+  }, [showSigmaColumns, showSpedColumns, showPopColumn, showFelColumn, showIqProdColumns, showProdColumns, colonneProd, senzaLimitati, senzaIq]);
 
   // Sticky solo quando serve DAVVERO lo scroll orizzontale (scrollWidth >
   // clientWidth, stesso confronto già usato per la scrollbar flottante
   // sotto): con poche colonne visualizzate e finestra ampia, la tabella
   // può stare tutta nel contenitore senza scroll — in quel caso vogliamo
   // che la colonna nome torni ELASTICA (riempie lo spazio libero, com'era
-  // prima di introdurre lo sticky) invece di restare fissa a 260px con
+  // prima di introdurre lo sticky) invece di restare fissa a 320px con
   // tutto lo spazio in eccesso distribuito sulle altre colonne strette
   // (comportamento segnalato come "dilatato", non voluto). Se invece lo
   // scroll è necessario, la colonna nome resta sticky e a larghezza FISSA
-  // (260px): è l'unico modo per evitare il bug di sovrapposizione/bordo
+  // (320px): è l'unico modo per evitare il bug di sovrapposizione/bordo
   // instabile risolto in precedenza (vedi note su .has-sticky-name in
   // index.css) — un ibrido "sticky ma elastica" non è possibile in modo
   // affidabile con table-fixed + border-collapse. ECCEZIONE: mai sticky in
@@ -6675,18 +6689,13 @@ export default function App() {
   // Colonne reali (vedi colgroup tabella alleati): GEN(4, solo se !sigma) +
   // GBG/CAMPI(4, sempre) + SPED(4, solo se enabled) — sigma qui fonde GEN dentro
   // CAMPI ma non tocca SPED, a differenza della tabella edifici.
-  // Base 264 copre il caso più largo delle due tabelle alleati: quella "database
-  // completo" (nome+LV1+EFF = 240+50+50... ma qui usiamo l'effettiva colgroup
-  // dell'altra tabella, "alleati importati", che ha una colonna extra rarità
-  // 64px al posto di LV1/EFF separati: nome(240)+rarità(64)+50+50 = 404. Usiamo
-  // il valore più alto delle due come base comune, comunque solo un minimo:
-  // se sottostimato la tabella si allarga lo stesso al contenuto reale via
-  // table-fixed + col width, non si tronca nulla.
   // (26/11/2026) Le tabelle alleati sono larghe quanto il loro contenuto (w-max, impaginazione
   // automatica) e centrate: prima a tutta larghezza, su uno schermo grande nome e numeri finivano
   // lontanissimi. Il nome parte da 320 px e si allarga quanto serve (abilità dei leggendari),
   // così niente si taglia; le altre colonne restano alla loro larghezza.
   const ALLY_NAME_W = 320;
+  /** Colonne di statistiche delle due tabelle alleati (militari e produzioni accese). */
+  const colonneAlleati = (alleatiMil ? (showSigmaColumns ? 8 : 12) : 0) + (!alleatiProd ? 0 : sommaBeni ? 2 : 3);
   const alliesTableMinWidth = useMemo(() => {
     const base = ALLY_NAME_W + 50; // nome + EFF (+ Lvl 64 nella tabella dei tuoi alleati, vedi sotto)
     // (26/11/2026) Visualizza › % Militari / Produzioni possono nascondere le due sezioni
@@ -6924,7 +6933,16 @@ export default function App() {
       if (!csvBuilding) continue; // i fallback senza corrispondenza CSV non hanno un "to" a FALLBACK_ERA da confrontare
       totalBuildings += 1;
       totalCopies += count;
-      const bRec = b as unknown as { [k: string]: unknown }; // già a valori correnti (cityBuildings applica applyEraStats, i fallback sono dati di gioco reali)
+      // "from": ogni copia ai valori della SUA era. b è già all'era attuale (applyEraStats)
+      const daCopie: Array<[{ [k: string]: unknown }, number]> = [];
+      let allEraAttuale = count;
+      for (const c of copieCitta.get(b.cityEntityId) ?? []) {
+        if (c.era === currentEraId || !c.stats) continue;
+        const n = Math.min(c.n, allEraAttuale);
+        daCopie.push([conStatsEra(b, c.stats) as unknown as { [k: string]: unknown }, n]);
+        allEraAttuale -= n;
+      }
+      if (allEraAttuale > 0) daCopie.push([b as unknown as { [k: string]: unknown }, allEraAttuale]);
       const toRec = csvBuilding as unknown as { [k: string]: unknown };
       // Somma SEMPRE from/to di OGNI edificio per OGNI campo (richiesta
       // esplicita dell'utente: il totale per campo deve essere la somma su
@@ -6937,10 +6955,9 @@ export default function App() {
       // niente filtro per-edificio che potrebbe escludere silenziosamente
       // un contributo legittimo.
       for (const f of DIFF_FIELDS) {
-        const from = f.get(bRec);
         const to = f.get(toRec);
         const entry = sums.get(f.key) ?? { from: 0, to: 0 };
-        entry.from += from * count;
+        for (const [rec, n] of daCopie) entry.from += f.get(rec) * n;
         entry.to += to * count;
         sums.set(f.key, entry);
       }
@@ -6970,7 +6987,7 @@ export default function App() {
     // l'edificio/la città, mostrarli sarebbe solo rumore.
     const unchanged = allTotals.filter(x => Math.abs(x.from - x.to) <= 1e-6 && (x.from !== 0 || x.to !== 0));
     return { totalBuildings, totalCopies, totals, unchanged };
-  }, [fallbackEraId, cityEntityIds, cityBuildings, fallbackBuildings, DIFF_FIELDS]);
+  }, [fallbackEraId, cityEntityIds, cityBuildings, fallbackBuildings, DIFF_FIELDS, copieCitta, currentEraId]);
 
   // Badge AGGIORNABILE per gli edifici della città aggiornabili con i kit in inventario
   const cityUpgradeBadges = useMemo(() => {
@@ -7647,9 +7664,6 @@ export default function App() {
     );
   };
 
-  // I 5 pulsanti azione profilo (🪄 💾 📤 🗑️ ?). Estratti in una funzione per
-  // riusarli sia nella riga del logo (mobile) sia nella barra profili (desktop)
-  // senza duplicare il markup.
   // ── FoE Optimizer 2.0: testata a schede + nastro (ui/Testata.tsx) ──────────
   // Le schede guidano lo stato di sempre (activeTab, showPlanner); Opzioni e
   // Guida hanno solo il nastro (il contenuto sotto resta quello dell'ultima
@@ -7765,41 +7779,42 @@ export default function App() {
     const bounds = minX < Infinity ? { minX: minX - 1, minY: minY - 1, maxX: maxX + 1, maxY: maxY + 1 } : null;
     return { buildings, cells, aree, grid, bounds, nome: plannerJson.citta.nome };
   }, [plannerJson]);
-  /** 2.0: città "ridotta" da un file JSON → nel selettore come città visitata. */
   /** 27/11/2026: città completa (data/esportaCitta.ts): gli slot del file come sono,
    *  tra le città importate; aggiorna la città importata dello stesso giocatore e mondo. */
   const importaCittaCompleta = (pk: PacchettoCompleto, nomeFile: string) => {
-    const g = pk.giocatore;
-    const esistente = g.id !== null ? profiles.find(p => p.origine === "json" && p.playerId === g.id && (p.mondo ?? null) === g.mondo) : undefined;
+    const g = pk.giocatore, elenco = elencoOra();
+    const esistente = g.id !== null ? elenco.find(p => p.origine === "json" && p.playerId === g.id && (p.mondo ?? null) === g.mondo) : undefined;
     const id = esistente?.id ?? `p_${Date.now()}`;
     const base = g.nome ? nomeCitta(g.nome, g.mondo) : nomeFile.replace(/\.json$/i, "");
     let name = esistente?.nomeUtente ? esistente.name : base;
     if (!esistente) {
-      const usati = new Set(profiles.map(p => p.name));
+      const usati = new Set(elenco.map(p => p.name));
       for (let i = 2; usati.has(name); i++) name = `${base} ${i}`;
     }
     const avatar = sanitizePortraitUrl(g.avatar);
     const nuovo: Profile = { id, name, tipo: "mia", origine: "json", completa: true,
       ...(g.id !== null ? { playerId: g.id } : {}), ...(g.mondo ? { mondo: g.mondo } : {}), ...(avatar ? { avatar } : {}),
       ...(esistente?.nomeUtente ? { nomeUtente: true as const } : {}) };
-    const prima = PROFILE_SLOTS.map(slot => [slot, localStorage.getItem(profileStorageKey(id, slot))] as const);
+    const aggiornati = esistente ? elenco.map(p => (p.id === id ? nuovo : p)) : [...elenco, nuovo];
+    const prima = PROFILE_SLOTS.map((slot): [string, string | null] => { const k = profileStorageKey(id, slot); return [k, localStorage.getItem(k)]; });
     try {
       for (const slot of PROFILE_SLOTS) {
         const v = pk.slot[slot];
         if (v) localStorage.setItem(profileStorageKey(id, slot), v); else localStorage.removeItem(profileStorageKey(id, slot));
       }
       if (!initCityStore(id)?.cityMapBuildings?.length) throw new Error(t("r2JsonFullBad", uiLang));
+      // (27/12/2026) con la memoria piena la città si apriva lo stesso, e alla ricarica non c'era più
+      salvaOErrore(PROFILES_KEY, aggiornati);
+      localStorage.setItem(ACTIVE_PROFILE_KEY, id);
     } catch (err) {
-      for (const [slot, v] of prima) { try { if (v === null) localStorage.removeItem(profileStorageKey(id, slot)); else localStorage.setItem(profileStorageKey(id, slot), v); } catch { /* best-effort */ } }
-      alert(t("importErrorAlert", uiLang, err instanceof Error ? err.message : String(err)));
+      rimettiSlot(prima);
+      writeStoredJson(PROFILES_KEY, elenco);   // dopo gli slot: adesso c'è di nuovo posto
+      const piena = err instanceof DOMException && err.name === "QuotaExceededError";
+      alert(t("importErrorAlert", uiLang, piena ? t("r2StorageFull", uiLang) : err instanceof Error ? err.message : String(err)));
       return;
     }
-    const elenco = elencoOra();
-    const aggiornati = esistente ? elenco.map(p => (p.id === id ? nuovo : p)) : [...elenco, nuovo];
     setProfiles(aggiornati);
-    writeStoredJson(PROFILES_KEY, aggiornati);
     setActiveProfileId(id);
-    localStorage.setItem(ACTIVE_PROFILE_KEY, id);
     loadProfileData(id);
     bumpStorage();
     setAvvisoCitta(esistente ? t("r2CityUpdated", uiLang, name) : t("r2CityAddedFull", uiLang, name));
@@ -7811,6 +7826,7 @@ export default function App() {
     if (!f) { alert(t("r2ExportNoMap", uiLang)); return; }
     scaricaFile(f.dati, f.nome);
   };
+  /** 2.0: città "ridotta" da un file JSON → nel selettore come città visitata. */
   const importaCittaJson = async (file: File) => {
     let conv: ReturnType<typeof cittaDaJson>;
     try {
@@ -7862,7 +7878,7 @@ export default function App() {
     if (schedaSpenta) scegliScheda(haCitta ? "citta" : "database");
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [schedaSpenta]);
-  // Le 26 produzioni filtrabili (nastro: menu Produzione; vecchia barra: icone).
+  // Le produzioni filtrabili (nastro: menu Produzione; vecchia barra: icone).
   const opzioniProduzione: OpzioneProduzione[] = [
     { key: "mon", icon: <img src={iconMon} alt={t("prodCoins", uiLang)} className="icon-16" />, title: t("prodCoins", uiLang) },
     { key: "monb", icon: <img src={iconMonB} alt={t("prodCoinsBoost", uiLang)} className="icon-16" />, title: t("prodCoinsBoost", uiLang) },
@@ -8015,8 +8031,8 @@ export default function App() {
     tri: { stati: currentFilters.tri, gira: giraTri },
     bonusGe: { attivo: bonusGeTabella, cambia: () => setBonusGeTabella(v => !v), disponibile: !!pctBonusGe },
     esporta: {
-      n: selectedIds.size, onClick: exportSelectedAsCsv,
-      titolo: selectedIds.size === 0 ? t("exportSelectFirstTitle", uiLang) : t("exportSelectedCsvTitle", uiLang, selectedIds.size),
+      n: esportabili, onClick: exportSelectedAsCsv,
+      titolo: esportabili === 0 ? t("exportSelectFirstTitle", uiLang) : t("exportSelectedCsvTitle", uiLang, esportabili),
     },
     debug: schedaCorrente === "inventario"
       ? { attivo: isInventoryDebugOpen, cambia: () => setIsInventoryDebugOpen(v => !v) }
@@ -8513,7 +8529,7 @@ export default function App() {
                        {Array.from({ length: 3 }).map((_, i) => <col key={`iq-extra-${i}`} className="w-[42px]" />)}
                        <col className="w-[42px]" />
                        </>}
-                       {showProdColumns && Array.from({ length: senzaIq ? 18 : 26 }).map((_, i) => <col key={`prod-${i}`} className={senzaIq && i === 14 ? "w-[56px]" : "w-[36px]"} />)}
+                       {showProdColumns && Array.from({ length: colonneProd }).map((_, i) => <col key={`prod-${i}`} className={senzaIq && i === (sommaBeni ? 12 : 14) ? "w-[56px]" : "w-[36px]"} />)}
                     </colgroup>
                     <thead>
                       <tr className="bt-thead-row1 text-[13px] font-bold text-slate-400 uppercase tracking-wider border-b border-slate-800">
@@ -8545,7 +8561,7 @@ export default function App() {
                         {renderMilitaryGroupHeaders()}
                         <th className="py-2 px-2 text-center group-header-blue text-blue-400/80" colSpan={senzaIq ? 4 : showIqProdColumns ? 12 : 8}><TitoloGruppo icona={iconIQ} testo={t("groupIq", uiLang)} /></th>
                         {showProdColumns && (
-                          <th className="relative text-center group-header-orange text-orange-400/80" colSpan={(senzaIq ? 18 : 26) - (sommaBeni ? 2 : 0)}>
+                          <th className="relative text-center group-header-orange text-orange-400/80" colSpan={colonneProd}>
                             {/* 2.0: Nascondi 🚫/^ sono nel nastro (Visualizza: Non accelerabili, Auto aggiornabili). */}
                             <TitoloGruppo icona={iconProduzioni} testo={t("groupProductions", uiLang)} />
                             {/* Database: nessun override, è l'UNICA tab dove eraAdjustedSource
@@ -8734,9 +8750,9 @@ export default function App() {
                           // dimenticata in BuildingRow non mostra dati fuorvianti presi da
                           // un'istanza reale che condivide per caso lo stesso cityEntityId.
                           isHighlighted={!b._isMergedInventory && highlightedCityEntityIds.has(b.cityEntityId)}
-                          disconnectedCount={b._isMergedInventory ? 0 : cityEntityDisconnected.get(b.cityEntityId) ?? 0}
-                          needlessCount={b._isMergedInventory ? 0 : cityEntityNeedlessCount.get(b.cityEntityId) ?? 0}
-                          importedCount={b._isMergedInventory ? 0 : b._eraCopia !== undefined ? (b.kitCount ?? 1) : importedCityEntityLookup.get(b.cityEntityId) ?? 0}
+                          disconnectedCount={b._isMergedInventory ? 0 : copieDellaRiga(b, cityEntityDisconnected.get(b.cityEntityId) ?? 0, scollegatePerEraId.get(b.cityEntityId))}
+                          needlessCount={b._isMergedInventory ? 0 : copieDellaRiga(b, cityEntityNeedlessCount.get(b.cityEntityId) ?? 0, inutiliPerEraId.get(b.cityEntityId))}
+                          importedCount={b._isMergedInventory ? 0 : b._eraCopia !== undefined ? (b.kitCount ?? 1) : cityEntityIds.get(b.cityEntityId) ?? 0}
                           greatBuildingInfo={activeTab === "database" && catalogo === "ge"
                             // (Catalogo › GE: livello del selettore, non quello della tua città)
                             ? { entityId: b.cityEntityId, name: "", level: Math.min(livelloGe, datiGe?.edifici[b.cityEntityId]?.tierMax === "gold" ? livelloGe : 200), maxLevel: datiGe?.edifici[b.cityEntityId]?.tierMax === "gold" ? 500 : 200, width: 0, length: 0, rawEntry: {} as GreatBuilding["rawEntry"] }
@@ -8878,7 +8894,7 @@ export default function App() {
             )}
             </Suspense>
             {/* Tabella alleati importati (solo scheda Alleati, non nel catalogo del Database) */}
-            {!alleatiDaDb && processedImportedAllies.length > 0 && (
+            {!alleatiDaDb && importedAllies.length > 0 && (
               <div className="mx-auto w-fit max-w-full bg-slate-900/20 border border-slate-800/80 rounded overflow-hidden">
                 <div className="overflow-x-auto">
                   <table className="building-table w-max text-left border-collapse" style={{ minWidth: alliesTableMinWidth + 64 }}>
@@ -8968,6 +8984,13 @@ export default function App() {
                           {alleatiProd && <AllyProductionCells pf={a.computedPf} beni={a.computedBeni} beniP={a.computedBeniP} sommaBeni={sommaBeni} />}
                         </tr>
                       ))}
+                      {processedImportedAllies.length === 0 && (
+                        <tr>
+                          <td colSpan={3 + colonneAlleati} className="text-center py-12 text-slate-400 font-semibold">
+                            {t("noAlliesFound", uiLang)}
+                          </td>
+                        </tr>
+                      )}
                     </tbody>
                   </table>
                 </div>
@@ -9036,8 +9059,7 @@ export default function App() {
 
                     {filteredAllies.length === 0 && (
                       <tr>
-                        {/* nome+eff (2) + militari effettive: 4 con Σ, 8 senza, +4 se Spedizioni + 3 produzioni */}
-                        <td colSpan={2 + (alleatiMil ? (showSigmaColumns ? 4 : 8) + 4 : 0) + (!alleatiProd ? 0 : sommaBeni ? 2 : 3)} className="text-center py-12 text-slate-400 font-semibold">
+                        <td colSpan={2 + colonneAlleati} className="text-center py-12 text-slate-400 font-semibold">
                           {t("noAlliesFound", uiLang)}
                         </td>
                       </tr>
@@ -9277,7 +9299,6 @@ export default function App() {
                           ogni riga prima di passare ai col-span-full. */}
                       {[...cmp.diffs].sort((a, b) => Number(isWideDiffKey(a.key)) - Number(isWideDiffKey(b.key))).map((d) => {
                         const up = d.to > d.from;
-                        const useFormatInt = ["pop", "fel", "mon", "mat", "med", "iqMon", "iqMat"].includes(d.key);
                         // isWideDiffKey (definita fuori dal componente): Pop/
                         // Mon/Mat possono arrivare a 5-6+ cifre (es. "106.290
                         // → 235.290", "15.890 → 27.890") — condividendo una
@@ -9292,9 +9313,9 @@ export default function App() {
                             {d.icon
                               ? <img src={d.icon} alt={t(d.labelKey, uiLang)} className="h-4 w-4 shrink-0 object-contain" />
                               : <span className="w-4 shrink-0 text-center">{d.emoji}</span>}
-                            <span className="text-slate-400 tabular-nums">{PERCENT_DIFF_KEYS.has(d.key) ? formatProdPercent(d.from) : useFormatInt ? formatInt(d.from) : d.from}</span>
+                            <span className="text-slate-400 tabular-nums">{formatoDiff(d.key, d.from)}</span>
                             <span className="text-slate-600">→</span>
-                            <span className={`font-bold tabular-nums ${up ? "text-emerald-400" : "text-red-400"}`}>{PERCENT_DIFF_KEYS.has(d.key) ? formatProdPercent(d.to) : useFormatInt ? formatInt(d.to) : d.to}</span>
+                            <span className={`font-bold tabular-nums ${up ? "text-emerald-400" : "text-red-400"}`}>{formatoDiff(d.key, d.to)}</span>
                           </div>
                         );
                       })}
@@ -9430,15 +9451,14 @@ export default function App() {
               <div className={`grid ${gridColsClass} gap-x-0.5 gap-y-0.5`}>
                 {diffs.map((d) => {
                   const up = d.to > d.from;
-                  const useFormatInt = ["pop", "fel", "mon", "mat", "med", "iqMon", "iqMat"].includes(d.key);
                   return (
                     <div key={d.key} className="flex items-center gap-1 text-xs font-mono" title={t(d.labelKey, uiLang)}>
                       {d.icon
                         ? <img src={d.icon} alt={t(d.labelKey, uiLang)} className="h-4 w-4 shrink-0 object-contain" />
                         : <span className="w-4 shrink-0 text-center text-[10px]">{d.emoji}</span>}
-                      <span className="text-slate-400 tabular-nums font-mono">{PERCENT_DIFF_KEYS.has(d.key) ? formatProdPercent(d.from) : useFormatInt ? formatInt(d.from) : d.from}</span>
+                      <span className="text-slate-400 tabular-nums font-mono">{formatoDiff(d.key, d.from)}</span>
                       <span className="text-slate-600">→</span>
-                      <span className={`font-bold tabular-nums font-mono ${up ? "text-emerald-400" : "text-red-400"}`}>{PERCENT_DIFF_KEYS.has(d.key) ? formatProdPercent(d.to) : useFormatInt ? formatInt(d.to) : d.to}</span>
+                      <span className={`font-bold tabular-nums font-mono ${up ? "text-emerald-400" : "text-red-400"}`}>{formatoDiff(d.key, d.to)}</span>
                     </div>
                   );
                 })}
@@ -9530,7 +9550,7 @@ export default function App() {
                         return (
                           <tr key={p.id} className={`border-b border-slate-800/60 ${mio ? "bg-emerald-500/10" : ""}`}>
                             <td className={`py-0.5 pr-1 ${mio ? "text-emerald-300" : "text-slate-200"}`}>{nome(p.id)}</td>
-                            <td className="px-1 text-right font-mono text-slate-200">{p.perGiorno || "?"}</td>
+                            <td className="px-1 text-right font-mono text-slate-200">{p.perGiorno ? formatoBreve(p.perGiorno) : "?"}</td>
                             {conCitta && <td className={`px-1 text-right font-mono ${c ? "font-bold text-emerald-400" : "text-slate-600"}`}>{c || "–"}</td>}
                             {conCitta && <td className={`px-1 text-right font-mono ${i ? "text-amber-300" : "text-slate-600"}`}>{i || "–"}</td>}
                             <td className="pl-1 text-right font-mono text-slate-200">{g ?? "–"}</td>
@@ -9541,8 +9561,8 @@ export default function App() {
                   </table>
                   {conCitta && f.richiesti ? (
                     <div className={`mt-1.5 rounded border px-2 py-1 text-[11px] ${fTutti ? "border-emerald-700/50 bg-emerald-950/30 text-emerald-100" : "border-slate-700 text-slate-400"}`}>
-                      {fCitta > 0 && <div>{t("daFrammentiCitta", uiLang, fCitta, Math.ceil(f.richiesti / fCitta), !!f.kitId)}</div>}
-                      {fTutti > fCitta && <div>{t("daFrammentiConInv", uiLang, fTutti, Math.ceil(f.richiesti / fTutti), !!f.kitId)}</div>}
+                      {fCitta > 0 && <div>{t("daFrammentiCitta", uiLang, formatoBreve(fCitta), Math.ceil(f.richiesti / fCitta), !!f.kitId)}</div>}
+                      {fTutti > fCitta && <div>{t("daFrammentiConInv", uiLang, formatoBreve(fTutti), Math.ceil(f.richiesti / fTutti), !!f.kitId)}</div>}
                       {!fTutti && <div>{t("daFrammentiNessuno", uiLang)}</div>}
                     </div>
                   ) : null}
@@ -9643,7 +9663,7 @@ export default function App() {
                 {fabTooltip.choices.map((id, i) => (
                   <li key={i} className="flex items-start gap-1">
                     <span className="text-violet-400 shrink-0">•</span>
-                    <span>{ITALIAN_NAMES.get(id) ?? id}</span>
+                    <span>{displayName(id, ITALIAN_NAMES.get(id) ?? id, gameLang)}</span>
                   </li>
                 ))}
               </ul>

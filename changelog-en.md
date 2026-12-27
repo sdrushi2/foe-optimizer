@@ -12,6 +12,8 @@
 - Reset now really clears every City and Inventory filter
 - Goods with a bonus: fixed the rounding that gave one unit too many
 - Inventory: fixed the level of the buildings you can get with your kits, too high or too low in some cases
+- Inventory: copies used for kit upgrades are no longer counted twice
+- Era change: fixed the "all buildings in the city" comparison
 - Beta server cities: fixed wrong coins, supplies and goods of some buildings (re-import your city)
 - Editor: the saved JSON keeps the levels and bonuses of Great Buildings
 - If the city list gets damaged in the browser storage, your cities are no longer deleted

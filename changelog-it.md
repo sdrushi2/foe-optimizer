@@ -11,6 +11,8 @@
 - Azzera toglie davvero tutti i filtri di Città e Inventario
 - Beni con bonus: corretti gli arrotondamenti che davano un'unità di troppo
 - Inventario: corretto il livello degli edifici ottenibili con i kit, in alcuni casi troppo alto o troppo basso
+- Inventario: le copie usate per i miglioramenti con i kit non si contano più due volte
+- Cambio era: corretto il confronto "tutti gli edifici in città"
 - Città del server beta: corrette monete, materiali e beni sbagliati di alcuni edifici (reimporta la città)
 - Editor: il JSON salvato conserva i livelli e i bonus dei Grandi Edifici
 - Se l'elenco delle città si rovina nella memoria del browser, le città non vengono più cancellate
