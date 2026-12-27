@@ -4,6 +4,7 @@
 ### Update
 - Phone and tablet: ribbon, filters, Kit catalog and city map are easier to use
 - A new version of the tool waits until you finish with Planner, MAXIMIZE and Settlements before reloading the page
+- Editor: Undo and Delete buttons, the map scrolls by itself while you drag, and it now works well with touch too
 ### Bug Fixes
 - Planner: no more overlapping buildings or buildings left without a road in some solutions
 - Settlements: solutions and jobs are always right, even after adding or removing an expansion
@@ -14,8 +15,10 @@
 - Inventory: fixed the level of the buildings you can get with your kits, too high or too low in some cases
 - Inventory: copies used for kit upgrades are no longer counted twice
 - Era change: fixed the "all buildings in the city" comparison
+- GB Calculator: choices and favourites are no longer lost when reloading the page or with two tabs open
 - Beta server cities: fixed wrong coins, supplies and goods of some buildings (re-import your city)
 - Editor: the saved JSON keeps the levels and bonuses of Great Buildings
+- Editor: asks for confirmation before losing unsaved changes
 - If the city list gets damaged in the browser storage, your cities are no longer deleted
 - If the network drops during an update, the tool keeps working offline
 

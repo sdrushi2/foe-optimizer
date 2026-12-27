@@ -150,7 +150,7 @@ function righeCsv(testo: string): string[][] {
 
 /** Come parseCsvNumber di buildings.ts: decimali col punto, o con la virgola (file risalvato da
  *  Excel in italiano). Niente separatore delle migliaia. */
-const NUMERO = /^-?\d+([.,]\d+)?$/;
+const NUMERO = /^-?\d+$|^-?\d+[.,]\d+$/;
 const MISURE = /^[1-9]\d*x[1-9]\d*$/;
 /** Errori mostrati per ogni file: una colonna slittata ne darebbe migliaia. */
 const MAX_ERRORI_CSV = 10;

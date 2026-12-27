@@ -177,7 +177,7 @@
         --border: #334155;
         --text: #e2e8f0;
         --text-dim: #94a3b8;
-        --text-faint: #64748b;
+        --text-faint: #94a3b8;
         --amber: #fbbf24;
         --amber-dim: #d97706;
       }
@@ -507,8 +507,20 @@
         color: var(--text);
       }
 
+      td p { margin: 0 0 8px; color: inherit; }
+      td p:last-child { margin-bottom: 0; }
+
       ul { padding-left: 22px; }
       li { margin-bottom: 6px; color: #d4dbe6; }
+
+      /* Telefono: nelle tabelle il nome sopra e la spiegazione sotto, a tutta larghezza */
+      @media (max-width: 640px) {
+        table, tbody, tr, td { display: block; }
+        thead { display: none; }
+        td { padding: 0 0 12px; }
+        .toc, .card { padding-left: 16px; padding-right: 16px; }
+        .top { flex-wrap: wrap; gap: 14px; }
+      }
     
       /* ── Pagina Planner ─────────────────────────────────────── */
       .cta-row { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 22px; }

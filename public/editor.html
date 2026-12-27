@@ -6,7 +6,7 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://static.cloudflareinsights.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none';">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <title>Editor città – FoE Optimizer</title>
-<meta name="description" content="Editor della città di Forge of Empires di FoE Optimizer: sposta e togli edifici e strade, poi salva la città in PNG.">
+<meta name="description" content="Editor della città di Forge of Empires di FoE Optimizer: sposta e togli edifici e strade, poi salva la città in JSON o PNG.">
 <meta name="author" content="Sdrushi">
 <meta name="application-name" content="FoE Optimizer">
 <!-- noindex: senza una città caricata la pagina è vuota (si apre dal tool,
@@ -21,7 +21,7 @@
 <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
 <!-- anteprima quando il link viene condiviso (stessa immagine delle altre pagine) -->
 <meta property="og:title" content="Editor città – FoE Optimizer">
-<meta property="og:description" content="Sposta e togli edifici e strade della tua città di Forge of Empires, poi salvala in PNG.">
+<meta property="og:description" content="Sposta e togli edifici e strade della tua città di Forge of Empires, poi salvala in JSON o PNG.">
 <meta property="og:url" content="https://foe-optimizer.com/editor.html">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="FoE Optimizer">
@@ -117,6 +117,15 @@
   .zoom{ display:inline-flex; align-items:center; gap:4px; }
   .zoom .btn{ padding:7px 10px; min-width:34px; justify-content:center; }
   #zoomPct{ min-width:42px; text-align:center; font-size:12px; font-weight:700; color:var(--muted); }
+  /* tablet: tutti i comandi su una riga; telefono: testata più bassa */
+  @media (max-width:1100px){ .btn{ padding:7px 10px; gap:6px; } #bar{ column-gap:8px; } }
+  @media (max-width:480px){
+    #bar{ gap:6px; padding:6px 8px; }
+    .btn{ padding:6px 7px; gap:4px; font-size:11.5px; }
+    .zoom .btn{ padding:6px 7px; min-width:30px; }
+    #zoomPct{ min-width:36px; }
+    #hints{ gap:2px 10px; font-size:11px; }
+  }
   #stato.ok{ color:#34d399; }
   #stato.err{ color:#f87171; font-weight:600; }
 
@@ -127,6 +136,7 @@
     position:relative;
     width:640px; height:340px;          /* default, sovrascritti da JS */
     overflow:hidden;
+    touch-action:manipulation;          /* niente zoom col doppio tocco: mette una strada */
     isolation:isolate;                  /* i z-index interni non passano sopra la barra */
     background:#000;                    /* fuori mappa: nero, come nella vista MAPPA */
   }
@@ -156,11 +166,12 @@
     color:#0f172a;
     border:1px solid #1e293b;
     overflow:hidden;
-    cursor:grab; user-select:none; touch-action:none;
+    cursor:grab; user-select:none; -webkit-user-select:none;
+    touch-action:manipulation;          /* il dito scorre la mappa; si trascina solo un edificio selezionato */
   }
   .b:hover{ filter:brightness(1.08); }
   .b.drag{ cursor:grabbing; opacity:.92; box-shadow:0 8px 20px rgba(0,0,0,.5); }
-  .b.selected{ outline:2px dashed var(--danger); outline-offset:-2px; }
+  .b.selected{ outline:2px dashed var(--danger); outline-offset:-2px; touch-action:none; }
   .b.bad{ box-shadow:inset 0 0 0 3px #ef4444; }
   .b.light{ color:#f1f5f9; }
 
@@ -223,7 +234,7 @@
     </svg>
     <span data-t="salvaPng">Salva PNG</span>
   </button>
-  <label class="btn" id="importa" data-tt="importaTitle">
+  <button type="button" class="btn" id="importa" data-tt="importaTitle">
     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
          stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
       <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
@@ -231,8 +242,8 @@
       <line x1="12" y1="3" x2="12" y2="15"/>
     </svg>
     <span data-t="importa">Importa JSON</span>
-    <input type="file" id="fileJson" accept=".json,application/json" hidden>
-  </label>
+  </button>
+  <input type="file" id="fileJson" accept=".json,application/json" hidden>
   <button type="button" class="btn" id="salvaJson" data-tt="salvaJsonTitle" disabled>
     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
          stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -241,6 +252,20 @@
       <line x1="12" y1="15" x2="12" y2="3"/>
     </svg>
     <span data-t="salvaJson">Salva JSON</span>
+  </button>
+  <button type="button" class="btn" id="annulla" data-tt="annullaTitle" disabled>
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+         stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>
+    </svg>
+    <span data-t="annulla">Annulla</span>
+  </button>
+  <button type="button" class="btn" id="elimina" data-tt="eliminaTitle" disabled>
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+         stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>
+    </svg>
+    <span data-t="elimina">Elimina</span>
   </button>
   <span class="zoom">
     <button type="button" class="btn" id="zoomOut" data-tt="zoomOut">−</button>
@@ -272,6 +297,8 @@ let areeEl = [];          // [{ el, a }] per riposizionare le aree allo zoom
 const MIN_SIZE = 72;
 const PAD = 24;            // celle libere in più oltre l'ultimo edificio
 let mapSize = MIN_SIZE;
+let dimCitta = MIN_SIZE;   // celle della città appena caricata (limite dello scorrimento automatico)
+const main = document.querySelector('main');   // scorre solo lui, l'header resta fermo
 
 // ---- Lingua: quella del tool (messaggio "carica"); aperto da solo, la scelta
 // salvata dal tool o la lingua del browser (FoeCondiviso.linguaUi) ----
@@ -290,7 +317,11 @@ const TESTI = {
     hints: ['<kbd>Trascina</kbd> sposta', '<kbd>Trascina sul vuoto</kbd> seleziona',
             '<kbd>Shift</kbd> aggiungi alla selezione',
             '<kbd>Ctrl</kbd> + <kbd>A</kbd> seleziona tutto', '<kbd>Doppio clic</kbd> aggiungi / togli strada', '<kbd>Shift</kbd> + <kbd>Doppio clic</kbd> strada a due corsie',
-            '<kbd>Canc</kbd> elimina edifici selezionati', '<kbd>Ctrl</kbd> + <kbd>Z</kbd> annulla'],
+            '<kbd>Canc</kbd> elimina edifici selezionati', '<kbd>Ctrl</kbd> + <kbd>Z</kbd> annulla', '<kbd>Esc</kbd> deseleziona'],
+    hintsTocco: ['<kbd>Tocca</kbd> seleziona', '<kbd>Trascina il selezionato</kbd> sposta', '<kbd>Doppio tocco</kbd> aggiungi / togli strada'],
+    annulla: 'Annulla', annullaTitle: 'Annulla l\'ultima modifica (Ctrl + Z)',
+    elimina: 'Elimina', eliminaTitle: 'Elimina gli edifici selezionati (Canc)',
+    perdi: 'Ci sono modifiche non salvate in questa città: andranno perse. Continuare?',
     badTitle: "Ci sono edifici sovrapposti, fuori dall'area o strade a due corsie sfalsate (bordo rosso): sistemali prima di applicare",
     okTitle: 'Rimanda la città modificata al Planner',
     bad: n => n + " elementi sovrapposti, fuori dall'area o strade a due corsie sfalsate",
@@ -298,6 +329,7 @@ const TESTI = {
     noPng: 'Export PNG non disponibile (manca /editor-condiviso.js)', pngErr: 'Export PNG non riuscito: ',
     plannerChiuso: 'Il Planner è stato chiuso: riaprilo dal tool',
     inviata: 'Inviata al Planner…',
+    plannerMuto: 'Il Planner non risponde: la città non è stata applicata. Riapri l\'editor dal Planner',
     zoomIn: 'Ingrandisci', zoomOut: 'Rimpicciolisci', zoomReset: 'Zoom 100%'
   },
   en: {
@@ -314,7 +346,11 @@ const TESTI = {
     hints: ['<kbd>Drag</kbd> move', '<kbd>Drag on empty space</kbd> select',
             '<kbd>Shift</kbd> add to selection',
             '<kbd>Ctrl</kbd> + <kbd>A</kbd> select all', '<kbd>Double click</kbd> add / remove road', '<kbd>Shift</kbd> + <kbd>Double click</kbd> two-lane road',
-            '<kbd>Del</kbd> delete selected buildings', '<kbd>Ctrl</kbd> + <kbd>Z</kbd> undo'],
+            '<kbd>Del</kbd> delete selected buildings', '<kbd>Ctrl</kbd> + <kbd>Z</kbd> undo', '<kbd>Esc</kbd> deselect'],
+    hintsTocco: ['<kbd>Tap</kbd> select', '<kbd>Drag the selected one</kbd> move', '<kbd>Double tap</kbd> add / remove road'],
+    annulla: 'Undo', annullaTitle: 'Undo the last change (Ctrl + Z)',
+    elimina: 'Delete', eliminaTitle: 'Delete the selected buildings (Del)',
+    perdi: 'This city has unsaved changes: they will be lost. Continue?',
     badTitle: 'Some buildings overlap, are outside the area or two-lane roads are misaligned (red border): fix them before applying',
     okTitle: 'Send the edited city back to the Planner',
     bad: n => n + ' items overlapping, outside the area or misaligned two-lane roads',
@@ -322,19 +358,22 @@ const TESTI = {
     noPng: 'PNG export not available (/editor-condiviso.js missing)', pngErr: 'PNG export failed: ',
     plannerChiuso: 'The Planner has been closed: open it again from the tool',
     inviata: 'Sent to the Planner…',
+    plannerMuto: 'The Planner is not responding: the city was not applied. Open the editor again from the Planner',
     zoomIn: 'Zoom in', zoomOut: 'Zoom out', zoomReset: 'Zoom 100%'
   }
 };
 let lingua = (navigator.language || '').toLowerCase().startsWith('it') ? 'it' : 'en';
 let linguaDaTool = false;
 const tr = k => TESTI[lingua][k];
+// telefono e tablet: niente scorciatoie da tastiera fra i suggerimenti
+const tocco = window.matchMedia('(pointer: coarse)').matches;
 function applicaLingua(l) {
   lingua = l === 'it' ? 'it' : 'en';
   document.documentElement.lang = lingua;
   document.querySelectorAll('[data-t]').forEach(el => { el.textContent = tr(el.dataset.t); });
   document.querySelectorAll('[data-tt]').forEach(el => { el.title = tr(el.dataset.tt); });
   // testi statici scritti da noi (con <kbd>), non dati esterni
-  document.getElementById('hints').innerHTML = tr('hints').map(h => '<span>' + h + '</span>').join('');
+  document.getElementById('hints').innerHTML = tr(tocco ? 'hintsTocco' : 'hints').map(h => '<span>' + h + '</span>').join('');
   document.getElementById('map').dataset.vuoto = tr('vuoto');
   if (!document.getElementById('dettaglio').textContent) document.title = tr('titolo') + ' – FoE Optimizer';
   if (!nomeMunicipioDaTool) nomeMunicipio = tr('municipio');
@@ -450,11 +489,14 @@ function draw({ areas, items }) {
   map.innerHTML = '';
   entries = [];
   undoStack = [];
+  salvatoA = null;
+  gesto = null;
   topZ = 10;
-  sel.clear();
+  clearSel();
   let size = MIN_SIZE;
   areas.forEach(a => size = Math.max(size, a.x + a.w, a.y + a.h));
   items.forEach(i => size = Math.max(size, i.x + i.w, i.y + i.h));
+  dimCitta = size;
   setMapSize(size + PAD);
 
   const place = (el, x, y, w, h) => {
@@ -545,18 +587,74 @@ function stato(msg, cls) {
 // ---- Selezione e trascinamento ----
 let entries = [];
 let topZ = 10;
-let trascinando = false;   // trascinamento in corso: niente Canc, Ctrl+Z… finché non finisce
 let undoStack = [];   // voci: { type:'move'|'dup' (strada aggiunta), moves, clones } oppure { type:'delete', items }
+let salvatoA = null;  // ultima voce di undoStack quando la città è stata salvata in JSON o applicata al Planner
+const ultima = () => undoStack[undoStack.length - 1] || null;
+const daSalvare = () => ultima() !== salvatoA;
 const sel = new Set();
+
+// Pulsanti Annulla ed Elimina: accesi solo quando servono
+function comandi() {
+  document.getElementById('annulla').disabled = !undoStack.length;
+  document.getElementById('elimina').disabled = !sel.size;
+}
+// Modifica fatta: si può annullare. "Applicata" e "Inviata" non valgono più
+function registra(azione) {
+  undoStack.push(azione);
+  modificata();
+}
+function modificata() {
+  if (document.getElementById('stato').className !== 'err') stato('');
+  comandi();
+  verifica();
+}
 
 function setSel(entry, on) {
   if (on) sel.add(entry); else sel.delete(entry);
   entry.el.classList.toggle('selected', on);
+  comandi();
 }
 function clearSel() {
   sel.forEach(e => e.el.classList.remove('selected'));
   sel.clear();
+  comandi();
 }
+
+// ---- Trascinamento in corso (edifici o rettangolo di selezione): { muovi, x, y, x0, y0 },
+// x e y = ultimo punto del puntatore. Finché c'è, la tastiera è ferma (Canc, Ctrl+Z…) ----
+let gesto = null;
+function iniziaGesto(ev, muovi) {
+  gesto = { muovi, x: ev.clientX, y: ev.clientY, x0: ev.clientX, y0: ev.clientY };
+  let prima = performance.now(), rx = 0, ry = 0;
+  const mio = gesto;
+  // vicino al bordo della mappa scorre da sola, più veloce verso il bordo, ma solo se il
+  // puntatore è andato da quella parte; a destra e in basso fino al margine della città
+  const passo = adesso => {
+    if (gesto !== mio) return;
+    const dt = Math.min(50, adesso - prima); prima = adesso;
+    const r = main.getBoundingClientRect(), fine = (dimCitta + PAD) * TILE + 2 * PAD_MAIN;
+    const vel = (p, p0, a, b, oltre) => {
+      const d = p < a + BORDO && p < p0 - 3 ? p - (a + BORDO) : p > b - BORDO && p > p0 + 3 && !oltre ? p - (b - BORDO) : 0;
+      return Math.max(-1, Math.min(1, d / BORDO)) * VELOCITA * dt / 1000;
+    };
+    rx += vel(mio.x, mio.x0, r.left, r.left + main.clientWidth, main.scrollLeft + main.clientWidth >= fine);
+    ry += vel(mio.y, mio.y0, r.top, r.top + main.clientHeight, main.scrollTop + main.clientHeight >= fine);
+    const px = Math.trunc(rx), py = Math.trunc(ry);
+    rx -= px; ry -= py;
+    if (px || py) { main.scrollLeft += px; main.scrollTop += py; mio.muovi(mio.x, mio.y); }
+    requestAnimationFrame(passo);
+  };
+  requestAnimationFrame(passo);
+}
+const BORDO = 40;         // pixel dal bordo in cui parte lo scorrimento
+const VELOCITA = 900;     // pixel al secondo sul bordo
+function muoviGesto(ev) { if (!gesto) return; gesto.x = ev.clientX; gesto.y = ev.clientY; gesto.muovi(gesto.x, gesto.y); }
+// rotella durante il trascinamento: gli edifici restano sotto il puntatore
+main.addEventListener('scroll', () => { if (gesto) gesto.muovi(gesto.x, gesto.y); });
+
+// Dito o penna: il dblclick vale solo col mouse, il doppio tocco lo riconosce la mappa
+let colDito = false;
+document.addEventListener('pointerdown', ev => { colDito = ev.pointerType !== 'mouse'; }, true);
 
 // Rimette l'elemento dov'è il suo edificio, con lo zoom di adesso
 function posiziona({ el, item: i }) {
@@ -569,7 +667,8 @@ function bindBuilding(entry) {
   let drag = null;
 
   el.addEventListener('pointerdown', ev => {
-    if (ev.button !== 0) return;
+    if (ev.button !== 0 || gesto) return;
+    if (ev.pointerType !== 'mouse' && !sel.has(entry)) return;   // col dito si trascina solo un edificio selezionato
     ev.preventDefault();
     ev.stopPropagation();
     // (niente duplicazione con Ctrl+trascina: il Planner usa solo gli edifici della città)
@@ -581,22 +680,22 @@ function bindBuilding(entry) {
       setSel(entry, true);
     }
     el.setPointerCapture(ev.pointerId);
-    trascinando = true;
     const starts = [...sel].map(e => ({ e, x: e.item.x, y: e.item.y }));
     drag = {
-      px: ev.clientX, py: ev.clientY, starts,
+      px: ev.clientX + main.scrollLeft, py: ev.clientY + main.scrollTop, starts,
       minX: Math.min(...starts.map(s => s.x)),
       minY: Math.min(...starts.map(s => s.y)),
       maxR: Math.max(...starts.map(s => s.x + s.e.item.w)),
       maxB: Math.max(...starts.map(s => s.y + s.e.item.h))
     };
     sel.forEach(e => { e.el.classList.add('drag'); e.el.style.zIndex = ++topZ; });  // porta in primo piano
+    iniziaGesto(ev, muovi);
   });
 
-  el.addEventListener('pointermove', ev => {
-    if (!drag) return;
-    let dx = Math.round((ev.clientX - drag.px) / TILE);
-    let dy = Math.round((ev.clientY - drag.py) / TILE);
+  el.addEventListener('pointermove', ev => { if (drag) muoviGesto(ev); });
+  const muovi = (cx, cy) => {
+    let dx = Math.round((cx + main.scrollLeft - drag.px) / TILE);
+    let dy = Math.round((cy + main.scrollTop - drag.py) / TILE);
     dx = Math.max(-drag.minX, dx);                      // non si esce a sinistra
     dy = Math.max(-drag.minY, dy);                      // né in alto
     const need = Math.max(drag.maxR + dx, drag.maxB + dy) + PAD;
@@ -607,26 +706,25 @@ function bindBuilding(entry) {
       s.e.el.style.left = s.e.item.x * TILE + 'px';
       s.e.el.style.top = s.e.item.y * TILE + 'px';
     });
-  });
+  };
 
   const end = () => {
     if (drag) {
+      gesto = null;
       const moves = drag.starts
         .filter(s => s.e.item.x !== s.x || s.e.item.y !== s.y)
         .map(s => ({ e: s.e, x: s.x, y: s.y }));      // posizione di partenza
-      if (moves.length) undoStack.push({ type: 'move', moves });
-      verifica();
+      sel.forEach(e => e.el.classList.remove('drag'));
+      drag = null;
+      if (moves.length) registra({ type: 'move', moves });
     }
-    drag = null;
-    trascinando = false;
-    sel.forEach(e => e.el.classList.remove('drag'));
   };
   el.addEventListener('pointerup', end);
   el.addEventListener('pointercancel', end);
 
   // Doppio clic su una strada: la toglie
   el.addEventListener('dblclick', ev => {
-    if (entry.item.type !== 'street') return;
+    if (colDito || entry.item.type !== 'street') return;
     ev.stopPropagation();
     cancella([entry]);
   });
@@ -636,18 +734,42 @@ function cancella(items) {
   items.forEach(e => e.el.remove());
   entries = entries.filter(e => !items.includes(e));
   items.forEach(e => setSel(e, false));
-  undoStack.push({ type: 'delete', items });
-  verifica();
+  registra({ type: 'delete', items });
+}
+function eliminaSelezionati() {
+  if (gesto || !sel.size) return;
+  cancella([...sel]);
 }
 
 // Rettangolo di selezione trascinando su un punto libero della mappa
 (function () {
   const map = document.getElementById('map');
   let rb = null;
+  const libero = ev => ev.target === map || ev.target.classList.contains('area');
+
+  // Dito e penna: un tocco (senza scorrere) seleziona l'edificio, sul vuoto deseleziona; il doppio
+  // tocco mette o toglie la strada. Si guarda che cosa c'è davvero in quel punto: ev.target non basta,
+  // il browser sposta il tocco sull'elemento cliccabile più vicino
+  let giu = null, tocco1 = null;      // dito appoggiato, primo tocco di un doppio tocco
+  map.addEventListener('pointerdown', ev => { giu = ev.pointerType !== 'mouse' && ev.isPrimary ? ev : null; }, true);
+  map.addEventListener('pointercancel', () => { giu = null; });
+  map.addEventListener('pointerup', ev => {
+    const vicino = (a, d) => Math.hypot(ev.clientX - a.clientX, ev.clientY - a.clientY) < d;
+    const tocco = giu && vicino(giu, 10);
+    giu = null;
+    if (!tocco) return;
+    const doppio = tocco1 && ev.timeStamp - tocco1.timeStamp < 400 && vicino(tocco1, 24);
+    tocco1 = doppio ? null : ev;
+    const sotto = document.elementFromPoint(ev.clientX, ev.clientY);
+    const e = entries.find(x => x.el.contains(sotto));
+    if (!e) { clearSel(); if (doppio) aggiungiStrada(ev); }
+    else if (doppio && e.item.type === 'street') cancella([e]);
+    else if (!sel.has(e)) { clearSel(); setSel(e, true); }
+  });
 
   map.addEventListener('pointerdown', ev => {
-    if (ev.button !== 0) return;
-    if (ev.target !== map && !ev.target.classList.contains('area')) return;
+    if (ev.button !== 0 || gesto) return;
+    if (ev.pointerType !== 'mouse' || !libero(ev)) return;   // col dito si scorre la mappa
     ev.preventDefault();
     const additive = ev.ctrlKey || ev.shiftKey;
     if (!additive) clearSel();
@@ -658,12 +780,13 @@ function cancella(items) {
     map.setPointerCapture(ev.pointerId);
     rb = { ox: ev.clientX - r.left - map.clientLeft, oy: ev.clientY - r.top - map.clientTop,
            box, base: new Set(additive ? sel : []) };
+    iniziaGesto(ev, muovi);
   });
 
-  map.addEventListener('pointermove', ev => {
-    if (!rb) return;
+  map.addEventListener('pointermove', ev => { if (rb) muoviGesto(ev); });
+  const muovi = (px, py) => {
     const r = map.getBoundingClientRect();
-    const cx = ev.clientX - r.left - map.clientLeft, cy = ev.clientY - r.top - map.clientTop;
+    const cx = px - r.left - map.clientLeft, cy = py - r.top - map.clientTop;
     const x0 = Math.min(rb.ox, cx), y0 = Math.min(rb.oy, cy);
     const x1 = Math.max(rb.ox, cx), y1 = Math.max(rb.oy, cy);
     Object.assign(rb.box.style, { left: x0 + 'px', top: y0 + 'px', width: x1 - x0 + 'px', height: y1 - y0 + 'px' });
@@ -672,44 +795,40 @@ function cancella(items) {
       const hit = i.x * TILE < x1 && (i.x + i.w) * TILE > x0 && i.y * TILE < y1 && (i.y + i.h) * TILE > y0;
       setSel(e, hit || rb.base.has(e));
     });
-  });
+  };
 
-  const end = () => { if (rb) { rb.box.remove(); rb = null; } };
+  const end = () => { if (rb) { rb.box.remove(); rb = null; gesto = null; } };
   map.addEventListener('pointerup', end);
   map.addEventListener('pointercancel', end);
 
   // Doppio clic su una cella libera dell'area sbloccata: nuova strada
   // (Shift + doppio clic: strada a due corsie 2×2, la cella è l'angolo in alto a sinistra)
-  map.addEventListener('dblclick', ev => {
+  map.addEventListener('dblclick', ev => { if (!colDito && libero(ev)) aggiungiStrada(ev); });
+  function aggiungiStrada(ev) {
     if (!fonte) return;
     const s = ev.shiftKey ? fonte.strada2 : fonte.strada;
     if (!s) return;
-    if (ev.target !== map && !ev.target.classList.contains('area')) return;
     const r = map.getBoundingClientRect();
     const x = Math.floor((ev.clientX - r.left - map.clientLeft) / TILE);
     const y = Math.floor((ev.clientY - r.top - map.clientTop) / TILE);
     for (let dx = 0; dx < s.w; dx++) for (let dy = 0; dy < s.h; dy++) if (!fonte.celle.has((x + dx) + ',' + (y + dy))) return;
     if (entries.some(e => x < e.item.x + e.item.w && e.item.x < x + s.w && y < e.item.y + e.item.h && e.item.y < y + s.h)) return;
     const nuova = addBuilding({ id: null, eid: s.eid, x, y, w: s.w, h: s.h, type: 'street', noRoad: true, cls: 'street', name: s.name });
-    undoStack.push({ type: 'dup', clones: [nuova], moves: [] });
-    verifica();
-  });
+    registra({ type: 'dup', clones: [nuova], moves: [] });
+  }
 })();
 
 // Ctrl+Z (Cmd+Z su Mac): annulla l'ultima azione (spostamento, strada o cancellazione)
 // Canc / Backspace: cancella gli edifici selezionati
 document.addEventListener('keydown', ev => {
-  const map = document.getElementById('map');
-  if (trascinando) {
+  if (gesto) {
     if ((ev.ctrlKey || ev.metaKey) && /^[az]$/i.test(ev.key)) ev.preventDefault();
     return;
   }
 
   if ((ev.key === 'Delete' || ev.key === 'Backspace') && sel.size) {
     ev.preventDefault();
-    const items = [...sel];
-    clearSel();
-    cancella(items);
+    eliminaSelezionati();
     return;
   }
   if (ev.key === 'Escape') { clearSel(); return; }
@@ -722,6 +841,12 @@ document.addEventListener('keydown', ev => {
 
   if (!(ev.ctrlKey || ev.metaKey) || ev.shiftKey || ev.key.toLowerCase() !== 'z') return;
   ev.preventDefault();
+  annulla();
+});
+
+function annulla() {
+  if (gesto) return;
+  const map = document.getElementById('map');
   const action = undoStack.pop();
   if (!action) return;
 
@@ -739,8 +864,10 @@ document.addEventListener('keydown', ev => {
   } else {                                        // ripristina gli edifici cancellati
     action.items.forEach(e => { posiziona(e); map.appendChild(e.el); entries.push(e); });
   }
-  verifica();
-});
+  modificata();
+}
+document.getElementById('annulla').addEventListener('click', annulla);
+document.getElementById('elimina').addEventListener('click', eliminaSelezionati);
 
 // ---- Esportazione: stesso formato dell'export di FoE Optimizer ----
 // { CityMapData, CityEntities (solo quelli usati), UnlockedAreas, cityData (solo i
@@ -796,9 +923,23 @@ document.getElementById('png').addEventListener('click', () => {
 });
 
 // ---- Importa JSON / Salva JSON (27/11/2026): codice del tool, da /editor-condiviso.js ----
-document.getElementById('fileJson').addEventListener('change', async ev => {
+document.getElementById('importa').addEventListener('click', () => document.getElementById('fileJson').click());
+document.getElementById('fileJson').addEventListener('change', ev => {
   const f = ev.target.files && ev.target.files[0];
   ev.target.value = '';
+  importaFile(f);
+});
+// File lasciato sulla pagina: come Importa JSON (dal Planner non si importa). Senza, il browser
+// aprirebbe il file al posto dell'editor
+document.addEventListener('dragover', ev => {
+  ev.preventDefault();
+  if (document.getElementById('importa').hidden) ev.dataTransfer.dropEffect = 'none';
+});
+document.addEventListener('drop', ev => {
+  ev.preventDefault();
+  if (!document.getElementById('importa').hidden) importaFile(ev.dataTransfer.files[0]);
+});
+async function importaFile(f) {
   const C = window.FoeCondiviso;
   if (!f) return;
   if (!C || !C.leggiJson) { alert(tr('noJson')); return; }
@@ -806,6 +947,7 @@ document.getElementById('fileJson').addEventListener('change', async ev => {
   try { r = await C.leggiJson(await f.text(), lingua); }
   catch (err) { console.error(err); alert(tr('noRete')); return; }   // dati del gioco non scaricati
   if (!r.ok) { alert(r.errore); return; }
+  if (daSalvare() && !confirm(tr('perdi'))) return;
   // la città importata vive solo qui: niente più legami con chi ha aperto l'editor
   token = null;
   document.getElementById('applica').hidden = true;
@@ -818,12 +960,19 @@ document.getElementById('fileJson').addEventListener('change', async ev => {
   stato('');
   draw(parse(r.json));      // (verifica() scrive già gli elementi sovrapposti o fuori dall'area)
   if (r.ignorati.length) stato([document.getElementById('stato').textContent, tr('ignorati')(r.ignorati.length)].filter(Boolean).join(' · '), 'err');
+}
+// Ricarica, chiusura o editor riaperto dal tool nella stessa scheda: il browser chiede conferma
+window.addEventListener('beforeunload', ev => {
+  if (!daSalvare()) return;
+  ev.preventDefault();
+  ev.returnValue = '';
 });
 document.getElementById('salvaJson').addEventListener('click', async () => {
   const C = window.FoeCondiviso;
   if (!fonte) return;
   if (!C || !C.jsonDaSalvare) { alert(tr('noJson')); return; }
   if (!entries.some(e => e.item.type === 'main_building')) { alert(tr('senzaMunicipio')); return; }
+  const salvata = ultima();
   try {
     const r = await C.jsonDaSalvare(esporta(), fonte.meta || {}, lingua, nomeCittaFile);
     if (!r.ok) { alert(r.errore); return; }
@@ -834,6 +983,7 @@ document.getElementById('salvaJson').addEventListener('click', async () => {
     a.href = url; a.download = nome;
     document.body.appendChild(a); a.click(); a.remove();
     URL.revokeObjectURL(url);
+    salvatoA = salvata;
   } catch (err) {
     console.error(err);
     alert(tr('noRete'));
@@ -847,7 +997,6 @@ const PAD_MAIN = 18;      // padding di <main> (vedi CSS)
 function zoomA(nuovo) {
   if (nuovo === TILE) return;
   const map = document.getElementById('map');
-  const main = document.querySelector('main');
   const vecchio = TILE;
   const sx = main.scrollLeft, sy = main.scrollTop;
   TILE = nuovo;
@@ -893,16 +1042,24 @@ window.addEventListener('message', ev => {
     draw(parse(m.json, m.colori));
     if (m.nomeMunicipio) { nomeMunicipio = String(m.nomeMunicipio); nomeMunicipioDaTool = true; }
   } else if (m.tipo === 'esito' && m.token === token) {
+    clearTimeout(attesaEsito);
+    if (m.ok) salvatoA = inviataA;
     stato(m.msg, m.ok ? 'ok' : 'err');
     if (!m.ok) alert(m.msg);
   }
 });
+// ultima modifica inviata al Planner, e attesa della sua risposta: se il tool è stato ricaricato
+// o ha chiuso il Planner non arriva mai
+let inviataA = null, attesaEsito = 0;
 document.getElementById('applica').addEventListener('click', () => {
   if (!fonte || !planner || token == null) return;
   if (planner.closed) { stato(tr('plannerChiuso'), 'err'); return; }
   if (verifica()) return;
   planner.postMessage({ tipo: 'applica', token, json: esporta() }, location.origin);
   stato(tr('inviata'));
+  inviataA = ultima();
+  clearTimeout(attesaEsito);
+  attesaEsito = setTimeout(() => stato(tr('plannerMuto'), 'err'), 3000);
 });
 applicaLingua(lingua);
 // aperto da solo: lingua del tool (codice condiviso, caricato come modulo dopo questo script)

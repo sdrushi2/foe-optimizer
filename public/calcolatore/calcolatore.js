@@ -54,7 +54,7 @@
       prefVuoto: "Nessun GE in questo mondo: scegli GE e livello qui sotto e tocca la stella ☆ accanto al livello.",
       testoAl: "Testo da copiare in chat (si può modificare prima di copiarlo)", nome: "Il tuo nome (facoltativo)", nomeAl: "Il tuo nome nel gioco",
       nomeGeAl: "Nome del Grande Edificio nel testo da copiare (si può cambiare)",
-      copia: "Copia", copiato: "Copiato",
+      copia: "Copia", copiato: "Copiato", nonCopiato: "Non copiato",
       errore: "Non riesco a caricare i dati dei Grandi Edifici (data/mecenati-dati.js). Ricarica la pagina.",
       fonte: ["Valori della ", "wiki ufficiale", " di Forge of Empires (aggiornati al ", ")."],
       disclaimer: "Forge of Empires è un marchio di InnoGames GmbH. FoE Optimizer è un progetto amatoriale indipendente, non affiliato a InnoGames.",
@@ -97,7 +97,7 @@
       prefVuoto: "No GB in this world yet: pick GB and level below and tap the star ☆ next to the level.",
       testoAl: "Text to copy into chat (you can edit it before copying)", nome: "Your name (optional)", nomeAl: "Your in-game name",
       nomeGeAl: "Great Building name in the text to copy (you can change it)",
-      copia: "Copy", copiato: "Copied",
+      copia: "Copy", copiato: "Copied", nonCopiato: "Not copied",
       errore: "Couldn't load the Great Building data (data/mecenati-dati.js). Reload the page.",
       fonte: ["Values from the ", "official Forge of Empires wiki", " (updated ", ")."],
       disclaimer: "Forge of Empires is a trademark of InnoGames GmbH. FoE Optimizer is an independent fan project, not affiliated with InnoGames.",
@@ -245,7 +245,7 @@
   const dati = window.MECENATI && window.MECENATI.edifici;
   if (!dati) { $("errore").hidden = false; $("errore").textContent = T.errore; return; }
 
-  const costi = {};
+  const costi = Object.create(null); // (senza prototipo: un id salvato come "constructor" non è un GE)
   for (const id in dati) costi[id] = dati[id].costi;
   const ids = Object.keys(costi);
   // (nome: {it, en}; una stringa = file dei dati di prima, solo italiano)
@@ -264,7 +264,9 @@
   if (!costi[S.ge]) S.ge = ids[0];
   if (!S.chat || typeof S.chat !== "object") S.chat = {}; // (salvataggio vecchio o rovinato)
   if (!Array.isArray(S.esterni)) S.esterni = [];
-  if (!S.brevi || typeof S.brevi !== "object") S.brevi = {};
+  const oggetto = v => !!v && typeof v === "object" && !Array.isArray(v);
+  const brevi = v => { const b = oggetto(v) ? v : {}; for (const l in b) if (!oggetto(b[l])) delete b[l]; return b; };
+  S.brevi = brevi(S.brevi);
   // (23/11/2026) posti spuntati per il testo da copiare (nessuno = tutti); di questo GE e livello
   if (!Array.isArray(S.scelti)) S.scelti = [];
   // (23/11/2026) lettera P davanti ai posti nel testo da copiare (salvata; di base sì)
@@ -272,14 +274,21 @@
   // (09/11/2026) aperto dalla scheda Città dell'app: ?ge=<id>&livello=<livello da costruire>
   // sceglie quel GE e quel livello (PF del proprietario ed esterni ripartono da zero), con la
   // chat Rame 100% / Oro 20% (le stesse della quota "a carico tuo" del report del GE)
+  // (27/12/2026) Letti una volta sola: poi spariscono dall'indirizzo (resta ?da=app), altrimenti
+  // ricaricando la pagina GE, livello, chat e PF scelti dopo tornavano quelli di partenza.
+  // history.state resta anche dopo la ricarica: dice che questa scheda era già aperta
+  const giaAperta = !!(history.state && history.state.calcolatoreGe);
   try {
-    const q = new URLSearchParams(location.search), qGe = q.get("ge"), qLiv = parseInt(q.get("livello") || "");
+    const q = new URLSearchParams(location.search), qGe = q.get("ge");
     if (qGe && costi[qGe]) {
-      if (qGe !== S.ge || (qLiv && qLiv !== S.livello)) { S.versati = ""; S.esterni = []; S.scelti = []; }
+      const qLiv = Math.min(costi[qGe].length, parseInt(q.get("livello") || "") || 0);
+      if (qGe !== S.ge || (qLiv > 0 && qLiv !== Number(S.livello))) { S.versati = ""; S.esterni = []; S.scelti = []; }
       S.ge = qGe;
-      if (qLiv) S.livello = qLiv;
+      if (qLiv > 0) S.livello = qLiv;
       S.chat = { rame: "r100", oro: "o20" };
     }
+    q.delete("ge"); q.delete("livello");
+    history.replaceState({ calcolatoreGe: true }, "", location.pathname + (String(q) ? "?" + q : "") + location.hash);
   } catch { /* niente */ }
   const salva = () => { try { localStorage.setItem(CHIAVE, JSON.stringify(S)); } catch { /* niente */ } };
   const maxLiv = () => costi[S.ge].length;
@@ -378,7 +387,8 @@
     try { el.contentEditable = "plaintext-only"; } catch { el.contentEditable = "true"; }
     if (el.contentEditable !== "plaintext-only") el.contentEditable = "true";
   }
-  function mostra() {
+  // salvare = false: solo ridisegno (dati arrivati da un'altra scheda, vedi rileggi)
+  function mostra(salvare = true) {
     const r = calcola();
     // chat Rame solo per i livelli Rame, chat Oro solo per quelli Oro (CUSTOM sempre)
     document.querySelectorAll("#chat button").forEach(b => {
@@ -461,7 +471,7 @@
       fonte.innerHTML = esc(T.fonte[0]) + '<a href="' + esc(url) + '" target="_blank" rel="noopener noreferrer">' + esc(T.fonte[1]) + "</a>" + esc(T.fonte[2] + data + T.fonte[3]);
     }
     aggiornaPref();
-    salva();
+    if (salvare) salva();
   }
 
   const sincronizza = () => { S.livello = livOk(S.livello); $("livello").value = S.livello; };
@@ -517,15 +527,20 @@
       mostra();
     }).catch(() => { /* file:// o rete assente: nomi interi */ });
   }
+  let timerCopia = 0;
   $("copia").addEventListener("click", async () => {
     const el = $("testo");
+    let riuscita = true;
     try { await navigator.clipboard.writeText(el.innerText.trim()); }
     catch { // (senza https o permessi: selezione + copia classica)
       const sel = getSelection(), rng = document.createRange();
-      rng.selectNodeContents(el); sel.removeAllRanges(); sel.addRange(rng); document.execCommand("copy");
+      rng.selectNodeContents(el); sel.removeAllRanges(); sel.addRange(rng);
+      // (se fallisce anche questa il testo resta selezionato: si copia a mano)
+      try { riuscita = document.execCommand("copy"); } catch { riuscita = false; }
     }
-    $("copia").textContent = T.copiato;
-    setTimeout(() => { $("copia").textContent = T.copia; }, 1200);
+    $("copia").textContent = riuscita ? T.copiato : T.nonCopiato;
+    clearTimeout(timerCopia);
+    timerCopia = setTimeout(() => { $("copia").textContent = T.copia; }, riuscita ? 1200 : 3000);
   });
 
   // "Torna al tool": se il Calcolatore è in una scheda nuova (aperta dall'app, dall'icona
@@ -549,13 +564,40 @@
   // di un GE del mondo attivo segue il livello scelto (mostra → aggiornaPref); toccando
   // un GE del pannello il calcolatore passa a quel GE al suo livello.
   const mondi = () => {
-    if (!Array.isArray(S.mondi) || !S.mondi.length) S.mondi = [{ nome: T.mondo1, ge: [] }];
-    S.mondi.forEach(m => { m.nome = String(m.nome || T.mondo1).slice(0, 30); m.ge = (Array.isArray(m.ge) ? m.ge : []).filter(g => g && costi[g.id]); });
-    if (!(S.mondo >= 0 && S.mondo < S.mondi.length)) S.mondo = 0;
+    // (voci rovinate scartate; livello sempre un intero valido, finisce nell'HTML del pannello)
+    S.mondi = (Array.isArray(S.mondi) ? S.mondi : []).filter(oggetto);
+    if (!S.mondi.length) S.mondi = [{ nome: T.mondo1, ge: [] }];
+    S.mondi.forEach(m => {
+      m.nome = String(m.nome || T.mondo1).slice(0, 30);
+      m.ge = (Array.isArray(m.ge) ? m.ge : []).filter(g => g && costi[g.id]);
+      m.ge.forEach(g => { g.liv = Math.min(costi[g.id].length, Math.max(1, parseInt(g.liv) || 1)); });
+    });
+    if (!(Number.isInteger(S.mondo) && S.mondo >= 0 && S.mondo < S.mondi.length)) S.mondo = 0;
     return S.mondi;
   };
   const mondo = () => mondi()[S.mondo];
-  const apriPref = v => { $("prefPannello").hidden = !v; $("prefApri").setAttribute("aria-expanded", String(v)); };
+  const apriPref = v => {
+    // (chiuso con la tastiera: il fuoco torna alla riga in cima, non all'inizio della pagina)
+    if (!v && $("prefPannello").contains(document.activeElement)) $("prefApri").focus();
+    $("prefPannello").hidden = !v; $("prefApri").setAttribute("aria-expanded", String(v));
+  };
+  // (27/12/2026) Un'altra scheda del calcolatore ha salvato: si prendono i suoi mondi e nomi brevi,
+  // altrimenti al primo tocco qui si riscriveva la lista vecchia e i GE salvati di là sparivano.
+  // GE, livello, chat e PF restano quelli di questa scheda. Senza salvare: due schede si
+  // risponderebbero all'infinito
+  function rileggi(testo) {
+    let d;
+    try { d = JSON.parse(testo || "null"); } catch { return; }
+    if (!oggetto(d)) return;
+    const mio = mondo();
+    S.mondi = d.mondi; S.brevi = brevi(d.brevi);
+    const i = mondi().findIndex(m => (mio.citta ? m.citta === mio.citta : !m.citta && m.nome === mio.nome));
+    S.mondo = i >= 0 ? i : 0;
+    mostra(false);
+  }
+  addEventListener("storage", e => { if (e.key === CHIAVE) rileggi(e.newValue); });
+  // (pagina ripresa dalla cronologia: ferma, non riceveva gli avvisi delle altre schede)
+  addEventListener("pageshow", e => { if (e.persisted) { try { rileggi(localStorage.getItem(CHIAVE)); } catch { /* niente */ } } });
   function aggiornaPref() {
     const m = mondo(), cur = m.ge.find(g => g.id === S.ge), lvl = livOk(S.livello);
     // (23/11/2026, utente) il livello NON si salva da solo (guardando il GE di un altro giocatore
@@ -582,12 +624,14 @@
   document.addEventListener("keydown", e => { if (e.key === "Escape") apriPref(false); });
   $("prefMondi").addEventListener("click", e => {
     const b = e.target.closest("button"); if (!b) return;
+    const conFuoco = b === document.activeElement; // (mostra() ricrea i pulsanti)
     if (b.dataset.mondo === "nuovo") {
       const n = (prompt(T.prefNome) || "").trim().slice(0, 30);
       if (!n) return;
       mondi().push({ nome: n, ge: [] }); S.mondo = S.mondi.length - 1;
     } else S.mondo = Number(b.dataset.mondo);
     mostra();
+    if (conFuoco) $("prefMondi").querySelector(".attivo").focus();
   });
   $("prefGriglia").addEventListener("click", e => {
     const b = e.target.closest("button"); if (!b) return;
@@ -632,7 +676,7 @@
         dati = JSON.parse(await new Response(new Blob([byte]).stream().pipeThrough(new DecompressionStream("deflate"))).text());
       } catch { continue; }
       const lista = (Array.isArray(dati && dati.greatBuildingsJson) ? dati.greatBuildingsJson : [])
-        .filter(([id, g]) => costi[id] && g && Number.isFinite(g.level))
+        .filter(x => Array.isArray(x) && costi[x[0]]).filter(([, g]) => g && Number.isFinite(g.level))
         .map(([id, g]) => ({ id, liv: Math.min(costi[id].length, Math.max(1, g.level + 1)) }))
         .sort((x, y) => nome(x.id).localeCompare(nome(y.id), LINGUA));
       if (!lista.length) continue;
@@ -642,7 +686,7 @@
       let m = tutti.find(x => x.citta === c.id);
       if (!m) { m = { nome: String(c.name || c.id).slice(0, 30), citta: c.id, ge: [] }; tutti.push(m); }
       m.ge = lista;
-      if (c.id === attiva) S.mondo = tutti.indexOf(m);
+      if (c.id === attiva && !giaAperta) S.mondo = tutti.indexOf(m);
       cambiato = true;
     }
     if (cambiato) mostra();

@@ -1386,13 +1386,16 @@ export default function PlannerView({ cityMapBuildings: cittaProfilo, cityMapUnl
     const w = window.open("/editor.html", `foe-editor-${n}`);
     if (!w) { alert(t("plannerPopupBlocked", uiLang)); return; }
     for (const x of [...editorRef.current.keys()]) if (x.closed) editorRef.current.delete(x);
-    editorRef.current.set(w, { n, token: ++tokenRef.current, gen: genRef.current, idMap: new Map() });
+    // Editor già aperto su questo scenario: se ha modifiche non applicate chiede conferma prima di ricaricarsi e,
+    // con "Resta", deve ancora poter applicare. Il token cambia solo quando riceve di nuovo la città (inviaAEditor).
+    if (!editorRef.current.has(w)) editorRef.current.set(w, { n, token: 0, gen: genRef.current, idMap: new Map() });
     w.focus();
   };
   const inviaAEditor = (w: Window, e: InfoEditor) => {
     const f = framesRef.current[e.n];
     if (!f) return;
     const edifici = edificiFrame(f, e.n);
+    e.token = ++tokenRef.current;
     e.idMap = new Map();
     e.gen = genRef.current;
     const json = esportaCittaJson(edifici, areeProblema(), e.idMap, metaExport());

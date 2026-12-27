@@ -92,7 +92,9 @@ button:hover { border-color: var(--amber-dim); color: var(--amber); }
 .pref-azioni { display: flex; justify-content: flex-end; gap: 6px; margin-top: 6px; }
 .pref-azioni button { font-size: .7rem; font-weight: 600; padding: 3px 8px; color: var(--text-dim); background: transparent; }
 .pref-azioni button:hover { color: var(--text); }
-@media (min-width: 600px) { .pref-griglia { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+/* (27/12/2026) da computer i mondi vanno a capo: con tanti, gli ultimi e il "+" restavano fuori senza
+   una barra per raggiungerli (sul telefono si scorre col dito) */
+@media (min-width: 600px) { .pref-griglia { grid-template-columns: repeat(4, minmax(0, 1fr)); } .pref-mondi { flex-wrap: wrap; } }
 .liv { display: flex; gap: 0; align-items: center; }
 .liv input { width: 56px; text-align: center; padding: 6px 4px; }
 /* (11/11/2026) aiuto: quale livello inserire (barra di avanzamento della finestra del GE) */
@@ -264,11 +266,10 @@ footer a { color: var(--amber); }
   thead th:first-child { padding-left: calc(2px + 14px + 7px); }
   td.x { width: 54px; }
   td.x input { width: 52px; padding: 2px 3px; font-size: .72rem; }
-  .brand h1 { font-size: 16px; }
   /* (11/11/2026) intestazione su una riga sola: "← Tool" invece di "← Torna al tool" */
   #bar { flex-wrap: nowrap; gap: 8px; }
   #torna .lungo { display: none; }
-  #torna .breve { display: inline; }
+  #torna .breve { display: inline; white-space: nowrap; }
   .btn { padding: 6px 10px; }
 }
 /* (11/11/2026) telefoni molto stretti (320 px): CUSTOM non più tagliato */
@@ -276,5 +277,8 @@ footer a { color: var(--amber); }
   .chat button { font-size: .64rem; }
   .chat .custom input { width: 32px; }
   .brand { gap: 6px; }
-  .brand h1 { font-size: 14px; }
+}
+/* (27/12/2026) a 320 px "← Tool" usciva dallo schermo: titolo più piccolo solo qui (a 360 ci sta intero) */
+@media (max-width: 350px) {
+  .brand .titolo { font-size: 17px; }
 }

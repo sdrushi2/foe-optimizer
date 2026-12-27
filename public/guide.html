@@ -31,7 +31,7 @@
         --border: #334155;
         --text: #e2e8f0;
         --text-dim: #94a3b8;
-        --text-faint: #64748b;
+        --text-faint: #94a3b8;
         --amber: #fbbf24;
         --amber-dim: #d97706;
       }
@@ -312,7 +312,7 @@
       }
 
       td.k {
-        white-space: nowrap;
+        width: 190px;
         font-weight: 700;
         color: var(--amber);
       }
@@ -440,8 +440,21 @@
         color: var(--text);
       }
 
+      td p { margin: 0 0 8px; color: inherit; }
+      td p:last-child { margin-bottom: 0; }
+
       ul { padding-left: 22px; }
       li { margin-bottom: 6px; color: #d4dbe6; }
+
+      /* Telefono: nelle tabelle il nome sopra e la spiegazione sotto, a tutta larghezza */
+      @media (max-width: 640px) {
+        table, tbody, tr, td { display: block; }
+        thead { display: none; }
+        td { padding: 0 0 12px; }
+        td.k { width: auto; padding: 12px 0 3px; border-bottom: none; }
+        .toc, .card { padding-left: 16px; padding-right: 16px; }
+        .top { flex-wrap: wrap; gap: 14px; }
+      }
     </style>
   </head>
   <body>
@@ -465,7 +478,7 @@
         <p>Everything you need to know, tab by tab and button by button: importing your city, reading the numbers, optimizing inventory and allies, and redesigning your city with the Planner.</p>
       </div>
 
-      <nav class="toc">
+      <nav class="toc" id="contents">
         <h2>In this guide</h2>
         <ol>
           <li><a href="#overview">1. What it is</a></li>
@@ -524,7 +537,7 @@
           </div>
         </div>
 
-        <p>Everything runs <strong>inside your browser</strong>: no server receives your data, no account is needed and there's nothing to install. Imported cities are saved only on your computer.</p>
+        <p>Everything runs <strong>inside your browser</strong>: no server receives your data, no account is needed and the site itself needs no installation. To import your city you only need a browser extension (<a href="#importing">section 3</a>). Imported cities are saved only on your computer.</p>
 
         <div class="callout">
           <strong>A hobby project.</strong> FoE Optimizer is made in spare time by a player, it's free and <strong>it is not affiliated with, sponsored or endorsed by InnoGames GmbH</strong>. Forge of Empires, its names, images and trademarks belong to InnoGames GmbH.
@@ -638,7 +651,7 @@
         <p>When you open the selector, cities are split into three groups:</p>
         <table>
           <tbody>
-            <tr><td class="k">Your cities</td><td>Imported with the wand from your own city: every tab is available.</td></tr>
+            <tr><td class="k">Your cities</td><td>Imported from the game, with the FoE Optimizer Bridge extension or the wand: every tab is available.</td></tr>
             <tr><td class="k">Visited cities</td><td>Other players' cities: map only, so City and Planner yes, Inventory and Allies no ("Only available for your cities").</td></tr>
             <tr><td class="k">Cities imported from JSON</td><td>Cities loaded from a file: with the map only (like visited ones, with building stats taken from the catalogue) or full (inventory and allies too, with every tab). The export buttons tell which: full ones have both.</td></tr>
           </tbody>
@@ -648,11 +661,12 @@
           <li>Next to the name two buttons download the city as a JSON file: <strong>full city</strong> (map, inventory, allies, resources, Castle and settlement: to move it to another computer or give it to whoever you want) and <strong>city only</strong> (the map: for Forge Hammer, another planner or another player). Visited cities and imported ones without inventory only have the second. The legend in the menu explains the buttons.</li>
           <li><strong>Delete all cities</strong>, at the bottom of the menu, removes every saved city (after a confirmation) and keeps language, theme, weights and the other settings. With the FoE Optimizer Bridge extension on, your cities come back by themselves while you play.</li>
           <li>The bin next to the name deletes it, after a confirmation. For your own city, map, inventory, allies and settlements are removed: make a backup first if you want to keep them.</li>
+          <li><strong>Storage used</strong>: the bar in the menu shows how much browser storage is taken; hover a city to see its share. If it's full, delete a city you don't need.</li>
           <li>After an import a notice appears for a few seconds: "Your city … added", "… updated" or "…'s city added".</li>
         </ul>
       </section>
 
-      <span class="top-of-page"><a href="#overview">↑ back to contents</a></span>
+      <span class="top-of-page"><a href="#contents">↑ back to contents</a></span>
 
       <hr class="sep">
 
@@ -675,7 +689,7 @@
           <thead><tr><th>Filter</th><th>What it does</th></tr></thead>
           <tbody>
             <tr><td class="k">Event</td><td>Only the buildings of one event (or group of events).</td></tr>
-            <tr><td class="k">Production</td><td>Filters by produced resources (FP, goods, coins, units…). One click on a resource turns it <strong>green</strong> (the building produces it), the second <strong>red</strong> (it doesn't), the third clears it; <em>ALL</em> does the same with all of them at once. Each box is a filter: with <em>Any filter</em> one is enough, with <em>All filters</em> they must all hold (all red + <em>All filters</em> = buildings producing none of those resources). <em>Reset</em> clears all production filters.</td></tr>
+            <tr><td class="k">Production</td><td><p>Filters by produced resources (FP, goods, coins, units…). One click on a resource turns it <strong>green</strong> (the building produces it), the second <strong>red</strong> (it doesn't), the third clears it; <em>ALL</em> does the same with all of them at once.</p><p>Each box is a filter: with <em>Any filter</em> one is enough, with <em>All filters</em> they must all hold (all red + <em>All filters</em> = buildings producing none of those resources). <em>Reset</em> clears all production filters.</p></td></tr>
             <tr><td class="k">Min eff.</td><td>Minimum efficiency threshold: type 80 to see only buildings with efficiency above 80.</td></tr>
             <tr><td class="k">Categories</td><td>Settlement prizes, GBG prizes, QI prizes. Ticking more than one shows buildings in <em>at least one</em> of them; none ticked = all.</td></tr>
             <tr><td class="k">Reset</td><td>Clears every filter.</td></tr>
@@ -684,7 +698,7 @@
         <p>Some tabs add their own boxes: in City <strong>Ageable</strong> (buildings that, taken to the Bronze Age, give the same goods and military values), in Inventory <strong>Ageable</strong> too. City and Inventory also have the <strong>Age</strong> menu (only the copies of one age, with that age's values) and the <strong>Goods of age</strong> menu (the copies producing goods of one age, with the goods column highlighted).</p>
 
         <h3>View</h3>
-        <p>Turns groups of columns on and off to keep the table readable: <strong>Population</strong>, <strong>Happiness</strong>, <strong>QI coins/supp.</strong> (Quantum Incursion production), <strong>Production details</strong> and <strong>Expeditions</strong>. If Expeditions shows ⚠️, expeditions don't count towards efficiency: you can enable them in Options › Stat weights.</p>
+        <p>Turns groups of columns on and off to keep the table readable: <strong>Population</strong>, <strong>Happiness</strong>, <strong>QI coins/supp.</strong> (Quantum Incursion production), <strong>Productions</strong> and <strong>Expeditions</strong>. If Expeditions shows ⚠️, expeditions don't count towards efficiency: you can enable them in Options › Stat weights.</p>
 
         <h3>Hide / Show</h3>
         <p>Every button in this group has <strong>three states</strong>, cycling with each click:</p>
@@ -695,18 +709,19 @@
             <tr><td class="k">Green</td><td>Shows <strong>only</strong> those buildings.</td></tr>
           </tbody>
         </table>
-        <p>The items: <strong>Not rushable</strong> (🚫), <strong>Auto age</strong> (take your city's age by themselves and can't be taken back to a previous age with the One Down or Reversion Kit), <strong>Limited / Ascended</strong> (timed), <strong>QI useful</strong>, <strong>Ally slot</strong>, <strong>Produce fragments</strong>, <strong>Needs road</strong>; in the City tab also <strong>Mass aid fr.</strong>, <strong>Store bld. fr.</strong> and <strong>Great buildings</strong>.</p>
+        <p>The items: <strong>Not rushable</strong> (🚫), <strong>Auto age</strong> (take your city's age by themselves and can't be taken back to a previous age with the One Down or Reversion Kit), <strong>Limited / Ascended</strong> (timed), <strong>QI useful</strong>, <strong>Ally slot</strong>, <strong>Prod. fragments</strong> (they produce some), <strong>From fragments</strong> (you can make them from fragments produced by other buildings), <strong>Needs road</strong>; in the City tab also <strong>Mass aid fr.</strong>, <strong>Store bld. fr.</strong> and <strong>Great buildings</strong>.</p>
 
         <h3>Table options</h3>
         <ul>
-          <li><strong>Sum %</strong>: columns with the sum of the stats (General + GbG, and General + Expeditions), to compare overall bonuses without doing the maths.</li>
+          <li><strong>Sum %</strong>: columns with the sum of the stats (General + GBG, and General + Expeditions), to compare overall bonuses without doing the maths.</li>
           <li><strong>Sum goods</strong>: merges the personal goods columns (current, previous and next era) into a single column, with the golden goods icon, showing the total goods produced.</li>
+          <li><strong>GB bonus</strong> (City and Inventory): military values and efficiency also count the multiplicative bonuses of your city's Great Buildings (Gold tier and Siphon). Changed values are light blue or pink; it is greyed out if none of your GBs has any.</li>
         </ul>
 
         <h3>Tools</h3>
         <ul>
           <li><strong>CSV</strong>: tick the boxes to the left of the rows and download the selected buildings as CSV. The number in brackets tells you how many you picked.</li>
-          <li><strong>Editor</strong> (Database only): opens the city editor empty, in a new tab. With <strong>Import JSON</strong> you load a city into it (full or city only: the map counts) that stays in the editor only; you move things around and save it with <strong>Save JSON</strong> (city only) or <strong>Save PNG</strong>. Import and Save JSON are also in the editor opened from the Map, not in the one opened from the Planner.</li>
+          <li><strong>Editor</strong> (Database only): opens the city editor empty, in a new tab. With <strong>Import JSON</strong> you load a city into it (full or city only: the map counts) that stays in the editor only; you move things around and save it with <strong>Save JSON</strong> (city only) or <strong>Save PNG</strong>.<br>Import and Save JSON are also in the editor opened from the Map, not in the one opened from the Planner.<br><strong>Undo</strong> and <strong>Delete</strong> act on the last change and on the selected buildings.<br>On tablets and phones a tap selects a building, which you can then drag; a finger anywhere else scrolls the map and a double tap adds or removes a road.</li>
           <li><strong>GB Calc.</strong>: opens the <a href="/gb/">GB Calculator</a> in a new tab (in Database, City and Inventory).</li>
         </ul>
 
@@ -722,10 +737,10 @@
         <p class="lede">The full game catalogue, available without importing anything.</p>
         <p>The <strong>Catalog</strong> group chooses what to browse:</p>
         <ul>
-          <li><strong>Buildings</strong>: over two thousand buildings, all with stats at the game's latest age for a fair comparison.</li>
-          <li><strong>Kits</strong>: every upgrade and selection kit in the game, with its type (basic, silver, golden, platinum, ascended), what it does, how many fragments make a kit and which buildings produce them; kits no building produces are marked "events/shop only". Click a kit to see the levels it raises or the choices it offers, who produces its fragments (how many per collection and how many collections per kit) and which selection kits give it. <strong>Find building</strong> (silver, golden, platinum and ascended levels show their tier in brackets) opens a building's card: how to get it, the level chain with the kits and their producers, and whether it can be upgraded. The ribbon filters pick type, rarity and origin; search also finds a kit by the name of a related building.</li>
+          <li><strong>Buildings</strong>: over two thousand buildings, all with stats at the same age for a fair comparison. By default it's the game's latest one; the <strong>Era</strong> menu lets you pick another.</li>
+          <li><strong>Kits</strong>: every upgrade and selection kit in the game, with its type (basic, silver, golden, platinum, ascended), what it does, how many fragments make a kit and which buildings produce them; kits no building produces are marked "events/shop only".<br>Click a kit to see the levels it raises or the choices it offers, who produces its fragments (how many per collection and how many collections per kit) and which selection kits give it.<br><strong>Find building</strong> (silver, golden, platinum and ascended levels show their tier in brackets) opens a building's card: how to get it, the level chain with the kits and their producers, and whether it can be upgraded.<br>The ribbon filters pick type, rarity and origin; search also finds a kit by the name of a related building.</li>
           <li><strong>Allies</strong>: every ally in the game, with the same commands as the Allies tab.</li>
-          <li><strong>Great buildings</strong>: every Great Building in the game with its Copper and Gold bonuses, at the level (1, 101, 201, 301, 401, 500) and tier you pick; the BONUS column explains the special effects with the game's icons (relics, critical hit, double collection…).</li>
+          <li><strong>G.B.</strong> (Great Buildings): every Great Building in the game with its Copper and Gold bonuses, at the level (1, 101, 201, 301, 401, 500) and tier you pick; the BONUS column explains the special effects with the game's icons (relics, critical hit, double collection…). The chart button next to the name (in the City tab too) opens the GB <strong>report</strong>: pick the starting and target level to see how many FP it takes, how many you pay yourself, what unlocking the levels costs and how the bonuses grow.</li>
         </ul>
         <p>From the GB catalogue, <strong>Tools › Calculator</strong> opens the <a href="/gb/">GB Calculator</a> (mobile friendly too): pick the Great Building, the level and the chat (Copper 90%, 95%, 100%, Gold 20%, 25%, 50% or your own percentage) to see what each spot pays, how many FP you need to secure them, and the line to copy into chat.</p>
         <p>It's the place to compare similar buildings before deciding what to build, or to get an idea before you even import your city.</p>
@@ -759,10 +774,10 @@
         </table>
 
         <h3>The map</h3>
-        <p>The <strong>Map</strong> button shows your city's real layout with the legend colours: town hall, Great Buildings, military buildings, buildings needing a road (one or two lanes), not needing one, needlessly connected, inactive, roads and free space. You can switch between <strong>Vertical</strong> and <strong>Isometric</strong> view, zoom in and out, and download the map as a <strong>PNG</strong> image or a <strong>JSON</strong> file (city only: it opens in Forge Hammer, in the Planner or with Import from JSON).</p>
+        <p>The <strong>Map</strong> button shows your city's real layout with the legend colours: town hall, Great Buildings, military buildings, buildings needing a road (one or two lanes), not needing one, needlessly connected, inactive, roads and free space. You can switch between <strong>Vertical</strong> and <strong>Isometric</strong> view, zoom in and out, and download the map as a <strong>PNG</strong> image or a <strong>JSON</strong> file (city only: it opens in Forge Hammer, in the Planner or with Import from JSON). <strong>Editor</strong> opens the city in a new tab to move and remove buildings and roads.</p>
       </section>
 
-      <span class="top-of-page"><a href="#overview">↑ back to contents</a></span>
+      <span class="top-of-page"><a href="#contents">↑ back to contents</a></span>
 
       <hr class="sep">
 
@@ -841,9 +856,15 @@
         </table>
 
         <h3>Edit &amp; Maximize</h3>
-        <p>In the City group, before optimizing, <strong>Edit &amp; Maximize</strong> opens a panel where you remove buildings from the city and add others from your inventory or the database (Great Buildings and event buildings too). The panel warns you if space is tight. Changes are temporary: the Planner lays out the edited city, and on the map and in the PNG the added buildings have a white border. With the <strong>Empty space</strong> tab you reserve one or more rectangles of the exact size (no rotation), with or without road: the Planner treats them like existing buildings, on the map they have a green (with road) or blue (without) border, in the PNG they stay empty and they aren't exported. They keep room for a new building or a hole for events, and they stay with Maximize solutions; <strong>Restore city</strong> removes them too. In visited cities the button is just <strong>Edit</strong> and the FSP part below is missing, because the inventory is unknown.</p>
+        <p>In the City group, before optimizing, <strong>Edit &amp; Maximize</strong> opens a panel where you remove buildings from the city and add others from your inventory or the database (Great Buildings and event buildings too). The panel warns you if space is tight.</p>
+        <p>Changes are temporary: the Planner lays out the edited city, and on the map and in the PNG the added buildings have a white border.</p>
+        <p>With the <strong>Empty space</strong> tab you reserve one or more rectangles of the exact size (no rotation), with or without road: the Planner treats them like existing buildings, on the map they have a green (with road) or blue (without) border, in the PNG they stay empty and they aren't exported. They keep room for a new building or a hole for events, and they stay with Maximize solutions; <strong>Restore city</strong> removes them too.</p>
+        <p>In visited cities the button is just <strong>Edit</strong> and the FSP part below is missing, because the inventory is unknown.</p>
 
-        <p>At the bottom of the panel there's the table of what changes: Forge Points and goods production as in the City tab's Production statistics, today and with the changes, and what you gain by using the FSPs you produce on a target building (picked from your city and inventory or searched in the database; it's only a reference and takes no space). The last column, Difference, is the gain or loss compared to today, already using your FSPs on the same target. <strong>Include using the FSPs produced</strong> is off by default: the FSP columns and the target only show when you turn it on, otherwise the Difference (Maximize too) looks at city production only. Below, the <strong>GBG stats</strong> (attack and defense of the attacking and defending army, and the total) as in City › Military values: military allies are reshuffled into the military rooms that remain, strongest first, and under the table you see who goes in and who is left without a room.</p>
+        <p>At the bottom of the panel there's the table of what changes: Forge Points and goods production as in the City tab's Production statistics, today and with the changes, and what you gain by using the FSPs you produce on a target building (picked from your city and inventory or searched in the database; it's only a reference and takes no space).</p>
+        <p>The last column, Difference, is the gain or loss compared to today, already using your FSPs on the same target.</p>
+        <p><strong>Include using the FSPs produced</strong> is off by default: the FSP columns and the target only show when you turn it on, otherwise the Difference (Maximize too) looks at city production only.</p>
+        <p>Below, the <strong>GBG stats</strong> (attack and defense of the attacking and defending army, and the total) as in City › Military values: military allies are reshuffled into the military rooms that remain, strongest first, and under the table you see who goes in and who is left without a room.</p>
 
         <h3 id="maximize">Maximize</h3>
         <p>Maximize looks for the best way to improve your city with what you already have: it removes some buildings from the city and places buildings from your inventory instead. It tries thousands of combinations until you press the button again, showing the best ones on the right as it goes. It takes free space and population into account, but it doesn't decide where the buildings go: the Planner does that. Nothing changes in the game.</p>
@@ -879,7 +900,7 @@
             <tr><td class="k">🔒 Lock</td><td>at the start of each row of the In city list: when closed, Maximize does not remove that building and the − buttons are off; it is remembered. A grey lock marks a building already protected by the options (GBs, military, protected productions…).</td></tr>
             <tr><td class="k">Protect QI</td><td>the actions and stats of the Quantum Incursions turned on don't drop below the chosen percentage.</td></tr>
             <tr><td class="k">Protect productions</td><td>it doesn't remove the buildings that give fragments of the kits turned on; the puzzle protects every building that gives fragments of anything.</td></tr>
-            <tr><td class="k">Production buildings</td><td>for the event quests "Complete N productions of …": solutions keep in the city at least this many buildings producing supplies in every duration (era workshops, Neo Checkmate Square, Koi Pond…), connected and active. To get there it keeps the existing ones, places some from the inventory or builds Bronze Age Blacksmiths (2×2, anyone can build them). With the switch off they don't count; on, it starts from the number you have in the city today, shown next to the field (so Maximize doesn't make you lose any); the "?" explains what it does. With Keep at 100% and QI protected in a full city the minimum may be out of reach: then no solution shows up.</td></tr>
+            <tr><td class="k">Production buildings</td><td><p>for the event quests "Complete N productions of …": solutions keep in the city at least this many buildings producing supplies in every duration (era workshops, Neo Checkmate Square, Koi Pond…), connected and active.</p><p>To get there it keeps the existing ones, places some from the inventory or builds Bronze Age Blacksmiths (2×2, anyone can build them).</p><p>With the switch off they don't count; on, it starts from the number you have in the city today, shown next to the field (so Maximize doesn't make you lose any); the "?" explains what it does.</p><p>With Keep at 100% and QI protected in a full city the minimum may be out of reach: then no solution shows up.</p></td></tr>
             <tr><td class="k">Protect military buildings</td><td>it doesn't remove the Rogues' Den, the barracks and the other buildings that train troops.</td></tr>
             <tr><td class="k">Using the FSPs produced</td><td>also counts what using the Finish Special Productions produced on the target building chosen in the table is worth.</td></tr>
             <tr><td class="k">Limited buildings</td><td>usually left out, because they expire; turn it on to use them.</td></tr>
@@ -899,7 +920,9 @@
 
 
         <h3>Boost</h3>
-        <p>Also in the City group, <strong>Boost</strong> helps you raise one production at a time (Forge Points, FSP, goods…) with what you have in your city and inventory. Pick the goal: on the left are the buildings you can remove (Great Buildings and producers of the goal stay), with efficiency for information only; on the right the inventory buildings that produce the goal, one row per era (▼ marks copies from an era older than yours); <strong>KIT</strong> marks the ones built or upgraded with kits: once you use a kit, the buildings that need it disappear from the list. The box below shows the goal per day before and after, the tiles gained or lost and what changes in every column. <strong>Apply in Edit</strong> replaces the changes already made with these; it is disabled when population runs short.</p>
+        <p>Also in the City group, <strong>Boost</strong> helps you raise one production at a time (Forge Points, FSP, goods…) with what you have in your city and inventory.</p>
+        <p>Pick the goal: on the left are the buildings you can remove (Great Buildings and producers of the goal stay), with efficiency for information only; on the right the inventory buildings that produce the goal, one row per era (▼ marks copies from an era older than yours); <strong>KIT</strong> marks the ones built or upgraded with kits: once you use a kit, the buildings that need it disappear from the list.</p>
+        <p>The box below shows the goal per day before and after, the tiles gained or lost and what changes in every column. <strong>Apply in Edit</strong> replaces the changes already made with these; it is disabled when population runs short.</p>
 
         <h3>Special cases</h3>
         <ul>
@@ -913,7 +936,7 @@
         <p><strong>MIN / MED / MAX</strong> set how much of your computer's power the Planner uses (about 25%, 50%, 100%). The <strong>Current stats</strong> group reports the starting city: buildings with and without road, road tiles, chain buildings and sets.</p>
       </section>
 
-      <span class="top-of-page"><a href="#overview">↑ back to contents</a></span>
+      <span class="top-of-page"><a href="#contents">↑ back to contents</a></span>
 
       <hr class="sep">
 
@@ -927,13 +950,15 @@
           <tbody>
             <tr><td class="k">Filters</td><td><strong>Military</strong>, <strong>Science</strong> and <strong>Fragments</strong>, with how many you have.</td></tr>
             <tr><td class="k">Show rarity</td><td>Turns each of the five rarities on or off.</td></tr>
+            <tr><td class="k">View</td><td><strong>% Military</strong> and <strong>Productions</strong> turn the military bonus and production columns on or off.</td></tr>
             <tr><td class="k">Sum %</td><td>Columns with the sum of the stats, as for buildings.</td></tr>
+            <tr><td class="k">Sum goods</td><td>Merges current and previous era goods into a single column with the total.</td></tr>
             <tr><td class="k">Level 100</td><td>Analysis: shows your allies' stats as if they were already level 100.</td></tr>
             <tr><td class="k">Tokens</td><td>Analysis: which allies to <strong>evolve in rarity</strong> with Valor Tokens. Suggests the evolutions in order of efficiency gained per token and marks the ones you can already afford.</td></tr>
             <tr><td class="k">Scrolls</td><td>Analysis: which allies to <strong>level up</strong> with Heroic Scrolls, and by how many levels, for the largest attack and defense increase with the ones you have (according to the weights). Shows the increase of each stat and the total.</td></tr>
           </tbody>
         </table>
-        <p>Tokens and Scrolls only count military allies, including those not placed in the city (flagged), and require an import with the updated wand (resource storage). All the game's allies, including those you don't have, are in Database › Allies.</p>
+        <p>Tokens and Scrolls only count military allies, including those not placed in the city (flagged), and require a city imported from the game with FoE Optimizer Bridge or the updated wand (they need the resource storage). All the game's allies, including those you don't have, are in Database › Allies.</p>
       </section>
 
       <hr class="sep">
@@ -943,7 +968,9 @@
         <h2>⚓ 11. Settlements</h2>
         <p class="lede">Plan the cultural settlements: Vikings, Japan, Aztecs, Mughals, Polynesia and Pirates.</p>
 
-        <p>Visit the settlement in the game, then import your city with the wand or the extension: its map (expansions, buildings, obstacles, currency and the diplomacy stages already unlocked) comes along with the city. At the top choose the settlement; the ones that can't be planned yet are greyed out. Below the ribbon you see the area used, free population, diplomacy and the settlement currency (coins, koban, cocoa, rupees, shells or doubloons). In the Vikings, Japan, the Aztecs and the Mughals buildings need a road; in Polynesia and the Pirates they don't.</p>
+        <p>Visit the settlement in the game, then import your city with the wand or the extension: its map (expansions, buildings, obstacles, currency and the diplomacy stages already unlocked) comes along with the city.</p>
+        <p>At the top choose the settlement; the ones that can't be planned yet are greyed out. Below the ribbon you see the area used, free population, diplomacy and the settlement currency (coins, koban, cocoa, rupees, shells or doubloons).</p>
+        <p>In the Vikings, Japan, the Aztecs and the Mughals buildings need a road; in Polynesia and the Pirates they don't.</p>
 
         <h3>The legend</h3>
         <table>
@@ -958,11 +985,11 @@
         <table>
           <tbody>
             <tr><td class="k">Recommended start</td><td>The first layout to build in a newly founded settlement, filling the starting blocks. It's only a guide to look at: the planner doesn't change.</td></tr>
-            <tr><td class="k">Optimize coins / koban / cocoa / rupees / shells / doubloons</td><td>Looks for the layout that produces the most currency with the goods buildings you chose, adding unlocked residences and producers. In the Vikings, Japan, the Aztecs and the Mughals it suggests one solution for each number of roads; in Polynesia and with the Pirates one for each amount of work (more work only if it produces more), also looking for layouts close to the one you have. The ★ marks the one that produces the most. It keeps going until you press Pause; pressing again resumes where it was. If it counts on the population of new houses that take long to build, two steps appear above the new map: <strong>1. Now</strong> (what to build now, with the temporary houses in yellow) and <strong>2. After …</strong> (how to complete it). A house is built only if it touches a road, so the long ones sit on a road in the first step and move in the second; build the few-second ones you see detached on a road, then move them. The <strong>time</strong> on the right is how long it takes to finish everything, including the buildings of the second step. A <strong>+</strong> next to the time means you also have to demolish buildings you already have for a while.</td></tr>
+            <tr><td class="k">Optimize coins / koban / cocoa / rupees / shells / doubloons</td><td><p>Looks for the layout that produces the most currency with the goods buildings you chose, adding unlocked residences and producers.</p><p>In the Vikings, Japan, the Aztecs and the Mughals it suggests one solution for each number of roads; in Polynesia and with the Pirates one for each amount of work (more work only if it produces more), also looking for layouts close to the one you have. The ★ marks the one that produces the most.</p><p>It keeps going until you press Pause; pressing again resumes where it was.</p><p>If it counts on the population of new houses that take long to build, two steps appear above the new map: <strong>1. Now</strong> (what to build now, with the temporary houses in yellow) and <strong>2. After …</strong> (how to complete it).</p><p>A house is built only if it touches a road, so the long ones sit on a road in the first step and move in the second; build the few-second ones you see detached on a road, then move them.</p><p>The <strong>time</strong> on the right is how long it takes to finish everything, including the buildings of the second step. A <strong>+</strong> next to the time means you also have to demolish buildings you already have for a while.</p></td></tr>
             <tr><td class="k">Remove an obstacle</td><td>Turn it on when you have won an impediment removal item: Optimize currency chooses which one to remove to produce more. The solutions that use it say <strong>−1 obstacle</strong>, and when you click them the obstacle is green on the game map. If it is not worth it, it stays where it is.</td></tr>
-            <tr><td class="k">Optimize diplomacy</td><td>Pick the stage to reach with the bubbles: it looks for a way to get there removing as few large buildings as possible. It first builds the diplomacy buildings that take a few seconds, then the longer ones; those that need a road are only kept or moved. The <strong>time</strong> on the right is how long it takes to reach the stage; <strong>Rebuild afterwards</strong> is how long it will then take to put back what you removed. It turns off once every stage is unlocked.</td></tr>
-            <tr><td class="k">Solutions panel</td><td>The same for currency, diplomacy and Last mission: each row is a solution, click it to see it on the map. On the left the result and, below it, how much you gain compared with now (for diplomacy, how far you are above the stage), in the middle the buildings added and removed (in their map colour), on the right the time and the jobs (buildings to remove, build and move). Result and jobs are <strong>green</strong> where they are the best; times are green for the fastest solution, orange for the slowest and yellow in between. The ★, always at the top, is the recommended one. Solutions that are no better than another in anything are not shown.</td></tr>
-            <tr><td class="k">Last mission</td><td>Mughals and Pirates only: the layout that reaches the diplomacy of the last mission with the current space, rebuilding the city from scratch. With the Pirates do it only after collecting all the resources. The Vikings don't have one. In Japan the last mission only asks for goods and koban, nothing to optimize; with the Aztecs only goods and cocoa. In Polynesia Optimize diplomacy on 1,000 is enough (but first collect the 5 goods from each goods building that the mission asks for). New buildings can only be built on a road and count once finished: when needed the solution comes in two steps, <strong>1. Now</strong> and <strong>2. After…</strong>, and the time is the total one. The ★ goes to the fastest solution and, on a tie, the one with the fewest jobs.</td></tr>
+            <tr><td class="k">Optimize diplomacy</td><td><p>Pick the stage to reach with the bubbles: it looks for a way to get there removing as few large buildings as possible.</p><p>It first builds the diplomacy buildings that take a few seconds, then the longer ones; those that need a road are only kept or moved.</p><p>The <strong>time</strong> on the right is how long it takes to reach the stage; <strong>Rebuild afterwards</strong> is how long it will then take to put back what you removed.</p><p>It stays available even when every stage is unlocked.</p></td></tr>
+            <tr><td class="k">Solutions panel</td><td><p>The same for currency, diplomacy and Last mission: each row is a solution, click it to see it on the map.</p><p>On the left the result and, below it, how much you gain compared with now (for diplomacy, how far you are above the stage), in the middle the buildings added and removed (in their map colour), on the right the time and the jobs (buildings to remove, build and move).</p><p>Result and jobs are <strong>green</strong> where they are the best; times are green for the fastest solution, orange for the slowest and yellow in between.</p><p>The ★, always at the top, is the recommended one. Solutions that are no better than another in anything are not shown.</p></td></tr>
+            <tr><td class="k">Last mission</td><td><p>Mughals and Pirates only: the layout that reaches the diplomacy of the last mission with the current space, rebuilding the city from scratch. With the Pirates do it only after collecting all the resources.</p><p>The Vikings don't have one. In Japan the last mission only asks for goods and koban, nothing to optimize; with the Aztecs only goods and cocoa. In Polynesia Optimize diplomacy on 1,000 is enough (but first collect the 5 goods from each goods building that the mission asks for).</p><p>New buildings can only be built on a road and count once finished: when needed the solution comes in two steps, <strong>1. Now</strong> and <strong>2. After…</strong>, and the time is the total one.</p><p>The ★ goes to the fastest solution and, on a tie, the one with the fewest jobs.</p></td></tr>
             <tr><td class="k">Lock the Embassy</td><td>Vikings, Japan, Aztecs and Mughals only: on, the optimizers leave the Embassy where it is, since moving it in the game takes long. Without roads (Polynesia, Pirates) the Embassy can always move.</td></tr>
             <tr><td class="k">Reset</td><td>Brings the settlement back to how it is in the game, as of the last import. One optimizer at a time: Reset also switches to the other one.</td></tr>
             <tr><td class="k">Expansions</td><td><strong>Add</strong> unlocks 4×4 areas (click the green slots), <strong>Remove</strong> closes them (click the red areas). They stay on so you can do several: press the button again when done. They are off during a search; if you change the expansions after Optimize, the solutions are cleared and the map goes back to how it was.</td></tr>
@@ -1024,6 +1051,7 @@
         <p class="lede">Help always at hand.</p>
         <ul>
           <li><strong>Guide</strong>: opens this page.</li>
+          <li><strong>GB Calculator</strong>: opens the <a href="/gb/">GB Calculator</a>.</li>
           <li><strong>How to import your city</strong>: both methods step by step: the FoE Optimizer Bridge extension and the wand, with the video and a wand to drag.</li>
           <li><strong>How to use the planner</strong>: the Planner video tutorial.</li>
           <li><strong>What's new</strong>: what changed in each version.</li>
@@ -1031,7 +1059,7 @@
         </ul>
       </section>
 
-      <span class="top-of-page"><a href="#overview">↑ back to contents</a></span>
+      <span class="top-of-page"><a href="#contents">↑ back to contents</a></span>
 
       <hr class="sep">
 

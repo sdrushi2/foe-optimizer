@@ -31,7 +31,7 @@
         --border: #334155;
         --text: #e2e8f0;
         --text-dim: #94a3b8;
-        --text-faint: #64748b;
+        --text-faint: #94a3b8;
         --amber: #fbbf24;
         --amber-dim: #d97706;
       }
@@ -312,7 +312,7 @@
       }
 
       td.k {
-        white-space: nowrap;
+        width: 190px;
         font-weight: 700;
         color: var(--amber);
       }
@@ -440,8 +440,21 @@
         color: var(--text);
       }
 
+      td p { margin: 0 0 8px; color: inherit; }
+      td p:last-child { margin-bottom: 0; }
+
       ul { padding-left: 22px; }
       li { margin-bottom: 6px; color: #d4dbe6; }
+
+      /* Telefono: nelle tabelle il nome sopra e la spiegazione sotto, a tutta larghezza */
+      @media (max-width: 640px) {
+        table, tbody, tr, td { display: block; }
+        thead { display: none; }
+        td { padding: 0 0 12px; }
+        td.k { width: auto; padding: 12px 0 3px; border-bottom: none; }
+        .toc, .card { padding-left: 16px; padding-right: 16px; }
+        .top { flex-wrap: wrap; gap: 14px; }
+      }
     </style>
   </head>
   <body>
@@ -465,7 +478,7 @@
         <p>Tutto quello che c'è da sapere, scheda per scheda e pulsante per pulsante: come importare la città, leggere i numeri, ottimizzare inventario e alleati e ridisegnare la città con il Planner.</p>
       </div>
 
-      <nav class="toc">
+      <nav class="toc" id="indice">
         <h2>In questa guida</h2>
         <ol>
           <li><a href="#panoramica">1. Di cosa si tratta</a></li>
@@ -524,7 +537,7 @@
           </div>
         </div>
 
-        <p>Tutto gira <strong>dentro il tuo browser</strong>: non c'è un server che riceve i tuoi dati, non serve un account e non c'è niente da installare. Le città importate restano salvate solo sul tuo computer.</p>
+        <p>Tutto gira <strong>dentro il tuo browser</strong>: non c'è un server che riceve i tuoi dati, non serve un account e il sito non si installa. Per importare la tua città ti serve solo un'estensione del browser (<a href="#importare">sezione 3</a>). Le città importate restano salvate solo sul tuo computer.</p>
 
         <div class="callout">
           <strong>Progetto amatoriale.</strong> FoE Optimizer è fatto nel tempo libero da un giocatore, è gratuito e <strong>non è affiliato, sponsorizzato né approvato da InnoGames GmbH</strong>. Forge of Empires, i suoi nomi, le immagini e i marchi appartengono a InnoGames GmbH.
@@ -638,7 +651,7 @@
         <p>Aprendo il selettore le città sono divise in tre gruppi:</p>
         <table>
           <tbody>
-            <tr><td class="k">Le tue città</td><td>Importate con la bacchetta dalla tua città: tutte le schede disponibili.</td></tr>
+            <tr><td class="k">Le tue città</td><td>Importate dal gioco, con l'estensione FoE Optimizer Bridge o con la bacchetta: tutte le schede disponibili.</td></tr>
             <tr><td class="k">Città visitate</td><td>Città di altri giocatori: solo la mappa, quindi Città e Planner sì, Inventario e Alleati no ("Disponibile solo per le tue città").</td></tr>
             <tr><td class="k">Città importate da JSON</td><td>Città caricate da un file: con la sola mappa (come le visitate, con le statistiche degli edifici prese dal catalogo) oppure complete (anche inventario e alleati, con tutte le schede). I pulsanti di export dicono quale: le complete li hanno tutti e due.</td></tr>
           </tbody>
@@ -648,11 +661,12 @@
           <li>Accanto al nome due pulsanti scaricano la città in un file JSON: <strong>città completa</strong> (mappa, inventario, alleati, risorse, Castello e insediamento: per spostarla su un altro computer o darla a chi vuoi) e <strong>solo la città</strong> (la mappa: per Forge Hammer, un altro planner o un altro giocatore). Le città visitate e le importate senza inventario hanno solo il secondo. La legenda nel menu spiega i pulsanti.</li>
           <li><strong>Elimina tutte le città</strong>, in fondo al menu, toglie tutte le città salvate (dopo una conferma) e lascia lingua, tema, pesi e le altre impostazioni. Con l'estensione FoE Optimizer Bridge attiva le tue città tornano da sole mentre giochi.</li>
           <li>Il cestino accanto al nome la elimina, dopo una conferma. Per la tua città vengono tolti mappa, inventario, alleati e insediamenti: se vuoi conservarli, fai prima un backup.</li>
+          <li><strong>Spazio utilizzato</strong>: la barra nel menu dice quanta memoria del browser è occupata; passando sopra una città vedi quanto pesa. Se è piena, elimina qualche città che non ti serve.</li>
           <li>Dopo un import compare per qualche secondo un avviso: "Aggiunta la tua città…", "Aggiornata…" oppure "Aggiunta la città di…".</li>
         </ul>
       </section>
 
-      <span class="top-of-page"><a href="#panoramica">↑ torna all'indice</a></span>
+      <span class="top-of-page"><a href="#indice">↑ torna all'indice</a></span>
 
       <hr class="sep">
 
@@ -675,16 +689,16 @@
           <thead><tr><th>Filtro</th><th>Cosa fa</th></tr></thead>
           <tbody>
             <tr><td class="k">Evento</td><td>Solo gli edifici di un evento (o di un gruppo di eventi).</td></tr>
-            <tr><td class="k">Produzione</td><td>Filtra per risorse prodotte (PF, beni, monete, truppe…). Un clic su una risorsa la rende <strong>verde</strong> (l'edificio la produce), il secondo <strong>rossa</strong> (non la produce), il terzo la toglie; <em>ALL</em> fa lo stesso con tutte insieme. Ogni riquadro è un filtro: con <em>Almeno un filtro</em> basta che ne valga uno, con <em>Tutti i filtri</em> devono valere tutti (tutte rosse + <em>Tutti i filtri</em> = edifici che non producono nessuna di quelle risorse). <em>Azzera</em> toglie tutti i filtri di produzione.</td></tr>
+            <tr><td class="k">Produzione</td><td><p>Filtra per risorse prodotte (PF, beni, monete, truppe…). Un clic su una risorsa la rende <strong>verde</strong> (l'edificio la produce), il secondo <strong>rossa</strong> (non la produce), il terzo la toglie; <em>ALL</em> fa lo stesso con tutte insieme.</p><p>Ogni riquadro è un filtro: con <em>Almeno un filtro</em> basta che ne valga uno, con <em>Tutti i filtri</em> devono valere tutti (tutte rosse + <em>Tutti i filtri</em> = edifici che non producono nessuna di quelle risorse). <em>Azzera</em> toglie tutti i filtri di produzione.</p></td></tr>
             <tr><td class="k">Eff. min</td><td>Soglia minima di efficienza: scrivendo 80 vedi solo gli edifici con efficienza sopra 80.</td></tr>
-            <tr><td class="k">Categorie</td><td>Premi insediamenti, Premi campi, Premi IQ. Spuntandone più d'una vedi gli edifici di <em>almeno una</em> delle categorie; nessuna spunta = tutti.</td></tr>
+            <tr><td class="k">Categorie</td><td>Premi insediamenti, Premi dei campi, Premi delle IQ. Spuntandone più d'una vedi gli edifici di <em>almeno una</em> delle categorie; nessuna spunta = tutti.</td></tr>
             <tr><td class="k">Azzera</td><td>Toglie tutti i filtri.</td></tr>
           </tbody>
         </table>
         <p>Alcune schede aggiungono caselle proprie: in Città <strong>Invecchiabili</strong> (gli edifici che portati all'Età del Bronzo danno gli stessi beni e valori militari), in Inventario anch'essi <strong>Invecchiabili</strong>. In Città e Inventario ci sono anche i menu <strong>Era</strong> (solo le copie di un'era, con i valori di quell'era) e <strong>Beni dell'era</strong> (le copie che producono beni di un'era, con la colonna dei beni evidenziata).</p>
 
         <h3>Visualizza</h3>
-        <p>Accende o spegne gruppi di colonne, per tenere la tabella leggibile: <strong>Popolazione</strong>, <strong>Felicità</strong>, <strong>IQ monete/mat.</strong> (produzioni delle Incursioni Quantiche), <strong>Dettaglio produzioni</strong> e <strong>Spedizioni</strong>. Se Spedizioni ha il ⚠️, le spedizioni non contano nell'efficienza: puoi attivarle in Opzioni › Pesi statistiche.</p>
+        <p>Accende o spegne gruppi di colonne, per tenere la tabella leggibile: <strong>Popolazione</strong>, <strong>Felicità</strong>, <strong>IQ mon/mat</strong> (produzioni delle Incursioni Quantiche), <strong>Produzioni</strong> e <strong>Spedizioni</strong>. Se Spedizioni ha il ⚠️, le spedizioni non contano nell'efficienza: puoi attivarle in Opzioni › Pesi statistiche.</p>
 
         <h3>Nascondi / Mostra</h3>
         <p>Ogni pulsante di questo gruppo ha <strong>tre stati</strong>, che si alternano a ogni clic:</p>
@@ -695,18 +709,19 @@
             <tr><td class="k">Verde</td><td>Mostra <strong>solo</strong> quegli edifici.</td></tr>
           </tbody>
         </table>
-        <p>Le voci: <strong>Non accelerabili</strong> (🚫), <strong>Era automatica</strong> (prendono da soli l'era della tua città e non si possono portare a un'era precedente con il Kit Invecchiatore o di Inversione), <strong>Limitati / Ascesi</strong> (a tempo), <strong>Utili IQ</strong>, <strong>Slot alleato</strong>, <strong>Producono frammenti</strong>, <strong>Richiede strada</strong>; nella scheda Città anche <strong>Fr. auto-aiuto</strong>, <strong>Fr. immagazzina</strong> e <strong>Grandi edifici</strong>.</p>
+        <p>Le voci: <strong>Non accelerabili</strong> (🚫), <strong>Era automatica</strong> (prendono da soli l'era della tua città e non si possono portare a un'era precedente con il Kit Invecchiatore o di Inversione), <strong>Limitati / Ascesi</strong> (a tempo), <strong>Utili per IQ</strong>, <strong>Slot alleato</strong>, <strong>Prod. frammenti</strong> (ne producono), <strong>Da frammenti</strong> (si possono fabbricare con i frammenti prodotti da altri edifici), <strong>Richiede strada</strong>; nella scheda Città anche <strong>Fr. auto-aiuto</strong>, <strong>Fr. immagazzina</strong> e <strong>Grandi edifici</strong>.</p>
 
         <h3>Opzioni della tabella</h3>
         <ul>
           <li><strong>Somma %</strong>: colonne con la somma delle statistiche (Generale + Campi, e Generale + Spedizioni), per confrontare i bonus complessivi senza fare conti.</li>
           <li><strong>Somma beni</strong>: unisce le colonne dei beni personali (era attuale, precedente e successiva) in un'unica colonna, con l'icona dei beni dorata, col totale dei beni prodotti.</li>
+          <li><strong>Bonus GE</strong> (Città e Inventario): valori militari ed efficienza contano anche i bonus moltiplicativi dei Grandi Edifici della tua città (tier Oro e Sifone). I valori cambiati sono in azzurro o rosa; è spento se nessun tuo GE ne ha.</li>
         </ul>
 
         <h3>Tools</h3>
         <ul>
           <li><strong>CSV</strong>: spunta le caselle a sinistra delle righe e scarica in CSV gli edifici selezionati. Il numero tra parentesi dice quanti ne hai scelti.</li>
-          <li><strong>Editor</strong> (solo in Database): apre l'editor della città vuoto, in una nuova scheda. Con <strong>Importa JSON</strong> ci carichi una città (completa o solo città: conta la mappa) che resta solo nell'editor; la sposti e la salvi con <strong>Salva JSON</strong> (solo la città) o <strong>Salva PNG</strong>. Importa e Salva JSON ci sono anche nell'editor aperto dalla Mappa, non in quello aperto dal Planner.</li>
+          <li><strong>Editor</strong> (solo in Database): apre l'editor della città vuoto, in una nuova scheda. Con <strong>Importa JSON</strong> ci carichi una città (completa o solo città: conta la mappa) che resta solo nell'editor; la sposti e la salvi con <strong>Salva JSON</strong> (solo la città) o <strong>Salva PNG</strong>.<br>Importa e Salva JSON ci sono anche nell'editor aperto dalla Mappa, non in quello aperto dal Planner.<br><strong>Annulla</strong> ed <strong>Elimina</strong> valgono per l'ultima modifica e per gli edifici selezionati.<br>Su tablet e telefono un tocco seleziona l'edificio, che poi si trascina; il dito sul resto della mappa la scorre e il doppio tocco mette o toglie una strada.</li>
           <li><strong>Calc. GE</strong>: apre il <a href="/ge/">Calcolatore GE</a> in una nuova scheda (in Database, Città e Inventario).</li>
         </ul>
 
@@ -722,10 +737,10 @@
         <p class="lede">Il catalogo completo del gioco, consultabile anche senza importare niente.</p>
         <p>Il gruppo <strong>Catalogo</strong> sceglie cosa consultare:</p>
         <ul>
-          <li><strong>Edifici</strong>: oltre duemila edifici, con le statistiche calcolate tutte all'ultima era del gioco, per un confronto alla pari.</li>
-          <li><strong>Kit</strong>: tutti i kit di aggiornamento e di selezione del gioco, con il tipo (base, argento, oro, platino, asceso), cosa fanno, quanti frammenti servono per un kit e quali edifici li producono; quelli che nessun edificio produce sono segnati "solo da eventi/negozio". Cliccando un kit vedi i livelli che fa salire o le scelte che offre, chi ne produce i frammenti (quanti per raccolta e quante raccolte per un kit) e da quali kit di selezione si ottiene. Con <strong>Cerca edificio</strong> (i livelli argento, oro, platino e asceso hanno il tier tra parentesi) apri la scheda di un edificio: come si ottiene, la catena dei livelli con i kit e i loro produttori, e se si può aggiornare. I filtri del nastro scelgono tipo, rarità e origine; la ricerca trova un kit anche dal nome di un edificio collegato.</li>
+          <li><strong>Edifici</strong>: oltre duemila edifici, con le statistiche calcolate tutte alla stessa era, per un confronto alla pari. Di base è l'ultima del gioco; con il menu <strong>Era</strong> ne scegli un'altra.</li>
+          <li><strong>Kit</strong>: tutti i kit di aggiornamento e di selezione del gioco, con il tipo (base, argento, oro, platino, asceso), cosa fanno, quanti frammenti servono per un kit e quali edifici li producono; quelli che nessun edificio produce sono segnati "solo da eventi/negozio".<br>Cliccando un kit vedi i livelli che fa salire o le scelte che offre, chi ne produce i frammenti (quanti per raccolta e quante raccolte per un kit) e da quali kit di selezione si ottiene.<br>Con <strong>Cerca edificio</strong> (i livelli argento, oro, platino e asceso hanno il tier tra parentesi) apri la scheda di un edificio: come si ottiene, la catena dei livelli con i kit e i loro produttori, e se si può aggiornare.<br>I filtri del nastro scelgono tipo, rarità e origine; la ricerca trova un kit anche dal nome di un edificio collegato.</li>
           <li><strong>Alleati</strong>: tutti gli alleati del gioco, con gli stessi comandi della scheda Alleati.</li>
-          <li><strong>Grandi edifici</strong>: tutti i GE del gioco con i bonus Rame e Oro, scegliendo il livello (1, 101, 201, 301, 401, 500) e il tier; la colonna BONUS spiega con le icone del gioco gli effetti speciali (reliquie, colpo critico, doppio incasso…).</li>
+          <li><strong>G.E.</strong> (Grandi Edifici): tutti i GE del gioco con i bonus Rame e Oro, scegliendo il livello (1, 101, 201, 301, 401, 500) e il tier; la colonna BONUS spiega con le icone del gioco gli effetti speciali (reliquie, colpo critico, doppio incasso…). Il pulsante con il grafico accanto al nome (c'è anche nella scheda Città) apre il <strong>report</strong> del GE: scegli da che livello a che livello, e vedi quanti PF servono, quanti ne metti tu, cosa costa sbloccare i livelli e come crescono i bonus.</li>
         </ul>
         <p>Dal catalogo dei GE, con <strong>Tools › Calcolatore</strong>, si apre il <a href="/ge/">Calcolatore GE</a> (anche da cellulare): scegli GE, livello e chat (Rame 90%, 95%, 100%, Oro 20%, 25%, 50% o una percentuale tua) e vedi quanto versa ogni posto, quanti PF devi mettere per coprirli e la riga da copiare in chat.</p>
         <p>È la scheda ideale per confrontare edifici simili prima di decidere cosa costruire, o per farsi un'idea prima ancora di importare la città.</p>
@@ -759,10 +774,10 @@
         </table>
 
         <h3>La mappa</h3>
-        <p>Il pulsante <strong>Mappa</strong> mostra la disposizione reale della città, con i colori della legenda: municipio, Grandi Edifici, edifici militari, edifici che richiedono la strada (a una o due corsie), che non la richiedono, collegati inutilmente, inattivi, strade e spazio libero. Puoi passare dalla vista <strong>Verticale</strong> a quella <strong>Isometrica</strong>, ingrandire e rimpicciolire, e scaricare la mappa come immagine <strong>PNG</strong> o come file <strong>JSON</strong> (solo la città: si apre in Forge Hammer, nel Planner o con Importa da JSON).</p>
+        <p>Il pulsante <strong>Mappa</strong> mostra la disposizione reale della città, con i colori della legenda: municipio, Grandi Edifici, edifici militari, edifici che richiedono la strada (a una o due corsie), che non la richiedono, collegati inutilmente, inattivi, strade e spazio libero. Puoi passare dalla vista <strong>Verticale</strong> a quella <strong>Isometrica</strong>, ingrandire e rimpicciolire, e scaricare la mappa come immagine <strong>PNG</strong> o come file <strong>JSON</strong> (solo la città: si apre in Forge Hammer, nel Planner o con Importa da JSON). <strong>Editor</strong> apre la città in una nuova scheda per spostare e togliere edifici e strade.</p>
       </section>
 
-      <span class="top-of-page"><a href="#panoramica">↑ torna all'indice</a></span>
+      <span class="top-of-page"><a href="#indice">↑ torna all'indice</a></span>
 
       <hr class="sep">
 
@@ -841,9 +856,15 @@
         </table>
 
         <h3>Modifica &amp; Massimizza</h3>
-        <p>Nel gruppo Città, prima di ottimizzare, <strong>Modifica &amp; Massimizza</strong> apre un pannello dove togli edifici dalla città e ne aggiungi altri dall'inventario o dal database (anche Grandi Edifici ed edifici evento). Il pannello ti avvisa se lo spazio è stretto. Le modifiche sono temporanee: il Planner disporrà la città modificata, e sulla mappa e nel PNG gli edifici aggiunti hanno il bordo bianco. Con la scheda <strong>Spazio vuoto</strong> riservi uno o più rettangoli delle misure esatte (niente rotazione), con o senza strada: il Planner li tratta come edifici esistenti, sulla mappa hanno il bordo verde (con strada) o blu (senza), nel PNG restano vuoti e non vanno nei file esportati. Servono a tenere il posto per un edificio nuovo o un buco per gli eventi, e restano con le soluzioni di Massimizza; <strong>Ripristina città</strong> toglie anche loro. Nelle città visitate il pulsante si chiama solo <strong>Modifica</strong> e non c'è la parte sui TPS qui sotto, perché l'inventario non si conosce.</p>
+        <p>Nel gruppo Città, prima di ottimizzare, <strong>Modifica &amp; Massimizza</strong> apre un pannello dove togli edifici dalla città e ne aggiungi altri dall'inventario o dal database (anche Grandi Edifici ed edifici evento). Il pannello ti avvisa se lo spazio è stretto.</p>
+        <p>Le modifiche sono temporanee: il Planner disporrà la città modificata, e sulla mappa e nel PNG gli edifici aggiunti hanno il bordo bianco.</p>
+        <p>Con la scheda <strong>Spazio vuoto</strong> riservi uno o più rettangoli delle misure esatte (niente rotazione), con o senza strada: il Planner li tratta come edifici esistenti, sulla mappa hanno il bordo verde (con strada) o blu (senza), nel PNG restano vuoti e non vanno nei file esportati. Servono a tenere il posto per un edificio nuovo o un buco per gli eventi, e restano con le soluzioni di Massimizza; <strong>Ripristina città</strong> toglie anche loro.</p>
+        <p>Nelle città visitate il pulsante si chiama solo <strong>Modifica</strong> e non c'è la parte sui TPS qui sotto, perché l'inventario non si conosce.</p>
 
-        <p>In fondo al pannello c'è la tabella di quello che cambia: la produzione di Punti Forge e beni come nella statistica Produzione della tab Città, oggi e con le modifiche, e quanto rende usare i TPS prodotti su un edificio bersaglio (scelto fra città e inventario o cercato nel database; è solo un riferimento, non occupa spazio). L'ultima colonna, Differenza, è il guadagno o la perdita rispetto a oggi usando già i tuoi TPS sullo stesso bersaglio. <strong>Includi l'uso dei Termina Prod. Spec. prodotti</strong> è spento di base: le colonne dei TPS e il bersaglio compaiono solo accendendolo, altrimenti la Differenza (anche per Massimizza) guarda solo la produzione della città. Sotto, le <strong>statistiche dei Campi</strong> (attacco e difesa dell'esercito attaccante e del difensore, e il totale) come in Città › Valori militari: gli alleati militari si rimescolano nelle stanze militari che restano, i più forti per primi, e sotto la tabella c'è chi entra e chi resta senza stanza.</p>
+        <p>In fondo al pannello c'è la tabella di quello che cambia: la produzione di Punti Forge e beni come nella statistica Produzione della tab Città, oggi e con le modifiche, e quanto rende usare i TPS prodotti su un edificio bersaglio (scelto fra città e inventario o cercato nel database; è solo un riferimento, non occupa spazio).</p>
+        <p>L'ultima colonna, Differenza, è il guadagno o la perdita rispetto a oggi usando già i tuoi TPS sullo stesso bersaglio.</p>
+        <p><strong>Includi l'uso dei Termina Prod. Spec. prodotti</strong> è spento di base: le colonne dei TPS e il bersaglio compaiono solo accendendolo, altrimenti la Differenza (anche per Massimizza) guarda solo la produzione della città.</p>
+        <p>Sotto, le <strong>statistiche dei Campi</strong> (attacco e difesa dell'esercito attaccante e del difensore, e il totale) come in Città › Valori militari: gli alleati militari si rimescolano nelle stanze militari che restano, i più forti per primi, e sotto la tabella c'è chi entra e chi resta senza stanza.</p>
 
         <h3 id="massimizza">Massimizza</h3>
         <p>Massimizza cerca il modo migliore di migliorare la tua città con quello che hai già: toglie alcuni edifici dalla città e mette al loro posto edifici del tuo inventario. Prova migliaia di combinazioni finché non ripremi il pulsante e intanto ti mostra le migliori a destra. Tiene conto dello spazio libero e della popolazione, ma non decide dove mettere gli edifici: quello lo fa il Planner. Nel gioco non cambia niente.</p>
@@ -879,7 +900,7 @@
             <tr><td class="k">🔒 Lucchetto</td><td>all'inizio di ogni riga della lista In città: chiuso, Massimizza non toglie quell'edificio e i pulsanti − sono spenti; resta ricordato. Il lucchetto grigio indica un edificio già protetto dalle opzioni (GE, militari, produzioni protette…).</td></tr>
             <tr><td class="k">Proteggi IQ</td><td>le azioni e le statistiche delle Incursioni Quantiche accese non scendono sotto la percentuale scelta.</td></tr>
             <tr><td class="k">Proteggi produzioni</td><td>non toglie gli edifici che danno frammenti dei kit accesi; il puzzle protegge tutti quelli che danno frammenti di qualsiasi cosa.</td></tr>
-            <tr><td class="k">Edifici di produzione</td><td>per le missioni degli eventi "Porta a termine N produzioni da …": le soluzioni hanno in città almeno tanti edifici che producono materiali in tutte le durate (laboratori delle ere, Neo Piazza degli Scacchi, Stagno Koi…), collegati e attivi. Per arrivarci tiene quelli che ci sono, ne mette dall'inventario o costruisce Fabbri dell'Età del Bronzo (2×2, li possono costruire tutti). Con lo switch spento non contano; acceso parte dal numero che hai oggi in città, mostrato accanto al campo (così Massimizza non te ne fa perdere); il "?" spiega cosa fa. Con Tieni al 100% e le IQ protette in una città piena il minimo può essere irraggiungibile: allora non compare nessuna soluzione.</td></tr>
+            <tr><td class="k">Edifici di produzione</td><td><p>per le missioni degli eventi "Porta a termine N produzioni da …": le soluzioni hanno in città almeno tanti edifici che producono materiali in tutte le durate (laboratori delle ere, Neo Piazza degli Scacchi, Stagno Koi…), collegati e attivi.</p><p>Per arrivarci tiene quelli che ci sono, ne mette dall'inventario o costruisce Fabbri dell'Età del Bronzo (2×2, li possono costruire tutti).</p><p>Con lo switch spento non contano; acceso parte dal numero che hai oggi in città, mostrato accanto al campo (così Massimizza non te ne fa perdere); il "?" spiega cosa fa.</p><p>Con Tieni al 100% e le IQ protette in una città piena il minimo può essere irraggiungibile: allora non compare nessuna soluzione.</p></td></tr>
             <tr><td class="k">Proteggi gli edifici militari</td><td>non toglie la Tana dei furfanti, le caserme e gli altri edifici che addestrano truppe.</td></tr>
             <tr><td class="k">Termina Prod. Spec.</td><td>conta anche quanto rende usare i TPS prodotti sull'edificio bersaglio scelto nella tabella.</td></tr>
             <tr><td class="k">Edifici limitati</td><td>di solito esclusi, perché scadono; accendilo per usarli.</td></tr>
@@ -899,7 +920,9 @@
 
 
         <h3>Incrementa</h3>
-        <p>Sempre nel gruppo Città, <strong>Incrementa</strong> aiuta ad aumentare una produzione alla volta (Punti Forge, TPS, beni…) con quello che hai in città e in inventario. Scegli l'obiettivo: a sinistra ci sono gli edifici che puoi togliere (Grandi Edifici e chi produce l'obiettivo restano), con l'efficienza solo come informazione; a destra gli edifici dell'inventario che producono l'obiettivo, una riga per era (▼ segna le copie di un'era inferiore alla tua); <strong>KIT</strong> segna quelli che si fabbricano o migliorano con i kit: quando usi un kit, gli edifici che ne hanno bisogno spariscono dalla lista. Il riquadro sotto mostra l'obiettivo al giorno prima e dopo, le caselle guadagnate o perse e cosa cambia in tutte le colonne. <strong>Applica in Modifica</strong> sostituisce le modifiche già fatte con queste; si spegne se manca la popolazione.</p>
+        <p>Sempre nel gruppo Città, <strong>Incrementa</strong> aiuta ad aumentare una produzione alla volta (Punti Forge, TPS, beni…) con quello che hai in città e in inventario.</p>
+        <p>Scegli l'obiettivo: a sinistra ci sono gli edifici che puoi togliere (Grandi Edifici e chi produce l'obiettivo restano), con l'efficienza solo come informazione; a destra gli edifici dell'inventario che producono l'obiettivo, una riga per era (▼ segna le copie di un'era inferiore alla tua); <strong>KIT</strong> segna quelli che si fabbricano o migliorano con i kit: quando usi un kit, gli edifici che ne hanno bisogno spariscono dalla lista.</p>
+        <p>Il riquadro sotto mostra l'obiettivo al giorno prima e dopo, le caselle guadagnate o perse e cosa cambia in tutte le colonne. <strong>Applica in Modifica</strong> sostituisce le modifiche già fatte con queste; si spegne se manca la popolazione.</p>
 
         <h3>Casi particolari</h3>
         <ul>
@@ -913,7 +936,7 @@
         <p><strong>MIN / MED / MAX</strong> decidono quanta potenza del computer usa il Planner (circa 25%, 50%, 100%). Il gruppo <strong>Statistiche attuali</strong> riporta la città di partenza: edifici con e senza strada, caselle di strada, edifici a catena e set.</p>
       </section>
 
-      <span class="top-of-page"><a href="#panoramica">↑ torna all'indice</a></span>
+      <span class="top-of-page"><a href="#indice">↑ torna all'indice</a></span>
 
       <hr class="sep">
 
@@ -927,13 +950,15 @@
           <tbody>
             <tr><td class="k">Filtri</td><td><strong>Militari</strong>, <strong>Scienza</strong> e <strong>Frammenti</strong>, con il numero di quelli che hai.</td></tr>
             <tr><td class="k">Visualizza rarità</td><td>Accende o spegne ciascuna delle cinque rarità.</td></tr>
+            <tr><td class="k">Visualizza</td><td><strong>% Militari</strong> e <strong>Produzioni</strong> accendono o spengono le colonne dei bonus militari e delle produzioni.</td></tr>
             <tr><td class="k">Somma %</td><td>Colonne con la somma delle statistiche, come negli edifici.</td></tr>
+            <tr><td class="k">Somma beni</td><td>Unisce i beni dell'era attuale e della precedente in un'unica colonna col totale.</td></tr>
             <tr><td class="k">Livello 100</td><td>Analisi: mostra le statistiche dei tuoi alleati come se fossero già al livello 100.</td></tr>
             <tr><td class="k">Gettoni</td><td>Analisi: quali alleati <strong>evolvere di rarità</strong> con i Gettoni Valore. Propone le evoluzioni in ordine di efficienza guadagnata per gettone e segna quelle che puoi già pagare.</td></tr>
             <tr><td class="k">Pergamene</td><td>Analisi: quali alleati <strong>far salire di livello</strong> con le Pergamene Eroiche, e di quanti livelli, per il massimo aumento di attacco e difesa con quelle che hai (secondo i pesi). Mostra gli aumenti di ogni statistica e il totale.</td></tr>
           </tbody>
         </table>
-        <p>Gettoni e Pergamene contano solo gli alleati militari, anche quelli non posizionati in città (segnalati), e richiedono un import con la bacchetta aggiornata (magazzino risorse). Gli alleati di tutto il gioco, anche quelli che non hai, sono in Database › Alleati.</p>
+        <p>Gettoni e Pergamene contano solo gli alleati militari, anche quelli non posizionati in città (segnalati), e richiedono una città importata dal gioco con FoE Optimizer Bridge o con la bacchetta aggiornata (serve il magazzino delle risorse). Gli alleati di tutto il gioco, anche quelli che non hai, sono in Database › Alleati.</p>
       </section>
 
       <hr class="sep">
@@ -943,7 +968,9 @@
         <h2>⚓ 11. Insediamenti</h2>
         <p class="lede">Pianifica gli insediamenti culturali: Vichinghi, Giappone, Aztechi, Mughal, Polinesia e Pirati.</p>
 
-        <p>Visita l'insediamento nel gioco, poi importa la città con la bacchetta o con l'estensione: la sua mappa (espansioni, edifici, ostacoli, valuta e tappe della diplomazia già sbloccate) arriva insieme alla città. In alto scegli l'insediamento; quelli che non si possono ancora pianificare sono spenti. Sotto il nastro vedi area occupata, popolazione libera, diplomazia e la valuta dell'insediamento (monete, koban, cacao, rupie, conchiglie o dobloni). Nei Vichinghi, in Giappone, negli Aztechi e nei Mughal gli edifici chiedono la strada; in Polinesia e nei Pirati no.</p>
+        <p>Visita l'insediamento nel gioco, poi importa la città con la bacchetta o con l'estensione: la sua mappa (espansioni, edifici, ostacoli, valuta e tappe della diplomazia già sbloccate) arriva insieme alla città.</p>
+        <p>In alto scegli l'insediamento; quelli che non si possono ancora pianificare sono spenti. Sotto il nastro vedi area occupata, popolazione libera, diplomazia e la valuta dell'insediamento (monete, koban, cacao, rupie, conchiglie o dobloni).</p>
+        <p>Nei Vichinghi, in Giappone, negli Aztechi e nei Mughal gli edifici chiedono la strada; in Polinesia e nei Pirati no.</p>
 
         <h3>La legenda</h3>
         <table>
@@ -958,11 +985,11 @@
         <table>
           <tbody>
             <tr><td class="k">Partenza consigliata</td><td>La prima disposizione da fare in un insediamento appena fondato, che riempie i blocchi di partenza. È solo un aiuto da consultare: il planner non cambia.</td></tr>
-            <tr><td class="k">Ottimizza monete / koban / cacao / rupie / conchiglie / dobloni</td><td>Cerca la disposizione che produce più valuta con le manifatture che hai scelto, aggiungendo residenze e produttori sbloccati. Nei Vichinghi, in Giappone, negli Aztechi e nei Mughal propone una soluzione per ogni numero di strade; in Polinesia e nei Pirati una per ogni numero di lavori (con più lavori solo se produce di più), cercando anche le disposizioni vicine a quella che hai. La ★ segna quella che produce di più. Continua finché non premi Pausa; ripremendo riprende da dove era. Se conta sulla popolazione di case nuove lunghe da costruire, sopra la mappa nuova compaiono due passi: <strong>1. Subito</strong> (cosa costruire adesso, con le case provvisorie in giallo) e <strong>2. Dopo …</strong> (come completarla). Una casa si costruisce solo se tocca una strada, quindi quelle lunghe nel primo passo stanno su strada e si spostano nel secondo; quelle da pochi secondi che vedi staccate costruiscile su una strada e poi spostale. Il <strong>tempo</strong> a destra è quanto ci vuole a finire tutto, compresi gli edifici del secondo passo. Un <strong>+</strong> accanto al tempo vuol dire che bisogna anche demolire per un po' edifici che hai già.</td></tr>
+            <tr><td class="k">Ottimizza monete / koban / cacao / rupie / conchiglie / dobloni</td><td><p>Cerca la disposizione che produce più valuta con le manifatture che hai scelto, aggiungendo residenze e produttori sbloccati.</p><p>Nei Vichinghi, in Giappone, negli Aztechi e nei Mughal propone una soluzione per ogni numero di strade; in Polinesia e nei Pirati una per ogni numero di lavori (con più lavori solo se produce di più), cercando anche le disposizioni vicine a quella che hai. La ★ segna quella che produce di più.</p><p>Continua finché non premi Pausa; ripremendo riprende da dove era.</p><p>Se conta sulla popolazione di case nuove lunghe da costruire, sopra la mappa nuova compaiono due passi: <strong>1. Subito</strong> (cosa costruire adesso, con le case provvisorie in giallo) e <strong>2. Dopo …</strong> (come completarla).</p><p>Una casa si costruisce solo se tocca una strada, quindi quelle lunghe nel primo passo stanno su strada e si spostano nel secondo; quelle da pochi secondi che vedi staccate costruiscile su una strada e poi spostale.</p><p>Il <strong>tempo</strong> a destra è quanto ci vuole a finire tutto, compresi gli edifici del secondo passo. Un <strong>+</strong> accanto al tempo vuol dire che bisogna anche demolire per un po' edifici che hai già.</p></td></tr>
             <tr><td class="k">Togli un ostacolo</td><td>Accendilo quando hai vinto uno strumento che rimuove un ostacolo: Ottimizza valuta sceglie quale togliere per produrre di più. Le soluzioni che lo usano hanno scritto <strong>−1 ostacolo</strong>, e cliccandole l'ostacolo è in verde sulla mappa del gioco. Se non conviene lo lascia dov'è.</td></tr>
-            <tr><td class="k">Ottimizza diplomazia</td><td>Scegli con le bolle la tappa da raggiungere: cerca come arrivarci togliendo meno edifici grandi possibile. Costruisce prima gli edifici di diplomazia che si fanno in pochi secondi, poi quelli più lunghi; quelli che chiedono la strada li tiene o li sposta e basta. Il <strong>tempo</strong> a destra è quanto serve per arrivare alla tappa; <strong>Ricostruzione dopo</strong> è quanto servirà poi per rimettere quello che hai tolto. Si spegne quando hai sbloccato tutte le tappe.</td></tr>
-            <tr><td class="k">Riquadro Soluzioni</td><td>Uguale per valuta, diplomazia e Ultima missione: ogni riga è una soluzione, cliccala per vederla sulla mappa. A sinistra il risultato e sotto quanto guadagni rispetto a ora (nella diplomazia, quanto superi la tappa), al centro gli edifici in più e in meno (con il colore che hanno sulla mappa), a destra il tempo e i lavori (edifici da togliere, costruire e spostare). Risultato e lavori sono in <strong>verde</strong> dove sono i migliori; i tempi sono in verde per la soluzione più veloce, in arancione per la più lenta e in giallo in mezzo. La ★, sempre in cima, è la consigliata. Le soluzioni che non sono migliori di un'altra in niente non compaiono.</td></tr>
-            <tr><td class="k">Ultima missione</td><td>Solo Mughal e Pirati: la disposizione che arriva alla diplomazia dell'ultima missione con lo spazio di adesso, ricostruendo la città da capo. Nei Pirati falla solo dopo aver raccolto tutte le risorse. Nei Vichinghi non c'è. In Giappone l'ultima missione chiede solo beni e koban, niente da ottimizzare; negli Aztechi solo beni e cacao. In Polinesia basta Ottimizza diplomazia su 1.000 (ma prima raccogli i 5 beni di ogni manifattura che la missione chiede). Gli edifici nuovi si costruiscono solo su strada e contano a costruzione finita: quando serve la soluzione è in due passi, <strong>1. Subito</strong> e <strong>2. Dopo…</strong>, e il tempo è quello totale. La ★ va alla soluzione più veloce e, a parità, con meno lavori.</td></tr>
+            <tr><td class="k">Ottimizza diplomazia</td><td><p>Scegli con le bolle la tappa da raggiungere: cerca come arrivarci togliendo meno edifici grandi possibile.</p><p>Costruisce prima gli edifici di diplomazia che si fanno in pochi secondi, poi quelli più lunghi; quelli che chiedono la strada li tiene o li sposta e basta.</p><p>Il <strong>tempo</strong> a destra è quanto serve per arrivare alla tappa; <strong>Ricostruzione dopo</strong> è quanto servirà poi per rimettere quello che hai tolto.</p><p>Resta disponibile anche quando hai sbloccato tutte le tappe.</p></td></tr>
+            <tr><td class="k">Riquadro Soluzioni</td><td><p>Uguale per valuta, diplomazia e Ultima missione: ogni riga è una soluzione, cliccala per vederla sulla mappa.</p><p>A sinistra il risultato e sotto quanto guadagni rispetto a ora (nella diplomazia, quanto superi la tappa), al centro gli edifici in più e in meno (con il colore che hanno sulla mappa), a destra il tempo e i lavori (edifici da togliere, costruire e spostare).</p><p>Risultato e lavori sono in <strong>verde</strong> dove sono i migliori; i tempi sono in verde per la soluzione più veloce, in arancione per la più lenta e in giallo in mezzo.</p><p>La ★, sempre in cima, è la consigliata. Le soluzioni che non sono migliori di un'altra in niente non compaiono.</p></td></tr>
+            <tr><td class="k">Ultima missione</td><td><p>Solo Mughal e Pirati: la disposizione che arriva alla diplomazia dell'ultima missione con lo spazio di adesso, ricostruendo la città da capo. Nei Pirati falla solo dopo aver raccolto tutte le risorse.</p><p>Nei Vichinghi non c'è. In Giappone l'ultima missione chiede solo beni e koban, niente da ottimizzare; negli Aztechi solo beni e cacao. In Polinesia basta Ottimizza diplomazia su 1.000 (ma prima raccogli i 5 beni di ogni manifattura che la missione chiede).</p><p>Gli edifici nuovi si costruiscono solo su strada e contano a costruzione finita: quando serve la soluzione è in due passi, <strong>1. Subito</strong> e <strong>2. Dopo…</strong>, e il tempo è quello totale.</p><p>La ★ va alla soluzione più veloce e, a parità, con meno lavori.</p></td></tr>
             <tr><td class="k">Blocca l'Ambasciata</td><td>Solo Vichinghi, Giappone, Aztechi e Mughal: acceso, gli ottimizzatori lasciano l'Ambasciata dov'è, perché spostarla nel gioco è lungo. Senza strade (Polinesia, Pirati) l'Ambasciata si sposta sempre.</td></tr>
             <tr><td class="k">Reset</td><td>Riporta l'insediamento a com'è nel gioco, all'ultimo import. Un ottimizzatore alla volta: Reset serve anche per passare all'altro.</td></tr>
             <tr><td class="k">Espansioni</td><td><strong>Aggiungi</strong> sblocca aree 4×4 (clic sugli slot verdi), <strong>Rimuovi</strong> le richiude (clic sulle aree rosse). Restano accesi per farne più di una: ripremi il pulsante per finire. Durante la ricerca sono spenti; se cambi le espansioni dopo Ottimizza, le soluzioni si svuotano e la mappa torna quella di prima.</td></tr>
@@ -1024,6 +1051,7 @@
         <p class="lede">Aiuto sempre a portata di mano.</p>
         <ul>
           <li><strong>Guida</strong>: apre questa pagina.</li>
+          <li><strong>Calcolatore GE</strong>: apre il <a href="/ge/">Calcolatore GE</a>.</li>
           <li><strong>Come importare la città</strong>: i due metodi passo per passo: l'estensione FoE Optimizer Bridge e la bacchetta, con il video e una bacchetta da trascinare.</li>
           <li><strong>Come usare il planner</strong>: il video tutorial del Planner.</li>
           <li><strong>Novità</strong>: le novità di ogni versione.</li>
@@ -1031,7 +1059,7 @@
         </ul>
       </section>
 
-      <span class="top-of-page"><a href="#panoramica">↑ torna all'indice</a></span>
+      <span class="top-of-page"><a href="#indice">↑ torna all'indice</a></span>
 
       <hr class="sep">
 
