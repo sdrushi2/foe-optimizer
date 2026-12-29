@@ -1,5 +1,11 @@
 # FoE Optimizer Changelog
 
+## Version 2.063 (30/12/2026)
+### Update
+- Settlements: Optimize currency finds better solutions in less time
+
+---
+
 ## Version 2.060 (27/12/2026)
 ### Update
 - Phone and tablet: the tool is easier to use

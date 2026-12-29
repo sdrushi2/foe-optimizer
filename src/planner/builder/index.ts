@@ -10,8 +10,8 @@
 //  Fase 2 (riempimento con gli edifici SENZA strada) NON si esegue più
 //  (richiesta dell'utente): gli edifici senza strada intralciavano le nuove
 //  disposizioni lungo la verticale; li piazza tutti il completamento finale
-//  (fase B + fase C di completion.ts). runFase2 resta in fase2.ts per i test
-//  differenziali col Python; fillMask è usato dal completamento.
+//  (fase B + fase C di completion.ts). Di fase2.ts resta solo fillMask, usato
+//  dal completamento.
 // ─────────────────────────────────────────────────────────────────────────────
 
 import type { PlannerProblem } from "../engine";

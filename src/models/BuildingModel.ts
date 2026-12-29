@@ -149,10 +149,10 @@ const SPECIAL_GOOD_EXCLUDED_ERA_IDS = new Set([16]); // VirtualFuture
 /** Numero di beni speciali sbloccati da SPECIAL_GOOD_FIRST_ERA_ID fino a
  *  upToAgeId incluso, escludendo SPECIAL_GOOD_EXCLUDED_ERA_IDS. Vedi
  *  _count_special_good_eras() in buildings.py (stessa logica, gemella).
- *  `export`: serve anche in App.tsx (pannello PROD+STAT, agosto 2026) per
- *  scomporre il totale "each" (W_MultiAge_LTE24A11) nel valore per singolo
- *  bene prima di applicare il boost `special_goods_production` — vedi il
- *  commento su EACH_SPECIAL_GOOD_BUILDING_ID in App.tsx. */
+ *  `export`: App.tsx lo passa a utils/produzioneCitta.ts, che scompone il
+ *  totale "each" (W_MultiAge_LTE24A11) nel valore per singolo bene prima di
+ *  applicare il boost `special_goods_production`: vedi lì il commento su
+ *  EACH_SPECIAL_GOOD_BUILDING_ID. */
 export function countSpecialGoodEras(upToAgeId: number): number {
   if (upToAgeId < SPECIAL_GOOD_FIRST_ERA_ID) return 0;
   let count = 0;

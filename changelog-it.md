@@ -1,5 +1,11 @@
 # Novità di FoE Optimizer
 
+## Versione 2.063 (30/12/2026)
+### Aggiornamenti
+- Insediamenti: Ottimizza valuta trova soluzioni migliori e in meno tempo
+
+---
+
 ## Versione 2.060 (27/12/2026)
 ### Aggiornamenti
 - Telefono e tablet: il tool è più comodo da usare

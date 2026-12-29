@@ -9,7 +9,7 @@
  *  1. una riga in LANGUAGES qui sotto (il codice è già in Lang);
  *  2. la colonna corrispondente (es. "NomeDeu") in TUTTI E TRE i CSV che
  *     leggono LANGUAGES: buildings.csv, allies.csv e ages.csv. Attenzione:
- *     ages.csv si edita a mano (23 righe), ma le colonne di buildings/allies
+ *     ages.csv si edita a mano (una riga per era), ma le colonne di buildings/allies
  *     le genera la PIPELINE di RECUPERO DATI — servono un MainParser_deu.txt
  *     dal server tedesco e l'estensione di buildings.py/allies.py (e di
  *     parse_kit.py per i nomi dei kit in kit.json);

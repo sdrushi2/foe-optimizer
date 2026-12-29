@@ -13,7 +13,7 @@ import { type Dispatch, type SetStateAction, useCallback, useEffect, useMemo, us
 import { t, type UiLang } from "../../../data/ui-strings";
 import { formatInt } from "../../../utils/format";
 import { type RichiestaDiplomazia, type TentativoDipl, type TipoDipl, chiaveTentativoDipl, lavoriTra, posizioniAmbasciataDipl, unisciDiplomazia } from "../../motori/diplomazia";
-import { type RichiestaOttimizzatore, type Tentativo, type TipoOttimizzatore, posizioniAmbasciata, unisciTentativi } from "../../motori/produzione";
+import { type RichiestaOttimizzatore, type Tentativo, type TipoOttimizzatore, unisciTentativi } from "../../motori/produzione";
 
 /** (28/11/2026) Interruttore "Blocca l'Ambasciata" degli ottimizzatori, salvato al contrario:
  *  "1" = si può spostare (sbloccata). Di base bloccata. */
@@ -158,8 +158,8 @@ export function useOttimizzatori({ cfg, sbloccato, escluso, tenuto, buildings, g
   // ── Ottimizzatore della disposizione (25/11/2026) ─────────────────────────
   // Le manifatture le sceglie l'utente (numero nella legenda); il motore riempie con le
   // residenze sbloccate cercando più rupie e meno strade, e propone un tentativo per ogni
-  // numero di strade. Gira in più worker, ognuno con una parte delle posizioni dell'Ambasciata,
-  // finché non si preme Pausa (28/11/2026: prima 20 s, poi Continua).
+  // numero di strade. Gira in più worker finché non si preme Pausa (28/11/2026: prima 20 s, poi
+  // Continua).
   const fermaOttimizzatore = useCallback(() => {
     for (const w of lavoratoriRef.current) w.terminate();
     lavoratoriRef.current = [];
@@ -206,7 +206,6 @@ export function useOttimizzatori({ cfg, sbloccato, escluso, tenuto, buildings, g
       produttori: buildings.filter((b) => opt.produttori.includes(b.id) && usata(b) && (valutaOraDi(b) > 0 || tenute(b) > 0)).map(tipo),
       ...(Object.keys(minimi).length ? { minimi } : {}),
       ...(Object.keys(massimi).length ? { massimi } : {}),
-      tempoMs: 1e12,
       ...(togliOstacolo && pezziOstacolo.length ? { ostacoli: pezziOstacolo } : {}),
       // (30/11/2026) Polinesia: niente strade, tutti collegati
       ...(opt.strada ? {} : { senzaStrade: true }),
@@ -230,32 +229,29 @@ export function useOttimizzatori({ cfg, sbloccato, escluso, tenuto, buildings, g
   const firmaRichiesta = (req: RichiestaOttimizzatore) =>
     [req.righe, req.colonne, Array.from(req.libere).join(""), JSON.stringify(req.fisse), JSON.stringify(req.minimi ?? {}), JSON.stringify(req.massimi ?? {}), req.residenze.map((r) => r.id).join(","), (req.produttori ?? []).map((r) => r.id).join(","), req.stradeEsistenti, req.maxStrade ?? "", JSON.stringify(req.ambasciataFissa ?? null), JSON.stringify(req.ostacoli ?? [])].join("|");
   /** Lancia i worker, che girano finché non si preme Pausa (28/11/2026, come il Planner).
-   *  `base` = soluzioni da cui ripartire quando si riprende (`ripresa`: semi nuovi). */
+   *  `base` = soluzioni da cui ripartire quando si riprende (`ripresa`: semi nuovi).
+   *  (29/12/2026) Cercano tutti dappertutto, con semi diversi, e si passano le soluzioni: prima ognuno aveva
+   *  una parte delle posizioni dell'Ambasciata e non sapeva niente degli altri. */
   const lanciaOttimizzatore = (req: RichiestaOttimizzatore, base: Tentativo[], ripresa: boolean) => {
-    // Ambasciata ferma: tutti i worker sulla stessa posizione, con semi diversi
-    const fissa = req.ambasciataFissa;
-    const posizioni = fissa ? [fissa] : posizioniAmbasciata(req);
-    // (08/12/2026, utente) la posizione di adesso c'è sempre (la riduzione per simmetria poteva toglierla)
-    const o = req.ambasciataOra;
-    if (!fissa && o && !posizioni.some((p) => p.row === o.row && p.col === o.col)) posizioni.push({ row: o.row, col: o.col });
-    const quanti = Math.max(1, Math.min(maxLavoratori(), fissa ? 8 : posizioni.length));
-    const liste: Tentativo[][] = Array.from({ length: quanti }, () => []);
-    let finiti = 0;
-    const seme0 = ripresa ? (Date.now() % 100000) * 10 : 1;
-    let errori = 0;
-    const partenze = base.map(({ ambasciata, celleStrada, edifici, ostacolo }) => ({ ambasciata, celleStrada, edifici, ...(ostacolo ? { ostacolo } : {}) }));
+    const quanti = maxLavoratori(), seme0 = ripresa ? (Date.now() % 100000) * 10 : 1;
+    let unite = base, finiti = 0, errori = 0;
     setOttimizzando(true);
-    lavoratoriRef.current = Array.from({ length: quanti }, (_, i) => {
+    const lavoratori: Worker[] = Array.from({ length: quanti }, (_, i) => {
       const w = new LavoratoreProduzione();
       w.onmessage = (e: MessageEvent<{ tipo: "progresso" | "fine"; tentativi: Tentativo[] }>) => {
-        liste[i] = e.data.tentativi;
-        setTentativi(unisciTentativi([base, ...liste], req));
-        if (e.data.tipo === "fine" && ++finiti === quanti) fermaOttimizzatore();
+        if (e.data.tipo === "fine") { if (++finiti === quanti) fermaOttimizzatore(); return; }
+        const nuove = unisciTentativi([unite, e.data.tentativi], req);
+        // a parità restano quelle di prima: se sono le stesse non c'è niente da ridisegnare né da mandare
+        if (nuove.length === unite.length && nuove.every((t, j) => t === unite[j])) return;
+        unite = nuove;
+        setTentativi(unite);
+        for (const x of lavoratori) if (x !== w) x.postMessage(unite);
       };
       w.onerror = () => { errori++; if (++finiti === quanti) ricercaFallita(errori === quanti, base.length > 0); };
-      w.postMessage({ ...req, tempoMs: 1e12, partenze, posizioni: fissa ? posizioni : posizioni.filter((_, j) => j % quanti === i), seme: seme0 + i + 1 });
+      w.postMessage({ ...req, partenze: base, seme: seme0 + i + 1 });
       return w;
     });
+    lavoratoriRef.current = lavoratori;
   };
   /** Ottimizza: in pausa con la stessa richiesta riprende dalle soluzioni trovate, altrimenti
    *  parte da capo dalla mappa di adesso. */

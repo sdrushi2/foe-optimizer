@@ -129,8 +129,8 @@ function isCompressedKey(key: string): boolean {
  * Tetto alla dimensione DECOMPRESSA di un blob profilo.
  *
  * ⚠️ Difesa contro le "bombe di decompressione": i blob `foe_p_*` sono
- * gzip+base64 e possono arrivare da un file di import condiviso da terzi (vedi
- * mergeImportedProfiles). Il gzip raggiunge facilmente rapporti di 700:1 —
+ * gzip+base64 e possono arrivare da un file di backup ricevuto da altri (vedi
+ * ripristinaBackup in backup.ts). Il gzip raggiunge facilmente rapporti di 700:1 —
  * misurato: 253 KB nel file di import producevano 200 MB in memoria. Peggio, il
  * blob viene PERSISTITO: senza limite l'esplosione si ripeteva a ogni
  * caricamento successivo, rendendo l'app inutilizzabile finché l'utente non
@@ -216,7 +216,7 @@ export function writeStoredJson(key: string, value: unknown): boolean {
     // Non rilanciamo (il chiamante non sempre può gestirlo), ma logghiamo e
     // restituiamo false: tipicamente QuotaExceededError quando il localStorage
     // è pieno. I chiamanti che devono reagire a un salvataggio fallito (es.
-    // mergeImportedProfiles con failedKeys) controllano il valore di ritorno;
+    // salvaOErrore in App.tsx) controllano il valore di ritorno;
     // gli altri possono ignorarlo. Senza il log, un salvataggio fallito
     // sarebbe del tutto invisibile in debug.
     // Messaggio in inglese: diagnostica interna, non testo per l'utente.
