@@ -215,16 +215,15 @@ function righeDiplomazia(d: DatiDiplomazia): RigaSoluzione[] {
   const soloDipl = opt.soloDiplomazia.filter((id) => !opt.produttori.includes(id));
   const variazioni = (tt: TentativoDipl, ids: string[]) => ids.map((id) => ({ id, n: conta(tt.conti, id) - conta(ora, id) })).filter((x) => x.n);
   const tolti = (tt: TentativoDipl, id: string) => Math.max(0, conta(ora, id) - conta(tt.conti, id));
-  const lavori = (tt: TentativoDipl): Lavori => ({ ...tt.lavori, spostati: tt.lavori.spostati + d.scambiDi(tt) });
   const tempo = (tt: TentativoDipl) => (tt.attesa ?? 0) + (tt.ricostr ?? 0);
   const scelta = (tt: TentativoDipl) => d.sceltoDipl === chiaveTentativoDipl(tt);
   // la diplomazia in più della soglia non serve: non conta
-  const lista = senzaDoppioni(d.tentativiDipl, (tt) => [tt.attesa ?? 0, tt.ricostr ?? 0, totaleLavori(lavori(tt)), ...tipi.map((id) => tolti(tt, id))], (tt) => tt.conti, scelta);
+  const lista = senzaDoppioni(d.tentativiDipl, (tt) => [tt.attesa ?? 0, tt.ricostr ?? 0, totaleLavori(tt.lavori), ...tipi.map((id) => tolti(tt, id))], (tt) => tt.conti, scelta);
   // (05/12/2026, utente) ★ = Attesa + Ricostruzione più bassa, poi meno residenze grandi, meno manifatture e
   // meno lavori. (23/12/2026, utente) la ★ sempre in cima, poi per Attesa, Ricostruzione e Lavori
-  const criteri = (tt: TentativoDipl) => [tempo(tt), tt.pesantiTolti, tt.mediTolti, tolti(tt, "manif"), totaleLavori(lavori(tt))];
+  const criteri = (tt: TentativoDipl) => [tempo(tt), tt.pesantiTolti, tt.mediTolti, tolti(tt, "manif"), totaleLavori(tt.lavori)];
   const migliore = lista.reduce<TentativoDipl | null>((m, tt) => (!m || minore(criteri(tt), criteri(m)) ? tt : m), null);
-  const ordine = (tt: TentativoDipl) => [tt === migliore ? 0 : 1, tt.attesa ?? 0, tt.ricostr ?? 0, totaleLavori(lavori(tt)), tt.pesantiTolti, tt.mediTolti, tolti(tt, "manif")];
+  const ordine = (tt: TentativoDipl) => [tt === migliore ? 0 : 1, tt.attesa ?? 0, tt.ricostr ?? 0, totaleLavori(tt.lavori), tt.pesantiTolti, tt.mediTolti, tolti(tt, "manif")];
   const coloreAttesa = semaforo(lista.map((tt) => tt.attesa ?? 0)), coloreRicostr = semaforo(lista.map((tt) => tt.ricostr ?? 0));
   return lista.sort((x, y) => confronta(ordine(x), ordine(y))).map((tt) => ({
     chiave: chiaveTentativoDipl(tt),
@@ -236,8 +235,8 @@ function righeDiplomazia(d: DatiDiplomazia): RigaSoluzione[] {
     tempoTitolo: t("insColAttesaTitle", uiLang) as string,
     coloreTempo: coloreAttesa(tt.attesa ?? 0),
     ...(tt.ricostr ? { ricostruzione: { testo: durata(tt.ricostr), titolo: t("insRicostruzioneTitle", uiLang) as string, colore: coloreRicostr(tt.ricostr) } } : {}),
-    lavori: totaleLavori(lavori(tt)),
-    lavoriTitolo: dettaglioLavori(lavori(tt), uiLang),
+    lavori: totaleLavori(tt.lavori),
+    lavoriTitolo: dettaglioLavori(tt.lavori, uiLang),
     migliore: tt === migliore,
     miglioreTitolo: t("mughalDiplMigliore", uiLang) as string,
     scelta: scelta(tt),

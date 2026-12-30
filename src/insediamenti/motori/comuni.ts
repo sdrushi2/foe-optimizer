@@ -23,7 +23,7 @@ export function contaBit(x: number): number {
   return Math.imul((x + (x >>> 4)) & 0x0f0f0f0f, 0x01010101) >>> 24;
 }
 
-/** Colonne al massimo (in `produzione.ts` anche righe): una parola a 32 bit meno la cornice (il bit del segno resta libero). */
+/** Righe e colonne al massimo: una parola a 32 bit meno la cornice (il bit del segno resta libero). */
 export const MAX_COLONNE = 29;
 
 /** Ogni quanto (ms) al massimo si mandano i risultati parziali. */

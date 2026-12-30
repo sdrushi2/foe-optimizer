@@ -2,7 +2,7 @@
 
 ## Version 2.063 (30/12/2026)
 ### Update
-- Settlements: Optimize currency finds better solutions in less time
+- Settlements: Optimize currency and Optimize diplomacy find better solutions in less time
 
 ---
 

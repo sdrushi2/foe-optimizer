@@ -31,8 +31,10 @@ export interface PiazzamentoAssoluto { p: Placement; r: number; c: number }
  * posti su strada, anche al posto di uno staccato che sarebbe rimasto fermo (uno spostamento in più, `scambi`).
  * `lunghi`: tipi che non si costruiscono in pochi secondi. Se ne servono altri, i nuovi vanno nei posti su strada
  * (staccati non si costruiscono) e in quelli staccati si sposta chi c'è già.
+ * `salvaTutti` (30/12/2026, utente; Ottimizza diplomazia): chi produce si salva anche in un posto staccato: la
+ * produzione va in pausa ma non si perde. Lo conta così anche il motore.
  */
-export function confrontaDisposizioni(prima: PiazzamentoAssoluto[], dopo: PiazzamentoAssoluto[], fermiPrima: ReadonlySet<Placement>, fermiDopo: ReadonlySet<Placement>, lunghi: ReadonlySet<string>) {
+export function confrontaDisposizioni(prima: PiazzamentoAssoluto[], dopo: PiazzamentoAssoluto[], fermiPrima: ReadonlySet<Placement>, fermiDopo: ReadonlySet<Placement>, lunghi: ReadonlySet<string>, salvaTutti = false) {
   const statoPrima = new Map<Placement, StatoConfronto>();
   const statoDopo = new Map<Placement, StatoConfronto>();
   let scambi = 0;
@@ -70,7 +72,8 @@ export function confrontaDisposizioni(prima: PiazzamentoAssoluto[], dopo: Piazza
     sposta(produce, suStrada); sposta(produce, tutti); sposta(tutti, tutti);
     // 3. al posto di uno staccato che resterebbe fermo su strada: si demolisce lui
     for (const y of restano.filter(produce)) {
-      const i = uguali.findIndex((u) => !produce(u.y) && suStrada(u.x));
+      let i = uguali.findIndex((u) => !produce(u.y) && suStrada(u.x));
+      if (i < 0 && salvaTutti) i = uguali.findIndex((u) => !produce(u.y));
       if (i < 0) break;
       const [u] = uguali.splice(i, 1);
       scambi++;

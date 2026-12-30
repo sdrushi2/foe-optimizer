@@ -25,12 +25,14 @@ export interface DipendenzeConfronto {
   obstacles: Set<string>;
   costiValuta: Record<string, number>;
   expansions: Set<string>;
+  /** Soluzione di Ottimizza diplomazia: fra gli edifici uguali si demolisce sempre uno staccato, se c'è. */
+  salvaTutti: boolean;
   /** (23/12/2026, utente) Soluzione in due passi: cosa si costruisce subito, le case provvisorie (fra
    *  quelle) e il passo da mostrare: 1 = gioco → subito, 2 = subito → soluzione. */
   passi: { mostra: 1 | 2; subito: Placement[]; provvisorie: Set<Placement> } | null;
 }
 
-export function useConfronto({ cfg, hasImportedCity, disposizioneCambiata, editMode, buildUnlockedBlockSet, baseline, BASE_BLOCK_ROWS, BASE_BLOCK_COLS, placements, minUnlockedBlockRow, minUnlockedBlockCol, INITIAL_BUILDINGS, uiLang, obstacles, costiValuta, expansions, passi }: DipendenzeConfronto) {
+export function useConfronto({ cfg, hasImportedCity, disposizioneCambiata, editMode, buildUnlockedBlockSet, baseline, BASE_BLOCK_ROWS, BASE_BLOCK_COLS, placements, minUnlockedBlockRow, minUnlockedBlockCol, INITIAL_BUILDINGS, uiLang, obstacles, costiValuta, expansions, salvaTutti, passi }: DipendenzeConfronto) {
 
   // (26/11/2026, solo Mughal) Confronto fra l'insediamento nel gioco (baseline = ultimo import,
   // a sinistra, sola lettura) e la disposizione nuova del planner (a destra): freccia, riepilogo
@@ -56,7 +58,7 @@ export function useConfronto({ cfg, hasImportedCity, disposizioneCambiata, editM
     const { minR: bMinR, minC: bMinC, righe, colonne } = aGioco;
     const assolute = (l: Placement[], a: { minR: number; minC: number }) => l.map((p) => ({ p, r: p.row + a.minR * BLOCK_SIZE, c: p.col + a.minC * BLOCK_SIZE }));
     const fermiPrima = nonCollegati(pPrima, opt), fermiDopo = nonCollegati(pDopo, opt);
-    const { statoPrima, statoDopo } = confrontaDisposizioni(assolute(pPrima, aPrima), assolute(pDopo, aOra), fermiPrima, fermiDopo, new Set(INITIAL_BUILDINGS.filter((b) => (b.tempo ?? 0) >= SUBITO).map((b) => b.id)));
+    const { statoPrima, statoDopo } = confrontaDisposizioni(assolute(pPrima, aPrima), assolute(pDopo, aOra), fermiPrima, fermiDopo, new Set(INITIAL_BUILDINGS.filter((b) => (b.tempo ?? 0) >= SUBITO).map((b) => b.id)), salvaTutti);
     // riepilogo
     const conta = (l: Placement[]) => { const m = new Map<string, number>(); for (const p of l) m.set(p.buildingId, (m.get(p.buildingId) ?? 0) + 1); return m; };
     const cP = conta(pPrima), cD = conta(pDopo);
@@ -99,7 +101,7 @@ export function useConfronto({ cfg, hasImportedCity, disposizioneCambiata, editM
       statoDopo, riepilogo,
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [cfg, hasImportedCity, disposizioneCambiata, editMode, baseline, placements, obstacles, minUnlockedBlockRow, minUnlockedBlockCol, uiLang, costiValuta, expansions, passi]);
+  }, [cfg, hasImportedCity, disposizioneCambiata, editMode, baseline, placements, obstacles, minUnlockedBlockRow, minUnlockedBlockCol, uiLang, costiValuta, expansions, salvaTutti, passi]);
 
   return {
     confronto,

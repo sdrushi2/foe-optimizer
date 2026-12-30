@@ -309,7 +309,7 @@ const PlannerInsediamento = forwardRef<PlannerInsediamentoHandle, PlannerInsedia
   }, [placements]);
   const riquadro = riquadroSoluzioni({ applicaDiplomazia, applicaTentativo, applicaUltima, scambiDi, versioneDi, baseline, buildings, cfg, costiValuta, modoOtt, ottimizzando, partenzaDipl, partenzaOtt, puoContinuare, puoRiprendereDipl, saldoValuta, sceltoDipl, sogliaDipl, tentativi, tentativiDipl, tentativoScelto, uiLang, ultima });
   const rigaScelta = (mappaDellaRiga && riquadro?.righe.find((r) => r.scelta)) || null;
-  const { confronto } = useConfronto({ expansions, passi, cfg, hasImportedCity, disposizioneCambiata, editMode, buildUnlockedBlockSet, baseline, BASE_BLOCK_ROWS, BASE_BLOCK_COLS, placements, minUnlockedBlockRow, minUnlockedBlockCol, INITIAL_BUILDINGS, uiLang, obstacles, costiValuta });
+  const { confronto } = useConfronto({ expansions, salvaTutti: modoOtt === "diplomazia", passi, cfg, hasImportedCity, disposizioneCambiata, editMode, buildUnlockedBlockSet, baseline, BASE_BLOCK_ROWS, BASE_BLOCK_COLS, placements, minUnlockedBlockRow, minUnlockedBlockCol, INITIAL_BUILDINGS, uiLang, obstacles, costiValuta });
 
   useNastro({ annulla, reset, avviaOttimizzatore, fermaOttimizzatore, avviaDiplomazia, avviaUltima, cambiaSogliaDipl, cambiaSpostaAmbasciata, cambiaTogliOstacolo, togliOstacolo, conOstacoli, editMode, ottimizzando, modoOtt, sogliaDipl, totalDiplomazia, livelliSbloccati, ambasciataBloccata, ottimizzatoreUsato, puoContinuare, puoRiprendereDipl, hasChangesFromBaseline, hasImportedCity, candidateExpansionBlocks, removableExpansionKeys, uiLang, onNastro, cfg, soglieDipl, livelliDipl, buildings, tentativi, tentativiDipl, setEditMode, partenzaAperta, apriPartenza: () => setPartenzaAperta((v) => !v) });
 
