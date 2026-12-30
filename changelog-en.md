@@ -3,6 +3,8 @@
 ## Version 2.063 (30/12/2026)
 ### Update
 - Settlements: Optimize currency and Optimize diplomacy find better solutions in less time
+### Bug Fixes
+- GB report: fixed the unlock costs of the Shattered Horizon Siphon from level 101
 
 ---
 

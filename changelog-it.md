@@ -3,6 +3,8 @@
 ## Versione 2.063 (30/12/2026)
 ### Aggiornamenti
 - Insediamenti: Ottimizza valuta e Ottimizza diplomazia trovano soluzioni migliori e in meno tempo
+### Correzioni
+- Report GE: corretti i costi di sblocco del Sifone dell'Orizzonte Infranto dal livello 101
 
 ---
 

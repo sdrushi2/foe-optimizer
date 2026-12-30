@@ -46,7 +46,6 @@ const TESTI = {
     sbloccoT: "Per sbloccare ogni livello, prima di poterci mettere PF. Beni: quantità di OGNUNO dei beni richiesti",
     risorse: { set_rame: "Set di progetti Rame", set_oro: "Set di progetti Oro", monete: "Monete", materiali: "Materiali", medaglie: "Medaglie", beni: "Beni (ciascuno)" } as Record<string, string>,
     costiSblocco: "Quanto costa sbloccare", costoLivello: (r: string) => `${r} per sbloccare il livello`, nessunoQui: (a: number, b: number) => `Non serve fra i livelli ${a} e ${b}`,
-    fonteSblocchi: ["Costi di sblocco dal foglio pubblico ", "GB Update - PUBLIC", " (letto il ", ")."],
   },
   en: {
     eraIndietro: "age behind", ereIndietro: "ages behind", tuaEra: "your age",
@@ -69,7 +68,6 @@ const TESTI = {
     sbloccoT: "To unlock each level, before you can put FP in it. Goods: amount of EACH required good",
     risorse: { set_rame: "Copper blueprint sets", set_oro: "Gold blueprint sets", monete: "Coins", materiali: "Supplies", medaglie: "Medals", beni: "Goods (each)" } as Record<string, string>,
     costiSblocco: "Cost of unlocking", costoLivello: (r: string) => `${r} to unlock the level`, nessunoQui: (a: number, b: number) => `Not needed between levels ${a} and ${b}`,
-    fonteSblocchi: ["Unlock costs from the public sheet ", "GB Update - PUBLIC", " (read ", ")."],
   },
 };
 type Testi = typeof TESTI.it;
@@ -440,9 +438,6 @@ export default function PannelloReportGe({ id, nome, nomeEn, oro, era, w, h, imm
           {T.fonte[0]}<a href={`https://en.wiki.forgeofempires.com/index.php?title=${encodeURIComponent((nomeEn || nome).replace(/ /g, "_"))}`}
             target="_blank" rel="noopener noreferrer" className="text-amber-400 underline hover:text-amber-300">{T.fonte[1]}</a>
           {T.fonte[2]}{uiLang === "en" ? stato.data : stato.data.split("-").reverse().join("-")}{T.fonte[3]}
-          {sblocchi && <>{" "}{T.fonteSblocchi[0]}<a href={sblocchi.fonte ?? "https://docs.google.com/spreadsheets/d/1Y4nFA5R8MLuWI1ACUHK9AfpWOYAGN3M_1Q5kCdYKDmA"}
-            target="_blank" rel="noopener noreferrer" className="text-amber-400 underline hover:text-amber-300">{T.fonteSblocchi[1]}</a>
-            {T.fonteSblocchi[2]}{uiLang === "en" ? sblocchi.scaricato : sblocchi.scaricato.split("-").reverse().join("-")}{T.fonteSblocchi[3]}</>}
         </p>
       </>
     );

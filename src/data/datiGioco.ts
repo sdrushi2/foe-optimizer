@@ -111,24 +111,31 @@ export function caricaLivelliGe(id: string): Promise<LivelliGe | null> {
   return p;
 }
 
-/** Costi di SBLOCCO dei livelli dei GE (RECUPERO DATI/sblocchi_ge.py, dal foglio
- *  pubblico "GB Update - PUBLIC"): ge-livelli/_sblocchi.json ha solo le tabelle
- *  diverse (molti GE costano uguale) e, per ogni GE, l'indice della sua tabella.
- *  Riga i = livello i+1 (costo per sbloccare quel livello); colonne fra
- *  set_rame, set_oro, monete, materiali, medaglie, beni (beni = ognuno dei beni). */
-export interface SblocchiGe { scaricato: string; fonte?: string; colonne: string[]; righe: number[][] }
-let fileSblocchi: Promise<{ scaricato: string; fonte?: string; tabelle: { colonne: string[]; righe: number[][] }[]; edifici: Record<string, number> } | null> | null = null;
+/** Costi di SBLOCCO dei livelli di un GE (RECUPERO DATI/sblocchi_ge.py): riga i =
+ *  livello i+1 (costo per sbloccare quel livello); colonne fra set_rame, set_oro,
+ *  monete, materiali, medaglie, beni (beni = ognuno dei beni). */
+export interface SblocchiGe { colonne: string[]; righe: number[][] }
+/** ge-livelli/_costi_sblocco.json: solo le tabelle diverse (molti GE costano uguale) e,
+ *  per ogni GE, l'indice della sua. I costi sono a fasce: [101, 92, 46] = 92 al livello
+ *  101, poi 46 in più a livello fino alla fascia dopo; senza scatto restano uguali. */
+type FasciaSblocco = [dal: number, costo: number, scatto?: number];
+interface FileSblocchi { tabelle: { livelli: number; costi: Record<string, FasciaSblocco[]> }[]; edifici: Record<string, number> }
+let fileSblocchi: Promise<FileSblocchi | null> | null = null;
 /** Costi di sblocco di UN GE (scarica il file una volta sola); null se manca. */
 export function caricaSblocchiGe(id: string): Promise<SblocchiGe | null> {
   if (!fileSblocchi) {
-    const f = "ge-livelli/_sblocchi.json", h = manifestAvvio.file?.[f];
+    const f = "ge-livelli/_costi_sblocco.json", h = manifestAvvio.file?.[f];
     fileSblocchi = scarica(h ? `/data/${f}?v=${h}` : `/data/${f}`)
-      .then(r => r.json() as Promise<NonNullable<Awaited<typeof fileSblocchi>>>)
+      .then(r => r.json() as Promise<FileSblocchi>)
       .catch(() => { fileSblocchi = null; return null; });
   }
   return fileSblocchi.then(d => {
-    const t = d ? d.tabelle[d.edifici[id] ?? -1] : undefined;
-    return d && t ? { scaricato: d.scaricato, fonte: d.fonte, colonne: t.colonne, righe: t.righe } : null;
+    const t = d?.tabelle[d.edifici[id] ?? -1];
+    if (!t) return null;
+    const colonne = Object.keys(t.costi);
+    const costi = colonne.map(c => t.costi[c]!.flatMap(([dal, costo, scatto = 0], i, fasce) =>
+      Array.from({ length: (fasce[i + 1]?.[0] ?? t.livelli + 1) - dal }, (_, k) => costo + scatto * k)));
+    return { colonne, righe: Array.from({ length: t.livelli }, (_, l) => costi.map(c => c[l]!)) };
   });
 }
 

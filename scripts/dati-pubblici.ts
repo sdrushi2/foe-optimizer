@@ -67,18 +67,28 @@ function fileEre(dir: string): string[] {
 }
 
 /** Costi di sblocco dei livelli dei GE (RECUPERO DATI/sblocchi_ge.py): solo le
- *  tabelle diverse + id del GE -> indice della tabella (datiGioco.caricaSblocchiGe). */
-const FILE_SBLOCCHI_GE = `${DIR_GE_LIVELLI}/_sblocchi.json`;
+ *  tabelle diverse, con i costi a fasce [dal livello, costo, scatto a livello],
+ *  + id del GE -> indice della tabella (datiGioco.caricaSblocchiGe). */
+const FILE_SBLOCCHI_GE = `${DIR_GE_LIVELLI}/_costi_sblocco.json`;
 function controllaSblocchi(dir: string, errori: string[]): void {
   const f = FILE_SBLOCCHI_GE;
   try {
-    const o = JSON.parse(fs.readFileSync(path.join(dir, f), "utf-8")) as { tabelle?: { colonne?: unknown; righe?: unknown }[]; edifici?: Record<string, unknown> };
+    const o = JSON.parse(fs.readFileSync(path.join(dir, f), "utf-8")) as { tabelle?: { livelli?: unknown; costi?: Record<string, unknown> }[]; edifici?: Record<string, unknown> };
     if (!Array.isArray(o.tabelle) || !o.edifici || typeof o.edifici !== "object") { errori.push(`${f}: servono "tabelle" ed "edifici"`); return; }
     o.tabelle.forEach((t, k) => {
-      if (!Array.isArray(t.colonne) || !Array.isArray(t.righe) || !t.righe.length) { errori.push(`${f}: tabella ${k} senza "colonne" e "righe"`); return; }
-      const n = t.colonne.length;
-      const i = (t.righe as unknown[]).findIndex(r => !Array.isArray(r) || r.length !== n || r.some(v => typeof v !== "number"));
-      if (i >= 0) errori.push(`${f}: tabella ${k}, riga ${i + 1} non ha ${n} numeri`);
+      const livelli = t.livelli, costi = Object.entries(t.costi ?? {});
+      if (typeof livelli !== "number" || !costi.length) { errori.push(`${f}: tabella ${k} senza "livelli" e "costi"`); return; }
+      for (const [nome, fasce] of costi) {
+        // la prima fascia parte dal livello 1, le altre in ordine e non oltre l'ultimo livello
+        let prima = 0;
+        const giuste = Array.isArray(fasce) && fasce.length > 0 && (fasce as unknown[]).every(x => {
+          if (!Array.isArray(x) || x.length < 2 || x.length > 3 || !x.every(Number.isInteger)) return false;
+          const dal = x[0] as number, inOrdine = prima ? dal > prima && dal <= livelli : dal === 1;
+          prima = dal;
+          return inOrdine;
+        });
+        if (!giuste) errori.push(`${f}: tabella ${k}, "${nome}" non è un elenco di fasce [dal livello, costo, scatto] dal livello 1 al ${livelli}`);
+      }
     });
     for (const [id, k] of Object.entries(o.edifici)) {
       if (typeof k !== "number" || !o.tabelle[k]) errori.push(`${f}: ${id} punta a una tabella inesistente (${String(k)})`);
