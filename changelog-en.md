@@ -1,6 +1,8 @@
 # FoE Optimizer Changelog
 
 ## Version 2.063 (30/12/2026)
+### New
+- City: the Production panel has a new Quantum Incursions production box, with the buildings that give each item
 ### Update
 - Settlements: Optimize currency and Optimize diplomacy find better solutions in less time
 ### Bug Fixes

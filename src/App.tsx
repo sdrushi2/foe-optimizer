@@ -7403,22 +7403,24 @@ export default function App() {
           const freccia = (aperta: boolean | null) => aperta === null
             ? <span className="w-3 shrink-0" />
             : <ChevronRight size={12} strokeWidth={2.5} className={`shrink-0 text-slate-500 transition-transform duration-150 ${aperta ? "rotate-90 text-amber-400" : ""}`} />;
+          /** Colore di un totale: grigio se si legge "0" o "0%" (come "in inv."). */
+          const coloreTotale = (testo: string, colore: string) => /^0%?$/.test(testo) ? "text-slate-600" : colore;
           /** Righe del dettaglio sotto una riga aperta: `celle` colonne, valore nella colonna `colValore` (0 = la prima). */
-          const righeDettaglio = (k: string, elenco: VoceDett[], celle: number, colValore: number) => elenco.map(x => (
+          const righeDettaglio = (k: string, elenco: VoceDett[], celle: number, colValore: number, fmt: (v: number) => string = formatInt) => elenco.map(x => (
             <tr key={`${k}-${x.nome}-${x.spento ? "off" : "on"}`} className="border-b border-slate-800/30 bg-slate-900/40 text-[11px]"
-              title={x.spento ? t("prodDisconnectedTitle", uiLang, formatInt(x.v)) : undefined}>
+              title={x.spento ? t("prodDisconnectedTitle", uiLang, fmt(x.v)) : undefined}>
               <td className={`py-0.5 pl-8 pr-1 ${x.spento ? "text-red-400" : x.nonEdificio ? "text-sky-300" : "text-slate-400"}`}>
                 <span className="whitespace-nowrap">{x.nome}</span>
                 {x.copie > 1 && <span className={`ml-1 font-mono ${x.spento ? "text-red-400" : "text-emerald-400"}`}>×{x.copie}</span>}
                 {x.spento && <span className="ml-1 italic">{t("prodDisconnected", uiLang)}</span>}
               </td>
               {Array.from({ length: celle - 1 }, (_, i) => (
-                <td key={i} className={`py-0.5 px-1 text-right font-mono ${x.spento ? "text-red-400" : x.nonEdificio ? "text-sky-300" : "text-slate-300"}`}>{i + 1 === colValore ? (x.spento ? `(${formatInt(x.v)})` : formatInt(x.v)) : ""}</td>
+                <td key={i} className={`py-0.5 px-1 text-right font-mono ${x.spento ? "text-red-400" : x.nonEdificio ? "text-sky-300" : "text-slate-300"}`}>{i + 1 === colValore ? (x.spento ? `(${fmt(x.v)})` : fmt(x.v)) : ""}</td>
               ))}
             </tr>
           ));
-          const rigaGiornaliera = (key: string, icona: string, nome: string, valore: number, opz?: { evid?: boolean; ultima?: boolean; titolo?: string; dettaglio?: VoceDett[] }) => {
-            const apribile = !!opz?.dettaglio?.length, aperta = apribile && righeProdAperte.has(key);
+          const rigaGiornaliera = (key: string, icona: string, nome: string, valore: number, opz?: { evid?: boolean; ultima?: boolean; titolo?: string; dettaglio?: VoceDett[]; fmt?: (v: number) => string }) => {
+            const apribile = !!opz?.dettaglio?.length, aperta = apribile && righeProdAperte.has(key), fmt = opz?.fmt ?? formatInt;
             return (
               <Fragment key={key}>
                 <tr className={`${opz?.ultima ? "" : "border-b border-slate-800/50"} ${apribile ? "cursor-pointer hover:bg-slate-800/40" : ""} ${aperta ? "bg-slate-800/30" : ""}`}
@@ -7428,16 +7430,17 @@ export default function App() {
                     <TableHeaderIcon src={icona} alt={nome} className="!h-4 !w-4 object-contain" />
                     <span className={`whitespace-nowrap ${opz?.evid ? "font-bold text-slate-100" : "text-slate-300"}`}>{nome}</span>
                   </td>
-                  <td className={`py-1 px-1 text-right font-mono ${opz?.evid ? "font-bold text-amber-200" : "text-amber-300"}`}>{formatInt(valore)}</td>
+                  <td className={`py-1 px-1 text-right font-mono ${opz?.evid ? "font-bold" : ""} ${coloreTotale(fmt(valore), opz?.evid ? "text-amber-200" : "text-amber-300")}`}>{fmt(valore)}</td>
                 </tr>
-                {aperta && righeDettaglio(key, opz!.dettaglio!, 2, 1)}
+                {aperta && righeDettaglio(key, opz!.dettaglio!, 2, 1, fmt)}
               </Fragment>
             );
           };
 
           return (
             <>
-            {/* 2.011: due pannelli, frammenti e PF/beni (con i beni divisi per era); ogni riga si apre nel dettaglio per edificio */}
+            {/* 2.011: due pannelli, frammenti e PF/beni (con i beni divisi per era); ogni riga si apre nel dettaglio per edificio.
+                (30/12/2026, utente) a destra di PF/beni quello delle Incursioni */}
             <div className="border border-slate-800 bg-slate-950 p-2 text-xs w-max max-w-full overflow-x-auto">
               {titoloPannello(t("prodFragmentsPanel", uiLang))}
               <table className="w-full">
@@ -7464,11 +7467,11 @@ export default function App() {
                       <Fragment key={pt.key}>
                         <tr className={`border-b border-slate-800/50 ${apribile ? "cursor-pointer hover:bg-slate-800/40" : ""} ${aperta ? "bg-slate-800/30" : ""}`}
                           onClick={apribile ? () => apri(k) : undefined} title={pt.name}>
-                          <td className="py-1 px-1 flex items-center gap-1">{freccia(apribile ? aperta : null)}<span className="text-sm">{pt.icon}</span><span className="text-slate-300 whitespace-nowrap">{senzaFrammenti(pt.name)}</span></td>
+                          <td className="py-1 px-1 flex items-center gap-1">{freccia(apribile ? aperta : null)}<span className="shrink-0 text-sm">{pt.icon}</span><span className="text-slate-300 whitespace-nowrap">{senzaFrammenti(pt.name)}</span></td>
                           <td className={`py-1 px-1 text-right font-mono font-bold ${qty > 0 ? "text-emerald-300" : "text-slate-600"}`}>{formatInt(qty)}</td>
-                          <td className="py-1 px-1 text-right font-mono text-amber-300">{formatInt(totalFrPerDay)}</td>
-                          <td className="py-1 px-1 text-right font-mono text-emerald-300">{formatInt(kitsPerMonth)}</td>
-                          <td className="py-1 px-1 text-right font-mono text-blue-300">{formatInt(kitsPerYear)}</td>
+                          <td className={`py-1 px-1 text-right font-mono ${coloreTotale(formatInt(totalFrPerDay), "text-amber-300")}`}>{formatInt(totalFrPerDay)}</td>
+                          <td className={`py-1 px-1 text-right font-mono ${coloreTotale(formatInt(kitsPerMonth), "text-emerald-300")}`}>{formatInt(kitsPerMonth)}</td>
+                          <td className={`py-1 px-1 text-right font-mono ${coloreTotale(formatInt(kitsPerYear), "text-blue-300")}`}>{formatInt(kitsPerYear)}</td>
                         </tr>
                         {/* (frammenti al giorno di ogni edificio, nella colonna framm/g) */}
                         {aperta && righeDettaglio(k, dett, 5, 2)}
@@ -7504,6 +7507,32 @@ export default function App() {
                     titolo: `${t("prodGoodsCurrent", uiLang)}: ${formatInt(totalBeniBoosted)} · ${t("prodGoodsPrevious", uiLang)}: ${formatInt(totalBeniPBoosted)} · ${t("prodGoodsNext", uiLang)}: ${formatInt(totalBeniSBoosted)}`
                       + (beniAlleati > 0 ? ` · ${t("prodGoodsScienceAllies", uiLang)}: ${formatInt(beniAlleati)}` : "")
                       + (totalBeniB > 0 ? `\n${t("prodGoodsBoostTitle", uiLang, Math.round(totalBeniB * 100))}` : "") })}
+                </tbody>
+              </table>
+            </div>
+
+            {/* Incursioni: somma degli edifici collegati, nell'ordine delle colonne della tabella (GE, alleati e
+                Castello non ne danno: solo bonus militari). Non è giornaliera: monete, materiali, beni e truppe sono quelli iniziali */}
+            <div className="border border-slate-800 bg-slate-950 p-2 text-xs w-max min-w-[260px] max-w-full overflow-x-auto">
+              {titoloPannello(t("prodQiPanel", uiLang))}
+              <table className="w-full">
+                <thead>
+                  <tr className="text-slate-400 border-b border-slate-800">
+                    <th className="py-1 px-1 text-left">{t("prodColumnLabel", uiLang)}</th>
+                    <th className="py-1 px-1 text-right">{t("prodColTotal", uiLang)}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {([
+                    ["iqMon", iconIQMon, "diffIqCoins", "iqCoinsStart"], ["iqMonB", iconIQMonB, "diffIqCoinsBoost", "iqCoinsBoost"],
+                    ["iqMat", iconIQMat, "diffIqMaterials", "iqMaterialsStart"], ["iqMatB", iconIQMatB, "diffIqMaterialsBoost", "iqMaterialsBoost"],
+                    ["iqBeni", iconIQBeni, "diffIqGoods", "iqGoods"], ["iqTruppe", iconIQTruppe, "diffIqUnits", "iqUnits"],
+                    ["iqAzioni", iconIQAzioni, "diffIqActions", "iqActions"], ["iqCap", iconIQCap, "diffIqCapacity", "iqCap"],
+                  ] as const).map(([campo, icona, nome, titolo]) => rigaGiornaliera(`iq-${campo}`, icona,
+                    // (nel pannello delle Incursioni il nome senza "IQ" / "QI" davanti)
+                    t(nome, uiLang).replace(/^(IQ|QI) /, ""), cityBuildings.reduce((sum, b) => sum + exactBuildingSum(b, campo), 0),
+                    { titolo: t(titolo, uiLang), ultima: campo === "iqCap", dettaglio: perEdificio((b, q) => exactBuildingSum(b, campo, q)),
+                      ...(campo.endsWith("B") ? { fmt: (v: number) => `${formatInt(v * 100)}%` } : {}) }))}
                 </tbody>
               </table>
             </div>

@@ -1722,6 +1722,8 @@ const UI_STRINGS = {
   },
   prodFragmentsPanel: { it: "Produzione frammenti", en: "Fragment production" },
   prodFpGoodsPanel: { it: "Produzione Punti Forge e beni", en: "Forge Points and goods production" },
+  prodQiPanel: { it: "Produzione Incursioni", en: "Quantum Incursions production" },
+  prodColTotal: { it: "Totale", en: "Total" },
   prodGoodsTotal: { it: "Totale beni", en: "Total goods" },
   prodDisconnected: { it: "(scollegato)", en: "(disconnected)" },
   prodDisconnectedTitle: {

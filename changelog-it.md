@@ -1,6 +1,8 @@
 # Novità di FoE Optimizer
 
 ## Versione 2.063 (30/12/2026)
+### Novità
+- Città: nel pannello Produzione il nuovo riquadro Produzione Incursioni, con gli edifici che danno ogni voce
 ### Aggiornamenti
 - Insediamenti: Ottimizza valuta e Ottimizza diplomazia trovano soluzioni migliori e in meno tempo
 ### Correzioni
