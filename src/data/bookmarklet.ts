@@ -255,7 +255,9 @@ export interface CityMapEntry {
   bonus?: unknown;
   /** (GE) invested_forge_points = PF già nel livello in corso, di tutti i giocatori insieme;
    *  forge_points_for_level_up = PF del livello. */
-  state?: { current_product?: unknown; invested_forge_points?: unknown; forge_points_for_level_up?: unknown };
+  state?: { current_product?: unknown; invested_forge_points?: unknown; forge_points_for_level_up?: unknown;
+    /** (edifici a tempo) scadenza e fine della costruzione, in secondi */
+    decaysAt?: unknown; constructionFinishedAt?: unknown };
   [key: string]: unknown;
 }
 

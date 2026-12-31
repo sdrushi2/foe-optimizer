@@ -761,6 +761,9 @@ html, body { overflow-x: clip; }
   .badge-value-purple {
     @apply bg-violet-950 text-violet-400 border-violet-700;
   }
+  .badge-value-amber {
+    @apply bg-amber-950 text-amber-400 border-amber-800;
+  }
 
   /* ----------------------------------------------------------
      OVERLAY MODALE A SCHERMO INTERO

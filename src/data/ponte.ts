@@ -373,6 +373,12 @@ export function improntaInsediamento(d: unknown): { fazione: string; impronta: s
   return { fazione, impronta: improntaTesto(JSON.stringify([fazione, aree, edifici, r.rupees ?? null, r.doubloons ?? null, r.koban_coins ?? null, r.shells ?? null, r.copper_coins ?? null, sbloccati, ...(r.cocoa_beans === undefined ? [] : [r.cocoa_beans])])) };
 }
 
+/** Scadenza di un edificio a tempo per l'impronta: niente se non c'è, così le altre città non cambiano. */
+const scadenzaImpronta = (state: unknown): number[] => {
+  const v = (state as { decaysAt?: unknown } | null | undefined)?.decaysAt;
+  return typeof v === "number" && v > 0 ? [v] : [];
+};
+
 /** Impronta di una città dal ponte con SOLO quello che conta per il tool, per
  *  non reimportarla quando cambia altro (24/11/2026, utente: "Aggiornata" di
  *  continuo senza toccare nulla). FoE Helper avvisa anche per produzioni che
@@ -381,12 +387,14 @@ export function improntaInsediamento(d: unknown): { fazione: string; impronta: s
  *  avatar e diagnostica. Dentro: edifici (tipo, posizione, era/livello,
  *  livello massimo, collegamento), espansioni, inventario (oggetto e quantità),
  *  alleati (quale, livello, dove), livello del Castello. (26/12/2026) Fuori anche gli edifici
- *  della colonia, che FoE Helper mescola alla città e l'import scarta: la reimportavano. */
+ *  della colonia, che FoE Helper mescola alla città e l'import scarta: la reimportavano.
+ *  (31/12/2026) Di `state` entra solo la scadenza degli edifici a tempo, quando c'è. */
 export function improntaDati(d: unknown): string {
   const o = (d ?? {}) as Record<string, unknown>;
   const { dati } = soloCittaPrincipale({ CityMapData: (o.CityMapData ?? {}) as BookmarkletData["CityMapData"], UnlockedAreas: o.UnlockedAreas as BookmarkletData["UnlockedAreas"] });
   const edifici = (Object.values(dati.CityMapData) as unknown as Array<Record<string, unknown> | null>).filter(e => !!e)
-    .map(e => [e.id, e.cityentity_id, e.type, e.x ?? 0, e.y ?? 0, e.level ?? null, e.max_level ?? null, e.connected ?? null, e.decayedFromCityEntityId ?? null])
+    .map(e => [e.id, e.cityentity_id, e.type, e.x ?? 0, e.y ?? 0, e.level ?? null, e.max_level ?? null, e.connected ?? null, e.decayedFromCityEntityId ?? null,
+      ...scadenzaImpronta(e.state)])
     .sort((a, b) => Number(a[0]) - Number(b[0]));
   const inventario = (Array.isArray(o.inventory) ? o.inventory as Array<Record<string, unknown> | null> : []).filter(i => !!i)
     .map(i => [i.id, i.inStock ?? null]).sort((a, b) => Number(a[0]) - Number(b[0]));

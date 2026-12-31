@@ -1,3 +1,4 @@
+import type { Scadenza } from "../utils/scadenze";
 import type { Building } from "./buildings";
 import type { CityMapEntry, UnlockedArea } from "./bookmarklet";
 import type { CityMapBuilding, CityMapBounds } from "./cityMap";
@@ -38,6 +39,10 @@ export interface CityStore {
    *  Servono per sapere a che era sono le copie scollegate (pannello Produzione) e se un
    *  alleato è ospitato in un edificio scollegato. Assente nei profili importati prima. */
   istanzeScollegate?:      Array<[string, string, number]>;
+  /** (31/12/2026) Scadenza delle copie limitate / ascese: [chiave sulla mappa, entityId, data in
+   *  secondi, edificio a tempo di prima]. Data 0 = già scaduta e trasformata (vedi utils/scadenze.ts).
+   *  Assente nelle città importate prima e nelle copie senza data. */
+  scadenze?:               Scadenza[];
   /** entityId → numero di strade inutili collegate */
   cityEntityNeedlessCount: Array<[string, number]>;
   /** Dati per la mappa visuale della città */

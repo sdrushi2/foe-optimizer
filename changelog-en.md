@@ -3,6 +3,7 @@
 ## Version 2.064 (31/12/2026)
 ### New
 - Database, G.B.: new Era column, to sort Great Buildings by age
+- City: the ⏱ column shows the days left before limited and ascended buildings expire, with the Expiring filter
 ### Update
 - Extension 1.0.4: the menu starts in the browser's language
 

@@ -6,7 +6,7 @@
 //  `insediamenti.gruppi`). Disegno e compattazione: Ribbon.tsx.
 // ─────────────────────────────────────────────────────────────────────────────
 
-import { BookOpen, Calculator, Building, Building2, ChevronsUp, Clock4, Coins, Download, Eye, FileUp, Funnel, Info, Landmark, Map as MapIcon, Moon, Package, Scale, Search, Sigma, Smile, Sun, Upload, Users, UsersRound, Wand2, ZapOff, Route, Factory, Swords, TrendingUp, Atom, LifeBuoy, Archive, Bug, PackagePlus, ArrowBigUpDash, ChartColumn, Compass, EyeOff, PencilRuler, Lightbulb, Anchor, FlaskConical, UserCheck, Puzzle, SlidersHorizontal, UserRound, Eraser, Megaphone, type LucideIcon } from "lucide-react";
+import { AlarmClock, BookOpen, Calculator, Building, Building2, ChevronsUp, Clock4, Coins, Download, Eye, FileUp, Funnel, Info, Landmark, Map as MapIcon, Moon, Package, Scale, Search, Sigma, Smile, Sun, Upload, Users, UsersRound, Wand2, ZapOff, Route, Factory, Swords, TrendingUp, Atom, LifeBuoy, Archive, Bug, PackagePlus, ArrowBigUpDash, ChartColumn, Compass, EyeOff, PencilRuler, Lightbulb, Anchor, FlaskConical, UserCheck, Puzzle, SlidersHorizontal, UserRound, Eraser, Megaphone, type LucideIcon } from "lucide-react";
 import { allies_100, iconBuildings, allies_military, allies_science, allies_slot_full, allies_token, allies_train, iconAiuto, iconAutoAge, iconFel, iconFragment, iconFragmentFrom, iconGE, iconImm, iconInventario, iconIQ, iconIQProd, iconLimitati, iconNoRush, iconPop, iconProduzioni, iconRoad, iconSpedizioni, iconBeniOro, iconSword } from "../assets/icons";
 import { iconaInsediamento } from "../insediamenti/ui/icone";
 import type { IdInsediamento } from "../insediamenti/ids";
@@ -107,7 +107,7 @@ export interface ContestoNastri {
   pergamene: Interruttore & { n: number | null };
 }
 
-type VoceTri = "nonAcc" | "autoAge" | "limitati" | "iq" | "alleati" | "frammenti" | "daFrammenti" | "strada" | "aiuto" | "immagazzina" | "ge" | "pronti";
+type VoceTri = "nonAcc" | "autoAge" | "limitati" | "scadenza" | "iq" | "alleati" | "frammenti" | "daFrammenti" | "strada" | "aiuto" | "immagazzina" | "ge" | "pronti";
 
 interface Interruttore { attivo: boolean; cambia: () => void }
 
@@ -241,7 +241,7 @@ function gruppiScheda(scheda: Scheda, c: ContestoNastri): RibbonGroup[] {
   // "Nascondi / Mostra solo" (2.0): ogni voce gira su tre stati con un clic:
   // tutti → nascosti (rosso) → solo questi (verde) → tutti.
   // (icone del gioco, 24×24: vedi assets/icons.ts)
-  const tri3 = (v: keyof ContestoNastri["tri"]["stati"], icon: LucideIcon, etichetta: Parameters<typeof t>[0], img: string, spiega?: Parameters<typeof t>[0]): RibbonItem => {
+  const tri3 = (v: keyof ContestoNastri["tri"]["stati"], icon: LucideIcon, etichetta: Parameters<typeof t>[0], img?: string, spiega?: Parameters<typeof t>[0]): RibbonItem => {
     const stato = c.tri.stati[v];
     return {
       kind: "button", id: `tri-${v}`, icon, img, label: L(etichetta), onClick: () => c.tri.gira(v),
@@ -372,6 +372,7 @@ function gruppiScheda(scheda: Scheda, c: ContestoNastri): RibbonGroup[] {
           tasto("aggiornabili", k.statistiche.aggiornabili, ArrowBigUpDash, "r2Upgradable", "r2UpgradableTitle"),
         ]] },
         nascondiMostra([
+          tri3("scadenza", AlarmClock, "r2Expiring", undefined, "r2ExpiringTitle"),
           tri3("aiuto", LifeBuoy, "r2HideAid", iconAiuto),
           tri3("immagazzina", Archive, "r2HideStore", iconImm),
           tri3("ge", Landmark, "r2GreatBuildings", iconGE),

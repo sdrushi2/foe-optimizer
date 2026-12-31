@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, useRef, useDeferredValue, useCallback, memo, lazy, Suspense, Fragment, createContext, useContext, forwardRef, type ReactNode } from "react";
+import { useState, useEffect, useMemo, useRef, useDeferredValue, useCallback, memo, lazy, Suspense, Fragment, createContext, useContext, useSyncExternalStore, forwardRef, type ReactNode } from "react";
 import {
   RotateCcw,
   Check,
@@ -18,6 +18,7 @@ import { parseInventory, kitTier, type InventoryEntry, type SelectionKitEntry, t
 import { parseBuildingsCsv } from "./data/buildings";
 import { type CityMapBuilding, type CityMapBounds } from "./data/cityMap";
 import type { CityStore } from "./data/cityStore";
+import { cellaScadenza, conOra, inScadenza, iscriviMinuto, oraScadenze, prossimaScadenza, rimasto, scadenzaCopia, type Scadenza, type ScadenzeRiga } from "./utils/scadenze";
 import { CURRENT_BOOKMARKLET_VERSION, diagnosiClipboard, soloCittaPrincipale, validateBookmarkletData, readPayloadDiagnostics, sanitizeCastleLevel, sanitizePortraitUrl, sanitizeResources, type BookmarkletData, type CityEntityDefinition, type CityMapEntry, type UnlockedArea } from "./data/bookmarklet";
 import type {
   Profile} from "./utils/storage";
@@ -396,6 +397,27 @@ const getPropDisplay = (b: Building, lang: UiLang): string => {
   return "";
 };
 
+/** Riga della tabella → chiave delle sue scadenze: con una riga per era, solo le sue copie. */
+const chiaveScadenze = (b: ProcessedBuilding): string =>
+  b._eraCopia === undefined ? b.cityEntityId : `${b.cityEntityId}@${b.id.endsWith("+") ? "+" : b._eraCopia}`;
+const COLORE_SCADENZA: Record<string, string> = { rosso: "badge-value-red", giallo: "badge-value-amber", normale: "badge-value-purple" };
+type ScadenzaTooltip = { x: number; y: number; scad: ScadenzeRiga; id: string; copie: number };
+
+/** Tempo rimasto alla scadenza più vicina (scheda Città), niente se le copie sono tutte scadute. Segue da sola l'orologio: la riga non si ridisegna. */
+const CellaScadenza = memo(function CellaScadenza({ scad, id, copie, uiLang, setTooltip }: {
+  scad: ScadenzeRiga; id: string; copie: number; uiLang: UiLang; setTooltip: (v: ScadenzaTooltip | null) => void;
+}) {
+  const giorno = t("daySuffix", uiLang);
+  const cella = useSyncExternalStore(iscriviMinuto, () => cellaScadenza(scad.date, oraScadenze(), giorno));
+  if (!cella) return null;
+  const [colore, testo] = cella.split("|");
+  return (
+    <span className={`badge-value cursor-help ${COLORE_SCADENZA[colore]}`}
+      onMouseEnter={(e) => { const r = e.currentTarget.getBoundingClientRect(); setTooltip({ x: r.left, y: r.bottom, scad, id, copie }); }}
+      onMouseLeave={() => setTooltip(null)}>{testo}</span>
+  );
+});
+
 // Fallback STABILI per le prop-array di BuildingRow. Un `?? []` inline nel
 // call-site creerebbe un NUOVO array ad ogni render di App per ogni riga
 // senza dati (la maggioranza), rompendo la shallow-compare di memo()
@@ -590,6 +612,13 @@ function chainOffset(chain: UpgradeChain): number {
   CHAIN_OFFSET_CACHE.set(chain, maxOffset);
   return maxOffset;
 }
+
+/** Kit che danno (di nuovo) un edificio: quelli che ci arrivano dal livello prima (riascensione), i kit
+ *  di selezione che li contengono e quelli che offrono l'edificio stesso. */
+const kitPerRiavere = (id: string): string[] => {
+  const kit = (BLD_ALL_CHAINS.get(id) ?? []).filter(e => e.local_index > 0).map(e => e.kit_id);
+  return [...new Set([...kit, ...[...kit, id].flatMap(k => SELECTION_KITS_BY_UPGRADE.get(k) ?? [])])];
+};
 
 /** Primo edificio (livello 1) della catena di upgrade che contiene `id`,
  *  risalendo anche le catene concatenate (l'ultimo livello di una è il primo
@@ -948,9 +977,9 @@ const HASH_SCHEDA: Record<string, Scheda> = {
 };
 
 /** Voci a tre stati del gruppo "Nascondi / Mostra solo". */
-type VoceTri = "nonAcc" | "autoAge" | "limitati" | "iq" | "alleati" | "frammenti" | "daFrammenti" | "strada" | "aiuto" | "immagazzina" | "ge" | "pronti";
+type VoceTri = "nonAcc" | "autoAge" | "limitati" | "scadenza" | "iq" | "alleati" | "frammenti" | "daFrammenti" | "strada" | "aiuto" | "immagazzina" | "ge" | "pronti";
 type StatoTri = 0 | 1 | 2;
-const TRI_ZERO: Record<VoceTri, StatoTri> = { nonAcc: 0, autoAge: 0, limitati: 0, iq: 0, alleati: 0, frammenti: 0, daFrammenti: 0, strada: 0, aiuto: 0, immagazzina: 0, ge: 0, pronti: 0 };
+const TRI_ZERO: Record<VoceTri, StatoTri> = { nonAcc: 0, autoAge: 0, limitati: 0, scadenza: 0, iq: 0, alleati: 0, frammenti: 0, daFrammenti: 0, strada: 0, aiuto: 0, immagazzina: 0, ge: 0, pronti: 0 };
 /** true = riga da scartare: stato 1 scarta chi ha la caratteristica, stato 2 chi non ce l'ha. */
 const scartaTri = (stato: StatoTri, ha: boolean) => (stato === 1 ? ha : stato === 2 ? !ha : false);
 
@@ -1265,6 +1294,9 @@ interface BuildingRowProps {
   setFabTooltip: (v: { x: number; y: number; kitsUsed: string[]; sourceId?: string; sourceLv?: number; choices?: string[] } | null) => void;
   /** (13/11/2026) Riquadro "Si ottiene con i frammenti di" (DA_FRAMMENTI). */
   setDaFrammentiTooltip: (v: { x: number; y: number; id: string } | null) => void;
+  /** Scadenze delle copie della riga (solo Città); assente = la durata. */
+  scad: ScadenzeRiga | undefined;
+  setScadenzaTooltip: (v: ScadenzaTooltip | null) => void;
 }
 
 /** DISEGNO A RATE della tabella degli edifici (20/11/2026, v2.023; rivisto la sera
@@ -1377,6 +1409,7 @@ const BuildingRow = memo(function BuildingRow({
   instanceEraStats, fragmentsProduced,
   handleCityRowClick, getPropDisplay,
   setImagePopup, scheduleImagePopupClose, setUpgradeTooltip, setOutdatedTooltip, setFragmentTooltip, setFabTooltip, setDaFrammentiTooltip,
+  scad, setScadenzaTooltip,
 }: BuildingRowProps) {
   // icone della colonna ❔ (BONUS nel catalogo dei GE): 24 px nel catalogo dei GE, 16 px nelle altre tabelle (utente)
   const dimIcona = senzaLimitati ? "h-6 w-6" : "h-4 w-4";
@@ -1938,7 +1971,7 @@ const BuildingRow = memo(function BuildingRow({
       </td>
       {/* Colonna ⏱ (limitati / ascesi): 2.0, sempre visibile tranne nel catalogo dei GE. */}
       {!senzaLimitati && <td>
-        {(() => {
+        {scad ? <CellaScadenza scad={scad} id={b.cityEntityId} copie={importedCount} uiLang={uiLang} setTooltip={setScadenzaTooltip} /> : (() => {
           const propDisplay = getPropDisplay(b, uiLang);
           if (!propDisplay) return null;
           return (
@@ -2332,7 +2365,7 @@ function AllyRarityName({ id, rarity, lang }: { id: string; rarity: number; lang
 
 // ── Tipi di ordinamento (a livello modulo: usati anche da compareAllies) ──
 type SortKey =
-  | "name" | "size" | "road" | "pop" | "fel" | "eff" | "era_ge" | "ally_level"
+  | "name" | "size" | "road" | "pop" | "fel" | "eff" | "era_ge" | "scadenza" | "ally_level"
   | "gen_atk_a" | "gen_def_a" | "gen_atk_d" | "gen_def_d"
   | "gbg_atk_a" | "gbg_def_a" | "gbg_atk_d" | "gbg_def_d"
   | "sped_atk_a" | "sped_def_a" | "sped_atk_d" | "sped_def_d"
@@ -2457,6 +2490,7 @@ export default function App() {
     setCityEntityIds(reviveMap<number>(city?.cityEntityIds));
     setCityEntityDisconnected(reviveMap<number>(city?.cityEntityDisconnected));
     setIstanzeScollegate(Array.isArray(city?.istanzeScollegate) ? city.istanzeScollegate : null);
+    setScadenze(Array.isArray(city?.scadenze) ? city.scadenze : null);
     setCityEntityNeedlessCount(reviveMap<number>(city?.cityEntityNeedlessCount));
     setCityMapBuildings(Array.isArray(city?.cityMapBuildings) ? city.cityMapBuildings : []);
     setCityMapBounds(city?.cityMapBounds ?? null);
@@ -2616,6 +2650,11 @@ export default function App() {
     const v = getInitCity()?.istanzeScollegate;
     return Array.isArray(v) ? v : null;
   });
+  // Scadenze delle copie limitate / ascese; null = città importata prima del 31/12/2026
+  const [scadenze, setScadenze] = useState<Scadenza[] | null>(() => {
+    const v = getInitCity()?.scadenze;
+    return Array.isArray(v) ? v : null;
+  });
   const [cityEntityNeedlessCount, setCityEntityNeedlessCount] = useState<Map<string, number>>(() => reviveMap<number>(getInitCity()?.cityEntityNeedlessCount));
 
   const [cityMapBuildings, setCityMapBuildings] = useState<CityMapBuilding[]>(() => { const s = getInitCity(); return Array.isArray(s?.cityMapBuildings) ? s.cityMapBuildings : []; });
@@ -2773,6 +2812,7 @@ export default function App() {
   }, [cancelImagePopupClose]);
   const [outdatedTooltip, setOutdatedTooltip] = useState<{ x: number; y: number; minLevel: number; allLevels: number[]; currentEraId: number; oneUpKit: number; renovationKit: number; oneUpKitName?: string; renovationKitName?: string; isUpgradable: boolean; upgradableTargets: string[]; upgradableKits: Array<{ name: string; count: number }>; eraComparisons: Array<{ eraId: number; eraName: string; count: number; diffs: EraDiffEntry[]; goodsInvolved: boolean }> } | null>(null);
   const [declassableTooltip, setDeclassableTooltip] = useState<{ x: number; y: number; eraAge: string; diffs: EraDiffEntry[]; popSavings: number; oneDownKit: number; oneDownKitName?: string; reversionKit: number; reversionKitName?: string } | null>(null);
+  const [scadenzaTooltip, setScadenzaTooltip] = useState<ScadenzaTooltip | null>(null);
   const [daFrammentiTooltip, setDaFrammentiTooltip] = useState<{ x: number; y: number; id: string } | null>(null);
   const [fragmentTooltip, setFragmentTooltip] = useState<{ x: number; y: number; produced: Array<{ name: string; options?: string[]; producedAmount?: number; requiredAmount?: number }> } | null>(null);
   const [kitProducersTooltip, setKitProducersTooltip] = useState<{ x: number; y: number; producers: Array<{ id: string; name: string }> } | null>(null);
@@ -2964,6 +3004,7 @@ export default function App() {
       const unmatched = new Map<string, CityMapEntry>();
       const disconnected = new Map<string, number>();
       const istanzeScollegateImp: Array<[string, string, number]> = [];
+      const scadenzeImp: Scadenza[] = [];
       const needlessRoadKeys = new Set<string>();
       const needlessCountByEntity = new Map<string, number>();
 
@@ -3075,6 +3116,13 @@ export default function App() {
             else entityLevelsList.set(id, [lvl]);
           }
         }
+
+        // Edifici a tempo: la data di scadenza della copia (nei JSON ridotti le definizioni non hanno
+        // `limited`: vale la durata del catalogo)
+        const limitato = (cityEntities[id]?.components?.AllAge as { limited?: { config?: { expireTime?: unknown } } } | undefined)?.limited;
+        const giorniCsv = BUILDING_BY_ID.get(id)?.time ?? 0;
+        const scade = scadenzaCopia(entry, !!limitato || giorniCsv > 0, Number(limitato?.config?.expireTime) || giorniCsv * 86400);
+        if (scade) scadenzeImp.push(scade.da ? [key, id, scade.data, scade.da] : [key, id, scade.data]);
 
         const connectedLevel = Number(entry.connected ?? 0);
         const isMissingFromCsv = !CSV_ENTITY_IDS_SET.has(id);
@@ -3194,6 +3242,7 @@ export default function App() {
       if (mostra) setCityEntityIds(ids);
       if (mostra) setCityEntityDisconnected(disconnected);
       if (mostra) setIstanzeScollegate(istanzeScollegateImp);
+      if (mostra) setScadenze(scadenzeImp);
       if (mostra) setCityEntityNeedlessCount(needlessCountByEntity);
       if (mostra) setGreatBuildingsJson(gbs);
       if (mostra) setMatchedJson(matched);
@@ -3408,6 +3457,7 @@ export default function App() {
         cityEntityIds: Array.from(ids.entries()),
         cityEntityDisconnected: Array.from(disconnected.entries()),
         istanzeScollegate: istanzeScollegateImp,
+        ...(scadenzeImp.length ? { scadenze: scadenzeImp } : {}),
         cityEntityNeedlessCount: Array.from(needlessCountByEntity.entries()),
         cityMapBuildings: mapBuildings,
         cityMapBounds: nextCityMapBounds,
@@ -3997,7 +4047,8 @@ export default function App() {
           ...previous.slice(1),
         ];
       } else {
-        const previousOrder = existingIndex > -1 ? previous[existingIndex].order : "desc";
+        // (⏱: prima la scadenza più vicina)
+        const previousOrder = existingIndex > -1 ? previous[existingIndex].order : key === "scadenza" ? "asc" : "desc";
         const remaining = previous.filter((criterion) => criterion.key !== key);
         next = [{ key, order: previousOrder }, ...remaining];
       }
@@ -4169,6 +4220,7 @@ export default function App() {
       case "fel": return b.fel;
       case "eff": return b.currentEff;
       case "era_ge": return b._eraGe ?? -1; // senza era (Osservatorio, Oracolo, Tempio): prima delle altre
+      case "scadenza": return 0; // (vedi filteredBuildings: dipende dalle date della città)
       case "ally_level": return 0;
       case "gen_atk_a": return b.general[0] + moltOrd(b, "all", 0);
       case "gen_def_a": return b.general[1] + moltOrd(b, "all", 1);
@@ -5609,6 +5661,24 @@ export default function App() {
     });
     return m;
   }, [entityLevelsList, entityInstanceEraStats, eraStats, currentEra]);
+  /** Scadenze per riga della Città: per edificio e per edificio@era (vedi chiaveScadenze). Riferimenti
+   *  stabili: cambiano solo con la città, non con l'orologio. */
+  const scadenzeRighe = useMemo(() => {
+    const m = new Map<string, ScadenzeRiga>();
+    if (!scadenze?.length) return m;
+    const ere = new Map(cityMapBuildings.map(b => [b.mapEntityId, b.era ? AGE_BY_CODE.get(b.era)?.id : undefined]));
+    for (const [chiave, id, data, da] of scadenze) {
+      const era = ere.get(chiave);
+      for (const k of [id, `${id}@${copieCitta.get(id)?.some(c => c.era === era) ? era : "+"}`]) {
+        const r = m.get(k) ?? { date: [], da: [] };
+        r.date.push(data);
+        if (da && !r.da.includes(da)) r.da.push(da);
+        m.set(k, r);
+      }
+    }
+    m.forEach(r => r.date.sort((a, b) => a - b));
+    return m;
+  }, [scadenze, cityMapBuildings, copieCitta]);
   const ereCitta = useMemo(() => [...new Set([...copieCitta.values()].flatMap(c => c.map(x => x.era)))].sort((a, b) => a - b), [copieCitta]);
   /** (07/12/2026, utente) Copie collegate di un edificio della città divise per era, coi valori di
    *  quell'era: [valori, copie]. Le scollegate si tolgono dalla loro era (istanzeScollegate); con i
@@ -5888,6 +5958,13 @@ export default function App() {
     return conBonus(out);
   }, [filterSourceBuildings, activeTab, applyEraStats, gameNames, gameLang, uiLang, weights, bonusGeTabella, pctBonusGe, contributoGe, eraInventario, beniEraInventario, copieInventario, eraCitta, beniEraCitta, copieCitta, currentEraId, cityEntityIds]);
 
+  // Filtro "In scadenza": righe che lo sono adesso (una stringa: la tabella si rifà solo se cambiano)
+  const righeInScadenza = useSyncExternalStore(iscriviMinuto, () => {
+    if (activeTab !== "propria_citta" || !currentFilters.tri.scadenza) return "";
+    const ora = oraScadenze();
+    return [...scadenzeRighe].filter(([, r]) => inScadenza(r.date, ora)).map(([k]) => k).join("\n");
+  });
+
   const filteredBuildings = useMemo(() => {
     // Tipo di efficienza (10/11/2026): con beni / PF / beni di gilda la colonna EFF
     // (ordinamento, Eff min, export CSV) usa l'efficienza di produzione; il resto
@@ -5921,6 +5998,7 @@ export default function App() {
     const categorie = currentFilters.categorie;
     const hasEventFilter = !!(currentFilters.showEventFilter && currentEventFilter);
     const isAndMode = currentFilters.prodFilterMode === "AND";
+    const scadono = new Set(righeInScadenza.split("\n"));
 
     // Single-pass filter — avoids 4 intermediate arrays from chained .filter()
     const filtered: ProcessedBuilding[] = [];
@@ -5992,6 +6070,8 @@ export default function App() {
       // 4. Limited ascended filter
       if (scartaTri(tri.limitati, b.time > 0)) continue;
 
+      if (scartaTri(tri.scadenza, isPropriacitta && !b._isMergedInventory && scadono.has(chiaveScadenze(b)))) continue;
+
       // 5. Toggle filters (no array spread — direct property checks)
       const hasIQ = b.iq[0] !== 0 || b.iq[1] !== 0 || b.iq[2] !== 0 || b.iq[3] !== 0 || b.iqMonB !== 0 || b.iqMatB !== 0 || b.iqMon !== 0 || b.iqMat !== 0 || b.iqBeni !== 0 || b.iqTruppe !== 0 || b.iqAzioni !== 0 || b.iqCap !== 0;
       if (scartaTri(tri.iq, hasIQ)) continue;
@@ -6032,6 +6112,11 @@ export default function App() {
 
     // In-place sort — avoids the triple map()→sort()→map() pattern (2 extra array allocations)
     const isDecSort = isPropriacitta && !manualSortTabs.propria_citta;
+    const ora = oraScadenze();
+    const primaScadenza = (b: ProcessedBuilding) => {
+      const r = isPropriacitta && !b._isMergedInventory ? scadenzeRighe.get(chiaveScadenze(b)) : undefined;
+      return r && prossimaScadenza(r.date, ora);
+    };
     filtered.sort((a, b) => {
       if (isDecSort) {
         const rankDiff = Number(!!b.isInactive) - Number(!!a.isInactive);
@@ -6039,6 +6124,13 @@ export default function App() {
       }
       for (let i = 0; i < sortCriteria.length; i++) {
         const criterion = sortCriteria[i];
+        if (criterion.key === "scadenza") {
+          // senza data, scadute e righe di +Inventario in fondo, in tutti e due i versi
+          const da = primaScadenza(a), db = primaScadenza(b);
+          if (da === db) continue;
+          if (da === undefined || db === undefined) return da === undefined ? 1 : -1;
+          return criterion.order === "desc" ? db - da : da - db;
+        }
         const va = getSortValue(a, criterion.key);
         const vb = getSortValue(b, criterion.key);
         let cmp: number;
@@ -6053,7 +6145,7 @@ export default function App() {
     });
 
     return filtered;
-  }, [tipoEff, baseProdCitta, eraAdjustedSource, deferredSearch, sortCriteria, currentFilters, currentEventFilter, activeTab, cityEntityIds, manualSortTabs, showOnlyDeclassable, declassableBuildings, soloInvecchiabiliDb, statoPronti, soloInvecchiabiliInv, allySlotsPerBuilding, catalogo, tierGe, datiGe, gameLang, gameNames]);
+  }, [scadenzeRighe, righeInScadenza, tipoEff, baseProdCitta, eraAdjustedSource, deferredSearch, sortCriteria, currentFilters, currentEventFilter, activeTab, cityEntityIds, manualSortTabs, showOnlyDeclassable, declassableBuildings, soloInvecchiabiliDb, statoPronti, soloInvecchiabiliInv, allySlotsPerBuilding, catalogo, tierGe, datiGe, gameLang, gameNames]);
 
   // Disegno a rate della tabella: vedi RigheARate (fuori da App).
   // Export: si esportano le righe selezionate E visibili, il pulsante conta quelle
@@ -8692,7 +8784,8 @@ export default function App() {
                             repaint dello sfondo su Chrome (solo questo th, a caso). */}
                         <SortableHeader label={t("colBuilding", uiLang)} sortKey="name" onClick={() => handleSort("name")} active={sortBy === "name"} order={sortOrder} className="cell-name py-0.5 px-2 text-left" />
                         
-                        {!senzaLimitati && <th className="pt-1 pb-0 px-1 text-center w-[50px]" title={t("r2Limited", uiLang)}><TableHeaderIcon src={iconLimitati} alt={t("r2Limited", uiLang)} spostata={false} /></th>}
+                        {activeTab === "propria_citta" && <SortableHeader label={<TableHeaderIcon src={iconLimitati} alt={t("r2Limited", uiLang)} />} sortKey="scadenza" onClick={() => handleSort("scadenza")} active={sortBy === "scadenza"} order={sortOrder} className="pt-1 pb-0 px-1 text-center w-[50px]" title={t("scadColTitle", uiLang)} />}
+                        {!senzaLimitati && activeTab !== "propria_citta" && <th className="pt-1 pb-0 px-1 text-center w-[50px]" title={t("r2Limited", uiLang)}><TableHeaderIcon src={iconLimitati} alt={t("r2Limited", uiLang)} spostata={false} /></th>}
                         {senzaLimitati && <SortableHeader label={t("r2GrpDbEra", uiLang)} sortKey="era_ge" onClick={() => handleSort("era_ge")} active={sortBy === "era_ge"} order={sortOrder} className="py-0.5 px-0 text-center w-[46px]" />}
                         <th className={`py-0.5 px-1 text-center ${senzaLimitati ? "w-[56px]" : "w-[32px]"}`}>{senzaLimitati ? "BONUS" : "❔"}</th>
                         <SortableHeader label="Eff" sortKey="eff" onClick={() => handleSort("eff")} active={sortBy === "eff"} order={sortOrder} className="th-eff" />
@@ -8817,6 +8910,8 @@ export default function App() {
                           setOutdatedTooltip={setOutdatedTooltip}
                           setFragmentTooltip={setFragmentTooltip}
                           setDaFrammentiTooltip={setDaFrammentiTooltip}
+                          scad={activeTab === "propria_citta" && !b._isMergedInventory ? scadenzeRighe.get(chiaveScadenze(b)) : undefined}
+                          setScadenzaTooltip={setScadenzaTooltip}
                           setFabTooltip={setFabTooltip}
                         />
                       )} />
@@ -9529,6 +9624,49 @@ export default function App() {
                 </span>
               </div>
             </div>
+          </div>
+        );
+      })()}
+
+      {/* (31/12/2026) Città, colonna ⏱: una riga per scadenza, la durata e i kit per riaverlo */}
+      {scadenzaTooltip && (() => {
+        const { scad, id, copie, x, y } = scadenzaTooltip, ora = oraScadenze();
+        const lingua = uiLang === "it" ? "it-IT" : "en-GB";
+        const quando = (d: number) => new Date(d * 1000).toLocaleString(lingua, { day: "numeric", month: "long", year: "numeric", ...(conOra(d, ora) ? { hour: "2-digit", minute: "2-digit" } : {}) });
+        const righe = new Map<string, { data: string; resta: string; n: number }>();
+        for (const d of scad.date) {
+          const r = rimasto(d, ora), data = d ? quando(d) : "", resta = r ? t(r.unita === "g" ? "scadGiorni" : "scadOre", uiLang, r.n) : t("scadScaduto", uiLang);
+          const v = righe.get(data + resta);
+          if (v) v.n++; else righe.set(data + resta, { data, resta, n: 1 });
+        }
+        const scadute = scad.date.filter(d => d <= ora).length;
+        const aTempo = scad.da.length ? scad.da : [id];
+        const durate = [...new Set(aTempo.map(k => BUILDING_BY_ID.get(k)?.time ?? 0))].filter(n => n > 0);
+        const kit = tipoAttiva === "visitata" ? [] : [...new Set(aTempo.flatMap(kitPerRiavere))];
+        const miei = kit.map(k => ({ k, n: Math.floor(inventoryCsvLike.get(k)?.qty ?? 0) })).filter(v => v.n > 0);
+        const inAlto = y > window.innerHeight * 0.6;
+        return (
+          <div className="fixed-tooltip w-72 border border-violet-600/60 text-xs text-slate-200"
+            style={{ left: Math.max(8, Math.min(x, window.innerWidth - 300)), ...(inAlto ? { bottom: window.innerHeight - y + 24 } : { top: y + 6 }) }}>
+            <div className="mb-1.5 flex items-center gap-1 text-[11px] font-bold uppercase tracking-wide text-violet-300">
+              <img src={iconLimitati} alt="" className="icon-16" />
+              {t("scadTitolo", uiLang)}
+              {scadute > 0 && copie > scadute && <span className="ml-auto normal-case text-slate-300">{t("scadQuante", uiLang, scadute, copie)}</span>}
+            </div>
+            {[...righe.values()].map((r, k) => (
+              <div key={k} className="flex items-baseline gap-2 border-b border-slate-800/60 py-0.5">
+                {r.data && <span>{r.data}</span>}
+                <span className={r.data ? "ml-auto text-slate-400" : "text-slate-400"}>{r.resta}</span>
+                {r.n > 1 && <span className={`font-mono font-bold text-amber-300${r.data ? "" : " ml-auto"}`}>×{r.n}</span>}
+              </div>
+            ))}
+            {durate.length > 0 && <div className="mt-1.5 text-slate-300">{t("scadDurata", uiLang)} {durate.map(n => t("scadGiorni", uiLang, n)).join(" / ")}</div>}
+            {kit.length > 0 && (
+              <div className="mt-1.5 text-slate-300">
+                {t("scadKit", uiLang)} {miei.length ? null : <span className="text-slate-400">{t("scadKitNessuno", uiLang)}</span>}
+                {miei.map(v => <div key={v.k} className="ml-2 text-emerald-300">{kitName(v.k, uiLang)} <span className="font-mono font-bold">×{v.n}</span></div>)}
+              </div>
+            )}
           </div>
         );
       })()}
