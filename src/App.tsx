@@ -1949,7 +1949,7 @@ const BuildingRow = memo(function BuildingRow({
         })()}
       </td>}
       {/* Era del GE: solo nel catalogo dei Grandi Edifici (senzaLimitati). */}
-      {senzaLimitati && <td className="cell-num cell-white" title={b._eraGe === undefined ? t("geNoEra", uiLang) : AGES_BY_ID.get(b._eraGe)?.names[uiLang]}>{b._eraGe ?? "-"}</td>}
+      {senzaLimitati && <td className="cell-num cell-white" title={b._eraGe === undefined ? t(b.cityEntityId === "X_AllAge_EasterBonus4" ? "geNoEraBronzo" : "geNoEra", uiLang) : AGES_BY_ID.get(b._eraGe)?.names[uiLang]}>{b._eraGe ?? "-"}</td>}
       <td className="cell-icons">
         <div className="flex flex-row flex-nowrap items-center justify-center gap-0.5">
           {/* Un'icona per carattere di allyType (oggi sempre 0 o 1 carattere,
