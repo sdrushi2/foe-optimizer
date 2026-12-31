@@ -6658,7 +6658,7 @@ export default function App() {
   // Colonne delle Produzioni: "Somma beni" ne fonde tre in una
   const colonneProd = (senzaIq ? 18 : 26) - (sommaBeni ? 2 : 0);
   const tableMinWidth = useMemo(() => {
-    const base = (senzaLimitati ? 26 : 32 + 14) + 320 + /* nome: 320 (era 260, utente 06/11: GE troncati) */ (senzaLimitati ? 50 + 56 : 32) + 50 + 48 + 44; // (era 50, solo GE) checkbox+occhio+nome+❔ (BONUS da 56 nel catalogo dei GE: icone da 24 px)+eff+size+road
+    const base = (senzaLimitati ? 26 : 32 + 14) + 320 + /* nome: 320 (era 260, utente 06/11: GE troncati) */ (senzaLimitati ? 46 + 56 : 32) + 50 + 48 + 44; // (era 50, solo GE) checkbox+occhio+nome+❔ (BONUS da 56 nel catalogo dei GE: icone da 24 px)+eff+size+road
     const time = senzaLimitati ? 0 : 50; // colonna ⏱ (2.0; non nel catalogo dei GE)
     const pop = showPopColumn ? 66 : 0;
     const fel = showFelColumn ? 66 : 0;
@@ -6668,7 +6668,10 @@ export default function App() {
     // lungo come "15.555" che sbordava dal bordo destro faceva credere alla
     // tabella di dover scorrere, col nome bloccato a 260 px; le altre restano da 36)
     const prod = showProdColumns ? colonneProd * 36 + (senzaIq ? 20 : 0) : 0;
-    return base + time + pop + fel + milCols * 42 + iq + prod;
+    // (31/12/2026) catalogo dei GE: Spedizioni e Incursioni (solo valori come "+7%") da 36 px, per far
+    // posto alla colonna Era senza la barra orizzontale su uno schermo da 1920
+    const strette = senzaLimitati ? ((showSpedColumns && !showSigmaColumns ? 4 : 0) + 4) * 6 : 0;
+    return base + time + pop + fel + milCols * 42 + iq + prod - strette;
   }, [showSigmaColumns, showSpedColumns, showPopColumn, showFelColumn, showIqProdColumns, showProdColumns, colonneProd, senzaLimitati, senzaIq]);
 
   // Sticky solo quando serve DAVVERO lo scroll orizzontale (scrollWidth >
@@ -8547,7 +8550,7 @@ export default function App() {
                       <col className={senzaLimitati ? "w-[26px]" : "w-[14px]"} />
                       <col className={buildingTableNeedsScroll ? "w-[320px]" : "w-full min-w-[320px]"} />
                       {!senzaLimitati && <col className="w-[50px]" />}
-                      {senzaLimitati && <col className="w-[50px]" />}
+                      {senzaLimitati && <col className="w-[46px]" />}
                       <col className={senzaLimitati ? "w-[56px]" : "w-[32px]"} />
                       <col className="w-[50px]" />
                       <col className="w-[48px]" />
@@ -8557,9 +8560,9 @@ export default function App() {
                        {!showSigmaColumns && Array.from({ length: 4 }).map((_, i) => <col key={`gen-${i}`} className="w-[42px]" />)}
                        {!showSigmaColumns && Array.from({ length: 4 }).map((_, i) => <col key={`gbg-${i}`} className="w-[42px]" />)}
                        {showSigmaColumns && Array.from({ length: 4 }).map((_, i) => <col key={`sig-gc-${i}`} className="w-[42px]" />)}
-                       {!showSigmaColumns && showSpedColumns && Array.from({ length: 4 }).map((_, i) => <col key={`sped-${i}`} className="w-[42px]" />)}
+                       {!showSigmaColumns && showSpedColumns && Array.from({ length: 4 }).map((_, i) => <col key={`sped-${i}`} className={senzaLimitati ? "w-[36px]" : "w-[42px]"} />)}
                        {showSigmaColumns && showSpedColumns && Array.from({ length: 4 }).map((_, i) => <col key={`sig-gs-${i}`} className="w-[42px]" />)}
-                       {Array.from({ length: 4 }).map((_, i) => <col key={`iq-ad-${i}`} className="w-[42px]" />)}
+                       {Array.from({ length: 4 }).map((_, i) => <col key={`iq-ad-${i}`} className={senzaLimitati ? "w-[36px]" : "w-[42px]"} />)}
                        {!senzaIq && <>
                        {showIqProdColumns && Array.from({ length: 4 }).map((_, i) => <col key={`iq-mm-${i}`} className="w-[42px]" />)}
                        {Array.from({ length: 3 }).map((_, i) => <col key={`iq-extra-${i}`} className="w-[42px]" />)}
@@ -8690,7 +8693,7 @@ export default function App() {
                         <SortableHeader label={t("colBuilding", uiLang)} sortKey="name" onClick={() => handleSort("name")} active={sortBy === "name"} order={sortOrder} className="cell-name py-0.5 px-2 text-left" />
                         
                         {!senzaLimitati && <th className="pt-1 pb-0 px-1 text-center w-[50px]" title={t("r2Limited", uiLang)}><TableHeaderIcon src={iconLimitati} alt={t("r2Limited", uiLang)} spostata={false} /></th>}
-                        {senzaLimitati && <SortableHeader label={t("r2GrpDbEra", uiLang)} sortKey="era_ge" onClick={() => handleSort("era_ge")} active={sortBy === "era_ge"} order={sortOrder} className="py-0.5 px-0 text-center w-[50px]" />}
+                        {senzaLimitati && <SortableHeader label={t("r2GrpDbEra", uiLang)} sortKey="era_ge" onClick={() => handleSort("era_ge")} active={sortBy === "era_ge"} order={sortOrder} className="py-0.5 px-0 text-center w-[46px]" />}
                         <th className={`py-0.5 px-1 text-center ${senzaLimitati ? "w-[56px]" : "w-[32px]"}`}>{senzaLimitati ? "BONUS" : "❔"}</th>
                         <SortableHeader label="Eff" sortKey="eff" onClick={() => handleSort("eff")} active={sortBy === "eff"} order={sortOrder} className="th-eff" />
                         <SortableHeader label={<TableHeaderIcon src={iconSize} alt={t("colSize", uiLang)} />} sortKey="size" onClick={() => handleSort("size")} active={sortBy === "size"} order={sortOrder} className="pt-1 pb-0 px-1.5 text-center w-[48px] section-divider" title={t("colSize", uiLang)} />
