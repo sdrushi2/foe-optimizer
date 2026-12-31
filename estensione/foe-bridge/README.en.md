@@ -91,8 +91,9 @@ a few moments.
 
 Click the extension icon to open the menu: two groups of rows, like a table, always there
 (with a line of explanation when empty). **Your cities** (one row per world, the open ones
-first) and **Visited cities** (all worlds, most recent first). The menu is in Italian by
-default; the **IT | EN** switch in the header changes it (the choice is saved). The monitor
+first) and **Visited cities** (all worlds, most recent first). The menu follows the
+browser's language: Italian if the browser is in Italian, English otherwise. The **IT | EN**
+switch in the header changes it (the choice is saved). The monitor
 and the log stay in English.
 
 - **The row of a world**: your city's avatar (or the world's letter, β for Beta), the
@@ -232,13 +233,17 @@ definitions, worlds, switches, cities, log) to paste into a bug report.
 - `popup.html` / `popup.js` – the menu opened by the extension icon (Italian and English).
 - `monitor.html` / `monitor.js` – test page (in English).
 - `_locales/` – the extension description in Italian and English (`chrome://extensions`
-  shows it in the browser's language, in Italian for languages other than English).
+  shows it in the browser's language, in English for languages other than Italian).
 - `icons/` – the FoE Optimizer icon (16, 32, 48, 128 px).
-- `README.md` (Italian) / `README.en.md` (English) – this guide.
+- `README.md` (Italian) / `README.en.md` (English) – this guide (not in the store packages).
 - `istruzioni.txt` – short instructions for testers (Italian; not in the store packages).
 
 ## Versions
 
+- **1.0.4** – the menu starts in the browser's language (Italian or English) and the extension
+  description is in English for the other languages; the copies of the cities can no longer be
+  read by the scripts in the pages (Chrome and similar); if the browser closes the store of the
+  definitions, the extension opens it again by itself.
 - **1.0.3** – the city also updates for changes in the settlement and the Castle level; the
   stored settlement reaches the tool from a game just opened too, and one that is over goes at
   once; with Forge Hammer bought expansions arrive without reloading the game; a second tab of

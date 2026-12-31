@@ -9,8 +9,8 @@
 //   in the row); "Delete all" on the title row (with a confirmation there).
 // Links: FoE Optimizer (the tool tab used last, or the site) and the monitor.
 // The switches live in background.js (storage "sync"); the menu only shows them and is
-// redrawn when they change while it is open. Italian by default, English with the
-// IT | EN switch in the header.
+// redrawn when they change while it is open. In the language of the browser (Italian, or
+// English for all the others), changed with the IT | EN switch in the header.
 const $ = (id) => document.getElementById(id);
 const GAME = ["https://*.forgeofempires.com/game*"];
 const isToolUrl = (u) => {
@@ -20,7 +20,7 @@ const isToolUrl = (u) => {
 const TOOL_URL = "https://foe-optimizer.com/";
 const LETTERS = "ABCDEFGHJKLMNOPQRSTUVWXYZ";
 
-// ── Language: Italian by default, IT | EN switch in the header (saved) ───────
+// ── Language: the browser's (1.0.4; Italian or English), IT | EN switch in the header (saved) ──
 // Only the menu is translated; the monitor (debug) and the logs stay in English.
 const TEXT = {
   it: {
@@ -98,7 +98,8 @@ const TEXT = {
     outpostNoTip: "The extension has not stored a settlement of this city. The helpers read the settlement only when you open it in the game. If you have one, enter it once: the extension stores it and it reaches FoE Optimizer with the city. If you have none, ignore this line",
   },
 };
-let T = TEXT.it;
+const BROWSER_LANG = /^it\b/i.test(chrome.i18n.getUILanguage()) ? "it" : "en";
+let T = TEXT[BROWSER_LANG];
 
 /** "it6" → "F", "zz1" → "Beta" (same rule as FoE Optimizer). */
 function worldName(server) {
@@ -155,7 +156,7 @@ async function show() {
   const VERSION = chrome.runtime.getManifest().version;
   $("version").textContent = "v" + (chrome.runtime.getManifest().version_name || VERSION);
   const { worlds = {}, sync = {}, lang: saved } = await chrome.storage.local.get(["worlds", "sync", "lang"]);
-  setLang(saved === "en" ? "en" : "it");
+  setLang(saved === "it" || saved === "en" ? saved : BROWSER_LANG);
   const open = await chrome.tabs.query({ url: GAME });
   last = { worlds, sync, open, st: last && last.st, VERSION };
   draw(worlds, sync, open, last.st, VERSION);                         // at once with what is stored

@@ -3,6 +3,8 @@
 ## Version 2.064 (31/12/2026)
 ### New
 - Database, G.B.: new Era column, to sort Great Buildings by age
+### Update
+- Extension 1.0.4: the menu starts in the browser's language
 
 ---
 

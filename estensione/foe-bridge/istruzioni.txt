@@ -1,4 +1,4 @@
-FoE Optimizer Bridge - versione 1.0.3
+FoE Optimizer Bridge - versione 1.0.4
 ======================================
 
 Grazie per provarla!

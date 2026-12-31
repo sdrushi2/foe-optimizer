@@ -3,7 +3,7 @@
     py estensione/build.py
 
 - store: Chrome Web Store;  amo: addons.mozilla.org (Firefox).
-Hanno manifest.json nella radice dello zip, niente istruzioni.txt e niente localhost.
+Hanno manifest.json nella radice dello zip, niente istruzioni.txt, README e localhost.
 Il codice non viene trasformato: cambia solo il manifest.
 Prima di scrivere gli zip controlla che i file citati dal manifest ci siano e che nei
 manifest degli store non resti localhost; i file di sistema (.DS_Store, Thumbs.db,
@@ -23,7 +23,7 @@ SRC = os.path.join(QUI, "foe-bridge")
 OUT = os.path.join(QUI, "build")
 
 # file che non vanno mai in uno zip per gli store
-SOLO_SVILUPPO = {"istruzioni.txt"}
+SOLO_SVILUPPO = {"istruzioni.txt", "README.md", "README.en.md"}
 SPAZZATURA = {"thumbs.db", "desktop.ini"}
 
 

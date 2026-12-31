@@ -37,6 +37,9 @@ const PART = 8 * 1024 * 1024;
 const KEEP = 3;                  // stored definitions (most recent)
 const KEEP_USED = 6;             // (1.0.3) at most, with the older ones a remembered city still needs
 const GAME = ["https://*.forgeofempires.com/game*"];
+// (1.0.4) the stored copies are for the extension's own pages only, not for its scripts in the
+// game and in FoE Optimizer (they never read them; Firefox has no such setting)
+try { chrome.storage.local.setAccessLevel?.({ accessLevel: "TRUSTED_CONTEXTS" })?.catch?.(() => {}); } catch { /* not available */ }
 /** Connected pages: port → { kind: "tool" | "monitor" | "?", known, noDefinitions, only, visits, sending } */
 const ports = new Map();
 
@@ -46,7 +49,15 @@ function db() {
   dbP ||= new Promise((ok, ko) => {
     const r = indexedDB.open("foe-bridge", 1);
     r.onupgradeneeded = () => { r.result.createObjectStore("definitions", { keyPath: "signature" }); r.result.createObjectStore("index", { keyPath: "signature" }); };
-    r.onsuccess = () => ok(r.result);
+    r.onsuccess = () => {
+      const d = r.result;
+      // (1.0.4) closed by the browser (site data cleared, disk error): opened again at the next
+      // use. Before, no definitions were read or stored until the worker restarted
+      const gone = () => { dbP = null; storedSigs = null; };
+      d.onclose = gone;
+      d.onversionchange = () => { d.close(); gone(); };
+      ok(d);
+    };
     r.onerror = () => { dbP = null; ko(r.error); };
   });
   return dbP;

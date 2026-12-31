@@ -1,10 +1,10 @@
 {
   "manifest_version": 3,
   "name": "FoE Optimizer Bridge",
-  "version": "1.0.3",
+  "version": "1.0.4",
   "minimum_chrome_version": "116",
   "description": "__MSG_description__",
-  "default_locale": "it",
+  "default_locale": "en",
   "permissions": [
     "unlimitedStorage",
     "storage",

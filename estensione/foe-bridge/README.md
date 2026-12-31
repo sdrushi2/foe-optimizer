@@ -93,8 +93,8 @@ si ricollegano da sole, in pochi istanti.
 Clicca l'icona dell'estensione per aprire il menu: due gruppi di righe, come una tabella,
 sempre presenti (con una riga di spiegazione quando sono vuoti). **Le tue città** (una riga
 per mondo, prima quelli aperti) e **Città visitate** (tutti i mondi, dalla più recente).
-Il menu è in italiano; il selettore **IT | EN** nella testata lo cambia (la scelta resta
-salvata). Il monitor e il log restano in inglese.
+Il menu segue la lingua del browser: italiano se il browser è in italiano, inglese negli
+altri casi. Il selettore **IT | EN** nella testata lo cambia (la scelta resta salvata). Il monitor e il log restano in inglese.
 
 - **La riga di un mondo**: l'avatar della tua città (o la lettera del mondo, β per la Beta),
   il giocatore, il mondo, **LIVE**, l'interruttore della tua città e la ✕. L'helper e
@@ -237,13 +237,17 @@ definizioni salvate, mondi, interruttori, città, log) da incollare in una segna
   inglese).
 - `monitor.html` / `monitor.js` – pagina di prova (in inglese).
 - `_locales/` – la descrizione dell'estensione in italiano e inglese (in `chrome://extensions`
-  compare nella lingua del browser, in italiano per le lingue diverse dall'inglese).
+  compare nella lingua del browser, in inglese per le lingue diverse dall'italiano).
 - `icons/` – l'icona di FoE Optimizer (16, 32, 48, 128 px).
-- `README.md` (italiano) / `README.en.md` (inglese) – questa guida.
+- `README.md` (italiano) / `README.en.md` (inglese) – questa guida (non va negli store).
 - `istruzioni.txt` – istruzioni brevi per chi prova l'estensione (non va negli store).
 
 ## Versioni
 
+- **1.0.4** – il menu parte nella lingua del browser (italiano o inglese) e la descrizione
+  dell'estensione è in inglese per le altre lingue; le copie delle città non sono più leggibili
+  dagli script nelle pagine (Chrome e simili); se il browser chiude l'archivio delle
+  definizioni, l'estensione lo riapre da sola.
 - **1.0.3** – la città si aggiorna anche per le modifiche nell'insediamento e il livello del
   Castello; l'insediamento memorizzato arriva nel tool anche dal gioco appena aperto, e quello
   finito sparisce subito; con Forge Hammer le espansioni comprate arrivano senza ricaricare il

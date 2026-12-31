@@ -3,6 +3,8 @@
 ## Versione 2.064 (31/12/2026)
 ### Novità
 - Database, G.E.: nuova colonna Era, per ordinare i Grandi Edifici in base all'era
+### Aggiornamenti
+- Estensione 1.0.4: il menu parte nella lingua del browser
 
 ---
 

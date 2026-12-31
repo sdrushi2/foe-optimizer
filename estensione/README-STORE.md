@@ -16,8 +16,8 @@ restano:
 
 Il codice è lo stesso; cambia solo il manifest: niente `localhost`, e per Firefox la pagina
 di eventi (`background.scripts`) al posto del service worker, l'id gecko e le versioni
-minime (Firefox 140, Android 142). `istruzioni.txt`, i file nascosti e quelli di sistema
-restano fuori. La build si ferma con un messaggio se nel manifest di uno store resta
+minime (Firefox 140, Android 142). `istruzioni.txt`, i due README, i file nascosti e
+quelli di sistema restano fuori. La build si ferma con un messaggio se nel manifest di uno store resta
 `localhost`, se la versione non è valida o se manca un file citato dal manifest.
 
 Per provare l'estensione mentre la sviluppi non serve uno zip: in Chrome
