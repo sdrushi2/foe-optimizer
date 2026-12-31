@@ -990,6 +990,8 @@ function ereDeiBeni(copie: Map<string, CopiaEra[]>): number[] {
 type ProcessedBuilding = Building & {
   currentEff: number;
   searchName: string;
+  /** Catalogo › Grandi Edifici: era del GE (id di ages.csv); assente = GE senza era. */
+  _eraGe?: number;
   /** Opzioni › Bonus GE (Città/Inventario): % dei moltiplicativi dei GE già
    *  applicate ai valori militari, per colonna (0 = valore invariato). */
   _bonusGe?: { gen: number[]; gbg: number[]; sped: number[]; iq: number[] };
@@ -1946,6 +1948,8 @@ const BuildingRow = memo(function BuildingRow({
           );
         })()}
       </td>}
+      {/* Era del GE: solo nel catalogo dei Grandi Edifici (senzaLimitati). */}
+      {senzaLimitati && <td className="cell-num cell-white" title={b._eraGe === undefined ? t("geNoEra", uiLang) : AGES_BY_ID.get(b._eraGe)?.names[uiLang]}>{b._eraGe ?? "-"}</td>}
       <td className="cell-icons">
         <div className="flex flex-row flex-nowrap items-center justify-center gap-0.5">
           {/* Un'icona per carattere di allyType (oggi sempre 0 o 1 carattere,
@@ -2328,7 +2332,7 @@ function AllyRarityName({ id, rarity, lang }: { id: string; rarity: number; lang
 
 // ── Tipi di ordinamento (a livello modulo: usati anche da compareAllies) ──
 type SortKey =
-  | "name" | "size" | "road" | "pop" | "fel" | "eff" | "ally_level"
+  | "name" | "size" | "road" | "pop" | "fel" | "eff" | "era_ge" | "ally_level"
   | "gen_atk_a" | "gen_def_a" | "gen_atk_d" | "gen_def_d"
   | "gbg_atk_a" | "gbg_def_a" | "gbg_atk_d" | "gbg_def_d"
   | "sped_atk_a" | "sped_def_a" | "sped_atk_d" | "sped_def_d"
@@ -4164,6 +4168,7 @@ export default function App() {
       case "pop": return b.pop;
       case "fel": return b.fel;
       case "eff": return b.currentEff;
+      case "era_ge": return b._eraGe ?? -1; // senza era (Osservatorio, Oracolo, Tempio): prima delle altre
       case "ally_level": return 0;
       case "gen_atk_a": return b.general[0] + moltOrd(b, "all", 0);
       case "gen_def_a": return b.general[1] + moltOrd(b, "all", 1);
@@ -5197,7 +5202,8 @@ export default function App() {
       const { livello: _l, tier, ...stat } = s;
       const gb: Building = { ...b, ...stat, gbTier: tier,
         ...(stat.gbMoltiplicativi.length ? {} : { gbMoltiplicativi: undefined }), ...(stat.gbAltri.length ? {} : { gbAltri: undefined }) };
-      return { ...gb, currentEff: calculateEfficiency(gb, weights), searchName: buildingSearchNames.get(b.cityEntityId) ?? "" };
+      return { ...gb, currentEff: calculateEfficiency(gb, weights), searchName: buildingSearchNames.get(b.cityEntityId) ?? "",
+        _eraGe: AGE_BY_CODE.get(datiGe.edifici[b.cityEntityId]!.era)?.id };
     });
   }, [datiGe, livelloGe, uiLang, weights, buildingSearchNames]);
 
@@ -6652,7 +6658,7 @@ export default function App() {
   // Colonne delle Produzioni: "Somma beni" ne fonde tre in una
   const colonneProd = (senzaIq ? 18 : 26) - (sommaBeni ? 2 : 0);
   const tableMinWidth = useMemo(() => {
-    const base = (senzaLimitati ? 26 : 32 + 14) + 320 + /* nome: 320 (era 260, utente 06/11: GE troncati) */ (senzaLimitati ? 56 : 32) + 50 + 48 + 44; // checkbox+occhio+nome+❔ (BONUS da 56 nel catalogo dei GE: icone da 24 px)+eff+size+road
+    const base = (senzaLimitati ? 26 : 32 + 14) + 320 + /* nome: 320 (era 260, utente 06/11: GE troncati) */ (senzaLimitati ? 50 + 56 : 32) + 50 + 48 + 44; // (era 50, solo GE) checkbox+occhio+nome+❔ (BONUS da 56 nel catalogo dei GE: icone da 24 px)+eff+size+road
     const time = senzaLimitati ? 0 : 50; // colonna ⏱ (2.0; non nel catalogo dei GE)
     const pop = showPopColumn ? 66 : 0;
     const fel = showFelColumn ? 66 : 0;
@@ -8541,6 +8547,7 @@ export default function App() {
                       <col className={senzaLimitati ? "w-[26px]" : "w-[14px]"} />
                       <col className={buildingTableNeedsScroll ? "w-[320px]" : "w-full min-w-[320px]"} />
                       {!senzaLimitati && <col className="w-[50px]" />}
+                      {senzaLimitati && <col className="w-[50px]" />}
                       <col className={senzaLimitati ? "w-[56px]" : "w-[32px]"} />
                       <col className="w-[50px]" />
                       <col className="w-[48px]" />
@@ -8571,7 +8578,7 @@ export default function App() {
                         <th className="th-name-summary py-2 px-2 text-center font-normal text-xs text-slate-400 italic truncate">
                           {t("buildingsVisualizedCount", uiLang)}: <span className="font-bold text-slate-300">{copieTabella ? copieTabella.visibili : filteredBuildings.length}</span>/<span className="text-slate-400">{copieTabella ? copieTabella.totali : catalogo === "ge" ? processedGeCatalogo.length : activeTab === "database" ? processedBuildingsDb.length : processedBuildings.length}</span>
                         </th>
-                        <th className="py-2 px-0" colSpan={(senzaLimitati ? 4 : 5) + (showPopColumn ? 1 : 0) + (showFelColumn ? 1 : 0)}>
+                        <th className="py-2 px-0" colSpan={5 + (showPopColumn ? 1 : 0) + (showFelColumn ? 1 : 0)}>
                           <div className="flex items-center justify-center gap-1 text-[10px] font-bold text-slate-400 uppercase tracking-wider whitespace-nowrap">
                             {/* 2.0: l'efficienza minima è nel nastro (Filtri). (10/11/2026) Tipo di efficienza della colonna EFF;
                                 cambiandolo si azzera Eff min in tutte le schede (i valori non sono confrontabili). */}
@@ -8683,6 +8690,7 @@ export default function App() {
                         <SortableHeader label={t("colBuilding", uiLang)} sortKey="name" onClick={() => handleSort("name")} active={sortBy === "name"} order={sortOrder} className="cell-name py-0.5 px-2 text-left" />
                         
                         {!senzaLimitati && <th className="pt-1 pb-0 px-1 text-center w-[50px]" title={t("r2Limited", uiLang)}><TableHeaderIcon src={iconLimitati} alt={t("r2Limited", uiLang)} spostata={false} /></th>}
+                        {senzaLimitati && <SortableHeader label={t("r2GrpDbEra", uiLang)} sortKey="era_ge" onClick={() => handleSort("era_ge")} active={sortBy === "era_ge"} order={sortOrder} className="py-0.5 px-0 text-center w-[50px]" />}
                         <th className={`py-0.5 px-1 text-center ${senzaLimitati ? "w-[56px]" : "w-[32px]"}`}>{senzaLimitati ? "BONUS" : "❔"}</th>
                         <SortableHeader label="Eff" sortKey="eff" onClick={() => handleSort("eff")} active={sortBy === "eff"} order={sortOrder} className="th-eff" />
                         <SortableHeader label={<TableHeaderIcon src={iconSize} alt={t("colSize", uiLang)} />} sortKey="size" onClick={() => handleSort("size")} active={sortBy === "size"} order={sortOrder} className="pt-1 pb-0 px-1.5 text-center w-[48px] section-divider" title={t("colSize", uiLang)} />
@@ -8843,7 +8851,7 @@ export default function App() {
                           : t("noBuildingsFound", uiLang);
                         return (
                           <tr>
-                            <td colSpan={28 - (senzaLimitati ? 1 : 0) - (showSigmaColumns ? 4 : 0) - (showIqProdColumns ? 0 : 4) - (senzaIq ? (showIqProdColumns ? 8 : 4) : 0) - (senzaLimitati ? 1 : 0) + (showPopColumn ? 1 : 0) + (showFelColumn ? 1 : 0) + (showSpedColumns ? 4 : 0) + (showProdColumns ? (senzaIq ? 18 : 26) - (sommaBeni ? 2 : 0) : 0)} className="text-center py-12 text-slate-400 font-semibold">
+                            <td colSpan={28 - (showSigmaColumns ? 4 : 0) - (showIqProdColumns ? 0 : 4) - (senzaIq ? (showIqProdColumns ? 8 : 4) : 0) - (senzaLimitati ? 1 : 0) + (showPopColumn ? 1 : 0) + (showFelColumn ? 1 : 0) + (showSpedColumns ? 4 : 0) + (showProdColumns ? (senzaIq ? 18 : 26) - (sommaBeni ? 2 : 0) : 0)} className="text-center py-12 text-slate-400 font-semibold">
                               <div className="flex flex-wrap items-center justify-center gap-x-1.5 gap-y-1">
                                 <span>{emptyMessagePrefix}</span>
                                 {/* SOLO riferimento visivo al pulsante reale della toolbar

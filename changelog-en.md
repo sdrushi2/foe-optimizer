@@ -1,5 +1,11 @@
 # FoE Optimizer Changelog
 
+## Version 2.064 (31/12/2026)
+### New
+- Database, G.B.: new Era column, to sort Great Buildings by age
+
+---
+
 ## Version 2.063 (30/12/2026)
 ### New
 - City: the Production panel has a new Quantum Incursions production box, with the buildings that give each item

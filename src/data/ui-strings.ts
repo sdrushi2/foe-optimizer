@@ -229,6 +229,7 @@ const UI_STRINGS = {
   r2GreatBuildingsCatShort: { it: "G.E.", en: "G.B." },
   r2GrpGeLevel: { it: "Livello", en: "Level" },
   r2GrpDbEra: { it: "Era", en: "Era" },
+  geNoEra: { it: "Nessuna era", en: "No era" },
   r2GrpDbEraSearch: { it: "Era e ricerca", en: "Era and search" },
   r2DbEraHelp: {
     it: "Valori del Database a quell'era: produzioni, valori militari, popolazione ed efficienza. Di base l'era più recente; le altre si scaricano quando le scegli.",
