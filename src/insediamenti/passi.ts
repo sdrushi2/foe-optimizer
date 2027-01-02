@@ -10,6 +10,7 @@
  * tempo; una volta finito, la casa dà popolazione anche staccata. Le case lunghe nuove che nella soluzione sono
  * staccate stanno quindi su strada nel primo passo e si spostano nel secondo. Quelle da pochi secondi non contano:
  * si costruiscono su una strada e si spostano subito.
+ * (02/01/2027, utente) Le case provvisorie stanno su strada, quando si può: mentre si aspetta producono.
  * Modulo puro (nessun React).
  */
 import { mulberry32 } from "./motori/comuni";
@@ -24,8 +25,11 @@ const PROVE_SU_STRADA = 6;
 /** Ordini a caso provati per demolire meno possibile. */
 const ORDINI_A_CASO = 3;
 
-/** `strada`: per funzionare deve toccare una strada collegata; `valuta`: produce valuta. */
-export interface TipoPasso { id: string; w: number; h: number; pop: number; tempo: number; strada: boolean; valuta: boolean }
+/** Disposizioni provate per attaccare alle strade le case provvisorie. */
+const PROVE_PROVVISORIE = 24;
+
+/** `strada`: per funzionare deve toccare una strada collegata; `valuta`: quanta valuta produce all'ora. */
+export interface TipoPasso { id: string; w: number; h: number; pop: number; tempo: number; strada: boolean; valuta: number }
 export interface PezzoPasso { id: string; row: number; col: number; w: number; h: number }
 
 export interface Passi {
@@ -244,6 +248,50 @@ export function calcolaPassi(prima: ReadonlyArray<{ id: string; row: number; col
     combina(0, []);
     return scelto;
   };
+  /**
+   * (02/01/2027, utente) Le stesse case provvisorie, ma attaccate alla rete del primo passo quando c'è posto: mentre si
+   * aspettano le case nuove non perdono la produzione. Conta la valuta all'ora, poi meno spostamenti. Il resto del
+   * passo non cambia; se non si riesce restano dove sono.
+   */
+  const attacca = (pezzi: readonly PezzoPasso[], provvisorie: PezzoPasso[]): PezzoPasso[] => {
+    if (!amb || !idStrada) return provvisorie;
+    const vie = new Set(pezzi.filter((p) => p.id === idStrada).map((p) => p.row * colonne + p.col)), su = new Set<number>(), coda = intorno(amb);
+    while (coda.length) { const k = coda.pop()!; if (!vie.has(k) || su.has(k)) continue; su.add(k); coda.push(...intorno({ id: idStrada, row: Math.floor(k / colonne), col: k % colonne, w: 1, h: 1 })); }
+    const resa = (p: PezzoPasso) => tipi.get(p.id)!.valuta, tocca = (p: PezzoPasso) => !tipi.get(p.id)!.strada || intorno(p).some((k) => su.has(k));
+    const valore = (l: readonly PezzoPasso[]) => l.reduce((n, p) => n + (tocca(p) ? resa(p) : 0), 0), mosse = (l: readonly PezzoPasso[]) => l.filter((p) => !qui.has(`${p.id}:${p.row}:${p.col}`)).length;
+    const massimo = provvisorie.reduce((n, p) => n + resa(p), 0), caso = mulberry32(2);
+    const vuota = new Uint8Array(righe * colonne);
+    for (let r = 0; r < righe; r++) for (let c = 0; c < colonne; c++) vuota[r * colonne + c] = libera(r, c) ? 0 : 1;
+    for (const p of pezzi) segna(vuota, p, 1);
+    const ci = (g: Uint8Array, p: PezzoPasso) => { for (let i = 0; i < p.h; i++) for (let j = 0; j < p.w; j++) if (g[(p.row + i) * colonne + p.col + j]) return false; return true; };
+    /** Il posto più chiuso per `p` (con un po' di caso); `strada`: solo fra quelli attaccati. */
+    const posto = (g: Uint8Array, p: PezzoPasso, strada: boolean, disordine: number) => {
+      let scelta: PezzoPasso | null = null, voto = -Infinity;
+      for (let row = 0; row + p.h <= righe; row++) for (let col = 0; col + p.w <= colonne; col++) {
+        const q = { ...p, row, col };
+        if (!ci(g, q) || (strada && !tocca(q))) continue;
+        const v = intorno(q).reduce((n, k) => n + (g[k] ? 1 : 0), 2 * (p.w + p.h) - intorno(q).length) + caso() * disordine;
+        if (v > voto) { voto = v; scelta = q; }
+      }
+      return scelta;
+    };
+    let migliore = provvisorie, resaMigliore = valore(provvisorie), mosseMigliori = mosse(provvisorie);
+    for (let giro = 0; giro < PROVE_PROVVISORIE && resaMigliore < massimo; giro++) {
+      const g = vuota.slice(), messe: PezzoPasso[] = [], staccate: PezzoPasso[] = [];
+      const metti = (p: PezzoPasso) => { segna(g, p, 1); messe.push(p); };
+      // primo giro: si muovono solo le staccate, una alla volta; poi tutte, tranne chi c'è già e produce
+      const ferme = new Set(provvisorie.filter((p) => tocca(p) && (!giro || qui.has(`${p.id}:${p.row}:${p.col}`))));
+      for (const p of ferme) metti(p);
+      const altre = provvisorie.filter((p) => !ferme.has(p)).map((p) => ({ p, k: resa(p) * (giro ? 0.3 + caso() : 1) })).sort((a, b) => b.k - a.k).map(({ p }) => p);
+      for (const p of altre) { const q = resa(p) > 0 ? posto(g, p, true, giro ? 6 : 0) : null; if (q) metti(q); else staccate.push(p); }
+      let entrano = true;
+      for (const p of staccate) { const q = ci(g, p) ? p : posto(g, p, false, 0); if (!q) { entrano = false; break; } metti(q); }
+      if (!entrano) continue;
+      const v = valore(messe), m = mosse(messe);
+      if (v > resaMigliore || (v === resaMigliore && m < mosseMigliori)) { migliore = messe; resaMigliore = v; mosseMigliori = m; }
+    }
+    return migliore;
+  };
   const zero = () => 0;
   /** Tempo per finire tutto costruendo `dopoAttesa` nel secondo passo. */
   const totaleCon = (dopoAttesa: readonly PezzoPasso[]) => {
@@ -263,7 +311,7 @@ export function calcolaPassi(prima: ReadonlyArray<{ id: string; row: number; col
       const tutti = conRimandati(rapidi, rapidi.length, sempre, zero, soglia >= 0 || sempre.length > 0);
       if (!tutti) continue;
       const totale = totaleCon([...sempre, ...rapidi]);
-      const passi = (x: Primo, via: readonly PezzoPasso[]): Passi => ({ attesa, totale: totaleCon([...sempre, ...via]), subito: { pezzi: x.pezzi, provvisorie: x.provvisorie }, demoliti: sempre.length, rimandati: via.length });
+      const passi = (x: Primo, via: readonly PezzoPasso[]): Passi => ({ attesa, totale: totaleCon([...sempre, ...via]), subito: { pezzi: x.pezzi, provvisorie: attacca(x.pezzi, x.provvisorie) }, demoliti: sempre.length, rimandati: via.length });
       if (veloce || !rapidi.length) return passi(tutti, rapidi);
       // meno rimandati possibile fra quelli che non allungano il tempo
       const lista = candidati.filter((p) => attesa + tempo(p) <= totale);
